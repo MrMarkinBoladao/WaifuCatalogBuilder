@@ -264,7 +264,7 @@ h1, h2, h3 { font-weight: 700; }
 .saldo-valor { font: 700 2rem/1 var(--sans); }
 .selo-divida { font: 700 .85rem/1 var(--sans); border: 2px solid var(--selo); border-radius: 8px; transform: none; }
 .acoes-topo { flex-wrap: wrap; align-items: center; }
-.msg-topo { font-size: .82rem; color: var(--ok); min-width: 0; }
+.msg-topo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; max-width: min(92vw, 520px); background: var(--tinta); color: var(--papel); font-size: .9rem; padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 24px rgb(24 12 48 / 25%); }
 .msg-topo:empty { display: none; }
 .btn { border-radius: 9px; border-color: var(--linha-forte); background: var(--painel); font-weight: 500; }
 .btn.primario { background: var(--azul); border-color: var(--azul); color: var(--azul-texto); font-weight: 600; }
@@ -345,4 +345,6 @@ table.sequito select { border: 1px solid var(--linha-forte); border-radius: 8px;
 table.sequito tr.fora td { color: var(--tinta-2); }
 table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .painel-bloco h3 { font-size: 1rem; margin: 14px 0 4px; }
-.confirmar-limpar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .88rem; background: var(--selo-fundo); border-radius: 9px; padding: 4px 8px; }
+.acoes-topo { position: relative; }
+.confirmar-limpar { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: min(320px, 90vw); background: var(--painel); border: 1px solid var(--selo); border-radius: var(--raio); padding: 12px 14px; box-shadow: 0 6px 24px rgb(24 12 48 / 18%); font-size: .9rem; }
+.confirmar-limpar p { margin: 0 0 6px; }

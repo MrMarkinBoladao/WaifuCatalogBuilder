@@ -227,9 +227,10 @@ function renderTopo() {
     '<button class="btn primario" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + '">' + esc(t('topo.salvar')) + '</button>' +
     '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '">' + esc(t('topo.copiar')) + '</button>' +
     '<span class="msg-topo" id="msg-topo" role="status"></span>' +
+    '<button class="btn perigo" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '" aria-expanded="' + (confirmarLimpar ? 'true' : 'false') + '">' + esc(t('topo.limpar')) + '</button>' +
     (confirmarLimpar
-      ? '<span class="confirmar-limpar" role="alert">' + esc(t('topo.limparPergunta')) + ' <button class="btn mini perigo" data-a="limpar-sim" data-foco="limpar-sim">' + esc(t('topo.limparSim')) + '</button> <button class="btn mini" data-a="limpar-nao" data-foco="limpar-nao">' + esc(t('cp.cancelar')) + '</button></span>'
-      : '<button class="btn perigo" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '">' + esc(t('topo.limpar')) + '</button>') +
+      ? '<div class="confirmar-limpar" role="alertdialog" aria-label="' + esc(t('topo.limpar')) + '"><p>' + esc(t('topo.limparPergunta')) + '</p><p class="dica">' + esc(t('topo.limparDica')) + '</p><div class="linha-botoes"><button class="btn perigo" data-a="limpar-sim" data-foco="limpar-sim">' + esc(t('topo.limparSim')) + '</button><button class="btn" data-a="limpar-nao" data-foco="limpar-nao">' + esc(t('cp.cancelar')) + '</button></div></div>'
+      : '') +
     '<button class="btn" data-a="desfazer" data-foco="desfazer"' + (hist.passado.length ? '' : ' disabled') + '>' + esc(t('topo.desfazer')) + '</button>' +
     '<button class="btn" data-a="refazer" data-foco="refazer"' + (hist.futuro.length ? '' : ' disabled') + '>' + esc(t('topo.refazer')) + '</button>' +
     '<button class="btn" data-a="idioma" data-foco="idioma" lang="' + (idiomaAtual() === 'en' ? 'pt-BR' : 'en') + '" aria-label="' + esc(t('topo.idiomaRotulo')) + '">' + esc(t('topo.idioma')) + '</button>' +
@@ -1896,7 +1897,7 @@ function aoClicar(ev) {
     case 'menos': aplicar((e) => { const q = (e.compras[i].quantidade || 1) - 1; if (q <= 1) delete e.compras[i].quantidade; else e.compras[i].quantidade = q; }); break;
     case 'copiar': copiar(); break;
     case 'copiar-topo': copiarBuildDoTopo(); break;
-    case 'limpar': confirmarLimpar = true; renderizarTudo(); { const b = $('[data-a="limpar-nao"]'); if (b) b.focus(); } break;
+    case 'limpar': confirmarLimpar = !confirmarLimpar; renderizarTudo(); { const b = $('[data-a="limpar-nao"]'); if (b) b.focus(); } break;
     case 'limpar-nao': confirmarLimpar = false; renderizarTudo(); break;
     case 'limpar-sim': {
       confirmarLimpar = false;
@@ -1904,6 +1905,10 @@ function aoClicar(ev) {
       mensagemPessoas = '';
       pvpCalc = { invDef: '', invAli: '', invN: 0, defInv: '', defAli: '', defN: 0, aliDef: '', aliInv: '', oponentes: [{ forca: 5, habilidade: 'average' }] };
       aba = 'contrato';
+      busca = '';
+      mensagemImportacao = null;
+      filtroMundos = { q: '', drMin: 1, drMax: 10 };
+      filtroVisita = { q: '', drMin: 1, drMax: 10 };
       aplicar((e) => { for (const k of Object.keys(e)) delete e[k]; Object.assign(e, estadoVazio()); });
       renderizarTudo();
       const m = $('#msg-topo');
