@@ -12,10 +12,11 @@ The app is a single HTML page. It runs in the browser, works offline once it is 
 
 The only reference for this project is the Main Sourcebook linked above. Every option, rule and mechanic comes from it. The Waifu Catalog Interactive is not used as a reference.
 
-The app does not contain the text of the document. It has option names, numbers and short summaries written by the author of this project, in Portuguese.
+The app does not contain the text of the document. It has option names, numbers and explanations written by the author of this project, in Portuguese: a short summary of each option and a full explanation that keeps every number, cost, requirement and limit (taken from the author's Portuguese reference, see [`dados/documento/`](dados/documento/)).
 
 ## What it does
 
+- **Guided steps.** Numbered tabs with *Previous / Next* buttons, the real section titles of the document (Team Play, Delivery Speed, Mystic Tattoo…) and a full explanation on every option card. Each Intensity clause shows how your starting budget changes before you tick it, and ticking one option of a pick-one group replaces the previous one.
 - **Browse and buy.** Tabs for each category (Intensity, Origin, Heritage, Bindings, Lures, Other Controls, Sanctuaries & Strongholds, Talents, Defenses, Other Perks, Company Services), a search box, and a note on what is missing when an option has a requirement you do not meet yet.
 - **Always know the balance.** The balance is at the top of the page. Intensity, budget, loan, free gifts, discounts and the cost of each companion are calculated for you, with a ledger that lists every line and every subtotal. Going below zero is flagged as debt.
 - **Undo and redo** for every change, and a draft that is kept in the browser while you work.

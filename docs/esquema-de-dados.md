@@ -2,7 +2,7 @@
 
 Como o Builder descreve as opções do Main Sourcebook em `dados/`, e o que fica de fora dos dados e vai para código. Este documento é o contrato entre o conferidor de dados (`ferramentas/validar-dados.mjs`), o motor de cálculo e a interface. O formato do texto exportado está em [`formato-da-build.md`](formato-da-build.md).
 
-**Direitos.** Os dados trazem só nomes de opção, números e resumos curtos em português escritos pelo autor do projeto. Nenhum trecho do documento é copiado para este repositório.
+**Direitos.** Os dados trazem só nomes de opção, números, resumos curtos e explicações completas em português escritos pelo autor do projeto. Nenhum trecho do documento é copiado para este repositório.
 
 ---
 
@@ -23,6 +23,12 @@ dados/
 ├── outros-perks.json
 └── servicos-e-missoes.json
 ```
+
+Os textos que a interface mostra em cada cartão ficam em `dados/documento/`:
+
+- `grupos.json`: o título de cada `grupo`, como no cabeçalho da seção do documento (Team Play, Mystic Tattoo…). Todo grupo usado nos dados precisa de título (os testes conferem).
+- `textos-pt.json`: a explicação completa de cada opção e a abertura de cada grupo, em português, tiradas da referência do autor (`waifu-catalog-oficial/referencia/`) por `node ferramentas/extrair-referencia.mjs "<pasta referencia>"`. Toda opção precisa de texto. Refaça o arquivo sempre que a referência mudar.
+- `textos.json` (ainda não publicado): o texto original em inglês, tirado do export em texto do documento por `node ferramentas/extrair-textos.mjs "<Sourcebook .txt>"`. Quando existir, a interface em inglês mostra esse texto.
 
 Um arquivo por categoria, espelhando os arquivos da referência em português usada na conferência. As companions **não** têm arquivo: a lista de personagens do documento fica numa planilha externa, e o Builder aceita companion digitada (nome, obra e tier).
 

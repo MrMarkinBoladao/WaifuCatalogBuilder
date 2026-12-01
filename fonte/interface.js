@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
@@ -11,6 +11,7 @@ import {
 const CHAVE_RASCUNHO = 'wcb:rascunho';
 const CHAVE_IDIOMA = 'wcb:idioma';
 const CHAVE_SALVAMENTOS = 'wcb:saves';
+const CHAVE_PREFS = 'wcb:prefs';
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
 let doc = null;
@@ -27,6 +28,9 @@ let salvamentos = []; // versões salvas (fonte/saves.js)
 let mensagemSaves = null; // { erro, textos }
 let confirmandoApagar = null; // id do salvamento à espera de confirmação
 let companionEmEdicao = null; // índice ou null
+let prefs = { texto: 'completo', esconderBloqueadas: false }; // texto: 'completo' (documento + resumo) ou 'resumo'
+const textosAbertos = new Set(); // ids de opção com o texto longo aberto
+const TAMANHO_DO_TRECHO = 900; // caracteres do texto do documento mostrados antes de "Ler tudo"
 const hist = { passado: [], futuro: [] };
 
 // ---------------------------------------------------------------------------
@@ -68,6 +72,11 @@ function normalizarEstado(e) {
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   return out;
+}
+
+function tituloGrupo(grupo) {
+  const g = D && D.documento && D.documento.grupos && D.documento.grupos[grupo];
+  return g || humanizar(grupo);
 }
 
 function humanizar(slug) {
@@ -241,12 +250,12 @@ function renderAbas() {
   return (
     '<div class="abas" role="tablist" aria-label="' + esc(t('aba.categorias')) + '">' +
     listaDeAbas()
-      .map((a) => {
+      .map((a, k) => {
         const n = contagemDaAba(a.id);
         return (
           '<button class="aba" role="tab" data-a="aba" data-id="' + esc(a.id) + '" data-foco="aba:' + esc(a.id) +
           '" aria-selected="' + (aba === a.id && !busca ? 'true' : 'false') + '">' +
-          esc(a.rotulo) + (n ? '<span class="conta">' + n + '</span>' : '') + '</button>'
+          '<span class="num-passo">' + (k + 1) + '</span>' + esc(a.rotulo) + (n ? '<span class="conta">' + n + '</span>' : '') + '</button>'
         );
       })
       .join('') +
@@ -330,6 +339,149 @@ function controlesDaCompra(op, c, idx) {
   return h.join('');
 }
 
+// Texto do documento: as linhas iniciais "Rótulo: valor" (Cost, Intensity, Requires...) viram fichas,
+// o resto vira parágrafos e listas.
+const ROTULOS_DE_FICHA = /^(Intensity|Cost|Base Cost|Requires|Compatibility|Condition|Type|Types|Tags?|Discount|Upgrade|Note|Capstone Cost|Cost per Purchase)\s*:/i;
+
+function separarTexto(texto) {
+  const linhas = String(texto || '').split('\n');
+  const fichas = [];
+  let k = 0;
+  while (k < linhas.length && (ROTULOS_DE_FICHA.test(linhas[k].trim()) || !linhas[k].trim())) {
+    if (linhas[k].trim()) fichas.push(linhas[k].trim());
+    k++;
+  }
+  return { fichas, corpo: linhas.slice(k).join('\n').trim() };
+}
+
+function htmlDoTexto(corpo) {
+  const out = [];
+  let lista = null;
+  for (const bruta of corpo.split('\n')) {
+    const l = bruta.trim();
+    if (!l) { if (lista) { out.push('<ul>' + lista.join('') + '</ul>'); lista = null; } continue; }
+    const m = /^(\s*)\*\s+(.*)$/.exec(bruta);
+    if (m) {
+      (lista || (lista = [])).push('<li' + (m[1].length >= 2 ? ' class="sub"' : '') + '>' + esc(m[2]) + '</li>');
+    } else {
+      if (lista) { out.push('<ul>' + lista.join('') + '</ul>'); lista = null; }
+      out.push('<p>' + esc(l) + '</p>');
+    }
+  }
+  if (lista) out.push('<ul>' + lista.join('') + '</ul>');
+  return out.join('');
+}
+
+// Texto do documento com corte: os longos mostram o começo e um botão para abrir o resto.
+function textoRecortavel(chave, corpo, classe, formato = 'doc', lang = 'en') {
+  const aberto = textosAbertos.has(chave);
+  const longo = corpo.length > TAMANHO_DO_TRECHO + 200;
+  let mostrado = corpo;
+  if (longo && !aberto) {
+    const corte = corpo.lastIndexOf('\n', TAMANHO_DO_TRECHO);
+    mostrado = corte > TAMANHO_DO_TRECHO / 2 ? corpo.slice(0, corte).trim() : corpo.slice(0, TAMANHO_DO_TRECHO).trim() + '…';
+  }
+  let h = '<div class="' + classe + '" lang="' + lang + '">' + (formato === 'md' ? htmlDoMarkdown(mostrado) : htmlDoTexto(mostrado)) + '</div>';
+  if (longo) {
+    h += '<button class="btn mini link" data-a="ler-tudo" data-id="' + esc(chave) + '" data-foco="ler-tudo:' + esc(chave) + '">' +
+      esc(aberto ? t('texto.lerMenos') : t('texto.lerTudo', Math.max(1, Math.round(corpo.length / 1000)))) + '</button>';
+  }
+  return h;
+}
+
+// Markdown simples da referência em português: parágrafos, listas (com níveis), **negrito**, subtítulos e tabelas.
+function mdInline(s) {
+  return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
+}
+
+function htmlDoMarkdown(md) {
+  const out = [];
+  const pilha = []; // níveis de recuo das listas abertas
+  const fechar = (ate) => { while (pilha.length > ate) { pilha.pop(); out.push('</li></ul>'); } };
+  let tabela = null;
+  const fecharTabela = () => {
+    if (!tabela) return;
+    const linhas = tabela.filter((l) => !/^\|\s*:?-{2,}/.test(l));
+    out.push('<div class="tabela-rolavel"><table class="tabela-doc">' + linhas.map((l, k) => {
+      const cel = l.replace(/^\||\|$/g, '').split('|').map((c) => mdInline(c.trim()));
+      const tag = k === 0 ? 'th' : 'td';
+      return '<tr>' + cel.map((c) => '<' + tag + '>' + c + '</' + tag + '>').join('') + '</tr>';
+    }).join('') + '</table></div>');
+    tabela = null;
+  };
+  for (const bruta of String(md || '').split('\n')) {
+    if (/^\s*\|/.test(bruta)) { fechar(0); (tabela || (tabela = [])).push(bruta.trim()); continue; }
+    fecharTabela();
+    if (!bruta.trim()) continue;
+    const h = /^(#{1,6})\s+(.*)$/.exec(bruta);
+    if (h) { fechar(0); out.push('<h4 class="sub-doc">' + mdInline(h[2]) + '</h4>'); continue; }
+    const li = /^(\s*)[-*]\s+(.*)$/.exec(bruta);
+    if (li) {
+      const nivel = Math.floor(li[1].replace(/\t/g, '  ').length / 2);
+      if (pilha.length && nivel < pilha.length - 1) fechar(nivel + 1);
+      if (nivel + 1 > pilha.length) { pilha.push(nivel); out.push('<ul><li>'); }
+      else out.push('</li><li>');
+      out.push(mdInline(li[2]));
+      continue;
+    }
+    fechar(0);
+    out.push('<p>' + mdInline(bruta.trim()) + '</p>');
+  }
+  fecharTabela();
+  fechar(0);
+  return out.join('');
+}
+
+// Textos completos do idioma atual: em inglês, o original do documento (se a página tiver); se não, a referência em português.
+function textosDoIdioma() {
+  const d = D.documento || {};
+  if (idiomaAtual() === 'en' && d.en && Object.keys(d.en.textos || {}).length) return { ...d.en, formato: 'doc', lang: 'en' };
+  return { ...(d.pt || { textos: {}, intros: {} }), formato: 'md', lang: 'pt-BR' };
+}
+
+function temTextosCompletos() {
+  return Object.keys(textosDoIdioma().textos || {}).length > 0;
+}
+
+function nomesDeIds(ids) {
+  return (ids || []).map((id) => (IX.porId.get(id) || { nome: id }).nome);
+}
+
+// Bloco de descrição de um cartão: fichas, texto completo (se houver e o modo for "completo") ou o resumo curto.
+function blocoDescricao(op, extrasFicha) {
+  const tx = textosDoIdioma();
+  const texto = prefs.texto === 'completo' ? (tx.textos || {})[op.id] : '';
+  const fichas = [];
+  let corpo = '';
+  if (texto && tx.formato === 'doc') {
+    const sep = separarTexto(texto);
+    for (const f of sep.fichas) {
+      const i = f.indexOf(':');
+      fichas.push('<span class="ficha"><b>' + esc(f.slice(0, i)) + ':</b> ' + esc(f.slice(i + 1).trim()) + '</span>');
+    }
+    corpo = sep.corpo;
+  } else if (texto) {
+    corpo = texto;
+  }
+  for (const x of extrasFicha || []) fichas.push(x);
+  let h = fichas.length ? '<div class="fichas">' + fichas.join('') + '</div>' : '';
+  if (corpo) h += textoRecortavel(op.id, corpo, 'texto-doc', tx.formato, tx.lang);
+  else if (op.resumo) h += '<p class="resumo">' + esc(op.resumo) + '</p>';
+  return h;
+}
+
+function fichaExclusoes(op) {
+  const ex = nomesDeIds(op.exclusoes);
+  return ex.length ? ['<span class="ficha ruim"><b>' + esc(t('ficha.incompativel')) + '</b> ' + esc(ex.join(', ')) + '</span>'] : [];
+}
+
+function cabecalhoDeGrupo(grupo) {
+  const tx = textosDoIdioma();
+  const intro = (tx.intros || {})[grupo] || '';
+  return '<h2 class="grupo">' + esc(tituloGrupo(grupo)) + '</h2>' +
+    (intro && prefs.texto === 'completo' ? textoRecortavel('grupo:' + grupo, intro, 'texto-doc intro-grupo', tx.formato, tx.lang) : '');
+}
+
 function renderOpcao(op, brindes, mostrarCategoria) {
   const compras = comprasDe(op.id);
   const brinde = brindes.get(op.id);
@@ -347,40 +499,87 @@ function renderOpcao(op, brindes, mostrarCategoria) {
   return (
     '<article class="' + classe + '" id="op-' + esc(op.id) + '">' +
     '<div class="opcao-cabeca"><h3>' + esc(op.nome) + '</h3><span class="preco">' + esc(precoTexto(op)) + '</span></div>' +
-    (mostrarCategoria ? '<div class="dica">' + esc(IX.titulos.get(op.categoria) || op.categoria) + '</div>' : '') +
-    (op.resumo ? '<p class="resumo">' + esc(op.resumo) + '</p>' : '') +
+    (mostrarCategoria ? '<div class="dica">' + esc(IX.titulos.get(op.categoria) || op.categoria) + (op.grupo ? ' · ' + esc(tituloGrupo(op.grupo)) : '') + '</div>' : '') +
     marcasDe(op, brinde, falta) +
     corpo +
+    blocoDescricao(op, fichaExclusoes(op)) +
+    '</article>'
+  );
+}
+
+function valorIntensity(op) {
+  return (op.efeitos || []).filter((e) => e.tipo === 'intensity').reduce((a, e) => a + e.valor, 0);
+}
+
+// Opções de Intensity que saem quando esta entra: as do mesmo grupo exclusivo e as das exclusões, nos dois sentidos.
+function intensityQueSaem(op) {
+  const ops = D.categorias.intensity ? D.categorias.intensity.opcoes : [];
+  return E.intensity.filter((id) => {
+    if (id === op.id) return false;
+    const o = IX.porId.get(id);
+    if (!o) return false;
+    if (op.grupoExclusivo && o.grupoExclusivo === op.grupoExclusivo) return true;
+    return (op.exclusoes || []).includes(id) || (o.exclusoes || []).includes(op.id);
+  }).filter((id) => ops.some((o) => o.id === id));
+}
+
+function previaBudget(op) {
+  const sai = intensityQueSaem(op);
+  let soma = R.intensity.soma + valorIntensity(op);
+  for (const id of sai) soma -= valorIntensity(IX.porId.get(id));
+  const it = intensityDaConta(soma, D.economia);
+  const b = budgetInicial(D.economia, it.efetiva, R.resumo.dr);
+  return { intensity: it.conta, budget: b, sai };
+}
+
+function cartaoIntensity(op, mostrarCategoria) {
+  const marcados = new Set(E.intensity);
+  const sel = marcados.has(op.id);
+  const v = valorIntensity(op);
+  const outros = (op.efeitos || []).filter((e) => e.tipo !== 'intensity');
+  const fichas = [];
+  if (!sel) {
+    const p = previaBudget(op);
+    const atual = R.conferencia.budgetInicial;
+    if (p.budget != null && p.budget !== atual) {
+      fichas.push('<span class="ficha ' + (p.budget > atual ? 'bom' : 'ruim') + '"><b>' + esc(t('ficha.budget')) + '</b> ' + esc(fmt(atual)) + ' → ' + esc(fmt(p.budget)) + '</span>');
+    }
+    if (p.sai.length) fichas.push('<span class="ficha"><b>' + esc(t('ficha.troca')) + '</b> ' + esc(nomesDeIds(p.sai).join(', ')) + '</span>');
+  }
+  return (
+    '<article class="opcao' + (sel ? ' sel' : '') + '" id="op-' + esc(op.id) + '">' +
+    '<div class="opcao-cabeca"><label class="check"><input type="checkbox" data-a="intensity" data-id="' + esc(op.id) + '" data-foco="intensity:' + esc(op.id) + '"' + (sel ? ' checked' : '') + '> <h3>' + esc(op.nome) + '</h3></label>' +
+    '<span class="preco">' + esc(comSinal(v)) + '</span></div>' +
+    (mostrarCategoria ? '<div class="dica">Intensity · ' + esc(tituloGrupo(op.grupo)) + '</div>' : '') +
+    (outros.length ? '<div class="marcas"><span class="marca ni">' + esc(t('marca.efeitoExtra')) + '</span></div>' : '') +
+    blocoDescricao(op, fichas.concat(fichaExclusoes(op))) +
     '</article>'
   );
 }
 
 function renderIntensity() {
   const ops = D.categorias.intensity ? D.categorias.intensity.opcoes : [];
-  const marcados = new Set(E.intensity);
   const it = R.intensity;
-  const lista = ops
-    .filter((op) => filtraBusca(op))
-    .map((op) => {
-      const v = (op.efeitos || []).filter((e) => e.tipo === 'intensity').reduce((a, e) => a + e.valor, 0);
-      const outros = (op.efeitos || []).filter((e) => e.tipo !== 'intensity');
-      return (
-        '<article class="opcao' + (marcados.has(op.id) ? ' sel' : '') + '">' +
-        '<div class="opcao-cabeca"><label class="check"><input type="checkbox" data-a="intensity" data-id="' + esc(op.id) + '" data-foco="intensity:' + esc(op.id) + '"' + (marcados.has(op.id) ? ' checked' : '') + '> <h3>' + esc(op.nome) + '</h3></label>' +
-        '<span class="preco">' + esc(comSinal(v)) + '</span></div>' +
-        (op.resumo ? '<p class="resumo">' + esc(op.resumo) + '</p>' : '') +
-        (outros.length ? '<div class="marcas"><span class="marca ni">' + esc(t('marca.efeitoExtra')) + '</span></div>' : '') +
-        '</article>'
-      );
-    })
-    .join('');
+  let lista = '';
+  let grupoAtual = null;
+  for (const op of ops.filter((o) => filtraBusca(o))) {
+    if ((op.grupo || '') !== grupoAtual) {
+      if (grupoAtual !== null) lista += '</div>';
+      grupoAtual = op.grupo || '';
+      const exclusivo = ops.some((o) => o.grupo === grupoAtual && o.grupoExclusivo);
+      lista += cabecalhoDeGrupo(grupoAtual) + (exclusivo ? '<p class="dica">' + esc(t('intensity.escolhaUma')) + '</p>' : '') + '<div class="opcoes">';
+    }
+    lista += cartaoIntensity(op, false);
+  }
+  if (grupoAtual !== null) lista += '</div>';
   return (
     '<div class="painel-bloco"><h2>' + esc(t('intensity.titulo')) + '</h2>' +
     '<p class="dica">' + esc(t('intensity.dica')) + '</p>' +
     '<p class="conta-intensity numero">' + esc(t('intensity.conta', it.base, it.soma >= 0 ? '+' : '−', Math.abs(it.soma), it.conta)) +
     (it.conta > 10 ? ' <span class="dica">' + esc(t('intensity.vale10')) + '</span>' : '') +
-    (!it.valida ? ' <span class="marca ni">' + esc(t('intensity.abaixoDeZero')) + '</span>' : '') + '</p></div>' +
-    '<div class="opcoes">' + lista + '</div>'
+    (!it.valida ? ' <span class="marca ni">' + esc(t('intensity.abaixoDeZero')) + '</span>' : '') + '</p>' +
+    '<p class="numero">' + esc(t('intensity.budgetAgora', fmt(R.conferencia.budgetInicial), R.resumo.dr)) + '</p></div>' +
+    lista
   );
 }
 
@@ -419,8 +618,7 @@ function renderOrigem() {
         return (
           '<article class="opcao' + (sel ? ' sel' : '') + '">' +
           '<div class="opcao-cabeca"><label class="check"><input type="radio" name="origem" data-a="origem" data-id="' + esc(op.id) + '" data-foco="origem:' + esc(op.id) + '"' + (sel ? ' checked' : '') + '> <h3>' + esc(op.nome) + '</h3></label><span class="preco">' + esc(precoTexto(op)) + '</span></div>' +
-          (op.resumo ? '<p class="resumo">' + esc(op.resumo) + '</p>' : '') +
-          marcasDe(op, brindes.get(op.id), null) + extra + '</article>'
+          marcasDe(op, brindes.get(op.id), null) + blocoDescricao(op) + extra + '</article>'
         );
       })
       .join('') +
@@ -431,21 +629,30 @@ function renderOrigem() {
 function filtraBusca(op) {
   if (!busca) return true;
   const q = semAcento(busca);
-  return semAcento(op.nome).includes(q) || semAcento(op.resumo || '').includes(q);
+  return textoDeBusca(op).includes(q);
+}
+
+function textoDeBusca(op) {
+  const completo = (textosDoIdioma().textos || {})[op.id] || '';
+  return semAcento(op.nome + ' ' + (op.resumo || '') + ' ' + completo);
 }
 
 function renderCategoria(cat) {
   const ops = D.categorias[cat] ? D.categorias[cat].opcoes : [];
   const brindes = brindesPorId();
-  const visiveis = ops.filter(filtraBusca);
-  if (!visiveis.length) return '<p class="vazio">' + esc(t('lista.vazia')) + '</p>';
-  let html = '';
+  let visiveis = ops.filter(filtraBusca);
+  const total = visiveis.length;
+  if (prefs.esconderBloqueadas) {
+    visiveis = visiveis.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || requisitoAtendido(op, R, D).ok);
+  }
+  let html = filtroBloqueadas(total - visiveis.length);
+  if (!visiveis.length) return html + '<p class="vazio">' + esc(t('lista.vazia')) + '</p>';
   let grupoAtual = null;
   html += '<div class="opcoes">';
   for (const op of visiveis) {
     if ((op.grupo || '') !== grupoAtual) {
       grupoAtual = op.grupo || '';
-      if (grupoAtual) html += '</div><h2 class="grupo">' + esc(humanizar(grupoAtual)) + '</h2><div class="opcoes">';
+      if (grupoAtual) html += '</div>' + cabecalhoDeGrupo(grupoAtual) + '<div class="opcoes">';
     }
     html += renderOpcao(op, brindes, false);
   }
@@ -453,14 +660,20 @@ function renderCategoria(cat) {
   return html;
 }
 
+function filtroBloqueadas(escondidas) {
+  return '<div class="filtros"><label class="check"><input type="checkbox" data-a="pref-bloqueadas" data-foco="pref-bloqueadas"' + (prefs.esconderBloqueadas ? ' checked' : '') + '> ' +
+    esc(t('filtro.esconderBloqueadas')) + '</label>' + (prefs.esconderBloqueadas && escondidas ? ' <span class="dica">' + esc(t('filtro.escondidas', escondidas)) + '</span>' : '') + '</div>';
+}
+
 function renderBusca() {
   const q = semAcento(busca);
   const brindes = brindesPorId();
   const achados = [];
   for (const [cat, info] of Object.entries(D.categorias)) {
-    for (const op of info.opcoes) if (semAcento(op.nome).includes(q) || semAcento(op.resumo || '').includes(q)) achados.push(op);
+    for (const op of info.opcoes) if (textoDeBusca(op).includes(q)) achados.push(op);
   }
   if (!achados.length) return '<p class="vazio">' + esc(t('lista.vazia')) + '</p>';
+  achados.sort((a, b) => (semAcento(a.nome).includes(q) ? 0 : 1) - (semAcento(b.nome).includes(q) ? 0 : 1));
   return (
     '<p class="dica">' + esc(t('busca.resultados', achados.length)) + '</p><div class="opcoes">' +
     achados.slice(0, 80).map((op) => (op.categoria === 'intensity' ? renderOpcaoIntensityBusca(op) : renderOpcao(op, brindes, true))).join('') + '</div>' +
@@ -468,12 +681,7 @@ function renderBusca() {
   );
 }
 function renderOpcaoIntensityBusca(op) {
-  const marcado = E.intensity.includes(op.id);
-  const v = (op.efeitos || []).filter((e) => e.tipo === 'intensity').reduce((a, e) => a + e.valor, 0);
-  return (
-    '<article class="opcao' + (marcado ? ' sel' : '') + '"><div class="opcao-cabeca"><label class="check"><input type="checkbox" data-a="intensity" data-id="' + esc(op.id) + '"' + (marcado ? ' checked' : '') + '> <h3>' + esc(op.nome) + '</h3></label><span class="preco">' + esc(comSinal(v)) + '</span></div>' +
-    '<div class="dica">Intensity</div>' + (op.resumo ? '<p class="resumo">' + esc(op.resumo) + '</p>' : '') + '</article>'
-  );
+  return cartaoIntensity(op, true);
 }
 
 function renderContrato() {
@@ -542,6 +750,18 @@ function valorDaLinhaCompanion(l) {
   return p.join('  ') || '0';
 }
 
+function navegacaoDePassos() {
+  const abas = listaDeAbas();
+  const k = abas.findIndex((a) => a.id === aba);
+  const ant = abas[k - 1];
+  const prox = abas[k + 1];
+  return '<nav class="passos" aria-label="' + esc(t('passos.rotulo')) + '">' +
+    (ant ? '<button class="btn" data-a="aba" data-id="' + esc(ant.id) + '" data-topo="1">← ' + esc(ant.rotulo) + '</button>' : '<span></span>') +
+    (prox ? '<button class="btn primario" data-a="aba" data-id="' + esc(prox.id) + '" data-topo="1">' + esc(t('passos.proximo', prox.rotulo)) + ' →</button>'
+      : '<button class="btn primario" data-a="sub-livro" data-id="texto">' + esc(t('passos.exportar')) + ' →</button>') +
+    '</nav>';
+}
+
 function renderPrincipal() {
   let corpo;
   if (busca) corpo = renderBusca();
@@ -550,7 +770,7 @@ function renderPrincipal() {
   else if (aba === 'origens') corpo = renderOrigem();
   else if (aba === 'companions') corpo = renderCompanions();
   else corpo = renderCategoria(aba);
-  return corpo;
+  return corpo + (busca ? '' : navegacaoDePassos());
 }
 
 // ---------------------------------------------------------------------------
@@ -681,6 +901,11 @@ function renderizarTudo() {
   abas.innerHTML = renderAbas();
   principal.innerHTML = renderPrincipal();
   livro.innerHTML = renderLivro();
+  const modo = $('#modo-texto');
+  if (modo) {
+    modo.hidden = !temTextosCompletos();
+    modo.textContent = prefs.texto === 'completo' ? t('texto.soResumos') : t('texto.textoCompleto');
+  }
   livro.classList.toggle('aberto', livroAberto);
   const fundo = $('#fundo-livro');
   if (fundo) fundo.hidden = !livroAberto;
@@ -697,7 +922,8 @@ function montarEstrutura() {
     '<header class="topo" id="topo"></header>' +
     '<main class="principal">' +
     '<div id="abas"></div>' +
-    '<div class="busca"><input type="search" id="busca" placeholder="' + esc(t('busca.placeholder')) + '" aria-label="' + esc(t('busca.rotulo')) + '"></div>' +
+    '<div class="busca"><input type="search" id="busca" placeholder="' + esc(t('busca.placeholder')) + '" aria-label="' + esc(t('busca.rotulo')) + '">' +
+    '<button class="btn" id="modo-texto" data-a="modo-texto"></button></div>' +
     '<div id="conteudo"></div>' +
     '<p class="rodape">' + esc(t('rodape.aviso')) + '</p>' +
     '</main>' +
@@ -846,8 +1072,10 @@ function aoClicar(ev) {
   const id = el.getAttribute('data-id');
   const i = el.hasAttribute('data-i') ? parseInt(el.getAttribute('data-i'), 10) : null;
   switch (a) {
-    case 'aba': aba = id; busca = ''; $('#busca').value = ''; companionEmEdicao = null; renderizarTudo(); break;
-    case 'sub-livro': subLivro = id; renderizarTudo(); break;
+    case 'aba': aba = id; busca = ''; $('#busca').value = ''; companionEmEdicao = null; renderizarTudo(); if (el.hasAttribute('data-topo')) window.scrollTo(0, 0); break;
+    case 'ler-tudo': if (textosAbertos.has(id)) textosAbertos.delete(id); else textosAbertos.add(id); renderizarTudo(); break;
+    case 'modo-texto': prefs.texto = prefs.texto === 'completo' ? 'resumo' : 'completo'; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
+    case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); break;
     case 'abrir-livro': livroAberto = true; renderizarTudo(); break;
     case 'fechar-livro': livroAberto = false; renderizarTudo(); break;
     case 'idioma': trocarIdioma(); break;
@@ -926,7 +1154,18 @@ function aoMudar(ev) {
   switch (a) {
     case 'campo': aplicar((e) => { e[el.getAttribute('data-k')] = v.trim(); }); break;
     case 'campo-num': aplicar((e) => { e[el.getAttribute('data-k')] = Math.max(0, parseInt(v, 10) || 0) || (el.getAttribute('data-k') === 'dr' ? 1 : 0); }); break;
-    case 'intensity': aplicar((e) => { const k = e.intensity.indexOf(id); if (el.checked && k < 0) e.intensity.push(id); else if (!el.checked && k >= 0) e.intensity.splice(k, 1); }); break;
+    case 'intensity': {
+      const op = IX.porId.get(id);
+      const sai = el.checked && op ? intensityQueSaem(op) : [];
+      aplicar((e) => {
+        if (sai.length) e.intensity = e.intensity.filter((x) => !sai.includes(x));
+        const k = e.intensity.indexOf(id);
+        if (el.checked && k < 0) e.intensity.push(id);
+        else if (!el.checked && k >= 0) e.intensity.splice(k, 1);
+      });
+      break;
+    }
+    case 'pref-bloqueadas': prefs.esconderBloqueadas = el.checked; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
     case 'origem': aplicar((e) => { e.origem = { id, escolha: '' }; }); break;
     case 'origem-nome': case 'origem-tier': {
       const nome = a === 'origem-nome' ? v.trim() : (($('[data-a="origem-nome"]') || {}).value || '').trim();
@@ -998,6 +1237,10 @@ export function iniciar(documento) {
   D = JSON.parse(bruto);
   IX = indexarDados(D);
   IX.titulos = new Map(BLOCOS.map((b) => [b.categoria, b.titulo]));
+  try {
+    const p = JSON.parse(lerLocal(CHAVE_PREFS) || 'null');
+    if (p && typeof p === 'object') prefs = { ...prefs, ...p };
+  } catch (e) { /* preferências inválidas: fica o padrão */ }
   const idioma = lerLocal(CHAVE_IDIOMA);
   if (idioma) definirIdioma(idioma);
   else definirIdioma((window.navigator.language || 'pt').toLowerCase().startsWith('en') ? 'en' : 'pt');

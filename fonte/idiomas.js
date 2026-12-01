@@ -70,9 +70,23 @@ export const TEXTOS = {
     'origem.tier': 'Tier',
 
     'lista.vazia': 'Nenhuma opção encontrada.',
+    'texto.lerTudo': 'Ler o texto inteiro (~{0} mil caracteres)',
+    'texto.lerMenos': 'Mostrar menos',
+    'texto.soResumos': 'Só resumos curtos',
+    'texto.textoCompleto': 'Explicação completa',
+    'ficha.incompativel': 'Incompatível com:',
+    'ficha.budget': 'Budget inicial:',
+    'ficha.troca': 'Substitui:',
+    'intensity.escolhaUma': 'Escolha no máximo uma opção deste grupo: marcar outra troca a anterior.',
+    'intensity.budgetAgora': 'Budget inicial agora: {0} (DR {1}). Cada cláusula mostra como o budget fica se você marcá-la.',
+    'filtro.esconderBloqueadas': 'Esconder o que ainda não posso comprar',
+    'filtro.escondidas': '({0} escondida|{0} escondidas)',
+    'passos.rotulo': 'Passos',
+    'passos.proximo': 'Próximo: {0}',
+    'passos.exportar': 'Ver o texto da build',
     'busca.resultados': '{0} resultado|{0} resultados',
     'busca.refine': 'Mostrando as 80 primeiras. Refine a busca para ver as outras.',
-    'busca.placeholder': 'Buscar opção pelo nome…',
+    'busca.placeholder': 'Buscar opção pelo nome ou pelo texto…',
     'busca.rotulo': 'Buscar opções',
 
     'contrato.titulo': 'Dados do contrato',
@@ -175,7 +189,7 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Erro',
     'etiqueta.AVISO': 'Aviso',
 
-    'rodape.aviso': 'Projeto de fã, sem ligação com os autores do Waifu Catalog. O texto do documento não está aqui: só nomes de opção, números e resumos próprios.',
+    'rodape.aviso': 'Projeto de fã, sem ligação com os autores do Waifu Catalog. O texto original do documento não está aqui: as explicações de cada opção são um resumo próprio em português, que mantém todos os números, custos, requisitos e limites.',
   },
 
   en: {
@@ -241,9 +255,23 @@ export const TEXTOS = {
     'origem.tier': 'Tier',
 
     'lista.vazia': 'No options found.',
+    'texto.lerTudo': 'Read the whole text (~{0}k characters)',
+    'texto.lerMenos': 'Show less',
+    'texto.soResumos': 'Short summaries only',
+    'texto.textoCompleto': 'Full explanation',
+    'ficha.incompativel': 'Incompatible with:',
+    'ficha.budget': 'Starting budget:',
+    'ficha.troca': 'Replaces:',
+    'intensity.escolhaUma': 'Pick at most one option in this group: ticking another one replaces it.',
+    'intensity.budgetAgora': 'Starting budget now: {0} (DR {1}). Each clause shows the budget you would get by ticking it.',
+    'filtro.esconderBloqueadas': 'Hide what I cannot buy yet',
+    'filtro.escondidas': '({0} hidden|{0} hidden)',
+    'passos.rotulo': 'Steps',
+    'passos.proximo': 'Next: {0}',
+    'passos.exportar': 'See the build text',
     'busca.resultados': '{0} result|{0} results',
     'busca.refine': 'Showing the first 80. Narrow the search to see the rest.',
-    'busca.placeholder': 'Search options by name…',
+    'busca.placeholder': 'Search options by name or text…',
     'busca.rotulo': 'Search options',
 
     'contrato.titulo': 'Contract details',
@@ -346,7 +374,7 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Error',
     'etiqueta.AVISO': 'Notice',
 
-    'rodape.aviso': 'Fan project, not affiliated with the Waifu Catalog authors. The document text is not included: only option names, numbers and our own summaries.',
+    'rodape.aviso': 'Fan project, not affiliated with the Waifu Catalog authors. The original document text is not included: the explanation of each option is our own summary in Portuguese, keeping every number, cost, requirement and limit.',
   },
 };
 
