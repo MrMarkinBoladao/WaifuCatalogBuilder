@@ -232,3 +232,6 @@ button { cursor: pointer; }
 .passos { display: flex; justify-content: space-between; gap: 12px; margin: 26px 0 8px; padding-top: 16px; border-top: 1px solid var(--linha); }
 .num-passo { display: inline-block; min-width: 1.4em; margin-right: 5px; font-size: .75rem; color: var(--tinta-2); border: 1px solid var(--linha); border-radius: 10px; text-align: center; }
 .aba[aria-selected="true"] .num-passo { border-color: var(--azul); color: var(--azul); }
+.rebates { border: 1px solid var(--linha); border-radius: var(--raio); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 16px; width: 100%; }
+.rebates legend { font-size: .85rem; color: var(--tinta-2); padding: 0 4px; }
+.rebates .check { display: inline-flex; align-items: center; gap: 6px; }

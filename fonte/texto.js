@@ -274,6 +274,7 @@ export function importarTexto(texto, dados) {
         if (!md) continue;
         const motivo = md[2];
         if (/^informado/.test(motivo)) compra.descontoManual = (compra.descontoManual || 0) + parseInt(md[1], 10);
+        else if (/^rebate:\s*(.+)$/.test(motivo)) compra.rebates = (compra.rebates || []).concat(/^rebate:\s*(.+)$/.exec(motivo)[1].trim());
         else if (/^condição declarada:\s*(.+)$/.test(motivo)) {
           compra.declaracoes = (compra.declaracoes || []).concat(/^condição declarada:\s*(.+)$/.exec(motivo)[1].trim());
         }

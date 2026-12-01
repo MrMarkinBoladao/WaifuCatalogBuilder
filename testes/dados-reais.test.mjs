@@ -207,11 +207,6 @@ test('Space Truckin’ não traz [NÃO CONFIRMADO] e traz os requisitos declarad
   assert.ok(av.some((t) => /Scanned land Ride/.test(t)));
 });
 
-test('Defenses trazem o aviso de Defense Rebates não implementada', () => {
-  const r = calcular(base({ compras: [{ id: 'defenses/body-defense' }] }), dados);
-  assert.ok(avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /Defense Rebates/.test(t) && /Body Defense/.test(t)));
-});
-
 test('desconto por arquétipo: o preço do tier abate a raiz até o teto de 80% e a sobra passa ao perk seguinte', () => {
   const possess = { id: 'origens/possess', escolha: 'Exemplo, tier 6' }; // tier 6 = 50 créditos
   const compras = [{ id: 'heritages/dragon-heart' }, { id: 'heritages/power-overwhelming' }];
@@ -328,4 +323,46 @@ test('perk de compra em tier imaginário não é aplicado e gera aviso; perk des
   ] }), dados);
   assert.ok(avisosDe(r, 'AVISO').some((t) => /X1: Yeet não foi aplicado/.test(t)));
   assert.ok(avisosDe(r, 'ERRO').some((t) => /Z1: perk de compra desconhecido/.test(t)));
+});
+
+// ---------------------------------------------------------------------------
+// Defense Rebates
+
+test('Defense Rebates: cada pessoa dá até 40% de uma compra, soma no máximo o preço do tier dela, e volta igual na importação', () => {
+  const cp = (nome, tier, extra) => ({ nome, obra: 'Obra', tier, entrada: 'compra', papel: 'companion', estado: 'no séquito', ...(extra || {}) });
+  // Body Defense: 15 + 15 (x2 = 30), exige Body Tune-Up (10)
+  const e = base({
+    emprestimo: 400,
+    origem: { id: 'origens/possess', escolha: 'Exemplo, tier 3' }, // contractor tier 3 = 5
+    companions: [cp('Ana', 5), cp('Bia', 4, { perk: 'yeet' })], // Ana 20; Bia 10 - 4 (Yeet) = 6
+    compras: [
+      { id: 'outros-perks/body-tune-up' },
+      { id: 'defenses/body-defense', quantidade: 2, rebates: ['Ana', 'Bia', 'contractor'] },
+    ],
+  });
+  const r = calcular(e, dados);
+  const l = achar(r, 'Body Defense');
+  // teto por pessoa: 40% de 15 = 6. Ana 6, Bia 6, contractor 5 = 17
+  assert.equal(l.lista, 30);
+  assert.equal(l.custo, 13);
+  const t1 = exportarTexto(e, dados);
+  assert.match(t1, /desconto 6 \(rebate: Ana\) \| desconto 6 \(rebate: Bia\) \| desconto 5 \(rebate: contractor\)/);
+  const { estado } = importarTexto(t1, dados);
+  assert.equal(exportarTexto(estado, dados), t1);
+});
+
+test('Defense Rebates: o que a pessoa já deu numa Defense sai do que ela dá na próxima, e Defense Rebates Disabled desliga', () => {
+  const ana = { nome: 'Ana', obra: 'Obra', tier: 3, entrada: 'compra', papel: 'companion', estado: 'no séquito' }; // 5
+  const compras = [
+    { id: 'outros-perks/body-tune-up' },
+    { id: 'defenses/body-defense', rebates: ['Ana'] },
+    { id: 'defenses/environmental-defense', rebates: ['Ana'] },
+  ];
+  const r = calcular(base({ emprestimo: 400, companions: [ana], compras }), dados);
+  const d1 = achar(r, 'Body Defense').lista - achar(r, 'Body Defense').custo;
+  const d2 = achar(r, 'Environmental Defense').lista - achar(r, 'Environmental Defense').custo;
+  assert.equal(d1 + d2, 5);
+  const off = calcular(base({ emprestimo: 400, companions: [ana], compras, intensity: ['intensity/hardcore', 'intensity/defense-rebates-disabled'] }), dados);
+  assert.equal(achar(off, 'Body Defense').custo, achar(off, 'Body Defense').lista);
+  assert.ok(avisosDe(off, 'AVISO').some((t) => /Defense Rebates Disabled/.test(t)));
 });

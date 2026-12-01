@@ -24,7 +24,7 @@ export const BLOCOS = [
 // Todo id usado em `regraEspecial` nos dados precisa estar aqui e em docs/regras-especiais.md.
 export const REGRAS_ESPECIAIS = {
   'defense-rebates': {
-    implementada: false,
+    implementada: true,
     titulo: 'Defense Rebates',
     aviso: 'o Builder não calcula o desconto de Defenses por traços da origem do séquito.',
   },
@@ -356,7 +356,7 @@ export function estadoVazio() {
     emprestimo: 0,
     intensity: [],
     origem: null, // { id, escolha }
-    compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes }
+    compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes, rebates: [nomes] }
     companions: [],
     arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
     tierContractor: '', // tier do contractor no passo 1a, para o desconto por arquétipo (Possess e Substitute usam o da origem)
@@ -686,6 +686,35 @@ export function calcular(estado, dados) {
     }
   }
   const poolArquetipoInicial = poolArquetipo;
+
+  // Defense Rebates: cada pessoa com o traço da Defense dá o preço do tier dela no passo 1a, com teto de 40% de uma compra
+  // da Defense; a soma do que uma pessoa dá não passa do preço do tier dela (menos Yeet e Slightly Used na compra dela).
+  const rebatesDesligados = idsIntensity.includes('intensity/defense-rebates-disabled');
+  const saldoDeRebate = new Map(); // nome normalizado -> créditos que a pessoa ainda pode dar
+  const pessoasDeRebate = new Map(); // nome normalizado -> { nome, valor } ou { nome, motivo }
+  {
+    const linhaOrigem = (linhasPorCat.get('origens') || [])[0];
+    const tierInf = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
+    const tierC = tierInf != null ? tierInf : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null;
+    const pc = tierC != null ? precoDoTier(eco, tierC) : null;
+    if (origemSlug === 'walk-in') pessoasDeRebate.set('contractor', { nome: 'contractor', motivo: 'Walk-In não dá desconto de Defense' });
+    else if (!pc || ehTierImaginario(tierC)) pessoasDeRebate.set('contractor', { nome: 'contractor', motivo: 'informe o tier do contractor na aba Origin' });
+    else pessoasDeRebate.set('contractor', { nome: 'contractor', valor: pc.creditos });
+    for (const cp of estado.companions || []) {
+      const chave = normalizarNome(cp.nome);
+      const tc = normalizarTier(cp.tier);
+      const p = tc != null ? precoDoTier(eco, tc) : null;
+      if ((cp.papel || 'companion') === 'figurante') pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'figurante não dá desconto de Defense' });
+      else if (cp.estado === 'vendida') pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'vendida: o desconto se perde' });
+      else if (!p || ehTierImaginario(tc)) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'tier imaginário ou inválido' });
+      else {
+        const perk = cp.entrada === 'compra' ? PERKS_DE_COMPRA[cp.perk] : null;
+        const direto = perk && perk.percentual > 0 ? Math.floor((p.creditos * perk.percentual) / 100) : 0;
+        pessoasDeRebate.set(chave, { nome: cp.nome, valor: Math.max(0, p.creditos - direto) });
+      }
+    }
+    for (const [k, v] of pessoasDeRebate) if (v.valor != null) saldoDeRebate.set(k, v.valor);
+  }
   const semDireitoArquetipo = !origemOp || motivoSemArquetipo.includes('sem Power Swap');
   const heritagesSemArquetipo = [];
 
@@ -719,9 +748,27 @@ export function calcular(estado, dados) {
         if (decl.has(d.id)) itens.push({ real: (linha.lista * d.percentual) / 100, motivo: 'condição declarada: ' + d.id });
       } else if (d.tipo === 'porArquetipo') {
         /* calculado abaixo, depois dos outros descontos, para respeitar o teto de 80% */
+      } else if (d.tipo === 'porMembro') {
+        const nomes = [...new Set(lista(c.rebates).map((n) => normalizarNome(n)))];
+        if (nomes.length && rebatesDesligados) {
+          aviso('AVISO', op.nome + ': Defense Rebates Disabled desliga os descontos de Defense; os marcados não foram aplicados.');
+          continue;
+        }
+        const umaCompra = linha.lista / Math.max(1, r.q);
+        const tetoPessoa = Math.floor((umaCompra * (d.percentual || 40)) / 100);
+        let usado = 0;
+        for (const n of nomes) {
+          const pessoa = pessoasDeRebate.get(n);
+          if (!pessoa) { aviso('ERRO', op.nome + ': desconto de Defense de ' + n + ', que não está na build.'); continue; }
+          if (pessoa.valor == null) { aviso('AVISO', op.nome + ': ' + pessoa.nome + ' não deu desconto (' + pessoa.motivo + ').'); continue; }
+          const v = Math.min(tetoPessoa, saldoDeRebate.get(n) || 0, Math.max(0, linha.lista - usado));
+          if (v <= 0) continue;
+          saldoDeRebate.set(n, (saldoDeRebate.get(n) || 0) - v);
+          usado += v;
+          itens.push({ real: v, motivo: 'rebate: ' + pessoa.nome });
+        }
       } else {
-        const rid = d.tipo === 'porMembro' ? 'defense-rebates' : 'custo-textual';
-        usaRegra(rid, op.nome);
+        usaRegra('custo-textual', op.nome);
       }
     }
     if (typeof c.descontoManual === 'number' && c.descontoManual > 0) {

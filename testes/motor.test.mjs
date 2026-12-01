@@ -157,11 +157,10 @@ test('opção paga em IMG não mexe no saldo de créditos e aparece em IMG gasto
   assert.match(t, /IMG gastos: 2\nIMG ganhos: 0\nIMG saldo: -2/);
 });
 
-test('regra não implementada: Defense Rebates avisa e o desconto é informado à mão (ida e volta)', () => {
+test('desconto informado à mão numa Defense vale e sobrevive à ida e volta', () => {
   const e = base({ compras: [{ id: 'defenses/body-defense', quantidade: 2, descontoManual: 4 }] });
   const r = calcular(e, dados);
   assert.equal(achar(r, 'Body Defense').custo, 26);
-  assert.ok(avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /Defense Rebates.*Afeta: Body Defense\./.test(t)));
   const t = exportarTexto(e, dados);
   assert.equal(exportarTexto(importarTexto(t, dados).estado, dados), t);
 });

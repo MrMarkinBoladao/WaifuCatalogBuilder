@@ -326,7 +326,6 @@ Saldo final: 15
 Dívida: não
 
 ## Avisos
-- [NÃO IMPLEMENTADA] Defense Rebates: o Builder não calcula o desconto de Defenses por traços da origem do séquito. Afeta: Body Defense.
 - [NÃO IMPLEMENTADA] Divisão entre captura e venda: o Builder calcula o ganho e a venda de cada companion pela divisão padrão; com esta cláusula, informe os valores à mão. Afeta: 50%/50%.
 ```
 

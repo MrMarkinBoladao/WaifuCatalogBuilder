@@ -320,6 +320,19 @@ function controlesDaCompra(op, c, idx) {
       h.push('<label class="campo largo">' + esc(e.rotulo || t('op.escolha')) + '<input type="text" data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '" value="' + esc(atual[0] || '') + '"></label>');
     }
   }
+  const rebate = (op.descontos || []).find((d) => d.tipo === 'porMembro');
+  if (rebate) {
+    const marcados = new Set((Array.isArray(c.rebates) ? c.rebates : []).map((x) => normalizarNome(x)));
+    const pessoas = [{ nome: 'contractor', rotulo: t('rebate.contractor') }].concat(
+      E.companions.filter((cp) => cp.papel !== 'figurante' && cp.estado !== 'vendida').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')' })));
+    h.push(
+      '<fieldset class="campo rebates"><legend>' + esc(t('rebate.titulo', rebate.condicao || '')) + '</legend>' +
+      pessoas.map((p) => '<label class="check"><input type="checkbox" data-a="rebate" data-i="' + idx + '" data-v="' + esc(p.nome) + '" data-foco="rebate:' + idx + ':' + esc(p.nome) + '"' +
+        (marcados.has(normalizarNome(p.nome)) ? ' checked' : '') + '> ' + esc(p.rotulo) + '</label>').join('') +
+      (E.companions.length ? '' : '<span class="dica">' + esc(t('rebate.semCompanions')) + '</span>') +
+      '</fieldset>'
+    );
+  }
   const decl = new Set(Array.isArray(c.declaracoes) ? c.declaracoes : []);
   for (const d of op.descontos || []) {
     if (d.tipo === 'condicao') {
@@ -1199,6 +1212,13 @@ function aoMudar(ev) {
       });
       break;
     }
+    case 'rebate': aplicar((e) => {
+      const c = e.compras[i];
+      const val = el.getAttribute('data-v');
+      let l = Array.isArray(c.rebates) ? c.rebates.filter((x) => normalizarNome(x) !== normalizarNome(val)) : [];
+      if (el.checked) l.push(val);
+      if (l.length) c.rebates = l; else delete c.rebates;
+    }); break;
     case 'arquetipo': aplicar((e) => { const l = (e.arquetipos || []).filter((x) => x !== id); if (el.checked) l.push(id); e.arquetipos = ARQUETIPOS.filter((a) => l.includes(a)); }); break;
     case 'tier-contractor': aplicar((e) => { e.tierContractor = v; }); break;
     case 'pref-bloqueadas': prefs.esconderBloqueadas = el.checked; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
