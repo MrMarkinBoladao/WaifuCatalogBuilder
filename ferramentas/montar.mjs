@@ -2,7 +2,7 @@
 // Uso: node ferramentas/montar.mjs [--saida dist/index.html]
 // A página reúne fonte/estilo.css, os módulos de fonte/ (sem import/export, nesta ordem) e dados/*.json.
 // Os dados que vão para a página são só nomes de opção, números e resumos próprios em português.
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
@@ -41,7 +41,12 @@ export function carregarDados(pasta = join(raiz, 'dados')) {
     });
     categorias[j.categoria] = { titulo: j.titulo, opcoes };
   }
-  return { versaoDocumento: economia.versaoDocumento, economia, categorias };
+  // Títulos dos grupos e, se existir, o texto de cada opção tirado do documento (dados/documento/).
+  const lerSeExiste = (arq) => (existsSync(join(pasta, 'documento', arq)) ? JSON.parse(readFileSync(join(pasta, 'documento', arq), 'utf8')) : null);
+  const g = lerSeExiste('grupos.json');
+  const tx = lerSeExiste('textos.json');
+  const documento = { grupos: g ? g.grupos : {}, intros: tx ? tx.grupos : {}, textos: tx ? tx.opcoes : {} };
+  return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento };
 }
 
 function jsonParaScript(obj) {

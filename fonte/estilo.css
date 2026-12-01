@@ -206,3 +206,23 @@ button { cursor: pointer; }
   .topo .fatos { display: none; }
   .topo .marca-app span { display: none; }
 }
+
+/* Texto do documento, fichas e passos */
+.fichas { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 6px; }
+.ficha { font-size: .82rem; background: var(--azul-fundo); color: var(--tinta); border-radius: 4px; padding: 1px 8px; }
+.ficha b { font-weight: 600; }
+.ficha.bom { background: #dcefe3; color: var(--ok); }
+.ficha.ruim { background: var(--selo-fundo); color: var(--selo); }
+@media (prefers-color-scheme: dark) { .ficha.bom { background: #183527; } }
+.texto-doc { max-width: 78ch; font-size: .93rem; line-height: 1.55; }
+.texto-doc p { margin: 0 0 7px; }
+.texto-doc ul { margin: 0 0 7px; padding-left: 20px; }
+.texto-doc li.sub { margin-left: 18px; list-style-type: circle; }
+.intro-grupo { color: var(--tinta-2); margin: -2px 0 10px; font-size: .9rem; }
+.resumo-pt { border-top: 1px dashed var(--linha); padding-top: 6px; margin-top: 6px; }
+.resumo-pt b { font-weight: 600; color: var(--tinta); }
+.btn.link { border: 0; background: none; color: var(--azul); padding-left: 0; text-decoration: underline; }
+.filtros { margin: 0 0 6px; font-size: .9rem; }
+.passos { display: flex; justify-content: space-between; gap: 12px; margin: 26px 0 8px; padding-top: 16px; border-top: 1px solid var(--linha); }
+.num-passo { display: inline-block; min-width: 1.4em; margin-right: 5px; font-size: .75rem; color: var(--tinta-2); border: 1px solid var(--linha); border-radius: 10px; text-align: center; }
+.aba[aria-selected="true"] .num-passo { border-color: var(--azul); color: var(--azul); }
