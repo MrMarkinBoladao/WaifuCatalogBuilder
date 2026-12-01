@@ -81,6 +81,7 @@ Cada uma pode ser desfeita mudando um campo do JSON da opção.
 - **Yoink** é aplicado de graça a quem começa no mundo natal da companion; isso está só no `resumo`, não no custo.
 - **Yeet, Yoink e Slightly Used** não combinam "na mesma compra", mas o texto não impede usar um em cada subject. Não há bloqueio.
 - **Apportation** cita uma "versão de Tempest Jewelry" que não está no Requires. O Requires foi mantido como está.
+- **Captura de figurante, Intensity 2, Tier 7**: a tabela do documento mostra "8 (4)", mas a regra escrita (o menor entre a captura regular e 5% do preço) e a planilha oficial dão 5. Os dados usam 5.
 - **Grafias do documento**: "ITS ALIVE", "Machines In Disguise", "Beasts Unburdened" e "Sacrificed Sheep…" (cortado). Os nomes das opções seguem o cabeçalho de cada seção.
 
 ## 7. Como o app trata os duplicados de brinde

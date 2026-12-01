@@ -56,12 +56,18 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | 9 | `Talents` | Talents. |
 | 10 | `Defenses` | Defenses. |
 | 11 | `Other Perks` | Carnal, Navigation, Setting, Travel, Miscellaneous e Global Perks. |
-| 12 | `Company Services` | Compras e créditos de Company Services e de Missions (recompensas). |
-| 13 | `Companions` | Companions, followers e familiars: compra, captura, venda. |
-| 14 | `Conferência` | A equação do saldo. Sempre presente. |
-| 15 | `Avisos` | Avisos, não confirmados, regras não implementadas e erros. Sempre presente (pode ter uma linha `- nenhum`). |
+| 12 | `Company Services` | As Eye Orbs compradas. |
+| 13 | `Companions` | Companions, followers e familiars: compra, captura, venda e situação no séquito. |
+| 14 | `Mission Rewards` | Caderno: missões depois do chargen. Só as concluídas pagam. |
+| 15 | `Loans` | Caderno: empréstimos tomados e pagos depois do chargen. |
+| 16 | `Specific credit modifiers` | Caderno: créditos ganhos ou gastos fora do catálogo (juros, subornos, prêmios). |
+| 17 | `Mundos visitados` | Caderno: mundos novos depois do inicial; o último é o mundo atual. |
+| 18 | `Pessoas e tags` | Caderno: tags de pessoas marcadas ou tiradas à mão. |
+| 19 | `PvP` | Caderno: quem fica fora da luta, tier efetivo no passo 4 e Scanned Rides. |
+| 20 | `Conferência` | A equação do saldo. Sempre presente. |
+| 21 | `Avisos` | Avisos, não confirmados, regras não implementadas e erros. Sempre presente (pode ter uma linha `- nenhum`). |
 
-Os blocos 3 a 13 só aparecem se tiverem linhas. `Resumo`, `Intensity`, `Conferência` e `Avisos` sempre aparecem.
+Os blocos 3 a 19 só aparecem se tiverem linhas. `Resumo`, `Intensity`, `Conferência` e `Avisos` sempre aparecem.
 
 ---
 
@@ -80,6 +86,7 @@ Linhas `Rótulo: valor`, nesta ordem. O que a build não tem fica de fora (só `
 | `Limite de empréstimo` | O limite da build inicial para essa Intensity. |
 | `Arquétipos da origem` | Opcional. Os arquétipos de heritage com que a origem combina (`Dragon`, `Lunarian`, `Machina`, `Theos`), separados por vírgula, para o desconto por arquétipo. |
 | `Tier do contractor` | Opcional. O tier do contractor no passo 1a, quando a origem não traz um (Extra, ou Drop-In e Walk-In com Power Swap). |
+| `Chargen` | Opcional. `encerrado` quando o usuário marcou o fim do chargen no Caderno; daí em diante, missões, empréstimos e mudanças no séquito são vida de contractor, não criação. |
 
 Se um número do `Resumo` não bater com o recalculado a partir dos blocos, a importação avisa e usa o recalculado.
 
@@ -141,7 +148,7 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 | `papel` | `companion`, `follower`, `familiar` ou `figurante` (sujeito de Capturing Extras: captura pelo valor de figurante e sem valor de venda). |
 | `de` | Só em `familiar` e `follower` de um mestre: `de Nome`, logo depois de `papel`. Comprado de um mestre que está na build, tem o desconto de 50% da regra de Followers e Familiars, lançado em `desconto`. |
 | `perk` | Só em `entrada compra`, logo antes de `estado`: o perk de compra marcado na pessoa, um só. `yeet` (desconto de 40% do preço do tier), `slightly-used` (desconto de 30%), `yoink` (acréscimo de 20%, no mínimo 1) ou `yoink-gratis` (Yoink de quem começa no mundo natal da pessoa, sem acréscimo). O desconto vai em `desconto N (Yeet, 40%)` e o acréscimo em `acrescimo N (Yoink, +20%)`. Em tier imaginário o perk não é aplicado e o bloco `Avisos` diz isso. |
-| `estado` | `no séquito` ou `vendida`. |
+| `estado` | `no séquito`, `vendida`, `morta`, `exilada` ou `trocada`. Só quem está `no séquito` dá Defense Rebates. |
 | `custo` / `custo-img` / `ganho` / `ganho-img` | `custo` (e `custo-img`, em tier imaginário) na compra; `ganho` (e `ganho-img`) na captura. |
 | `venda` / `venda-img` | Quando `estado vendida`: o crédito (e os IMG) pagos pela venda. |
 | `saldo` | Saldo depois de todas as linhas dessa pessoa (compra, ou captura e venda juntas). |
@@ -149,6 +156,34 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 Uma pessoa capturada e vendida é **uma linha só**, com `ganho` (captura) e `venda`. O `saldo` dela inclui os dois.
 
 ---
+
+## Caderno: missões, empréstimos, ajustes e mundos
+
+Blocos do Caderno do Contractor, para administrar a build depois do chargen. Só aparecem se tiverem linhas.
+
+```text
+## Mission Rewards
+- Salvar a Rias | local DxD | escopo standard | categoria Interventions | ganho 80 | outras Rias recusada | saldo 112
+- Achar o Sacred Gear | local DxD | escopo quick | situacao andamento | recompensa 50 | ganho 0 | saldo 112
+Subtotal: ganhos 80
+
+## Loans
+- Banco | valor +100 | devedor 200 | saldo 212
+Saldo devedor: 200
+
+## Specific credit modifiers
+- Suborno | valor -10 | saldo 202
+Subtotal: 10
+
+## Mundos visitados
+- RWBY [Canon] | DR 6
+Limite de empréstimo atual: 300
+```
+
+- **Mission Rewards:** `local`, `escopo` (`quick`, `standard`, `grand`), `categoria`, `situacao` (só quando não é `concluida`: `andamento` ou `falhou`), `recompensa` e `recompensa-img` (o que a missão promete), `ganho` e `ganho-img` (o que entrou no saldo: só missão concluída paga) e `outras` (item recebido ou outra recompensa, em texto).
+- **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
+- **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui).
+- **Mundos visitados:** cada mundo novo sobe o limite de empréstimo em 100, até 5.000.
 
 ## Caderno: Pessoas e tags e PvP
 
