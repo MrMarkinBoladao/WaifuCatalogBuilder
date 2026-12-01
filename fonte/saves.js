@@ -102,7 +102,7 @@ export function guardarLista(lista) {
 }
 
 // Backup completo: todos os salvamentos, o rascunho atual (texto da build, ou null) e o idioma da interface.
-export function montarBackup({ salvamentos, rascunho = null, idioma = 'pt' }, versaoBuilder, agora = new Date()) {
+export function montarBackup({ salvamentos, rascunho = null, idioma = 'pt', meus = [] }, versaoBuilder, agora = new Date()) {
   return (
     JSON.stringify(
       {
@@ -112,6 +112,7 @@ export function montarBackup({ salvamentos, rascunho = null, idioma = 'pt' }, ve
         idioma,
         rascunho: ehTextoDeBuild(rascunho) ? rascunho : null,
         salvamentos: salvamentos.filter(validarSalvamento).map(limparSalvamento),
+        meus: Array.isArray(meus) ? meus : [],
       },
       null,
       2,
@@ -145,6 +146,7 @@ export function lerBackup(texto) {
     descartados,
     rascunho: ehTextoDeBuild(j.rascunho) ? j.rascunho.replace(/^﻿/, '') : null,
     idioma: j.idioma === 'en' ? 'en' : 'pt',
+    meus: Array.isArray(j.meus) ? j.meus : [],
   };
 }
 

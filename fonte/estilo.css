@@ -238,3 +238,10 @@ button { cursor: pointer; }
 .busca-banco input { width: 100%; }
 .resultados-banco { list-style: none; padding: 0; margin: 6px 0 4px; display: grid; gap: 4px; max-height: 360px; overflow: auto; }
 .resultados-banco .resultado { width: 100%; text-align: left; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+
+.lista-meus { list-style: none; padding: 0; margin: 10px 0; }
+.lista-meus li { padding: 6px 0; border-bottom: 1px solid var(--linha, #ddd); }
+.lista-meus .btn.mini { margin-left: 6px; }
+.editor-meu { border: 1px solid var(--linha, #ddd); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.editor-meu h3 { margin: 0 0 8px; font-size: 1rem; }
+.importar-meus summary { cursor: pointer; margin-top: 10px; }

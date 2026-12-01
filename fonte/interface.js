@@ -3,6 +3,7 @@
 import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
+import { TAGS_PERSONAGEM, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
@@ -13,6 +14,7 @@ const CHAVE_RASCUNHO = 'wcb:rascunho';
 const CHAVE_IDIOMA = 'wcb:idioma';
 const CHAVE_SALVAMENTOS = 'wcb:saves';
 const CHAVE_PREFS = 'wcb:prefs';
+const CHAVE_MEUS = 'wcb:meus';
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
 let doc = null;
@@ -29,6 +31,9 @@ let salvamentos = []; // versões salvas (fonte/saves.js)
 let mensagemSaves = null; // { erro, textos }
 let confirmandoApagar = null; // id do salvamento à espera de confirmação
 let companionEmEdicao = null; // índice ou null
+let meus = []; // Meus personagens (fonte/personagens.js)
+let meuEmEdicao = null; // registro em edição (cópia) ou null
+let mensagemMeus = null; // { erro, texto }
 let prefs = { texto: 'completo', esconderBloqueadas: false }; // texto: 'completo' (documento + resumo) ou 'resumo'
 const textosAbertos = new Set(); // ids de opção com o texto longo aberto
 const TAMANHO_DO_TRECHO = 900; // caracteres do texto do documento mostrados antes de "Ler tudo"
@@ -798,10 +803,91 @@ function renderCompanions() {
             );
           })
           .join('') + '</div>'
-      : '<p class="vazio">' + esc(t('cp.vazio')) + '</p>')
+      : '<p class="vazio">' + esc(t('cp.vazio')) + '</p>') +
+    renderMeus()
   );
 }
 let mensagemCompanion = '';
+
+// ---------------------------------------------------------------------------
+// Meus personagens
+
+function gravarMeus() {
+  return gravarLocal(CHAVE_MEUS, JSON.stringify(meus));
+}
+
+function salvarMeu() {
+  const m = meuEmEdicao;
+  if (!m) return;
+  const nome = (($('#meu-nome') || {}).value || '').trim();
+  if (!nome) { mensagemMeus = { erro: true, texto: t('meus.precisaNome') }; renderizarTudo(); return; }
+  const tags = [...doc.querySelectorAll('input[data-meu-tag]')].filter((x) => x.checked).map((x) => x.getAttribute('data-meu-tag'));
+  const r = registroMeu({ id: m.id, uid: m.uid, nome, obra: ($('#meu-obra') || {}).value, sub: ($('#meu-sub') || {}).value, tier: ($('#meu-tier') || {}).value, tags, nota: ($('#meu-nota') || {}).value });
+  const i = meus.findIndex((x) => x.id === r.id);
+  if (i >= 0) meus[i] = r; else meus.push(r);
+  gravarMeus();
+  meuEmEdicao = null;
+  mensagemMeus = { erro: false, texto: t('meus.salvo', r.nome) };
+  recalcular();
+  renderizarTudo();
+}
+
+function importarMeus(conteudo) {
+  const lido = lerImportacaoMeus(conteudo);
+  if (lido.erro) { mensagemMeus = { erro: true, texto: t('meus.erro.' + lido.erro) }; renderizarTudo(); return; }
+  const m = mesclarMeus(meus, lido.registros);
+  meus = m.lista;
+  gravarMeus();
+  mensagemMeus = { erro: false, texto: t('meus.importados', m.adicionados, m.atualizados) + (lido.ignorados ? ' ' + t('meus.ignorados', lido.ignorados) : '') };
+  recalcular();
+  renderizarTudo();
+}
+
+function rotuloDaTag(s) {
+  if (s === 'dg') return 'Dragon';
+  const op = IX.porId.get(TAG_DEFENSE[s]);
+  const oficial = op ? op.nome.replace(/ Defense$/, '') : '';
+  return TAGS_PERSONAGEM[s] + (oficial && oficial !== TAGS_PERSONAGEM[s] ? ' (' + oficial + ')' : '');
+}
+
+function editorMeu() {
+  const m = meuEmEdicao;
+  const sel = (valor, atual) => (String(valor) === String(atual) ? ' selected' : '');
+  return '<div class="editor-meu"><h3>' + esc(m.novo ? t('meus.novo') : t('meus.editar', m.nome)) + '</h3>' +
+    '<div class="formulario">' +
+    '<label class="campo">' + esc(t('cp.nome')) + '<input type="text" id="meu-nome" maxlength="120" value="' + esc(m.nome) + '"></label>' +
+    '<label class="campo">' + esc(t('cp.obra')) + '<input type="text" id="meu-obra" maxlength="120" value="' + esc(m.obra) + '"></label>' +
+    '<label class="campo">' + esc(t('meus.sub')) + '<input type="text" id="meu-sub" maxlength="120" value="' + esc(m.sub) + '"></label>' +
+    '<label class="campo">' + esc(t('cp.tier')) + '<select id="meu-tier">' + TIERS.map((x) => '<option value="' + x + '"' + sel(x, m.tier) + '>' + x + '</option>').join('') + '</select></label>' +
+    '</div><fieldset class="rebates"><legend>' + esc(t('meus.tags')) + '</legend>' +
+    Object.keys(TAGS_PERSONAGEM).map((s) => '<label class="check"><input type="checkbox" data-meu-tag="' + s + '"' + (m.tags.includes(s) ? ' checked' : '') + '> ' + esc(rotuloDaTag(s)) + '</label>').join('') +
+    '<p class="dica">' + esc(t('meus.tagsDica')) + '</p></fieldset>' +
+    '<label class="campo largo">' + esc(t('meus.nota')) + '<input type="text" id="meu-nota" maxlength="500" value="' + esc(m.nota || '') + '"></label>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="meu-salvar" data-foco="meu-salvar">' + esc(t('meus.salvar')) + '</button>' +
+    '<button class="btn" data-a="meu-cancelar">' + esc(t('cp.cancelar')) + '</button>' +
+    (m.novo ? '' : '<button class="btn perigo" data-a="meu-apagar" data-id="' + esc(m.id) + '">' + esc(t('meus.apagar')) + '</button>') + '</div></div>';
+}
+
+function renderMeus() {
+  const lista = meus.slice().sort((a, z) => a.nome.localeCompare(z.nome));
+  return '<div class="painel-bloco meus" id="meus"><h2>' + esc(t('meus.titulo', meus.length)) + '</h2>' +
+    '<p class="dica">' + esc(t('meus.dica')) + '</p>' +
+    '<div class="linha-botoes"><button class="btn" data-a="meu-novo" data-foco="meu-novo">' + esc(t('meus.novo')) + '</button>' +
+    '<button class="btn" data-a="meus-baixar"' + (meus.length ? '' : ' disabled') + '>' + esc(t('meus.baixar')) + '</button></div>' +
+    (mensagemMeus ? '<p class="mensagem' + (mensagemMeus.erro ? ' erro' : '') + '" role="status">' + esc(mensagemMeus.texto) + '</p>' : '') +
+    (meuEmEdicao ? editorMeu() : '') +
+    (lista.length ? '<ul class="lista-meus">' + lista.map((m) =>
+      '<li><b>' + esc(m.nome) + '</b> <span class="dica">' + esc((m.obra || '-') + (m.sub ? ' · ' + m.sub : '')) + '</span> <span class="ficha">T' + esc(m.tier) + '</span>' +
+      (m.tags.length ? ' <span class="dica">' + esc(m.tags.map(rotuloDaTag).join(', ')) + '</span>' : '') +
+      ' <button class="btn mini" data-a="meu-usar" data-id="' + esc(m.id) + '">' + esc(t('meus.usar')) + '</button>' +
+      '<button class="btn mini" data-a="meu-editar" data-id="' + esc(m.id) + '">' + esc(t('cp.editar')) + '</button></li>').join('') + '</ul>' : '') +
+    '<details class="importar-meus"><summary>' + esc(t('meus.importarTitulo')) + '</summary>' +
+    '<p class="dica">' + esc(t('meus.importarDica')) + '</p>' +
+    '<textarea class="texto-build" style="min-height:6rem" id="meus-texto" aria-label="' + esc(t('meus.importarTitulo')) + '"></textarea>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="meus-importar">' + esc(t('meus.importarBtn')) + '</button>' +
+    '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('importar.arquivo')) + '<input type="file" accept=".json,.txt,application/json,text/plain" data-a="meus-arquivo" class="visualmente-oculto"></label></div></details>' +
+    '</div>';
+}
 
 // ---------------------------------------------------------------------------
 // Banco de personagens do Interactive (dados/banco/personagens.json)
@@ -844,6 +930,8 @@ function buscarNoBanco(q, limite = 12) {
 
 // Acha no banco a pessoa da build: nome igual e, se a obra foi digitada, obra igual.
 function acharNoBanco(nome, obra) {
+  const m = acharNosMeus(meus, nome, obra) || (obra ? null : acharNosMeus(meus, nome, ''));
+  if (m) return personagemMeu(m);
   const b = banco();
   if (!b || !nome) return null;
   const n = semAcento(nome);
@@ -858,13 +946,17 @@ function acharNoBanco(nome, obra) {
   return melhor == null || o ? null : personagemDoBanco(melhor);
 }
 
+function personagemMeu(m) {
+  return { i: m.id, nome: m.nome, obra: m.obra, sub: m.sub, tier: m.tier, tags: m.tags.slice(), meu: true };
+}
+
 function sugereRebate(nome, obra, idDefense) {
   const p = acharNoBanco(nome, obra);
   return !!(p && p.tags.some((tg) => TAG_DEFENSE[tg] === idDefense));
 }
 
 function resultadosDoBanco(q) {
-  const lista = buscarNoBanco(q);
+  const lista = buscarNosMeus(meus, q).slice(0, 6).map(personagemMeu).concat(buscarNoBanco(q));
   if (!q.trim()) return '';
   if (!lista.length) return '<p class="dica">' + esc(t('banco.nada')) + '</p>';
   return '<ul class="resultados-banco">' + lista.map((p) => {
@@ -872,7 +964,7 @@ function resultadosDoBanco(q) {
     return '<li><button class="btn resultado" data-a="cp-escolher" data-id="' + p.i + '">' +
       '<b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span>' +
       ' <span class="ficha">T' + esc(p.tier) + '</span>' +
-      (p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
+      (p.meu ? ' <span class="ficha bom" title="' + esc(t('meus.fichaDica')) + '">' + esc(t('meus.ficha')) + '</span>' : p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
         : ' <span class="ficha" title="' + esc(t('banco.interactiveDica')) + '">' + esc(t('banco.interactive')) + '</span>') +
       (p.tierInteractive !== undefined ? ' <span class="dica">' + esc(t('banco.tierDiferente', p.tierInteractive)) + '</span>' : '') +
       (defs.length ? ' <span class="dica">' + esc(t('banco.rebates', defs.join(', '))) + '</span>' : '') +
@@ -1186,13 +1278,17 @@ function carregarVersao(id) {
 }
 
 function baixarBackup() {
-  const json = montarBackup({ salvamentos, rascunho: renderizar(R, D), idioma: idiomaAtual() }, VERSAO_BUILDER);
+  const json = montarBackup({ salvamentos, rascunho: renderizar(R, D), idioma: idiomaAtual(), meus }, VERSAO_BUILDER);
   baixar(nomeDeArquivoDoBackup(), json, 'application/json');
 }
 
 function carregarBackup(texto) {
   try {
     const b = lerBackup(texto);
+    if (b.meus.length) {
+      meus = mesclarMeus(meus, b.meus.map(registroMeu).filter(Boolean)).lista;
+      gravarMeus();
+    }
     let lista = salvamentos;
     let novos = 0;
     const m = mesclarSalvamentos(lista, b.salvamentos);
@@ -1256,18 +1352,47 @@ function aoClicar(ev) {
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
     case 'cp-salvar': salvarCompanion(); break;
     case 'cp-escolher': {
-      const p = personagemDoBanco(parseInt(id, 10));
+      const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
+      const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
       const pos = (sel, v) => { const x = $(sel); if (x) x.value = v; };
       pos('#cp-nome', p.nome);
       pos('#cp-obra', p.obra);
       pos('#cp-tier', String(p.tier));
       pos('#cp-busca', '');
       const r = $('#cp-resultados');
-      if (r) r.innerHTML = '<p class="mensagem">' + esc(t(p.oficial ? 'banco.escolhido' : 'banco.escolhidoInteractive', p.nome, p.tier)) + '</p>';
+      if (r) r.innerHTML = '<p class="mensagem">' + esc(t(p.meu ? 'meus.escolhido' : p.oficial ? 'banco.escolhido' : 'banco.escolhidoInteractive', p.nome, p.tier)) + '</p>' +
+        (p.meu ? '' : '<button class="btn mini" data-a="meu-copiar" data-id="' + esc(p.i) + '">' + esc(t('meus.copiarDoBanco')) + '</button>');
       const nome = $('#cp-nome');
       if (nome) nome.focus();
       break;
     }
+    case 'meu-novo': meuEmEdicao = registroMeu({ nome: ($('#cp-nome') || {}).value || t('meus.semNome'), obra: ($('#cp-obra') || {}).value || '', tier: ($('#cp-tier') || {}).value || 1 }); meuEmEdicao.novo = true; renderizarTudo(); break;
+    case 'meu-copiar': {
+      const p = personagemDoBanco(parseInt(id, 10));
+      meuEmEdicao = registroMeu({ nome: p.nome, obra: p.obra, sub: p.sub, tier: p.tier, tags: p.tags });
+      meuEmEdicao.novo = true;
+      renderizarTudo();
+      const f = $('#meu-nome');
+      if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); }
+      break;
+    }
+    case 'meu-editar': { const m = meus.find((x) => x.id === id); if (m) meuEmEdicao = { ...m, tags: m.tags.slice() }; renderizarTudo(); break; }
+    case 'meu-salvar': salvarMeu(); break;
+    case 'meu-cancelar': meuEmEdicao = null; renderizarTudo(); break;
+    case 'meu-apagar': meus = meus.filter((x) => x.id !== id); gravarMeus(); meuEmEdicao = null; renderizarTudo(); break;
+    case 'meu-usar': {
+      const m = meus.find((x) => x.id === id);
+      if (!m) break;
+      companionEmEdicao = null;
+      renderizarTudo();
+      const pos = (sel, v) => { const x = $(sel); if (x) x.value = v; };
+      pos('#cp-nome', m.nome); pos('#cp-obra', m.obra); pos('#cp-tier', String(m.tier));
+      const f = $('#cp-nome');
+      if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); }
+      break;
+    }
+    case 'meus-importar': importarMeus(($('#meus-texto') || { value: '' }).value); break;
+    case 'meus-baixar': baixar('meus-personagens-waifu-catalog.json', backupMeus(meus), 'application/json'); break;
     case 'cp-cancelar': companionEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
     case 'cp-editar': companionEmEdicao = i; renderizarTudo(); break;
     case 'cp-remover': aplicar((e) => e.companions.splice(i, 1)); break;
@@ -1391,6 +1516,14 @@ function aoMudar(ev) {
       leitor.readAsText(f);
       break;
     }
+    case 'meus-arquivo': {
+      const f = el.files && el.files[0];
+      if (!f) break;
+      const leitor = new FileReader();
+      leitor.onload = () => importarMeus(String(leitor.result));
+      leitor.readAsText(f);
+      break;
+    }
     case 'arquivo': {
       const f = el.files && el.files[0];
       if (!f) break;
@@ -1436,6 +1569,7 @@ export function iniciar(documento) {
   else definirIdioma((window.navigator.language || 'pt').toLowerCase().startsWith('en') ? 'en' : 'pt');
   doc.documentElement.lang = idiomaAtual() === 'en' ? 'en' : 'pt-BR';
   salvamentos = lerListaGuardada(lerLocal(CHAVE_SALVAMENTOS));
+  meus = lerMeusGuardados(lerLocal(CHAVE_MEUS));
   const rasc = lerLocal(CHAVE_RASCUNHO);
   if (rasc) {
     try {
