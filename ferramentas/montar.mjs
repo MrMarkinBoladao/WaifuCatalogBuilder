@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { juntarBancos } from './juntar-bancos.mjs';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -54,9 +55,13 @@ export function carregarDados(pasta = join(raiz, 'dados'), { manterReferencia = 
     pt: { intros: pt ? pt.grupos : {}, textos: pt ? pt.opcoes : {} },
     en: { intros: en ? en.grupos : {}, textos: en ? en.opcoes : {} },
   };
-  // Banco de personagens do Interactive (dados/banco/personagens.json), para a busca de companions.
-  const arqBanco = join(pasta, 'banco', 'personagens.json');
-  const banco = existsSync(arqBanco) ? JSON.parse(readFileSync(arqBanco, 'utf8')) : null;
+  // Banco de personagens: planilha oficial (dados/banco/oficial.json) com prioridade, e o banco
+  // do Interactive (dados/banco/personagens.json) para as tags e quem a planilha não tem.
+  const lerBanco = (nome) => {
+    const arq = join(pasta, 'banco', nome);
+    return existsSync(arq) ? JSON.parse(readFileSync(arq, 'utf8')) : null;
+  };
+  const banco = juntarBancos(lerBanco('oficial.json'), lerBanco('personagens.json'));
   return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento, banco };
 }
 

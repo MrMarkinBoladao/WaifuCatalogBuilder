@@ -30,7 +30,14 @@ Os textos que a interface mostra em cada cartão ficam em `dados/documento/`:
 - `textos-pt.json`: a explicação completa de cada opção e a abertura de cada grupo, em português, tiradas da referência do autor (`waifu-catalog-oficial/referencia/`) por `node ferramentas/extrair-referencia.mjs "<pasta referencia>"`. Toda opção precisa de texto. Refaça o arquivo sempre que a referência mudar.
 - `textos.json` (ainda não publicado): o texto original em inglês, tirado do export em texto do documento por `node ferramentas/extrair-textos.mjs "<Sourcebook .txt>"`. Quando existir, a interface em inglês mostra esse texto.
 
-Um arquivo por categoria, espelhando os arquivos da referência em português usada na conferência. As companions **não** têm arquivo: a lista de personagens do documento fica numa planilha externa, e o Builder aceita companion digitada (nome, obra e tier).
+Um arquivo por categoria, espelhando os arquivos da referência em português usada na conferência. As companions **não** têm arquivo de opções: a busca da aba Companions usa o banco de personagens de `dados/banco/`, e o Builder também aceita companion digitada (nome, obra e tier).
+
+### Banco de personagens (`dados/banco/`)
+
+- `oficial.json`: a planilha oficial de personagens (*Waifu Catalog - Main Listing*), gerada por `python3 ferramentas/importar-planilha-oficial.py <planilha.xlsx>` (precisa de `openpyxl`). Baixe a planilha em File > Download > .xlsx. Abas de cálculo e Rides ficam de fora; Waifu Perks entram com o nome do perk na subcategoria.
+- `personagens.json`: o banco do Waifu Catalog Interactive, gerado por `node ferramentas/importar-personagens.mjs` a partir do WaifuCatalogBuildFix. Um workflow semanal (`personagens.yml`) atualiza esse arquivo.
+
+Os dois têm o formato `{fonte, geradoEm, obras: [...], personagens: [[nome, obraIdx, subcategoria, tier, tags]]}`, com tier de 1 a 10 ou `X`, `Y`, `Z`. Na montagem, `ferramentas/juntar-bancos.mjs` junta os dois com **prioridade para a planilha oficial**: quem está nela fica com o tier oficial e herda as tags do Interactive (Defense e Dragon, para sugerir Defense Rebates e o desconto de arquétipo). Quem só existe no Interactive entra depois, marcado como tal. Quando o tier do Interactive diverge, a busca mostra os dois.
 
 Cada arquivo de categoria tem a forma:
 

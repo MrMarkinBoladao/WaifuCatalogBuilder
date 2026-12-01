@@ -57,6 +57,8 @@ The options live in [`dados/`](dados/), one JSON file per category, described in
 
 Values that could not be confirmed in the text of the document are marked and listed in [`docs/pendencias-de-dados.md`](docs/pendencias-de-dados.md). Rules the schema cannot describe are listed in [`docs/regras-especiais.md`](docs/regras-especiais.md), with their state: calculated or not yet calculated.
 
+Companions can be picked from a character search. It combines the official character spreadsheet (*Waifu Catalog - Main Listing*, imported into `dados/banco/oficial.json`), which takes priority and gives the official tier, with the Waifu Catalog Interactive database (`dados/banco/personagens.json`), which adds Defense and Dragon tags and characters the spreadsheet does not list. See the bank section of [`docs/esquema-de-dados.md`](docs/esquema-de-dados.md).
+
 ## Keeping up with the document
 
 A weekly workflow (`Vigia`) compares the structure of the Main Sourcebook with the last version the data was checked against, and opens an issue when it changes. See [`docs/vigia/LEIA-ME.md`](docs/vigia/LEIA-ME.md).

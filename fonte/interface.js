@@ -811,7 +811,7 @@ function banco() {
 function personagemDoBanco(i) {
   const b = banco();
   const p = b.personagens[i];
-  return { i, nome: p[0], obra: b.obras[p[1]] || '', sub: p[2] || '', tier: p[3], tags: p[4] ? p[4].split(' ') : [] };
+  return { i, nome: p[0], obra: b.obras[p[1]] || '', sub: p[2] || '', tier: p[3], tags: p[4] ? p[4].split(' ') : [], oficial: p[5] === 'o', tierInteractive: p[6] };
 }
 
 function buscarNoBanco(q, limite = 12) {
@@ -823,7 +823,9 @@ function buscarNoBanco(q, limite = 12) {
   const achados = [];
   for (let i = 0; i < indiceBanco.length && achados.length < 400; i++) if (termos.every((t) => indiceBanco[i].includes(t))) achados.push(i);
   const primeiro = termos[0];
-  achados.sort((a, z) => (semAcento(b.personagens[a][0]).startsWith(primeiro) ? 0 : 1) - (semAcento(b.personagens[z][0]).startsWith(primeiro) ? 0 : 1));
+  // Primeiro quem tem uma palavra do nome começando com o termo, depois quem está na planilha oficial.
+  const peso = (k) => (semAcento(b.personagens[k][0]).split(/[^a-z0-9]+/).some((w) => w.startsWith(primeiro)) ? 0 : 2) + (b.personagens[k][5] === 'o' ? 0 : 1);
+  achados.sort((a, z) => peso(a) - peso(z));
   return achados.slice(0, limite).map(personagemDoBanco);
 }
 
@@ -857,6 +859,9 @@ function resultadosDoBanco(q) {
     return '<li><button class="btn resultado" data-a="cp-escolher" data-id="' + p.i + '">' +
       '<b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span>' +
       ' <span class="ficha">T' + esc(p.tier) + '</span>' +
+      (p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
+        : ' <span class="ficha" title="' + esc(t('banco.interactiveDica')) + '">' + esc(t('banco.interactive')) + '</span>') +
+      (p.tierInteractive !== undefined ? ' <span class="dica">' + esc(t('banco.tierDiferente', p.tierInteractive)) + '</span>' : '') +
       (defs.length ? ' <span class="dica">' + esc(t('banco.rebates', defs.join(', '))) + '</span>' : '') +
       (p.tags.includes('dg') ? ' <span class="ficha">Dragon</span>' : '') +
       '</button></li>';
@@ -1247,7 +1252,7 @@ function aoClicar(ev) {
       pos('#cp-tier', String(p.tier));
       pos('#cp-busca', '');
       const r = $('#cp-resultados');
-      if (r) r.innerHTML = '<p class="mensagem">' + esc(t('banco.escolhido', p.nome, p.tier)) + '</p>';
+      if (r) r.innerHTML = '<p class="mensagem">' + esc(t(p.oficial ? 'banco.escolhido' : 'banco.escolhidoInteractive', p.nome, p.tier)) + '</p>';
       const nome = $('#cp-nome');
       if (nome) nome.focus();
       break;

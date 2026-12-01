@@ -110,3 +110,26 @@ test('banco/personagens.json, quando existe, tem obras e personagens no formato 
     assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'X', 'Y', 'Z'].includes(p[3]));
   }
 });
+
+test('juntarBancos dá prioridade à planilha oficial, herda as tags do Interactive e guarda o tier divergente', async () => {
+  const { juntarBancos } = await import('../ferramentas/juntar-bancos.mjs');
+  const oficial = { fonte: 'O', geradoEm: 'x', obras: ['High School DxD', 'Elder Scrolls'], personagens: [['Rias Gremory', 0, 'Devils', 7, ''], ['Mara', 1, '', 'X', '']] };
+  const inter = { fonte: 'I', geradoEm: 'y', obras: ['Highschool DxD', 'Ah! My Goddess', 'Outra'], personagens: [['Rias Gremory', 0, '', 8, 'cl ps'], ['Mara', 1, '', 7, ''], ['Só Lá', 2, '', 3, 'dg']] };
+  const b = juntarBancos(oficial, inter);
+  const nomes = b.personagens.map((p) => [p[0], b.obras[p[1]], p[3], p[4], p[5], p[6]]);
+  assert.deepEqual(nomes[0], ['Rias Gremory', 'High School DxD', 7, 'cl ps', 'o', 8]);
+  // Mara da Elder Scrolls não casa com a Mara de Ah! My Goddess (nome de uma palavra e obra diferente).
+  assert.deepEqual(nomes[1], ['Mara', 'Elder Scrolls', 'X', '', 'o', undefined]);
+  assert.ok(nomes.some((p) => p[0] === 'Mara' && p[4] === 'i'));
+  assert.ok(nomes.some((p) => p[0] === 'Só Lá' && p[3] === 'dg' && p[4] === 'i'));
+  assert.equal(b.personagens.length, 4);
+});
+
+test('banco/oficial.json, quando existe, entra na página antes do Interactive', { skip: !existsSync(join(raiz, 'dados', 'banco', 'oficial.json')) }, () => {
+  const b = dados.banco;
+  assert.ok(b.oficiais > 5000);
+  assert.equal(b.personagens[0][5], 'o');
+  const rias = b.personagens.filter((p) => p[0] === 'Rias Gremory');
+  assert.equal(rias.length, 1);
+  assert.equal(rias[0][5], 'o');
+});
