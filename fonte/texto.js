@@ -30,6 +30,7 @@ export function linhaDeOpcao(l) {
   if (l.escolha && l.escolha.length) s += ' [' + l.escolha.map(limparEscolha).join(', ') + ']';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   const campos = [];
+  if (l.swap) campos.push('swap ' + l.swap.de + '>' + l.swap.para + ' ' + l.swap.situacao);
   const soImg = (l.custoImg || 0) > 0 && !(l.custo > 0) && !l.gratisDe && !(l.lista > 0);
   if (!soImg) campos.push('custo ' + l.custo);
   if ((l.custoImg || 0) > 0) campos.push('custo-img ' + l.custoImg);
@@ -268,7 +269,9 @@ export function importarTexto(texto, dados) {
       if (!compra.escolha) delete compra.escolha;
       if (compra.quantidade === 1) delete compra.quantidade;
       const custoFormula = op.custo && ['formula', 'diferencaDeTier', 'percentualDoTier'].includes(op.custo.tipo);
-      if (custoFormula && campos.custo !== undefined) compra.custoManual = (numero(campos.custo) || 0) + sumDescontosManuais(descontos, false);
+      const ms = campos.swap !== undefined ? /^(\S+)\s*>\s*(\S+)(?:\s+(\S+))?/.exec(campos.swap) : null;
+      if (ms) compra.swap = { de: /^\d+$/.test(ms[1]) ? Number(ms[1]) : ms[1], para: /^\d+$/.test(ms[2]) ? Number(ms[2]) : ms[2], situacao: ms[3] || 'nova' };
+      else if (custoFormula && campos.custo !== undefined) compra.custoManual = (numero(campos.custo) || 0) + sumDescontosManuais(descontos, false);
       for (const d of descontos) {
         const md = /^(\d+)\s*\((.*)\)$/.exec(d);
         if (!md) continue;
@@ -279,7 +282,7 @@ export function importarTexto(texto, dados) {
           compra.declaracoes = (compra.declaracoes || []).concat(/^condição declarada:\s*(.+)$/.exec(motivo)[1].trim());
         }
       }
-      const chave = JSON.stringify([compra.id, compra.escolha || null, compra.custoManual || 0]);
+      const chave = JSON.stringify([compra.id, compra.escolha || null, compra.custoManual || 0, compra.swap || null]);
       if (comprasPorChave.has(chave)) {
         const ex = comprasPorChave.get(chave);
         ex.quantidade = (ex.quantidade || 1) + (compra.quantidade || 1);

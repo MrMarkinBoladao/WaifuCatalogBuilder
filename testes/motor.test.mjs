@@ -165,11 +165,11 @@ test('desconto informado à mão numa Defense vale e sobrevive à ida e volta', 
   assert.equal(exportarTexto(importarTexto(t, dados).estado, dados), t);
 });
 
-test('custo que o motor não calcula (Power Swap): o custo informado vale, com aviso, e sobrevive à ida e volta', () => {
+test('Power Swap sem tiers: o custo informado vale, com aviso, e sobrevive à ida e volta', () => {
   const e = base({ compras: [{ id: 'outros-perks/power-swap', custoManual: 12 }] });
   const r = calcular(e, dados);
   assert.equal(achar(r, 'Power Swap').custo, 12);
-  assert.ok(avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /Power Swap/.test(t)));
+  assert.ok(avisosDe(r, 'AVISO').some((t) => /Power Swap: informe o tier antigo/.test(t)));
   const t = exportarTexto(e, dados);
   assert.match(t, /- Power Swap \| custo 12 \|/);
   assert.equal(exportarTexto(importarTexto(t, dados).estado, dados), t);

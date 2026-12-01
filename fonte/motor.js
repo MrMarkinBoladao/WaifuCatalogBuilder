@@ -39,7 +39,7 @@ export const REGRAS_ESPECIAIS = {
     aviso: 'o custo desta opção depende de uma regra que o Builder não calcula; informe o custo à mão.',
   },
   'diferenca-de-tier': {
-    implementada: false,
+    implementada: true,
     titulo: 'Diferença de tier (Power Swap)',
     aviso: 'o Builder não calcula o preço pela diferença de tier; informe o custo à mão.',
   },
@@ -154,6 +154,25 @@ export function normalizarTier(t) {
   if (s === 'X' || s === 'Y' || s === 'Z') return s;
   const n = Number(s);
   return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;
+}
+
+// Power Swap: preço do tier novo (do dono original do poder) menos o do tier da pessoa no passo 1a.
+// Em quem já está no séquito soma 20% do preço do tier antigo. Em quem não foi comprado ('outra'),
+// não devolve crédito: o resultado negativo vira 0. swap = { de, para, situacao: 'nova'|'comprada'|'outra' }.
+export const SITUACOES_SWAP = ['nova', 'comprada', 'outra'];
+export function custoPowerSwap(economia, swap) {
+  if (!swap) return { ok: false, motivo: 'informe o tier antigo e o tier novo' };
+  const de = normalizarTier(swap.de);
+  const para = normalizarTier(swap.para);
+  if (de == null || para == null) return { ok: false, motivo: 'informe o tier antigo e o tier novo' };
+  if (ehTierImaginario(de) || ehTierImaginario(para)) return { ok: false, motivo: 'tier imaginário: o Builder não calcula, informe o custo à mão' };
+  const situacao = SITUACOES_SWAP.includes(swap.situacao) ? swap.situacao : 'nova';
+  const pDe = precoDoTier(economia, de).creditos;
+  const pPara = precoDoTier(economia, para).creditos;
+  let v = pPara - pDe;
+  if (situacao !== 'nova') v += Math.round(pDe * 0.2);
+  if (situacao === 'outra' && v < 0) v = 0;
+  return { ok: true, creditos: v, de, para, situacao };
 }
 
 // Preço de compra de um tier: { creditos, img } (um dos dois é 0).
@@ -736,6 +755,16 @@ export function calcular(estado, dados) {
     // regras especiais
     const itens = []; // { real, motivo }
     if (op.regraEspecial && !regraImplementada(op.regraEspecial)) usaRegra(op.regraEspecial, op.nome);
+    if (op.custo && op.custo.tipo === 'diferencaDeTier') {
+      const ps = custoPowerSwap(eco, c.swap);
+      if (ps.ok) {
+        r.manual = false;
+        linha.lista = ps.creditos * r.q;
+        linha.swap = { de: ps.de, para: ps.para, situacao: ps.situacao };
+      } else {
+        aviso('AVISO', op.nome + ': ' + ps.motivo + (c.swap ? '.' : ' para o Builder calcular; por enquanto vale o custo informado à mão (' + (Math.trunc(Number(c.custoManual) || 0)) + ').'));
+      }
+    }
     if (r.manual) {
       linha.manual = true;
       linha.lista = Math.trunc(Number(c.custoManual) || 0);
@@ -797,6 +826,14 @@ export function calcular(estado, dados) {
       }
     }
     let total = itens.reduce((a, i) => a + i.real, 0);
+    if (linha.lista < 0) {
+      // Power Swap que baixa o tier devolve crédito: custo negativo, sem desconto.
+      linha.custo = linha.lista;
+      linha.desconto = 0;
+      linha.descontos = [];
+      empurra(op.categoria, linha);
+      continue;
+    }
     if (!semTeto.includes(op.categoria)) {
       const max = (linha.lista * tetoPct) / 100;
       if (total > max + 1e-9) {

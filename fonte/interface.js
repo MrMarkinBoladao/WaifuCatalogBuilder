@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ARQUETIPOS, precoDoTier, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
@@ -345,7 +345,20 @@ function controlesDaCompra(op, c, idx) {
       );
     }
   }
-  if (custoEhManual(op)) {
+  const swapCalculado = op.custo && op.custo.tipo === 'diferencaDeTier' && c.swap && custoPowerSwap(D.economia, c.swap).ok;
+  if (op.custo && op.custo.tipo === 'diferencaDeTier') {
+    const sw = c.swap || {};
+    const opcoesTier = (atual) => '<option value="">—</option>' + TIERS.map((x) => '<option value="' + x + '"' + (String(atual) === x ? ' selected' : '') + '>' + x + '</option>').join('');
+    h.push(
+      '<fieldset class="rebates"><legend>' + esc(t('swap.titulo')) + '</legend>' +
+      '<label class="campo">' + esc(t('swap.de')) + '<select data-a="swap" data-campo="de" data-i="' + idx + '" data-foco="swap-de:' + idx + '">' + opcoesTier(sw.de) + '</select></label> ' +
+      '<label class="campo">' + esc(t('swap.para')) + '<select data-a="swap" data-campo="para" data-i="' + idx + '" data-foco="swap-para:' + idx + '">' + opcoesTier(sw.para) + '</select></label> ' +
+      '<label class="campo">' + esc(t('swap.situacao')) + '<select data-a="swap" data-campo="situacao" data-i="' + idx + '" data-foco="swap-sit:' + idx + '">' +
+      SITUACOES_SWAP.map((s) => '<option value="' + s + '"' + ((sw.situacao || 'nova') === s ? ' selected' : '') + '>' + esc(t('swap.sit.' + s)) + '</option>').join('') + '</select></label>' +
+      '<p class="dica">' + esc(t('swap.dica')) + '</p></fieldset>'
+    );
+  }
+  if (custoEhManual(op) && !swapCalculado) {
     h.push('<label class="campo">' + esc(t('op.custoManual')) + '<input type="number" inputmode="numeric" data-a="custo-manual" data-i="' + idx + '" data-foco="custo-manual:' + idx + '" value="' + esc(c.custoManual || 0) + '"></label>');
   }
   if ((op.descontos || []).some((d) => d.tipo !== 'condicao') || (op.regraEspecial && !regraImpl(op.regraEspecial) && !custoEhManual(op))) {
@@ -1359,6 +1372,14 @@ function aoMudar(ev) {
       let l = Array.isArray(c.declaracoes) ? c.declaracoes.filter((x) => x !== val) : [];
       if (el.checked) l.push(val);
       if (l.length) c.declaracoes = l; else delete c.declaracoes;
+    }); break;
+    case 'swap': aplicar((e) => {
+      const c = e.compras[i];
+      const sw = Object.assign({ situacao: 'nova' }, c.swap || {});
+      const campo = el.getAttribute('data-campo');
+      if (campo === 'situacao') sw.situacao = v;
+      else sw[campo] = /^\d+$/.test(v) ? Number(v) : v;
+      if (!sw.de && !sw.para) delete c.swap; else c.swap = sw;
     }); break;
     case 'custo-manual': aplicar((e) => { const n = parseInt(v, 10) || 0; if (n) e.compras[i].custoManual = n; else delete e.compras[i].custoManual; }); break;
     case 'desconto-manual': aplicar((e) => { const n = parseInt(v, 10) || 0; if (n > 0) e.compras[i].descontoManual = n; else delete e.compras[i].descontoManual; }); break;

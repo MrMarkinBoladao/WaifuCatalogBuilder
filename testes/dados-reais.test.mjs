@@ -366,3 +366,40 @@ test('Defense Rebates: o que a pessoa já deu numa Defense sai do que ela dá na
   assert.equal(achar(off, 'Body Defense').custo, achar(off, 'Body Defense').lista);
   assert.ok(avisosDe(off, 'AVISO').some((t) => /Defense Rebates Disabled/.test(t)));
 });
+
+test('Power Swap: preço do tier novo menos o antigo, +20% no séquito, devolução só para quem foi comprado', async () => {
+  const { custoPowerSwap } = await import('../fonte/motor.js');
+  const eco = dados.economia;
+  const v = (de, para, situacao) => custoPowerSwap(eco, { de, para, situacao }).creditos;
+  // Tabela do documento
+  assert.equal(v(4, 10, 'nova'), 990);
+  assert.equal(v(5, 5, 'nova'), 0);
+  assert.equal(v(6, 2, 'nova'), -48);
+  assert.equal(v(4, 10, 'comprada'), 992);
+  assert.equal(v(5, 5, 'comprada'), 4);
+  assert.equal(v(6, 2, 'comprada'), -38);
+  assert.equal(v(4, 10, 'outra'), 992);
+  assert.equal(v(5, 5, 'outra'), 4);
+  assert.equal(v(6, 2, 'outra'), 0);
+  assert.equal(custoPowerSwap(eco, { de: 4, para: 'X' }).ok, false);
+});
+
+test('Power Swap na build: custo calculado, devolução no saldo, campo swap no texto e volta na importação', async () => {
+  const { calcular, estadoVazio } = await import('../fonte/motor.js');
+  const { renderizar, importarEConferir } = await import('../fonte/texto.js');
+  const d = dados;
+  const e = estadoVazio();
+  e.mundo = 'Mundo';
+  e.dr = 3;
+  e.compras = [{ id: 'outros-perks/power-swap', escolha: 'Poder de Fulana (T2)', swap: { de: 6, para: 2, situacao: 'nova' } }];
+  const r = calcular(e, d);
+  const l = r.blocos.find((b) => b.categoria === 'outros-perks').linhas[0];
+  assert.equal(l.custo, -48);
+  assert.ok(!r.avisos.some((a) => /Power Swap/.test(a.texto) && a.etiqueta === 'NÃO IMPLEMENTADA'));
+  const txt = renderizar(r, d);
+  assert.match(txt, /- Power Swap \[Poder de Fulana \(T2\)\] \| swap 6>2 nova \| custo -48/);
+  const volta = importarEConferir(txt, d);
+  assert.deepEqual(volta.estado.compras[0].swap, { de: 6, para: 2, situacao: 'nova' });
+  const sem = calcular(Object.assign(estadoVazio(), { compras: [{ id: 'outros-perks/power-swap' }] }), d);
+  assert.ok(sem.avisos.some((a) => a.etiqueta === 'AVISO' && /Power Swap: informe o tier antigo e o tier novo/.test(a.texto)));
+});
