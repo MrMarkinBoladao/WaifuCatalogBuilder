@@ -345,3 +345,4 @@ table.sequito select { border: 1px solid var(--linha-forte); border-radius: 8px;
 table.sequito tr.fora td { color: var(--tinta-2); }
 table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .painel-bloco h3 { font-size: 1rem; margin: 14px 0 4px; }
+.confirmar-limpar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .88rem; background: var(--selo-fundo); border-radius: 9px; padding: 4px 8px; }
