@@ -754,8 +754,53 @@ function renderContrato() {
     '<label class="campo">' + esc(t('contrato.emprestimo')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="emprestimo" value="' + esc(E.emprestimo) + '"></label>' +
     '</div>' +
     '<p class="dica">' + esc(t('contrato.limite', emprestimoMax == null ? '?' : emprestimoMax)) + '</p></div>' +
+    renderMundos() +
     '<div class="painel-bloco"><h2>' + esc(t('contrato.proximos')) + '</h2><p class="dica">' + esc(t('contrato.proximosDica')) + '</p></div>'
   );
+}
+
+// ---------------------------------------------------------------------------
+// Mundos da planilha oficial (World Ratings)
+
+let filtroMundos = { q: '', drMin: 1, drMax: 10 };
+
+function listaDeMundos() {
+  return D && D.mundos && Array.isArray(D.mundos.mundos) ? D.mundos.mundos : [];
+}
+
+function buscarMundos(f, limite = 80) {
+  const termos = semAcento(f.q || '').split(/\s+/).filter(Boolean);
+  const out = [];
+  listaDeMundos().forEach((m, i) => {
+    if (m[2] < f.drMin || m[2] > f.drMax) return;
+    const alvo = semAcento(m[0] + ' ' + m[1]);
+    if (termos.every((x) => alvo.includes(x))) out.push(i);
+  });
+  return { total: out.length, itens: out.slice(0, limite) };
+}
+
+function resultadosDeMundos() {
+  const r = buscarMundos(filtroMundos);
+  if (!r.total) return '<p class="dica">' + esc(t('mundos.nada')) + '</p>';
+  const atual = semAcento(E.mundo || '') + '|' + semAcento(E.condicao || '');
+  return '<p class="dica">' + esc(t('mundos.achados', fmt(r.total), r.itens.length)) + '</p><ul class="resultados-banco">' + r.itens.map((i) => {
+    const m = listaDeMundos()[i];
+    const escolhido = semAcento(m[0]) + '|' + semAcento(m[1]) === atual;
+    return '<li><button class="btn resultado' + (escolhido ? ' escolhido' : '') + '" data-a="mundo-escolher" data-id="' + i + '">' +
+      '<span class="ficha dr">DR ' + m[2] + '</span> <b>' + esc(m[0]) + '</b>' + (m[1] ? ' <span class="dica">' + esc(m[1]) + '</span>' : '') +
+      (escolhido ? ' <span class="ficha bom">' + esc(t('mundos.atual')) + '</span>' : '') + '</button></li>';
+  }).join('') + '</ul>';
+}
+
+function renderMundos() {
+  if (!listaDeMundos().length) return '';
+  const opDr = (sel) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (n === sel ? ' selected' : '') + '>' + n + '</option>').join('');
+  return '<div class="painel-bloco"><h2>' + esc(t('mundos.titulo')) + '</h2><p class="dica">' + esc(t('mundos.dica', fmt(listaDeMundos().length))) + '</p>' +
+    '<div class="formulario">' +
+    '<label class="campo largo">' + esc(t('mundos.buscar')) + '<input type="search" id="mundo-busca" autocomplete="off" value="' + esc(filtroMundos.q) + '" placeholder="' + esc(t('mundos.placeholder')) + '"></label>' +
+    '<label class="campo">' + esc(t('mundos.drMin')) + '<select data-a="mundo-dr" data-k="drMin">' + opDr(filtroMundos.drMin) + '</select></label>' +
+    '<label class="campo">' + esc(t('mundos.drMax')) + '<select data-a="mundo-dr" data-k="drMax">' + opDr(filtroMundos.drMax) + '</select></label>' +
+    '</div><div id="mundo-resultados">' + resultadosDeMundos() + '</div></div>';
 }
 
 function renderCompanions() {
@@ -1403,6 +1448,11 @@ function aoClicar(ev) {
     }
     case 'meu-editar': { const m = meus.find((x) => x.id === id); if (m) meuEmEdicao = { ...m, tags: m.tags.slice() }; renderizarTudo(); break; }
     case 'meu-salvar': salvarMeu(); break;
+    case 'mundo-escolher': {
+      const m = listaDeMundos()[parseInt(id, 10)];
+      if (m) aplicar((e) => { e.mundo = m[0]; e.condicao = m[1]; e.dr = m[2]; });
+      break;
+    }
     case 'meu-cancelar': meuEmEdicao = null; renderizarTudo(); break;
     case 'meu-apagar': meus = meus.filter((x) => x.id !== id); gravarMeus(); meuEmEdicao = null; renderizarTudo(); break;
     case 'meu-usar': {
@@ -1541,6 +1591,12 @@ function aoMudar(ev) {
       leitor.readAsText(f);
       break;
     }
+    case 'mundo-dr': {
+      filtroMundos[el.getAttribute('data-k')] = parseInt(v, 10) || 1;
+      if (filtroMundos.drMin > filtroMundos.drMax) filtroMundos[el.getAttribute('data-k') === 'drMin' ? 'drMax' : 'drMin'] = filtroMundos[el.getAttribute('data-k')];
+      renderizarTudo();
+      break;
+    }
     case 'meus-arquivo': {
       const f = el.files && el.files[0];
       if (!f) break;
@@ -1609,6 +1665,11 @@ export function iniciar(documento) {
   app.addEventListener('click', aoClicar);
   app.addEventListener('change', aoMudar);
   app.addEventListener('input', (ev) => {
+    if (ev.target && ev.target.id === 'mundo-busca') {
+      filtroMundos.q = ev.target.value;
+      const r = $('#mundo-resultados');
+      if (r) r.innerHTML = resultadosDeMundos();
+    }
     if (ev.target && ev.target.id === 'cp-busca') {
       const r = $('#cp-resultados');
       if (r) r.innerHTML = resultadosDoBanco(ev.target.value);

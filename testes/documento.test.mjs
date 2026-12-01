@@ -133,3 +133,14 @@ test('banco/oficial.json, quando existe, entra na página antes do Interactive',
   assert.equal(rias.length, 1);
   assert.equal(rias[0][5], 'o');
 });
+
+test('banco/mundos.json, quando existe, traz mundo, condição e DR de 1 a 10', { skip: !existsSync(join(raiz, 'dados', 'banco', 'mundos.json')) }, () => {
+  const m = dados.mundos.mundos;
+  assert.ok(m.length > 300);
+  for (const [mundo, cond, dr] of m) {
+    assert.equal(typeof mundo, 'string');
+    assert.equal(typeof cond, 'string');
+    assert.ok(Number.isInteger(dr) && dr >= 1 && dr <= 10);
+  }
+  assert.ok(m.some(([mundo]) => mundo === 'Touhou'));
+});

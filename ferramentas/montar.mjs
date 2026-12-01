@@ -62,7 +62,9 @@ export function carregarDados(pasta = join(raiz, 'dados'), { manterReferencia = 
     return existsSync(arq) ? JSON.parse(readFileSync(arq, 'utf8')) : null;
   };
   const banco = juntarBancos(lerBanco('oficial.json'), lerBanco('personagens.json'));
-  return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento, banco };
+  // Mundos com DR (aba World Ratings da planilha oficial): [mundo, condição, DR].
+  const mundos = lerBanco('mundos.json');
+  return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento, banco, mundos };
 }
 
 function jsonParaScript(obj) {

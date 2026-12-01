@@ -20,6 +20,26 @@ COL_TIER = ('Tier', 'Rating')
 COL_OBRA = ('Home Setting', 'Home Franchise', 'Source', 'Series', 'Category')
 COL_SUB = ('Subcategory', 'Subgroup', 'Debut', 'Type', 'Region')
 SAIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dados', 'banco', 'oficial.json')
+SAIDA_MUNDOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dados', 'banco', 'mundos.json')
+
+
+def ler_mundos(ws):
+    """World Ratings: grupos de três colunas (Rating, World, Condition) lado a lado."""
+    linhas = list(ws.iter_rows(values_only=True))
+    mundos, vistos = [], set()
+    for linha in linhas[1:]:
+        for k in range(0, len(linha) - 1, 3):
+            dr, mundo = linha[k], texto(linha[k + 1])
+            cond = texto(linha[k + 2]) if k + 2 < len(linha) else ''
+            if not mundo or not isinstance(dr, (int, float)):
+                continue
+            chave = (mundo.lower(), cond.lower())
+            if chave in vistos:
+                continue
+            vistos.add(chave)
+            mundos.append([mundo, cond, int(dr)])
+    mundos.sort(key=lambda m: (m[0].lower(), m[2], m[1].lower()))
+    return mundos
 
 
 def texto(v):
@@ -96,6 +116,11 @@ def main():
         'obras': obras,
         'personagens': personagens,
     }
+    if 'World Ratings' in wb.sheetnames:
+        mundos = ler_mundos(wb['World Ratings'])
+        with open(SAIDA_MUNDOS, 'w', encoding='utf-8') as f:
+            json.dump({'fonte': saida['fonte'], 'geradoEm': saida['geradoEm'], 'mundos': mundos}, f, ensure_ascii=False, separators=(',', ':'))
+        print(f'{len(mundos)} mundos com DR em {os.path.normpath(SAIDA_MUNDOS)}')
     destino = sys.argv[2] if len(sys.argv) > 2 else SAIDA
     with open(destino, 'w', encoding='utf-8') as f:
         json.dump(saida, f, ensure_ascii=False, separators=(',', ':'))
