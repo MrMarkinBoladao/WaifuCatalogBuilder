@@ -10,7 +10,10 @@ export const TAGS_PERSONAGEM = {
   st: 'Body', hr: 'Wild', hz: 'Environmental', mt: 'Creature', cl: 'Stress', ml: 'Addiction', ps: 'Mind',
   bj: 'Possession', dr: 'Drain', id: 'Fatality', pl: 'Polymorph', ur: 'Wyldscape', cr: 'Corruption',
   sc: 'Information', di: 'Trace', fm: 'Destiny', tm: 'Paradox', dg: 'Dragon',
+  // Arquétipos de heritage: só Dragon vem do banco do Interactive; os outros você marca à mão.
+  lu: 'Lunarian', mc: 'Machina', th: 'Theos',
 };
+export const TAG_ARQUETIPO = { dg: 'Dragon', lu: 'Lunarian', mc: 'Machina', th: 'Theos' };
 const SIGLA_POR_NOME = Object.fromEntries(
   Object.entries(TAGS_PERSONAGEM).flatMap(([s, n]) => [[n.toLowerCase(), s], [(n + ' defense').toLowerCase(), s]])
 );

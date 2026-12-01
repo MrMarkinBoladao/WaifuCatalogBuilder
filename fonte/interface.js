@@ -4,7 +4,7 @@ import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MIS
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
-import { TAGS_PERSONAGEM, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
+import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP } from './pvp.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
@@ -669,10 +669,19 @@ function renderIntensity() {
   );
 }
 
+// Arquétipos que as tags do personagem da origem sugerem (Dragon vem do banco; os outros, de Meus personagens ou de Pessoas e tags).
+function arquetiposDaOrigem() {
+  const p = pessoasDaBuild()[0];
+  if (!p || !p.personagem) return [];
+  return tagsDaPessoa(p).efetivas.map((s) => TAG_ARQUETIPO[s]).filter(Boolean);
+}
+
 function dicaArquetipoDoBanco() {
-  const m = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
-  const p = m ? acharNoBanco(m[1].trim(), '') : null;
-  return p && p.tags.includes('dg') ? '<p class="dica">★ ' + esc(t('banco.dragon', p.nome)) + '</p>' : '';
+  const sug = arquetiposDaOrigem();
+  if (!sug.length) return '';
+  const faltam = sug.filter((a) => !(E.arquetipos || []).includes(a));
+  return '<p class="dica">★ ' + esc(t('arq.sugerido', pessoasDaBuild()[0].nome, sug.join(', '))) +
+    (faltam.length ? ' <button class="btn mini" data-a="arq-sugeridos">' + esc(t('arq.marcarSugeridos')) + '</button>' : '') + '</p>';
 }
 
 function painelArquetipo() {
@@ -706,6 +715,8 @@ function renderOrigem() {
           const nome = m ? m[1] : (E.origem && E.origem.escolha) || '';
           const tier = m ? m[2].toUpperCase() : '';
           extra =
+            '<div class="busca-banco"><label class="campo largo" style="display:flex">' + esc(t('origem.buscar')) +
+            '<input type="search" id="origem-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label><div id="origem-resultados"></div></div>' +
             '<div class="controles"><label class="campo largo">' + esc(t('origem.nome')) + '<input type="text" data-a="origem-nome" value="' + esc(nome) + '"></label>' +
             '<label class="campo">' + esc(t('origem.tier')) + '<select data-a="origem-tier"><option value="">' + esc(t('op.escolher')) + '</option>' +
             TIERS.map((x) => '<option value="' + x + '"' + (tier === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>';
@@ -1370,7 +1381,7 @@ function importarMeus(conteudo) {
 }
 
 function rotuloDaTag(s) {
-  if (s === 'dg') return 'Dragon';
+  if (TAG_ARQUETIPO[s]) return TAG_ARQUETIPO[s] + ' (' + t('arq.curto') + ')';
   const op = IX.porId.get(TAG_DEFENSE[s]);
   const oficial = op ? op.nome.replace(/ Defense$/, '') : '';
   return TAGS_PERSONAGEM[s] + (oficial && oficial !== TAGS_PERSONAGEM[s] ? ' (' + oficial + ')' : '');
@@ -1480,20 +1491,21 @@ function sugereRebate(nome, obra, idDefense) {
   return sugereRebatePessoa({ nome, obra, personagem: nome }, idDefense);
 }
 
-function resultadosDoBanco(q) {
+function resultadosDoBanco(q, acao) {
   const lista = buscarNosMeus(meus, q).slice(0, 6).map(personagemMeu).concat(buscarNoBanco(q));
   if (!q.trim()) return '';
   if (!lista.length) return '<p class="dica">' + esc(t('banco.nada')) + '</p>';
   return '<ul class="resultados-banco">' + lista.map((p) => {
     const defs = [...new Set(p.tags.map((tg) => TAG_DEFENSE[tg]).filter(Boolean))].map((id) => (IX.porId.get(id) || { nome: id }).nome.replace(/ Defense$/, ''));
-    return '<li><button class="btn resultado" data-a="cp-escolher" data-id="' + p.i + '">' +
+    const arqs = p.tags.map((tg) => TAG_ARQUETIPO[tg]).filter(Boolean);
+    return '<li><button class="btn resultado" data-a="' + (acao || 'cp-escolher') + '" data-id="' + p.i + '">' +
       '<b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span>' +
       ' <span class="ficha">T' + esc(p.tier) + '</span>' +
       (p.meu ? ' <span class="ficha bom" title="' + esc(t('meus.fichaDica')) + '">' + esc(t('meus.ficha')) + '</span>' : p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
         : ' <span class="ficha" title="' + esc(t('banco.interactiveDica')) + '">' + esc(t('banco.interactive')) + '</span>') +
       (p.tierInteractive !== undefined ? ' <span class="dica">' + esc(t('banco.tierDiferente', p.tierInteractive)) + '</span>' : '') +
       (defs.length ? ' <span class="dica">' + esc(t('banco.rebates', defs.join(', '))) + '</span>' : '') +
-      (p.tags.includes('dg') ? ' <span class="ficha">Dragon</span>' : '') +
+      arqs.map((a) => ' <span class="ficha dr">' + esc(a) + '</span>').join('') +
       '</button></li>';
   }).join('') + '</ul>';
 }
@@ -2027,6 +2039,23 @@ function aoClicar(ev) {
     case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-build.txt', gerarBuildColar(R), 'text/plain'); break;
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
     case 'cp-salvar': salvarCompanion(); break;
+    case 'origem-personagem': {
+      const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
+      const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
+      if (!p) break;
+      const arqs = p.tags.map((tg) => TAG_ARQUETIPO[tg]).filter(Boolean);
+      aplicar((e) => {
+        if (!e.origem) return;
+        e.origem.escolha = p.nome + (p.tier ? ', tier ' + p.tier : '');
+        if (arqs.length) e.arquetipos = ARQUETIPOS.filter((a) => (e.arquetipos || []).includes(a) || arqs.includes(a));
+      });
+      break;
+    }
+    case 'arq-sugeridos': {
+      const sug = arquetiposDaOrigem();
+      aplicar((e) => { e.arquetipos = ARQUETIPOS.filter((a) => (e.arquetipos || []).includes(a) || sug.includes(a)); });
+      break;
+    }
     case 'cp-escolher': {
       const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
       const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
@@ -2344,6 +2373,10 @@ export function iniciar(documento) {
       filtroMundos.q = ev.target.value;
       const r = $('#mundo-resultados');
       if (r) r.innerHTML = resultadosDeMundos();
+    }
+    if (ev.target && ev.target.id === 'origem-busca') {
+      const r = $('#origem-resultados');
+      if (r) r.innerHTML = resultadosDoBanco(ev.target.value, 'origem-personagem');
     }
     if (ev.target && ev.target.id === 'cp-busca') {
       const r = $('#cp-resultados');
