@@ -127,6 +127,7 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 
 ```text
 - Nome | obra Obra | tier N | entrada como | papel p | estado e | custo N | saldo N
+- Nome | obra Obra | tier N | entrada compra | papel p | perk yeet | estado e | custo N | lista N | desconto N (Yeet, 40%) | saldo N
 ```
 
 | Campo | Valores |
@@ -136,6 +137,7 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 | `entrada` | Como entrou no séquito: `compra`, `captura`, `gratis` (veio de graça de outra opção; vem com `gratis-de`), `origem` (veio com Possess ou Substitute) ou `yeet` (solto por Yeet, ainda não capturado). |
 | `papel` | `companion`, `follower`, `familiar` ou `figurante` (sujeito de Capturing Extras: captura pelo valor de figurante e sem valor de venda). |
 | `de` | Só em `familiar` e `follower` de um mestre: `de Nome`, logo depois de `papel`. Comprado de um mestre que está na build, tem o desconto de 50% da regra de Followers e Familiars, lançado em `desconto`. |
+| `perk` | Só em `entrada compra`, logo antes de `estado`: o perk de compra marcado na pessoa, um só. `yeet` (desconto de 40% do preço do tier), `slightly-used` (desconto de 30%), `yoink` (acréscimo de 20%, no mínimo 1) ou `yoink-gratis` (Yoink de quem começa no mundo natal da pessoa, sem acréscimo). O desconto vai em `desconto N (Yeet, 40%)` e o acréscimo em `acrescimo N (Yoink, +20%)`. Em tier imaginário o perk não é aplicado e o bloco `Avisos` diz isso. |
 | `estado` | `no séquito` ou `vendida`. |
 | `custo` / `custo-img` / `ganho` / `ganho-img` | `custo` (e `custo-img`, em tier imaginário) na compra; `ganho` (e `ganho-img`) na captura. |
 | `venda` / `venda-img` | Quando `estado vendida`: o crédito (e os IMG) pagos pela venda. |

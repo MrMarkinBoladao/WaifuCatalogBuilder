@@ -273,3 +273,35 @@ test('cláusula de divisão entre captura e venda avisa só quando há captura o
   const padrao = calcular({ ...comCaptura, intensity: ['intensity/hardcore'] }, dados);
   assert.ok(!avisosDe(padrao, 'NÃO IMPLEMENTADA').some((t) => /Divisão entre captura e venda/.test(t)));
 });
+
+// ---------------------------------------------------------------------------
+// Perks de compra marcados na companion (Yeet, Slightly Used, Yoink)
+
+test('Yeet, Slightly Used e Yoink na companion mudam o custo pelo preço do tier e voltam iguais na importação', () => {
+  const cp = (nome, tier, perk) => ({ nome, obra: 'Obra Exemplo', tier, entrada: 'compra', papel: 'companion', estado: 'no séquito', ...(perk ? { perk } : {}) });
+  const e = base({
+    companions: [cp('A', 5, 'yeet'), cp('B', 5, 'slightly-used'), cp('C', 5, 'yoink'), cp('D', 2, 'yoink'), cp('E', 5, 'yoink-gratis'), cp('F', 5)],
+  });
+  const r = calcular(e, dados);
+  const custo = (n) => achar(r, n).custo;
+  assert.equal(custo('F'), 20); // tier 5 = 20
+  assert.equal(custo('A'), 12); // 40% de 20 = 8
+  assert.equal(custo('B'), 14); // 30% de 20 = 6
+  assert.equal(custo('C'), 24); // 20% de 20 = 4
+  assert.equal(custo('D'), 3); // 20% de 2 = 0,4: mínimo 1
+  assert.equal(custo('E'), 20); // Yoink grátis
+  const t1 = exportarTexto(e, dados);
+  assert.match(t1, /- A \| obra Obra Exemplo \| tier 5 \| entrada compra \| papel companion \| perk yeet \| estado no séquito \| custo 12 \| lista 20 \| desconto 8 \(Yeet, 40%\)/);
+  assert.match(t1, /perk yoink \| estado no séquito \| custo 24 \| lista 20 \| acrescimo 4/);
+  const { estado } = importarTexto(t1, dados);
+  assert.equal(exportarTexto(estado, dados), t1);
+});
+
+test('perk de compra em tier imaginário não é aplicado e gera aviso; perk desconhecido é erro', () => {
+  const r = calcular(base({ companions: [
+    { nome: 'X1', obra: 'O', tier: 'X', entrada: 'compra', papel: 'companion', estado: 'no séquito', perk: 'yeet' },
+    { nome: 'Z1', obra: 'O', tier: 3, entrada: 'compra', papel: 'companion', estado: 'no séquito', perk: 'inventado' },
+  ] }), dados);
+  assert.ok(avisosDe(r, 'AVISO').some((t) => /X1: Yeet não foi aplicado/.test(t)));
+  assert.ok(avisosDe(r, 'ERRO').some((t) => /Z1: perk de compra desconhecido/.test(t)));
+});

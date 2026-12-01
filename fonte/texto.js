@@ -51,6 +51,7 @@ export function linhaDeCompanion(l) {
     'papel ' + l.papel,
   ];
   if (l.de) campos.push('de ' + l.de);
+  if (l.perk) campos.push('perk ' + l.perk);
   campos.push('estado ' + l.estado);
   const tem = (n) => n > 0;
   if (l.entrada === 'compra') {
@@ -58,6 +59,7 @@ export function linhaDeCompanion(l) {
     if (tem(l.custoImg)) campos.push('custo-img ' + l.custoImg);
     if (l.lista !== l.custo && l.lista > 0) campos.push('lista ' + l.lista);
     for (const d of l.descontos || []) campos.push('desconto ' + d.valor + ' (' + limparTexto(d.motivo) + ')');
+    for (const d of l.acrescimos || []) campos.push('acrescimo ' + d.valor + ' (' + limparTexto(d.motivo) + ')');
   } else if (l.entrada === 'captura') {
     campos.push('ganho ' + l.ganho);
     if (tem(l.ganhoImg)) campos.push('ganho-img ' + l.ganhoImg);
@@ -298,6 +300,7 @@ export function importarTexto(texto, dados) {
         case 'entrada': c.entrada = v; break;
         case 'papel': c.papel = v; break;
         case 'de': c.de = v; break;
+        case 'perk': c.perk = v; break;
         case 'estado': c.estado = v; break;
         case 'gratis-de': c.gratisDe = v; break;
         default: break;

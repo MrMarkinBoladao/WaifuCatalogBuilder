@@ -369,6 +369,14 @@ function lista(x) {
 // ---------------------------------------------------------------------------
 // Cálculo principal
 
+// Perks de compra que se marcam na própria companion (Other Perks, Global Perks). O percentual negativo é acréscimo.
+export const PERKS_DE_COMPRA = {
+  yeet: { id: 'outros-perks/yeet', nome: 'Yeet', percentual: 40 },
+  'slightly-used': { id: 'outros-perks/slightly-used', nome: 'Slightly Used', percentual: 30 },
+  yoink: { id: 'outros-perks/yoink', nome: 'Yoink', percentual: -20 },
+  'yoink-gratis': { id: 'outros-perks/yoink', nome: 'Yoink (grátis, mundo natal)', percentual: -20, gratis: true },
+};
+
 export function calcular(estado, dados) {
   const ix = indexarDados(dados);
   const eco = dados.economia;
@@ -761,6 +769,7 @@ export function calcular(estado, dados) {
       desconto: 0,
       lista: 0,
       gratisDe: cp.gratisDe || '',
+      perk: cp.perk || '',
     };
     if (t == null) {
       aviso('ERRO', 'Companion ' + cp.nome + ': tier inválido (' + cp.tier + ').');
@@ -785,6 +794,24 @@ export function calcular(estado, dados) {
             linha.descontos = [{ valor: desc, motivo: '50% do mestre ' + linha.de }];
           } else {
             aviso('AVISO', 'Companion ' + cp.nome + ': mestre ' + linha.de + ' não está na build; sem desconto de 50%.');
+          }
+        }
+        const perk = PERKS_DE_COMPRA[linha.perk];
+        if (linha.perk && !perk) aviso('ERRO', 'Companion ' + cp.nome + ': perk de compra desconhecido (' + linha.perk + ').');
+        else if (perk && ehTierImaginario(t)) {
+          aviso('AVISO', 'Companion ' + cp.nome + ': ' + perk.nome + ' não foi aplicado, porque o tier ' + t + ' é pago em IMG; confira à mão.');
+        } else if (perk) {
+          const base = p.creditos;
+          if (perk.percentual < 0) {
+            // Yoink: acréscimo sobre o preço do tier, com mínimo de 1 (ou de graça para quem começa no mundo natal da pessoa)
+            const extra = perk.gratis ? 0 : Math.max(1, Math.floor((base * -perk.percentual) / 100));
+            cred += extra;
+            if (extra) linha.acrescimos = [{ valor: extra, motivo: perk.nome + ', +' + -perk.percentual + '%' }];
+          } else {
+            const desc = Math.min(cred, Math.floor((base * perk.percentual) / 100));
+            cred -= desc;
+            linha.desconto += desc;
+            linha.descontos = (linha.descontos || []).concat([{ valor: desc, motivo: perk.nome + ', ' + perk.percentual + '%' }]);
           }
         }
         linha.custo = cred;

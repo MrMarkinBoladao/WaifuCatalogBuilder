@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, precoDoTier, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
@@ -493,6 +493,8 @@ function renderOpcao(op, brindes, mostrarCategoria) {
     if (op.escolha && !op.escolha.multipla && (maxCompras(op) === null || maxCompras(op) > compras.length)) {
       corpo += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + esc(t('op.adicionarOutra')) + '</button></div>';
     }
+  } else if (Object.values(PERKS_DE_COMPRA).some((p) => p.id === op.id)) {
+    corpo = '<div class="controles"><span class="dica">' + esc(t('op.perkNaCompanion')) + '</span> <button class="btn mini" data-a="aba" data-id="companions" data-topo="1">' + esc(t('aba.companions')) + ' →</button></div>';
   } else {
     corpo = '<div class="controles"><button class="btn primario mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + esc(t('op.adicionar')) + '</button></div>';
   }
@@ -703,7 +705,11 @@ function renderContrato() {
 
 function renderCompanions() {
   const ed = companionEmEdicao != null ? E.companions[companionEmEdicao] : null;
-  const v = ed || { nome: '', obra: '', tier: '1', entrada: 'compra', papel: 'companion', de: '', estado: 'no séquito' };
+  const v = ed || { nome: '', obra: '', tier: '1', entrada: 'compra', papel: 'companion', de: '', estado: 'no séquito', perk: '' };
+  const precoTier = (x) => {
+    const p = precoDoTier(D.economia, x);
+    return p ? (p.img ? p.img + ' IMG' : t('cp.creditos', p.creditos)) : '';
+  };
   const sel = (valor, atual) => (String(valor) === String(atual) ? ' selected' : '');
   const linhas = R.blocos.find((b) => b.categoria === 'companions');
   return (
@@ -711,17 +717,21 @@ function renderCompanions() {
     '<div class="formulario" id="form-cp">' +
     '<label class="campo">' + esc(t('cp.nome')) + '<input type="text" id="cp-nome" value="' + esc(v.nome) + '"></label>' +
     '<label class="campo">' + esc(t('cp.obra')) + '<input type="text" id="cp-obra" value="' + esc(v.obra) + '"></label>' +
-    '<label class="campo">' + esc(t('cp.tier')) + '<select id="cp-tier">' + TIERS.map((x) => '<option value="' + x + '"' + sel(x, v.tier) + '>' + x + '</option>').join('') + '</select></label>' +
+    '<label class="campo">' + esc(t('cp.tier')) + '<select id="cp-tier">' + TIERS.map((x) => '<option value="' + x + '"' + sel(x, v.tier) + '>' + x + ' · ' + esc(precoTier(x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.entrada')) + '<select id="cp-entrada">' +
     ['compra', 'captura', 'gratis', 'origem', 'yeet'].map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.papel')) + '<select id="cp-papel">' +
     ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(v.de || '') + '"></label>' +
+    '<label class="campo">' + esc(t('cp.perk')) + '<select id="cp-perk">' +
+    [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.estado')) + '<select id="cp-estado">' +
     ['no séquito', 'vendida'].map((x) => '<option value="' + x + '"' + sel(x, v.estado) + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select></label>' +
     '</div><div class="linha-botoes"><button class="btn primario" data-a="cp-salvar" data-foco="cp-salvar">' + esc(ed ? t('cp.salvar') : t('cp.adicionarBtn')) + '</button>' +
     (ed ? '<button class="btn" data-a="cp-cancelar">' + esc(t('cp.cancelar')) + '</button>' : '') + '</div>' +
-    (mensagemCompanion ? '<p class="mensagem erro">' + esc(mensagemCompanion) + '</p>' : '') + '</div>' +
+    '<p class="dica">' + esc(t('cp.perkDica')) + '</p>' +
+    (mensagemCompanion ? '<p class="mensagem erro">' + esc(mensagemCompanion) + '</p>' : '') +
+    guiaDeTier() + '</div>' +
     (E.companions.length
       ? '<div class="opcoes">' +
         E.companions
@@ -730,7 +740,7 @@ function renderCompanions() {
             const valores = l ? valorDaLinhaCompanion(l) : '';
             return (
               '<article class="opcao sel"><div class="opcao-cabeca"><h3>' + esc(c.nome) + '</h3><span class="preco">' + esc(valores) + '</span></div>' +
-              '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), t('cp.papel.' + c.papel))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
+              '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), t('cp.papel.' + c.papel))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.perk ? ' ' + esc(t('cp.comPerk', t('cp.perk.' + c.perk))) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
               '<div class="controles"><button class="btn mini" data-a="cp-editar" data-i="' + i + '" data-foco="cp-editar:' + i + '">' + esc(t('cp.editar')) + '</button>' +
               '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '">' + esc(t('op.remover')) + '</button></div></article>'
             );
@@ -740,6 +750,16 @@ function renderCompanions() {
   );
 }
 let mensagemCompanion = '';
+
+// O que cabe em cada tier, para ajudar a escolher. A escala é a não oficial que a referência do autor usa.
+function guiaDeTier() {
+  const linhas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X'].map((x) =>
+    '<tr><th>' + x + '</th><td>' + esc(t('tier.' + x)) + '</td></tr>');
+  const aberto = textosAbertos.has('guia-tier');
+  return '<div class="guia-tier"><button class="btn mini link" data-a="ler-tudo" data-id="guia-tier" data-foco="ler-tudo:guia-tier">' +
+    esc(aberto ? t('tier.fechar') : t('tier.abrir')) + '</button>' +
+    (aberto ? '<p class="dica">' + esc(t('tier.dica')) + '</p><div class="tabela-rolavel"><table class="tabela-doc">' + linhas.join('') + '</table></div>' : '') + '</div>';
+}
 
 function valorDaLinhaCompanion(l) {
   const p = [];
@@ -1061,7 +1081,7 @@ function lerCompanionDoForm() {
   const g = (id) => ($('#' + id) ? $('#' + id).value.trim() : '');
   return {
     nome: g('cp-nome'), obra: g('cp-obra'), tier: g('cp-tier'), entrada: g('cp-entrada'),
-    papel: g('cp-papel'), de: g('cp-de'), estado: g('cp-estado'),
+    papel: g('cp-papel'), de: g('cp-de'), estado: g('cp-estado'), perk: g('cp-perk'),
   };
 }
 
@@ -1135,6 +1155,7 @@ function salvarCompanion() {
   const tier = ['X', 'Y', 'Z'].includes(v.tier) ? v.tier : parseInt(v.tier, 10);
   const novo = { nome: v.nome, obra: v.obra, tier, entrada: v.entrada, papel: v.papel, estado: v.estado };
   if (v.de) novo.de = v.de;
+  if (v.perk && v.entrada === 'compra') novo.perk = v.perk;
   const idx = companionEmEdicao;
   companionEmEdicao = null;
   aplicar((e) => {

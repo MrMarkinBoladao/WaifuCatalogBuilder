@@ -122,6 +122,8 @@ test('as chaves que a interface monta por prefixo cobrem todos os valores possí
     ...['compra', 'captura', 'gratis', 'origem', 'yeet'].map((x) => 'cp.entrada.' + x),
     ...['companion', 'follower', 'familiar', 'figurante'].map((x) => 'cp.papel.' + x),
     ...['no séquito', 'vendida'].map((x) => 'cp.estado.' + x),
+    ...['nenhum', 'yeet', 'slightly-used', 'yoink', 'yoink-gratis'].map((x) => 'cp.perk.' + x),
+    ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X'].map((x) => 'tier.' + x),
     ...['NÃO CONFIRMADO', 'NÃO IMPLEMENTADA', 'ERRO', 'AVISO'].map((x) => 'etiqueta.' + x),
   ];
   for (const idioma of IDIOMAS) for (const k of esperados) assert.ok(k in TEXTOS[idioma], idioma + ' sem ' + k);
