@@ -25,6 +25,9 @@ The app does not contain the text of the document. It has option names, numbers 
 - **Build ready to paste.** The *Build* tab gives the build in the same layout as the Waifu Catalog Interactive's text (and the WaifuCatalogBuildFix's corrected version): one section per category, each purchase with its cost and the running balance in brackets, companions as `Name(T5)[buy] from Work`. Copy it and send it to the LLM along with your proposal.
 - **Export and import.** The *Text* tab gives you the build as plain text (format `wcb/1`). Importing the same text brings the build back exactly as it was.
 - **Saved versions and a full backup.** Save versions of a build in the browser, download any of them as a `.txt`, load them back, and download one `.json` backup with everything. Loading a backup adds its versions to yours and never deletes anything.
+- **Contractor notebook after chargen.** Tick *Chargen finished* in the *Notebook* tab and the app keeps a snapshot of the build, then lists what changed since. The notebook tracks worlds visited (searchable from the official World Ratings, each one raising the loan limit by 100), loans and interest, credit modifiers, and the status of each retinue member (in retinue, sold, dead, exiled, traded away).
+- **Missions.** The *Missions* tab keeps each mission with location, scope, category, status and rewards. Only completed missions add credits, and they show in the ledger and in the build text as *Mission Rewards*.
+- **World Ratings.** The *Contract* tab lists the 655 worlds of the official spreadsheet with their condition and DR; one click fills in the starting world.
 - **Honest warnings.** Any value the data cannot confirm in the document, any rule the app does not calculate yet, and any rule your build breaks is shown in the app and written into the exported text, so the LLM and you both see it.
 
 ## Using the build text

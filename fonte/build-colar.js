@@ -15,6 +15,9 @@ const SECAO = {
   'outros-perks': 'Other Perks',
   'servicos-e-missoes': 'Company Services',
   companions: 'Companions',
+  missoes: 'Mission Rewards',
+  emprestimos: 'Loans',
+  ajustes: 'Specific credit modifiers',
 };
 
 const ENTRADA = { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin', yeet: 'yeeted' };
@@ -50,7 +53,9 @@ function linhaCompanionColar(l) {
   const marcas = [ENTRADA[l.entrada] || l.entrada];
   if (l.papel && l.papel !== 'companion') marcas.push(l.papel + (l.de ? ' of ' + l.de : ''));
   if (l.perk) marcas.push(PERK[l.perk] || l.perk);
+  const SITUACAO = { morta: 'Dead', exilada: 'Exile', trocada: 'Traded Away' };
   if (l.estado === 'vendida') marcas.push('sold');
+  else if (SITUACAO[l.estado]) marcas.push(SITUACAO[l.estado]);
   let s = l.nome + '(T' + (l.tier == null ? '?' : l.tier) + ')[' + marcas.join(', ') + ']';
   if (l.obra && l.obra !== '-') s += ' from ' + l.obra;
   const valores = [];
@@ -69,6 +74,9 @@ export function gerarBuildColar(r) {
   if (rs.contractor) out.push('Contractor: ' + rs.contractor);
   out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + ' [DR ' + rs.dr + ']');
   out.push('Starting budget ' + c.budgetInicial);
+  if (rs.chargenEncerrado) out.push('Chargen finished');
+  const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
+  if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
   if (c.emprestimo > 0) out.push('Loan +' + c.emprestimo + ' [' + (c.budgetInicial + c.emprestimo) + ']');
   out.push('');
   out.push('Intensity [' + rs.intensity + ']');
@@ -81,7 +89,17 @@ export function gerarBuildColar(r) {
       if (rs.tierContractor) out.push('Contractor tier: T' + rs.tierContractor);
       if (rs.arquetipos && rs.arquetipos.length) out.push('Archetypes: ' + rs.arquetipos.join(', '));
     }
-    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l));
+    for (const l of b.linhas) {
+      if (l.tipo === 'missao') {
+        const extra = [l.ganhoImg > 0 ? '+' + l.ganhoImg + ' IMG' : '', l.outras].filter(Boolean).join('; ');
+        const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
+        out.push(l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']');
+      } else if (l.tipo === 'emprestimo') {
+        out.push(l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + '] (owed ' + l.devedor + ')');
+      } else if (l.tipo === 'ajuste') {
+        out.push(l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + ']');
+      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l));
+    }
     out.push('');
   }
   out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));

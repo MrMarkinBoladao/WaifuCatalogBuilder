@@ -36,6 +36,8 @@ function limparSalvamento(s) {
     if (Number.isFinite(s.resumo.saldo)) r.saldo = s.resumo.saldo;
     if (Object.keys(r).length) out.resumo = r;
   }
+  // Foto do chargen (estado da build no fim da criação), para o Caderno comparar depois.
+  if (ehObjeto(s.foto)) out.foto = s.foto;
   return out;
 }
 
@@ -57,7 +59,7 @@ export function nomeSugerido(resumo, agora = new Date()) {
 }
 
 // Devolve uma lista nova com o salvamento no começo. Recusa texto que não é de build e lista cheia.
-export function criarSalvamento(lista, { nome, texto, resumo }, agora = new Date()) {
+export function criarSalvamento(lista, { nome, texto, resumo, foto }, agora = new Date()) {
   if (!ehTextoDeBuild(texto)) throw new ErroDeBackup('O texto da build não começa com "' + CABECALHO + '".');
   if (lista.length >= MAX_SALVAMENTOS) throw new ErroDeBackup('Limite de ' + MAX_SALVAMENTOS + ' salvamentos: apague algum antes de salvar outro.');
   const s = limparSalvamento({
@@ -66,6 +68,7 @@ export function criarSalvamento(lista, { nome, texto, resumo }, agora = new Date
     criadoEm: iso(agora),
     texto,
     resumo,
+    foto,
   });
   return [s, ...lista].sort(porDataDecrescente);
 }

@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -75,7 +75,7 @@ function gravarLocal(chave, valor) {
 function normalizarEstado(e) {
   const base = estadoVazio();
   const out = Object.assign(base, e || {});
-  for (const k of ['intensity', 'compras', 'companions', 'arquetipos']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'mundosVisitados']) if (!Array.isArray(out[k])) out[k] = [];
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   return out;
@@ -222,6 +222,9 @@ function renderTopo() {
     (negativo ? '<span class="selo-divida">' + esc(t('topo.divida')) + '</span>' : '') +
     '</div>' +
     '<div class="acoes-topo">' +
+    '<button class="btn primario" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + '">' + esc(t('topo.salvar')) + '</button>' +
+    '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '">' + esc(t('topo.copiar')) + '</button>' +
+    '<span class="msg-topo" id="msg-topo" role="status"></span>' +
     '<button class="btn" data-a="desfazer" data-foco="desfazer"' + (hist.passado.length ? '' : ' disabled') + '>' + esc(t('topo.desfazer')) + '</button>' +
     '<button class="btn" data-a="refazer" data-foco="refazer"' + (hist.futuro.length ? '' : ' disabled') + '>' + esc(t('topo.refazer')) + '</button>' +
     '<button class="btn" data-a="idioma" data-foco="idioma" lang="' + (idiomaAtual() === 'en' ? 'pt-BR' : 'en') + '" aria-label="' + esc(t('topo.idiomaRotulo')) + '">' + esc(t('topo.idioma')) + '</button>' +
@@ -253,6 +256,15 @@ function listaDeAbas() {
   return abas;
 }
 
+// Abas do Caderno, depois dos passos da criação.
+function abasDoCaderno() {
+  return [
+    { id: 'missoes', rotulo: t('aba.missoes'), n: E.missoes.length },
+    { id: 'caderno', rotulo: t('aba.caderno'), n: 0 },
+    { id: 'meus', rotulo: t('aba.meus'), n: meus.length },
+  ];
+}
+
 function renderAbas() {
   return (
     '<div class="abas" role="tablist" aria-label="' + esc(t('aba.categorias')) + '">' +
@@ -266,6 +278,10 @@ function renderAbas() {
         );
       })
       .join('') +
+    '<span class="divisor-abas" aria-hidden="true"></span>' +
+    abasDoCaderno().map((a) =>
+      '<button class="aba caderno" role="tab" data-a="aba" data-id="' + a.id + '" data-foco="aba:' + a.id + '" aria-selected="' + (aba === a.id && !busca ? 'true' : 'false') + '">' +
+      esc(a.rotulo) + (a.n ? '<span class="conta">' + a.n + '</span>' : '') + '</button>').join('') +
     '</div>'
   );
 }
@@ -829,7 +845,7 @@ function renderCompanions() {
     '<label class="campo">' + esc(t('cp.perk')) + '<select id="cp-perk">' +
     [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.estado')) + '<select id="cp-estado">' +
-    ['no séquito', 'vendida'].map((x) => '<option value="' + x + '"' + sel(x, v.estado) + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select></label>' +
+    ESTADOS_COMPANION.map((x) => '<option value="' + x + '"' + sel(x, v.estado) + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select></label>' +
     '</div><div class="linha-botoes"><button class="btn primario" data-a="cp-salvar" data-foco="cp-salvar">' + esc(ed ? t('cp.salvar') : t('cp.adicionarBtn')) + '</button>' +
     (ed ? '<button class="btn" data-a="cp-cancelar">' + esc(t('cp.cancelar')) + '</button>' : '') + '</div>' +
     '<p class="dica">' + esc(t('cp.perkDica')) + '</p>' +
@@ -850,10 +866,212 @@ function renderCompanions() {
           })
           .join('') + '</div>'
       : '<p class="vazio">' + esc(t('cp.vazio')) + '</p>') +
-    renderMeus()
+    '<p class="dica">' + esc(t('meus.atalho', meus.length)) + ' <button class="btn mini link" data-a="aba" data-id="meus" data-topo="1">' + esc(t('aba.meus')) + ' →</button></p>'
   );
 }
 let mensagemCompanion = '';
+
+// ---------------------------------------------------------------------------
+// Caderno: missões, chargen, mundos, empréstimos, ajustes e séquito
+
+let missaoEmEdicao = null; // índice, -1 para nova, ou null
+let filtroVisita = { q: '', drMin: 1, drMax: 10 };
+
+function avisoChargenAberto() {
+  return E.chargenEncerrado ? '' :
+    '<div class="mensagem alerta"><p>' + esc(t('caderno.chargenAberto', t('aba.caderno'))) + '</p><button class="btn mini primario" data-a="aba" data-id="caderno" data-topo="1">' + esc(t('aba.caderno')) + ' →</button></div>';
+}
+
+function campoTexto(id, rotulo, valor, extra) {
+  return '<label class="campo' + (extra || '') + '">' + esc(rotulo) + '<input type="text" id="' + id + '" maxlength="200" value="' + esc(valor == null ? '' : valor) + '"></label>';
+}
+function campoNumero(id, rotulo, valor) {
+  return '<label class="campo">' + esc(rotulo) + '<input type="number" inputmode="numeric" id="' + id + '" value="' + esc(valor == null ? '' : valor) + '"></label>';
+}
+function campoLista(id, rotulo, opcoes, atual) {
+  return '<label class="campo">' + esc(rotulo) + '<select id="' + id + '">' + opcoes.map(([v, r]) => '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select></label>';
+}
+
+function renderMissoes() {
+  const linhas = (R.blocos.find((b) => b.categoria === 'missoes') || { linhas: [] }).linhas;
+  const ed = missaoEmEdicao === -1 ? { situacao: 'concluida', escopo: 'quick', creditos: 0 } : missaoEmEdicao != null ? E.missoes[missaoEmEdicao] : null;
+  const concl = E.missoes.filter((m) => (m.situacao || 'concluida') === 'concluida').length;
+  const abertas = E.missoes.filter((m) => m.situacao === 'andamento').length;
+  const ganhos = linhas.reduce((a, l) => a + l.ganho, 0);
+  let h = '<div class="painel-bloco"><h2>' + esc(t('missoes.titulo')) + '</h2><p class="dica">' + esc(t('missoes.dica')) + '</p>' +
+    avisoChargenAberto() +
+    '<div class="numeros"><span><b>' + concl + '</b> ' + esc(t('missoes.concluidas')) + '</span><span><b>' + abertas + '</b> ' + esc(t('missoes.andamento')) + (abertas > 3 ? ' <span class="ficha ruim">' + esc(t('missoes.maisDeTres')) + '</span>' : '') + '</span><span><b>+' + fmt(ganhos) + '</b> ' + esc(t('missoes.creditos')) + '</span></div>' +
+    (ed ? '' : '<div class="linha-botoes"><button class="btn primario" data-a="missao-nova" data-foco="missao-nova">' + esc(t('missoes.nova')) + '</button></div>');
+  if (ed) {
+    h += '<div class="editor-meu"><h3>' + esc(missaoEmEdicao === -1 ? t('missoes.nova') : t('missoes.editar', ed.nome)) + '</h3><div class="formulario">' +
+      campoTexto('mi-nome', t('missoes.nome'), ed.nome, ' largo') +
+      campoTexto('mi-local', t('missoes.local'), ed.local == null ? (E.mundosVisitados.length ? E.mundosVisitados[E.mundosVisitados.length - 1].mundo : E.mundo) : ed.local) +
+      campoLista('mi-escopo', t('missoes.escopo'), ESCOPOS_MISSAO.map((x) => [x, t('missoes.escopo.' + x)]), ed.escopo || 'quick') +
+      campoLista('mi-categoria', t('missoes.categoria'), [['', '—']].concat(CATEGORIAS_MISSAO.map((x) => [x, x])), ed.categoria || '') +
+      campoLista('mi-situacao', t('missoes.situacao'), SITUACOES_MISSAO.map((x) => [x, t('missoes.sit.' + x)]), ed.situacao || 'concluida') +
+      campoNumero('mi-creditos', t('missoes.recompensa'), ed.creditos || 0) +
+      campoNumero('mi-img', t('missoes.img'), ed.img || 0) +
+      campoTexto('mi-outras', t('missoes.outras'), ed.outras, ' largo') +
+      '</div><p class="dica">' + esc(t('missoes.recompensaDica')) + '</p>' +
+      '<div class="linha-botoes"><button class="btn primario" data-a="missao-salvar">' + esc(t('missoes.salvar')) + '</button><button class="btn" data-a="missao-cancelar">' + esc(t('cp.cancelar')) + '</button></div></div>';
+  }
+  h += '</div>';
+  if (E.missoes.length) {
+    h += '<div class="opcoes">' + E.missoes.map((m, i) => {
+      const l = linhas[i];
+      const sit = m.situacao || 'concluida';
+      return '<article class="opcao cartao-missao ' + sit + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3><span class="preco">' +
+        esc(sit === 'concluida' ? '+' + (l ? l.ganho : m.creditos) + (m.img ? ' + ' + m.img + ' IMG' : '') : t('missoes.vale', m.creditos || 0)) + '</span></div>' +
+        '<p class="resumo">' + esc([m.local, m.escopo ? t('missoes.escopo.' + m.escopo) : '', m.categoria, m.outras].filter(Boolean).join(' · ')) + '</p>' +
+        '<div class="controles"><select data-a="missao-situacao" data-i="' + i + '" aria-label="' + esc(t('missoes.situacao')) + '">' +
+        SITUACOES_MISSAO.map((x) => '<option value="' + x + '"' + (x === sit ? ' selected' : '') + '>' + esc(t('missoes.sit.' + x)) + '</option>').join('') + '</select>' +
+        '<button class="btn mini" data-a="missao-editar" data-i="' + i + '">' + esc(t('cp.editar')) + '</button>' +
+        '<button class="btn mini perigo" data-a="missao-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></div></article>';
+    }).join('') + '</div>';
+  } else h += '<p class="vazio">' + esc(t('missoes.vazio')) + '</p>';
+  return h + regrasDasMissoes();
+}
+
+function regrasDasMissoes() {
+  return '<details class="painel-bloco regras"><summary>' + esc(t('missoes.regrasTitulo')) + '</summary><ul>' +
+    ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map((k) => '<li>' + esc(t('missoes.' + k)) + '</li>').join('') + '</ul></details>';
+}
+
+function salvarMissao() {
+  const v = (id) => (($('#' + id) || {}).value || '').trim();
+  const nome = v('mi-nome');
+  if (!nome) return;
+  const m = { nome, local: v('mi-local'), escopo: v('mi-escopo'), situacao: v('mi-situacao'), creditos: Math.max(0, parseInt(v('mi-creditos'), 10) || 0) };
+  if (v('mi-categoria')) m.categoria = v('mi-categoria');
+  const img = Math.max(0, parseInt(v('mi-img'), 10) || 0);
+  if (img) m.img = img;
+  if (v('mi-outras')) m.outras = v('mi-outras');
+  const idx = missaoEmEdicao;
+  missaoEmEdicao = null;
+  aplicar((e) => { if (idx === -1 || idx == null) e.missoes.push(m); else e.missoes[idx] = m; });
+  renderizarTudo();
+}
+
+// Foto do chargen: o estado da build no fim da criação, sem a própria foto.
+function fotoDoEstado(e) {
+  const f = JSON.parse(JSON.stringify(e));
+  delete f.foto;
+  delete f.desconhecidas;
+  return f;
+}
+
+function nomeDaCompra(c) {
+  const op = IX.porId.get(c.id);
+  return (op ? op.nome : c.id) + (c.quantidade > 1 ? ' ×' + c.quantidade : '');
+}
+
+// O que mudou desde a foto do chargen.
+function mudancasDesdeAFoto() {
+  const f = E.foto;
+  if (!f) return null;
+  const conta = (lista) => {
+    const m = new Map();
+    for (const c of lista || []) m.set(c.id, (m.get(c.id) || 0) + (c.quantidade || 1));
+    return m;
+  };
+  const antes = conta(f.compras);
+  const agora = conta(E.compras);
+  const compradas = [];
+  const devolvidas = [];
+  for (const [id, n] of agora) if (n > (antes.get(id) || 0)) compradas.push(nomeDaCompra({ id, quantidade: n - (antes.get(id) || 0) }));
+  for (const [id, n] of antes) if (n > (agora.get(id) || 0)) devolvidas.push(nomeDaCompra({ id, quantidade: n - (agora.get(id) || 0) }));
+  const chave = (c) => normalizarNome(c.nome) + '|' + normalizarNome(c.obra || '');
+  const cpAntes = new Map((f.companions || []).map((c) => [chave(c), c]));
+  const cpAgora = new Map(E.companions.map((c) => [chave(c), c]));
+  const novas = [];
+  const saiu = [];
+  const situacao = [];
+  for (const [k, c] of cpAgora) {
+    const a = cpAntes.get(k);
+    if (!a) novas.push(c.nome + ' (T' + c.tier + ', ' + t('cp.entrada.' + (c.entrada || 'compra')) + ')');
+    else if ((a.estado || 'no séquito') !== (c.estado || 'no séquito')) situacao.push(c.nome + ': ' + t('cp.estado.' + (c.estado || 'no séquito')));
+  }
+  for (const [k, c] of cpAntes) if (!cpAgora.has(k)) saiu.push(c.nome);
+  let saldoFoto = null;
+  try { saldoFoto = calcular(f, D).conferencia.saldoFinal; } catch (e) { saldoFoto = null; }
+  return { compradas, devolvidas, novas, saiu, situacao, saldoFoto };
+}
+
+function renderCaderno() {
+  const rs = R.resumo;
+  let h = '<div class="painel-bloco"><h2>' + esc(t('caderno.titulo')) + '</h2><p class="dica">' + esc(t('caderno.dica')) + '</p>' +
+    '<label class="check grande"><input type="checkbox" data-a="chargen" data-foco="chargen"' + (E.chargenEncerrado ? ' checked' : '') + '> <b>' + esc(t('caderno.chargen')) + '</b></label>' +
+    '<p class="dica">' + esc(t(E.chargenEncerrado ? 'caderno.chargenDicaFechado' : 'caderno.chargenDicaAberto')) + '</p>';
+  if (E.chargenEncerrado) {
+    const mud = mudancasDesdeAFoto();
+    if (mud) {
+      const item = (rot, lista) => (lista.length ? '<li><b>' + esc(rot) + ':</b> ' + esc(lista.join(', ')) + '</li>' : '');
+      const corpo = item(t('caderno.compradas'), mud.compradas) + item(t('caderno.devolvidas'), mud.devolvidas) + item(t('caderno.novas'), mud.novas) + item(t('caderno.sairam'), mud.saiu) + item(t('caderno.situacao'), mud.situacao);
+      h += '<h3>' + esc(t('caderno.desde')) + '</h3>' +
+        (mud.saldoFoto != null ? '<p>' + esc(t('caderno.saldos', fmt(mud.saldoFoto), fmt(R.conferencia.saldoFinal))) + '</p>' : '') +
+        (corpo ? '<ul class="mudancas">' + corpo + '</ul>' : '<p class="dica">' + esc(t('caderno.nadaMudou')) + '</p>') +
+        '<div class="linha-botoes"><button class="btn mini" data-a="refazer-foto">' + esc(t('caderno.refazerFoto')) + '</button></div>';
+    }
+  }
+  h += '</div>';
+
+  // Mundos
+  const atual = rs.mundosVisitados.length ? rs.mundosVisitados[rs.mundosVisitados.length - 1] : { mundo: E.mundo, condicao: E.condicao, dr: E.dr };
+  h += '<div class="painel-bloco"><h2>' + esc(t('caderno.mundos')) + '</h2>' +
+    '<p>' + esc(t('caderno.mundoAtual')) + ' <b>' + esc(atual.mundo || t('caderno.semMundo')) + '</b>' + (atual.condicao ? ' <span class="dica">' + esc(atual.condicao) + '</span>' : '') + (atual.dr ? ' <span class="ficha dr">DR ' + atual.dr + '</span>' : '') + '</p>' +
+    '<ol class="lista-meus"><li>' + esc(E.mundo || t('caderno.semMundo')) + (E.condicao ? ' <span class="dica">' + esc(E.condicao) + '</span>' : '') + ' <span class="ficha dr">DR ' + E.dr + '</span> <span class="dica">' + esc(t('caderno.inicial')) + '</span></li>' +
+    E.mundosVisitados.map((m, i) => '<li>' + esc(m.mundo) + (m.condicao ? ' <span class="dica">' + esc(m.condicao) + '</span>' : '') + (m.dr ? ' <span class="ficha dr">DR ' + m.dr + '</span>' : '') +
+      ' <button class="btn mini perigo" data-a="visita-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>').join('') + '</ol>' +
+    '<p class="dica">' + esc(t('caderno.mundosDica')) + '</p>' +
+    '<div class="formulario">' +
+    '<label class="campo largo">' + esc(t('caderno.proximo')) + '<input type="search" id="visita-busca" autocomplete="off" value="' + esc(filtroVisita.q) + '" placeholder="' + esc(t('mundos.placeholder')) + '"></label>' +
+    '<label class="campo">' + esc(t('mundos.drMin')) + '<select data-a="visita-dr" data-k="drMin">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option' + (n === filtroVisita.drMin ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+    '<label class="campo">' + esc(t('mundos.drMax')) + '<select data-a="visita-dr" data-k="drMax">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option' + (n === filtroVisita.drMax ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+    '</div><div id="visita-resultados">' + resultadosDeVisita() + '</div>' +
+    '<div class="formulario">' + campoTexto('vm-mundo', t('caderno.mundoManual'), '') + campoTexto('vm-cond', t('contrato.condicao'), '') +
+    campoLista('vm-dr', t('contrato.dr'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [n, n]), 1) + '</div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="visita-manual">' + esc(t('caderno.adicionarMundo')) + '</button></div></div>';
+
+  // Empréstimos
+  const taxa = E.intensity.includes('intensity/cash-still-rules') ? 20 : 12.5;
+  const juros = Math.ceil((Math.max(0, rs.saldoDevedor) * taxa) / 100);
+  h += '<div class="painel-bloco"><h2>' + esc(t('caderno.emprestimos')) + '</h2>' +
+    '<div class="numeros"><span>' + esc(t('caderno.devedor')) + ' <b>' + fmt(rs.saldoDevedor) + '</b></span><span>' + esc(t('caderno.limite')) + ' <b>' + (rs.limiteEmprestimoAtual == null ? '?' : fmt(rs.limiteEmprestimoAtual)) + '</b></span></div>' +
+    '<p class="dica">' + esc(t('caderno.emprestimosDica', String(taxa).replace('.', ','))) + '</p>' +
+    (E.emprestimos.length ? '<ul class="lista-meus">' + E.emprestimos.map((a, i) => '<li>' + esc(a.descricao || '-') + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>').join('') + '</ul>' : '') +
+    '<div class="formulario">' + campoTexto('em-desc', t('caderno.descricao'), '') + campoNumero('em-valor', t('caderno.valor'), '') + '</div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="emprestimo-pegar">' + esc(t('caderno.pegar')) + '</button><button class="btn" data-a="emprestimo-pagar">' + esc(t('caderno.pagar')) + '</button>' +
+    (juros > 0 ? '<button class="btn" data-a="juros" data-id="' + juros + '">' + esc(t('caderno.juros', fmt(juros))) + '</button>' : '') + '</div></div>';
+
+  // Ajustes
+  h += '<div class="painel-bloco"><h2>' + esc(t('caderno.ajustes')) + '</h2><p class="dica">' + esc(t('caderno.ajustesDica')) + '</p>' +
+    (E.ajustes.length ? '<ul class="lista-meus">' + E.ajustes.map((a, i) => '<li>' + esc(a.descricao) + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="ajuste-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>').join('') + '</ul>' : '') +
+    '<div class="formulario">' + campoTexto('aj-desc', t('caderno.descricao'), '') + campoNumero('aj-valor', t('caderno.valorSinal'), '') + '</div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="ajuste-adicionar">' + esc(t('caderno.adicionarAjuste')) + '</button></div></div>';
+
+  // Séquito
+  h += '<div class="painel-bloco"><h2>' + esc(t('caderno.sequito')) + '</h2><p class="dica">' + esc(t('caderno.sequitoDica')) + '</p>';
+  if (E.companions.length) {
+    const cont = {};
+    for (const c of E.companions) cont[c.estado || 'no séquito'] = (cont[c.estado || 'no séquito'] || 0) + 1;
+    h += '<div class="numeros">' + ESTADOS_COMPANION.filter((s) => cont[s]).map((s) => '<span><b>' + cont[s] + '</b> ' + esc(t('cp.estado.' + s)) + '</span>').join('') + '</div>' +
+      '<table class="sequito"><thead><tr><th>' + esc(t('cp.nome')) + '</th><th>Tier</th><th>' + esc(t('cp.entrada')) + '</th><th>' + esc(t('cp.estado')) + '</th></tr></thead><tbody>' +
+      E.companions.map((c, i) => '<tr><td><b>' + esc(c.nome) + '</b><br><span class="dica">' + esc(c.obra || '') + (c.papel && c.papel !== 'companion' ? ' · ' + t('cp.papel.' + c.papel) : '') + '</span></td><td>T' + esc(c.tier) + '</td><td>' + esc(t('cp.entrada.' + (c.entrada || 'compra'))) + '</td><td><select data-a="cp-situacao" data-i="' + i + '" aria-label="' + esc(t('cp.estado')) + '">' +
+        ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select></td></tr>').join('') + '</tbody></table>';
+  } else h += '<p class="vazio">' + esc(t('cp.vazio')) + '</p>';
+  h += '<div class="linha-botoes"><button class="btn" data-a="aba" data-id="companions" data-topo="1">' + esc(t('caderno.irCompanions')) + '</button></div></div>';
+  return h;
+}
+
+function resultadosDeVisita() {
+  const r = buscarMundos(filtroVisita, 30);
+  if (!filtroVisita.q.trim() && filtroVisita.drMin === 1 && filtroVisita.drMax === 10) return '';
+  if (!r.total) return '<p class="dica">' + esc(t('mundos.nada')) + '</p>';
+  return '<p class="dica">' + esc(t('mundos.achados', fmt(r.total), r.itens.length)) + '</p><ul class="resultados-banco">' + r.itens.map((i) => {
+    const m = listaDeMundos()[i];
+    return '<li><button class="btn resultado" data-a="visita-escolher" data-id="' + i + '"><span class="ficha dr">DR ' + m[2] + '</span> <b>' + esc(m[0]) + '</b>' + (m[1] ? ' <span class="dica">' + esc(m[1]) + '</span>' : '') + '</button></li>';
+  }).join('') + '</ul>';
+}
 
 // ---------------------------------------------------------------------------
 // Meus personagens
@@ -1057,6 +1275,9 @@ function renderPrincipal() {
   else if (aba === 'intensity') corpo = renderIntensity();
   else if (aba === 'origens') corpo = renderOrigem();
   else if (aba === 'companions') corpo = renderCompanions();
+  else if (aba === 'missoes') return renderMissoes();
+  else if (aba === 'caderno') return renderCaderno();
+  else if (aba === 'meus') return renderMeus();
   else corpo = renderCategoria(aba);
   return corpo + (busca ? '' : navegacaoDePassos());
 }
@@ -1085,10 +1306,14 @@ function renderLivro() {
       for (const l of b.linhas) {
         let valor = '';
         if (b.categoria === 'companions') valor = valorDaLinhaCompanion(l);
+        else if (l.tipo === 'missao') valor = (l.ganho ? '+' + l.ganho : '0') + (l.ganhoImg ? ' +' + l.ganhoImg + ' IMG' : '') + (l.situacao !== 'concluida' ? ' (' + t('missoes.sit.' + l.situacao) + ')' : '');
+        else if (l.tipo === 'emprestimo' || l.tipo === 'ajuste') valor = comSinal(l.valor);
         else valor = (l.custo ? '−' + l.custo : '0') + (l.custoImg ? ' −' + l.custoImg + ' IMG' : '');
         corpo += '<tr><td>' + celulaLinha(l) + '</td><td class="n' + (l.ganho || l.venda ? ' positivo' : '') + '">' + esc(valor) + '</td><td class="n">' + esc(fmt(l.saldo)) + '</td></tr>';
       }
-      if (b.categoria !== 'origens') {
+      if (b.categoria === 'missoes') {
+        corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n positivo">+' + esc(fmt(b.subtotal.ganhos)) + '</td><td></td></tr>';
+      } else if (b.categoria !== 'origens' && b.categoria !== 'emprestimos' && b.categoria !== 'ajustes') {
         corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc(b.categoria === 'companions' && b.subtotal.ganhos > 0 ? '−' + b.subtotal.gastos + ' +' + b.subtotal.ganhos : '−' + b.subtotal.gastos) + '</td><td></td></tr>';
       }
       corpo += '</tbody></table>';
@@ -1258,6 +1483,24 @@ function copiar() {
   else falha();
 }
 
+// Copia a build no formato do Interactive direto do topo, sem abrir o livro.
+function copiarBuildDoTopo() {
+  const msg = () => $('#msg-topo');
+  const aviso = (txt) => {
+    const m = msg();
+    if (m) m.textContent = txt;
+    setTimeout(() => { const n = msg(); if (n) n.textContent = ''; }, 2500);
+  };
+  const texto = gerarBuildColar(R);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(texto).then(() => aviso(t('texto.copiado')), () => { subLivro = 'prompt'; livroAberto = true; renderizarTudo(); });
+  } else {
+    subLivro = 'prompt';
+    livroAberto = true;
+    renderizarTudo();
+  }
+}
+
 function baixar(nome, texto, tipo) {
   const blob = new Blob([texto], { type: (tipo || 'text/plain') + ';charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -1322,7 +1565,7 @@ function criarVersao() {
   const campo = $('#save-nome');
   const resumo = { contractor: E.contractor || '', intensity: R.resumo.intensity, saldo: R.conferencia.saldoFinal };
   try {
-    salvamentos = criarSalvamento(salvamentos, { nome: campo ? campo.value : '', texto: renderizar(R, D), resumo });
+    salvamentos = criarSalvamento(salvamentos, { nome: campo ? campo.value : '', texto: renderizar(R, D), resumo, foto: E.foto || undefined });
     mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.salvo')] } : { erro: true, textos: [t('saves.naoGuardou')] };
   } catch (err) {
     mensagemSaves = { erro: true, textos: [err instanceof ErroDeBackup ? err.message : t('saves.falhou')] };
@@ -1337,6 +1580,7 @@ function carregarVersao(id) {
     const r = importarEConferir(s.texto, D);
     aplicar((e) => {
       const novo = normalizarEstado(r.estado);
+      if (s.foto) novo.foto = s.foto;
       for (const k of Object.keys(e)) delete e[k];
       Object.assign(e, novo);
     });
@@ -1417,6 +1661,8 @@ function aoClicar(ev) {
     case 'mais': aplicar((e) => { e.compras[i].quantidade = (e.compras[i].quantidade || 1) + 1; }); break;
     case 'menos': aplicar((e) => { const q = (e.compras[i].quantidade || 1) - 1; if (q <= 1) delete e.compras[i].quantidade; else e.compras[i].quantidade = q; }); break;
     case 'copiar': copiar(); break;
+    case 'copiar-topo': copiarBuildDoTopo(); break;
+    case 'salvar-topo': subLivro = 'saves'; livroAberto = true; criarVersao(); break;
     case 'baixar': baixar(nomeDeArquivo(), renderizar(R, D)); break;
     case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-build.txt', gerarBuildColar(R), 'text/plain'); break;
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
@@ -1448,6 +1694,40 @@ function aoClicar(ev) {
     }
     case 'meu-editar': { const m = meus.find((x) => x.id === id); if (m) meuEmEdicao = { ...m, tags: m.tags.slice() }; renderizarTudo(); break; }
     case 'meu-salvar': salvarMeu(); break;
+    case 'missao-nova': missaoEmEdicao = -1; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
+    case 'missao-editar': missaoEmEdicao = i; renderizarTudo(); break;
+    case 'missao-cancelar': missaoEmEdicao = null; renderizarTudo(); break;
+    case 'missao-salvar': salvarMissao(); break;
+    case 'missao-remover': missaoEmEdicao = null; aplicar((e) => e.missoes.splice(i, 1)); break;
+    case 'refazer-foto': aplicar((e) => { e.foto = fotoDoEstado(e); }); break;
+    case 'visita-escolher': {
+      const m = listaDeMundos()[parseInt(id, 10)];
+      if (m) { filtroVisita.q = ''; aplicar((e) => e.mundosVisitados.push({ mundo: m[0], condicao: m[1], dr: m[2] })); }
+      break;
+    }
+    case 'visita-manual': {
+      const mundo = (($('#vm-mundo') || {}).value || '').trim();
+      if (mundo) aplicar((e) => e.mundosVisitados.push({ mundo, condicao: (($('#vm-cond') || {}).value || '').trim(), dr: parseInt(($('#vm-dr') || {}).value, 10) || 1 }));
+      break;
+    }
+    case 'visita-remover': aplicar((e) => e.mundosVisitados.splice(i, 1)); break;
+    case 'emprestimo-pegar':
+    case 'emprestimo-pagar': {
+      const v = Math.abs(parseInt(($('#em-valor') || {}).value, 10) || 0);
+      if (!v) break;
+      const desc = (($('#em-desc') || {}).value || '').trim() || t(a === 'emprestimo-pegar' ? 'caderno.pegar' : 'caderno.pagar');
+      aplicar((e) => e.emprestimos.push({ descricao: desc, valor: a === 'emprestimo-pegar' ? v : -v }));
+      break;
+    }
+    case 'emprestimo-remover': aplicar((e) => e.emprestimos.splice(i, 1)); break;
+    case 'juros': aplicar((e) => e.ajustes.push({ descricao: t('caderno.jurosDesc'), valor: -Math.abs(parseInt(id, 10) || 0) })); break;
+    case 'ajuste-adicionar': {
+      const v = parseInt(($('#aj-valor') || {}).value, 10) || 0;
+      const desc = (($('#aj-desc') || {}).value || '').trim();
+      if (v && desc) aplicar((e) => e.ajustes.push({ descricao: desc, valor: v }));
+      break;
+    }
+    case 'ajuste-remover': aplicar((e) => e.ajustes.splice(i, 1)); break;
     case 'mundo-escolher': {
       const m = listaDeMundos()[parseInt(id, 10)];
       if (m) aplicar((e) => { e.mundo = m[0]; e.condicao = m[1]; e.dr = m[2]; });
@@ -1591,6 +1871,18 @@ function aoMudar(ev) {
       leitor.readAsText(f);
       break;
     }
+    case 'chargen': aplicar((e) => {
+      e.chargenEncerrado = el.checked;
+      if (el.checked && !e.foto) e.foto = fotoDoEstado(e);
+    }); break;
+    case 'missao-situacao': aplicar((e) => { e.missoes[i].situacao = v; }); break;
+    case 'cp-situacao': aplicar((e) => { e.companions[i].estado = v; }); break;
+    case 'visita-dr': {
+      filtroVisita[el.getAttribute('data-k')] = parseInt(v, 10) || 1;
+      if (filtroVisita.drMin > filtroVisita.drMax) filtroVisita[el.getAttribute('data-k') === 'drMin' ? 'drMax' : 'drMin'] = filtroVisita[el.getAttribute('data-k')];
+      renderizarTudo();
+      break;
+    }
     case 'mundo-dr': {
       filtroMundos[el.getAttribute('data-k')] = parseInt(v, 10) || 1;
       if (filtroMundos.drMin > filtroMundos.drMax) filtroMundos[el.getAttribute('data-k') === 'drMin' ? 'drMax' : 'drMin'] = filtroMundos[el.getAttribute('data-k')];
@@ -1665,6 +1957,11 @@ export function iniciar(documento) {
   app.addEventListener('click', aoClicar);
   app.addEventListener('change', aoMudar);
   app.addEventListener('input', (ev) => {
+    if (ev.target && ev.target.id === 'visita-busca') {
+      filtroVisita.q = ev.target.value;
+      const r = $('#visita-resultados');
+      if (r) r.innerHTML = resultadosDeVisita();
+    }
     if (ev.target && ev.target.id === 'mundo-busca') {
       filtroMundos.q = ev.target.value;
       const r = $('#mundo-resultados');

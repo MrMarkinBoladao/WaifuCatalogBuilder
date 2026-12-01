@@ -403,8 +403,29 @@ export function estadoVazio() {
     companions: [],
     arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
     tierContractor: '', // tier do contractor no passo 1a, para o desconto por arquétipo (Possess e Substitute usam o da origem)
+    // Caderno (depois do chargen)
+    chargenEncerrado: false,
+    missoes: [], // { nome, local, escopo, categoria, situacao, creditos, img, outras } — só as concluídas pagam
+    emprestimos: [], // { descricao, valor } — empréstimo depois do chargen (valor > 0) ou pagamento da dívida (valor < 0)
+    ajustes: [], // { descricao, valor } — créditos ganhos ou gastos fora do catálogo (Specific credit modifiers)
+    mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
   };
 }
+
+// Situação de cada membro do séquito. Só quem está no séquito dá Defense Rebates.
+export const ESTADOS_COMPANION = ['no séquito', 'vendida', 'morta', 'exilada', 'trocada'];
+export const ESCOPOS_MISSAO = ['quick', 'standard', 'grand'];
+export const SITUACOES_MISSAO = ['concluida', 'andamento', 'falhou'];
+export const CATEGORIAS_MISSAO = ['Interventions', 'Diversions', 'Retrievals', 'Incursions', 'Mantling', 'Challenge Runs', 'Contractor Requests', 'Other'];
+// Limite de empréstimo: +100 por mundo novo visitado, até 5.000 (Company Services, Empréstimo).
+export const LIMITE_EMPRESTIMO_MAXIMO = 5000;
+export const LIMITE_POR_MUNDO = 100;
+const MOTIVO_SEM_REBATE = {
+  vendida: 'vendida: o desconto se perde',
+  morta: 'morta: perdeu-se do séquito',
+  exilada: 'exilada: fora do séquito',
+  trocada: 'trocada com outro contractor',
+};
 
 export const ARQUETIPOS = ['Dragon', 'Lunarian', 'Machina', 'Theos'];
 const ARQUETIPO_DO_GRUPO = { 'heritages-dragon': 'Dragon', 'heritages-lunarian': 'Lunarian', 'heritages-machina': 'Machina', 'heritages-theos': 'Theos' };
@@ -750,7 +771,7 @@ export function calcular(estado, dados) {
       const tc = normalizarTier(cp.tier);
       const p = tc != null ? precoDoTier(eco, tc) : null;
       if ((cp.papel || 'companion') === 'figurante') pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'figurante não dá desconto de Defense' });
-      else if (cp.estado === 'vendida') pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'vendida: o desconto se perde' });
+      else if (MOTIVO_SEM_REBATE[cp.estado]) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: MOTIVO_SEM_REBATE[cp.estado] });
       else if (!p || ehTierImaginario(tc)) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'tier imaginário ou inválido' });
       else {
         const perk = cp.entrada === 'compra' ? PERKS_DE_COMPRA[cp.perk] : null;
@@ -1052,6 +1073,72 @@ export function calcular(estado, dados) {
     }
     blocos.push({ categoria: 'companions', titulo: 'Companions', linhas: companions, subtotal: { gastos: sg, ganhos: sn } });
   }
+  // Recompensas de missões (créditos e IMG; o resto fica escrito)
+  const missoes = (estado.missoes || []).filter((m) => m && String(m.nome || '').trim());
+  if (missoes.length) {
+    let sn = 0;
+    const ls = missoes.map((m) => {
+      const situacao = SITUACOES_MISSAO.includes(m.situacao) ? m.situacao : 'concluida';
+      const paga = situacao === 'concluida';
+      const ganho = paga ? Math.max(0, Math.trunc(Number(m.creditos) || 0)) : 0;
+      const img = paga ? Math.max(0, Math.trunc(Number(m.img) || 0)) : 0;
+      saldo += ganho;
+      ganhos += ganho;
+      sn += ganho;
+      imgGanhos += img;
+      return {
+        tipo: 'missao', nome: String(m.nome).trim(), local: String(m.local || '').trim(),
+        escopo: ESCOPOS_MISSAO.includes(m.escopo) ? m.escopo : '', categoria: String(m.categoria || '').trim(), situacao,
+        recompensa: Math.max(0, Math.trunc(Number(m.creditos) || 0)), recompensaImg: Math.max(0, Math.trunc(Number(m.img) || 0)),
+        ganho, ganhoImg: img, outras: String(m.outras || '').trim(), saldo,
+      };
+    });
+    blocos.push({ categoria: 'missoes', titulo: 'Mission Rewards', linhas: ls, subtotal: { gastos: 0, ganhos: sn } });
+  }
+  // Empréstimos e pagamentos depois do chargen
+  const emprestimos = (estado.emprestimos || []).filter((a) => a && Math.trunc(Number(a.valor) || 0) !== 0);
+  let devedor = emprestimo;
+  if (emprestimos.length) {
+    const ls = emprestimos.map((a) => {
+      const v = Math.trunc(Number(a.valor));
+      saldo += v;
+      devedor += v;
+      return { tipo: 'emprestimo', nome: String(a.descricao || '').trim() || (v > 0 ? 'Loan' : 'Loan payment'), valor: v, saldo, devedor };
+    });
+    blocos.push({ categoria: 'emprestimos', titulo: 'Loans', linhas: ls, subtotal: { gastos: 0, ganhos: 0 } });
+  }
+  const mundosVisitados = (estado.mundosVisitados || []).filter((m) => m && String(m.mundo || '').trim());
+  const limiteAtual = limite == null ? null : Math.min(LIMITE_EMPRESTIMO_MAXIMO, Math.max(limite, limite + LIMITE_POR_MUNDO * mundosVisitados.length));
+  if (devedor < 0) aviso('AVISO', 'Os pagamentos passam do que foi emprestado (saldo devedor ' + devedor + ').');
+  if (limiteAtual != null && devedor > limiteAtual) aviso('AVISO', 'Saldo devedor (' + devedor + ') acima do limite de empréstimo (' + limiteAtual + '): o excesso de juros vira dívida.');
+
+  // Ajustes de crédito fora do catálogo
+  const ajustes = (estado.ajustes || []).filter((a) => a && String(a.descricao || '').trim() && Math.trunc(Number(a.valor) || 0) !== 0);
+  if (ajustes.length) {
+    let sg = 0;
+    let sn = 0;
+    const ls = ajustes.map((a) => {
+      const v = Math.trunc(Number(a.valor));
+      saldo += v;
+      if (v > 0) { ganhos += v; sn += v; } else { gastos -= v; sg -= v; }
+      return { tipo: 'ajuste', nome: String(a.descricao).trim(), valor: v, saldo };
+    });
+    blocos.push({ categoria: 'ajustes', titulo: 'Specific credit modifiers', linhas: ls, subtotal: { gastos: sg, ganhos: sn } });
+  }
+  // Caderno: o que só vale na criação, e o que só existe depois dela
+  if (!estado.chargenEncerrado) {
+    if (missoes.length) aviso('AVISO', 'Missões não existem durante a criação: marque "Chargen encerrado" no Caderno antes de lançar missões.');
+    if (emprestimos.length) aviso('AVISO', 'Empréstimo depois do chargen lançado com o chargen ainda aberto: na criação, use o campo Empréstimo na criação.');
+  } else if (estado.foto && typeof estado.foto === 'object') {
+    const f = estado.foto;
+    const mudou = [];
+    const conj = (x) => JSON.stringify([...new Set(x || [])].sort());
+    if (conj(f.intensity) !== conj(estado.intensity)) mudou.push('Intensity');
+    if (JSON.stringify(f.origem || null) !== JSON.stringify(estado.origem || null)) mudou.push('origem');
+    if ((f.emprestimo || 0) !== (estado.emprestimo || 0)) mudou.push('empréstimo na criação');
+    if (String(f.mundo || '') !== String(estado.mundo || '') || (f.dr || 1) !== (estado.dr || 1)) mudou.push('mundo inicial');
+    if (mudou.length) aviso('AVISO', 'Mudou depois do chargen, e só vale na criação: ' + mudou.join(', ') + '. Desfaça ou refaça a foto do chargen no Caderno.');
+  }
   const dividas = saldo < 0;
   if (dividas) aviso('ERRO', 'Saldo final negativo (' + saldo + '): com dívida não há compras.');
 
@@ -1109,13 +1196,17 @@ export function calcular(estado, dados) {
       limiteEmprestimo: limite,
       arquetipos,
       tierContractor: estado.tierContractor === undefined || estado.tierContractor === null ? '' : String(estado.tierContractor),
+      chargenEncerrado: !!estado.chargenEncerrado,
+      mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
+      limiteEmprestimoAtual: limiteAtual,
+      saldoDevedor: devedor,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,
     conferencia: {
       budgetInicial: budget == null ? 0 : budget,
-      emprestimo,
+      emprestimo: devedor,
       ganhos,
       gastos,
       saldoFinal: saldo,

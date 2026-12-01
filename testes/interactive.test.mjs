@@ -64,3 +64,29 @@ test('importa mundo, Intensity, origem, Power Swap, compras com apelidos e compa
   const calc = calcular(e, dados);
   assert.ok(!calc.avisos.some((a) => /desconhecida/.test(a.texto)));
 });
+
+test('importa Mission Rewards (créditos e outras recompensas) e Specific credit modifiers', () => {
+  const txt = `Starting World: Touhou
+Starting budget 140
+
+Bindings
+Seal of Approval free [140]
+
+Mission Rewards +80 [220]:
+Defeat the Youkai in Touhou
+  Credits [50];
+  Ticket [Silver];
+Rescue Reimu in Gensokyo  Credits [30];
+
+Specific credit modifiers -10 [210]:
+Bribe [-10]
+`;
+  const r = importarDoInteractive(txt, dados);
+  assert.deepEqual(r.estado.missoes, [
+    { nome: 'Defeat the Youkai', local: 'Touhou', creditos: 50, outras: 'Ticket: Silver' },
+    { nome: 'Rescue Reimu', local: 'Gensokyo', creditos: 30 },
+  ]);
+  assert.deepEqual(r.estado.ajustes, [{ descricao: 'Bribe', valor: -10 }]);
+  const calc = calcular(r.estado, dados);
+  assert.equal(calc.conferencia.saldoFinal, calc.conferencia.budgetInicial + 80 - 10);
+});

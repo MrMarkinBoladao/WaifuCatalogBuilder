@@ -7,7 +7,7 @@ export const FORMATO = 'wcb/1';
 const TITULOS_BLOCO = [
   'Resumo', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Sanctuaries & Strongholds', 'Talents', 'Defenses', 'Other Perks', 'Company Services',
-  'Companions', 'Conferência', 'Avisos',
+  'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Mundos visitados', 'Conferência', 'Avisos',
 ];
 
 function sinalTxt(n) {
@@ -76,6 +76,27 @@ export function linhaDeCompanion(l) {
   return campos.join(' | ');
 }
 
+export function linhaDeMissao(l) {
+  const campos = ['- ' + limparTexto(l.nome)];
+  if (l.local) campos.push('local ' + limparTexto(l.local));
+  if (l.escopo) campos.push('escopo ' + l.escopo);
+  if (l.categoria) campos.push('categoria ' + limparTexto(l.categoria));
+  if (l.situacao !== 'concluida') campos.push('situacao ' + l.situacao, 'recompensa ' + l.recompensa + (l.recompensaImg ? ' + ' + l.recompensaImg + ' IMG' : ''));
+  campos.push('ganho ' + l.ganho);
+  if (l.ganhoImg > 0) campos.push('ganho-img ' + l.ganhoImg);
+  if (l.outras) campos.push('outras ' + limparTexto(l.outras));
+  campos.push('saldo ' + l.saldo);
+  return campos.join(' | ');
+}
+
+export function linhaDeEmprestimo(l) {
+  return ['- ' + limparTexto(l.nome), 'valor ' + sinalTxt(l.valor), 'devedor ' + l.devedor, 'saldo ' + l.saldo].join(' | ');
+}
+
+export function linhaDeAjuste(l) {
+  return ['- ' + limparTexto(l.nome), 'valor ' + sinalTxt(l.valor), 'saldo ' + l.saldo].join(' | ');
+}
+
 export function exportarTexto(estado, dados) {
   const r = calcular(estado, dados);
   return renderizar(r, dados);
@@ -99,6 +120,7 @@ export function renderizar(r, dados) {
   out.push('Limite de empréstimo: ' + (rs.limiteEmprestimo == null ? 0 : rs.limiteEmprestimo));
   if (rs.arquetipos && rs.arquetipos.length) out.push('Arquétipos da origem: ' + rs.arquetipos.join(', '));
   if (rs.tierContractor) out.push('Tier do contractor: ' + rs.tierContractor);
+  if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   out.push('');
   out.push('## Intensity');
   for (const l of r.intensity.linhas) out.push('- ' + l.nome + ' | valor ' + sinalTxt(l.valor));
@@ -111,14 +133,24 @@ export function renderizar(r, dados) {
   out.push('');
   for (const b of r.blocos) {
     out.push('## ' + b.titulo);
-    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : linhaDeOpcao(l));
-    if (b.categoria !== 'origens') {
-      if (b.categoria === 'companions' && b.subtotal.ganhos > 0) {
+    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : l.tipo === 'missao' ? linhaDeMissao(l) : l.tipo === 'ajuste' ? linhaDeAjuste(l) : l.tipo === 'emprestimo' ? linhaDeEmprestimo(l) : linhaDeOpcao(l));
+    if (b.categoria === 'emprestimos') {
+      out.push('Saldo devedor: ' + r.resumo.saldoDevedor);
+    } else if (b.categoria === 'missoes') {
+      out.push('Subtotal: ganhos ' + b.subtotal.ganhos);
+    } else if (b.categoria !== 'origens') {
+      if ((b.categoria === 'companions' || b.categoria === 'ajustes') && b.subtotal.ganhos > 0) {
         out.push('Subtotal: gastos ' + b.subtotal.gastos + ', ganhos ' + b.subtotal.ganhos);
       } else {
         out.push('Subtotal: ' + b.subtotal.gastos);
       }
     }
+    out.push('');
+  }
+  if (rs.mundosVisitados && rs.mundosVisitados.length) {
+    out.push('## Mundos visitados');
+    for (const m of rs.mundosVisitados) out.push('- ' + limparTexto(m.mundo) + (m.condicao ? ' [' + limparTexto(m.condicao) + ']' : '') + (m.dr ? ' | DR ' + m.dr : ''));
+    if (rs.limiteEmprestimoAtual != null) out.push('Limite de empréstimo atual: ' + rs.limiteEmprestimoAtual);
     out.push('');
   }
   const c = r.conferencia;
@@ -221,6 +253,7 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Empréstimo na criação') estado.emprestimo = numero(v) || 0;
     else if (m[1] === 'Arquétipos da origem') estado.arquetipos = v.split(',').map((x) => x.trim()).filter(Boolean);
     else if (m[1] === 'Tier do contractor') estado.tierContractor = v;
+    else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
   }
 
   const buscar = (cat, nome) => {
@@ -315,6 +348,50 @@ export function importarTexto(texto, dados) {
       }
     }
     estado.companions.push(c);
+  }
+  // Missões e ajustes
+  const camposDe = (l) => {
+    const partes = partirCampos(l.slice(2));
+    const c = { nome: partes[0].trim() };
+    for (const p of partes.slice(1)) {
+      const mc = /^(\S+)\s*(.*)$/.exec(p);
+      if (mc) c[mc[1]] = mc[2];
+    }
+    return c;
+  };
+  for (const l of blocos.get('Mission Rewards') || []) {
+    if (!l.startsWith('- ')) continue;
+    const c = camposDe(l);
+    const m = { nome: c.nome, creditos: numero(c.ganho) || 0 };
+    if (c.local) m.local = c.local;
+    if (c.escopo) m.escopo = c.escopo;
+    if (c.categoria) m.categoria = c.categoria;
+    if (c.situacao && c.situacao !== 'concluida') {
+      m.situacao = c.situacao;
+      const mr = /^(\d+)(?:\s*\+\s*(\d+)\s*IMG)?/.exec(c.recompensa || '');
+      m.creditos = mr ? Number(mr[1]) : 0;
+      if (mr && mr[2]) m.img = Number(mr[2]);
+    }
+    if (c['ganho-img']) m.img = numero(c['ganho-img']) || 0;
+    if (c.outras) m.outras = c.outras;
+    estado.missoes.push(m);
+  }
+  for (const l of blocos.get('Loans') || []) {
+    if (!l.startsWith('- ')) continue;
+    const c = camposDe(l);
+    estado.emprestimos.push({ descricao: c.nome, valor: numero(c.valor) || 0 });
+  }
+  for (const l of blocos.get('Mundos visitados') || []) {
+    if (!l.startsWith('- ')) continue;
+    const partes = partirCampos(l.slice(2));
+    const mm = /^(.*?)\s*(?:\[([^\]]*)\])?$/.exec(partes[0].trim());
+    const dr = partes.slice(1).map((p) => /^DR\s+(\d+)$/.exec(p)).find(Boolean);
+    estado.mundosVisitados.push({ mundo: mm[1].trim(), condicao: mm[2] || '', dr: dr ? Number(dr[1]) : null });
+  }
+  for (const l of blocos.get('Specific credit modifiers') || []) {
+    if (!l.startsWith('- ')) continue;
+    const c = camposDe(l);
+    estado.ajustes.push({ descricao: c.nome, valor: numero(c.valor) || 0 });
   }
   if (estado.desconhecidas.length === 0) delete estado.desconhecidas;
   return { estado, avisos };

@@ -116,6 +116,7 @@ export function importarDoInteractive(texto, dados) {
   let modo = null;
   let tierOrigem = null;
   let budgetInteractive = null;
+  let missaoAtual = null;
   const compras = new Map();
   const comprar = (op, qtd, escolha, extra) => {
     const k = op.id + '|' + (escolha || '') + '|' + JSON.stringify(extra || null);
@@ -130,7 +131,7 @@ export function importarDoInteractive(texto, dados) {
   const linhas = String(texto || '').replace(/\r\n?/g, '\n').replace(/ /g, ' ').split('\n');
   for (const bruta of linhas) {
     const t = bruta.trim();
-    if (!t) { modo = null; secao = null; continue; }
+    if (!t) { if (modo !== 'missoes') { modo = null; secao = null; } continue; }
     let m;
     if ((m = t.match(RX_INT.mundo))) {
       const mc = m[1].match(/^(.*?)\s*\[(.*)\]\s*$/);
@@ -142,6 +143,12 @@ export function importarDoInteractive(texto, dados) {
     if ((m = t.match(RX_INT.emprestimo))) { estado.emprestimo = Math.round(Number(m[1])); continue; }
     if ((m = t.match(RX_INT.intensidade))) { secao = 'Intensity'; modo = 'intensidade'; continue; }
     if (CABECALHOS_INTERACTIVE.has(t)) { secao = t; modo = null; continue; }
+    if (modo === 'mods' && !/^Mission Rewards\b/.test(t)) {
+      const mm = t.match(/^(.*?)\s*\[([-+]?\d+(?:\.\d+)?)\]$/);
+      if (mm) { estado.ajustes.push({ descricao: mm[1].trim(), valor: Math.round(Number(mm[2])) }); trazidas.push({ de: mm[1].trim(), para: 'Specific credit modifiers' }); }
+      else fora.push({ secao: 'Specific credit modifiers', texto: t, motivo: 'semPar' });
+      continue;
+    }
     const s = t.match(RX_INT.saldo);
     if (!s) {
       if (modo === 'intensidade' && (m = t.match(RX_INT.opcaoInt))) {
@@ -168,7 +175,39 @@ export function importarDoInteractive(texto, dados) {
         trazidas.push({ de: nome, para: nome + ' (T' + tier + ')' });
         continue;
       }
-      if (modo === 'mods' || modo === 'missoes') { fora.push({ secao: modo === 'mods' ? 'Specific credit modifiers' : 'Mission Rewards', texto: t, motivo: 'semPar' }); continue; }
+      if (modo === 'missoes') {
+        // "Título in Local" e, depois, recompensas "Tipo [valor];" (às vezes na mesma linha)
+        let resto = t;
+        let rm;
+        while ((rm = resto.match(/^\s*([^[\];]+?)\s*\[([^\]]*)\];\s*/)) && missaoAtual && !/ in /.test(rm[1])) {
+          const tipo = rm[1].trim();
+          const valor = rm[2].trim();
+          if (/^credits?$/i.test(tipo)) missaoAtual.creditos += parseInt(valor, 10) || 0;
+          else missaoAtual.outras = (missaoAtual.outras ? missaoAtual.outras + '; ' : '') + tipo + ': ' + valor;
+          resto = resto.slice(rm[0].length);
+        }
+        if (!resto.trim()) continue;
+        // Título e recompensas na mesma linha: "Título in Local  Credits [30];"
+        let titulo = resto;
+        let recompensas = '';
+        const ma = resto.match(/^(.*?\S)\s{2,}(\S.*\[[^\]]*\];.*)$/) || resto.match(/^(.*?)\s*((?:Credits?|IMG|Ticket)\s*\[[^\]]*\];.*)$/i);
+        if (ma) { titulo = ma[1]; recompensas = ma[2]; }
+        resto = titulo;
+        const k = resto.lastIndexOf(' in ');
+        const cab = resto.trim();
+        missaoAtual = { nome: (k > 0 ? resto.slice(0, k) : cab).trim(), local: k > 0 ? resto.slice(k + 4).replace(/\s*\[.*$/, '').trim() : '', creditos: 0 };
+        estado.missoes.push(missaoAtual);
+        // recompensas na mesma linha do título
+        const mesmas = [...recompensas.matchAll(/([A-Za-z][^[\];]*?)\s*\[([^\]]*)\];/g)];
+        for (const r of mesmas) {
+          if (/ in /.test(r[1])) continue;
+          if (/^credits?$/i.test(r[1].trim())) missaoAtual.creditos += parseInt(r[2], 10) || 0;
+          else missaoAtual.outras = (missaoAtual.outras ? missaoAtual.outras + '; ' : '') + r[1].trim() + ': ' + r[2].trim();
+        }
+        trazidas.push({ de: missaoAtual.nome, para: 'Mission Rewards' });
+        continue;
+      }
+
       continue;
     }
     // Linha com [saldo]
@@ -179,8 +218,8 @@ export function importarDoInteractive(texto, dados) {
     const resto = (v ? v[1] : cabeca).trim();
     if (DESCONTOS.test(resto)) continue;
     if (/^Companions bought$/.test(resto)) { secao = 'Companions'; modo = 'comprados'; continue; }
-    if (/^Specific credit modifiers$/.test(resto)) { modo = 'mods'; fora.push({ secao: 'Specific credit modifiers', texto: t, motivo: 'semPar' }); continue; }
-    if (/^Mission Rewards$/.test(resto)) { modo = 'missoes'; fora.push({ secao: 'Mission Rewards', texto: t, motivo: 'semPar' }); continue; }
+    if (/^Specific credit modifiers$/.test(resto)) { modo = 'mods'; continue; }
+    if (/^Mission Rewards$/.test(resto)) { modo = 'missoes'; missaoAtual = null; continue; }
     // Origem
     let origem = null;
     if (resto === 'Dropped-In') origem = { id: 'origens/drop-in' };

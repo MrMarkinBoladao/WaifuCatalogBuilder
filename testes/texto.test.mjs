@@ -85,3 +85,51 @@ test('texto com CRLF e BOM de colagem é aceito', () => {
   const { estado } = importarTexto(t, dados);
   assert.equal(estado.contractor, 'Aiko Exemplo');
 });
+
+test('missões, ajustes, situações do séquito e chargen encerrado vão e voltam pelo texto wcb/1', async () => {
+  const { estadoVazio } = await import('../fonte/motor.js');
+  const e = estadoVazio();
+  e.mundo = 'Mundo';
+  e.dr = 3;
+  e.chargenEncerrado = true;
+  e.companions = [{ nome: 'Ana', obra: 'Obra', tier: 3, entrada: 'compra', papel: 'companion', estado: 'morta' }];
+  e.missoes = [{ nome: 'Salvar a vila', local: 'Mundo', creditos: 40, img: 1, outras: 'Ticket: Silver' }];
+  e.ajustes = [{ descricao: 'Suborno', valor: -15 }, { descricao: 'Prêmio', valor: 5 }];
+  const txt = exportarTexto(e, dadosReais);
+  assert.match(txt, /Chargen: encerrado/);
+  assert.match(txt, /## Mission Rewards\n- Salvar a vila \| local Mundo \| ganho 40 \| ganho-img 1 \| outras Ticket: Silver \| saldo -?\d+/);
+  assert.match(txt, /## Specific credit modifiers\n- Suborno \| valor -15 \| saldo -?\d+\n- Prêmio \| valor \+5/);
+  const volta = importarTexto(txt, dadosReais).estado;
+  assert.equal(volta.chargenEncerrado, true);
+  assert.deepEqual(volta.missoes, e.missoes);
+  assert.deepEqual(volta.ajustes, e.ajustes);
+  assert.equal(volta.companions[0].estado, 'morta');
+  assert.equal(exportarTexto(volta, dadosReais), txt);
+});
+
+test('caderno: missão em andamento não paga, empréstimo depois do chargen, mundos visitados sobem o limite', async () => {
+  const { estadoVazio, calcular } = await import('../fonte/motor.js');
+  const e = estadoVazio();
+  e.mundo = 'Mundo';
+  e.dr = 3;
+  e.emprestimo = 50;
+  e.missoes = [
+    { nome: 'Feita', creditos: 40, escopo: 'quick', categoria: 'Retrievals' },
+    { nome: 'Aberta', creditos: 300, escopo: 'standard', situacao: 'andamento' },
+  ];
+  e.emprestimos = [{ descricao: 'Empréstimo no mundo 2', valor: 100 }, { descricao: 'Pagamento', valor: -30 }];
+  e.mundosVisitados = [{ mundo: 'Touhou', condicao: '', dr: 7 }, { mundo: 'Westeros', condicao: 'Peacetime', dr: 3 }];
+  const r = calcular(e, dadosReais);
+  assert.equal(r.resumo.saldoDevedor, 120);
+  assert.equal(r.resumo.limiteEmprestimoAtual, r.resumo.limiteEmprestimo + 200);
+  const m = r.blocos.find((b) => b.categoria === 'missoes').linhas;
+  assert.equal(m[0].ganho, 40);
+  assert.equal(m[1].ganho, 0);
+  assert.equal(r.conferencia.saldoFinal, r.conferencia.budgetInicial + 50 + 40 + 70);
+  const txt = exportarTexto(e, dadosReais);
+  assert.match(txt, /- Aberta \| escopo standard \| situacao andamento \| recompensa 300 \| ganho 0/);
+  assert.match(txt, /## Loans\n- Empréstimo no mundo 2 \| valor \+100 \| devedor 150/);
+  assert.match(txt, /## Mundos visitados\n- Touhou \| DR 7\n- Westeros \[Peacetime\] \| DR 3/);
+  const volta = importarTexto(txt, dadosReais).estado;
+  assert.equal(exportarTexto(volta, dadosReais), txt);
+});
