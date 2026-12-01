@@ -1,0 +1,93 @@
+// Build para colar: o texto curto da build, no mesmo jeito do export do Waifu Catalog Interactive
+// (corrigido pelo WaifuCatalogBuildFix). Uma seção por categoria, uma linha por compra, com o custo
+// e o saldo corrido entre colchetes. É o texto que vai para a conversa com a LLM.
+// Os nomes de opção são os do documento (em inglês), como no Interactive.
+
+const SECAO = {
+  origens: 'Origin',
+  heritages: 'Heritage',
+  bindings: 'Bindings',
+  lures: 'Lures',
+  'outros-controles': 'Other Controls',
+  'sanctuaries-e-strongholds': 'Sanctuaries & Strongholds',
+  talents: 'Talents',
+  defenses: 'Defenses',
+  'outros-perks': 'Other Perks',
+  'servicos-e-missoes': 'Company Services',
+  companions: 'Companions',
+};
+
+const ENTRADA = { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin', yeet: 'yeeted' };
+const PERK = { yeet: 'Yeet', 'slightly-used': 'Slightly Used', yoink: 'Yoink', 'yoink-gratis': 'Yoink (free)' };
+
+const comSinalColar = (n) => (n > 0 ? '+' + n : String(n));
+
+// Custo como no Interactive: "free", "-25", ou "-10 -2 IMG".
+function custoColar(l) {
+  const partes = [];
+  if (l.custo > 0) partes.push('-' + l.custo);
+  if ((l.custoImg || 0) > 0) partes.push('-' + l.custoImg + ' IMG');
+  return partes.length ? partes.join(' ') : 'free';
+}
+
+function descontosColar(l) {
+  const ds = (l.descontos || []).map((d) => d.motivo + ' -' + d.valor).concat((l.acrescimos || []).map((d) => d.motivo + ' +' + d.valor));
+  if (!ds.length) return '';
+  return ' (list ' + l.lista + '; ' + ds.join('; ') + ')';
+}
+
+function linhaOpcaoColar(l) {
+  let s = l.nome;
+  if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
+  if (l.quantidade > 1) s += ' x' + l.quantidade;
+  if (l.gratisDe) return s + ' free (from ' + l.gratisDe + ') [' + l.saldo + ']';
+  return s + ' ' + custoColar(l) + descontosColar(l) + ' [' + l.saldo + ']';
+}
+
+function linhaCompanionColar(l) {
+  const marcas = [ENTRADA[l.entrada] || l.entrada];
+  if (l.papel && l.papel !== 'companion') marcas.push(l.papel + (l.de ? ' of ' + l.de : ''));
+  if (l.perk) marcas.push(PERK[l.perk] || l.perk);
+  if (l.estado === 'vendida') marcas.push('sold');
+  let s = l.nome + '(T' + (l.tier == null ? '?' : l.tier) + ')[' + marcas.join(', ') + ']';
+  if (l.obra && l.obra !== '-') s += ' from ' + l.obra;
+  const valores = [];
+  if (l.entrada === 'compra') valores.push(custoColar(l) + descontosColar(l));
+  else if (l.gratisDe) valores.push('free (from ' + l.gratisDe + ')');
+  else if (l.entrada === 'captura') valores.push('+' + l.ganho + (l.ganhoImg > 0 ? ' +' + l.ganhoImg + ' IMG' : ''));
+  else valores.push('free');
+  if (l.estado === 'vendida') valores.push('sold +' + l.venda + (l.vendaImg > 0 ? ' +' + l.vendaImg + ' IMG' : ''));
+  return s + ' ' + valores.join(', ') + ' [' + l.saldo + ']';
+}
+
+export function gerarBuildColar(r) {
+  const rs = r.resumo;
+  const c = r.conferencia;
+  const out = [];
+  if (rs.contractor) out.push('Contractor: ' + rs.contractor);
+  out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + ' [DR ' + rs.dr + ']');
+  out.push('Starting budget ' + c.budgetInicial);
+  if (c.emprestimo > 0) out.push('Loan +' + c.emprestimo + ' [' + (c.budgetInicial + c.emprestimo) + ']');
+  out.push('');
+  out.push('Intensity [' + rs.intensity + ']');
+  for (const l of r.intensity.linhas) out.push(l.nome + ' ' + comSinalColar(l.valor));
+  out.push('');
+  for (const b of r.blocos) {
+    if (!b.linhas.length) continue;
+    out.push(SECAO[b.categoria] || b.titulo);
+    if (b.categoria === 'origens') {
+      if (rs.tierContractor) out.push('Contractor tier: T' + rs.tierContractor);
+      if (rs.arquetipos && rs.arquetipos.length) out.push('Archetypes: ' + rs.arquetipos.join(', '));
+    }
+    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l));
+    out.push('');
+  }
+  out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
+  const avisos = r.avisos.filter((a) => a.etiqueta !== 'INFO');
+  if (avisos.length) {
+    out.push('');
+    out.push('Warnings');
+    for (const a of avisos) out.push('[' + a.etiqueta + '] ' + a.texto);
+  }
+  return out.join('\n') + '\n';
+}
