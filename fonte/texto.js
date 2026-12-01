@@ -1,13 +1,14 @@
 // Exportação e importação do texto da build (formato wcb/1, docs/formato-da-build.md).
 // Puro: sem DOM. Depende só de motor.js.
-import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier } from './motor.js';
+import { TAGS_PERSONAGEM, siglaDaTag } from './personagens.js';
 
 export const FORMATO = 'wcb/1';
 
 const TITULOS_BLOCO = [
   'Resumo', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Sanctuaries & Strongholds', 'Talents', 'Defenses', 'Other Perks', 'Company Services',
-  'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Mundos visitados', 'Conferência', 'Avisos',
+  'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
 ];
 
 function sinalTxt(n) {
@@ -152,6 +153,26 @@ export function renderizar(r, dados) {
     for (const m of rs.mundosVisitados) out.push('- ' + limparTexto(m.mundo) + (m.condicao ? ' [' + limparTexto(m.condicao) + ']' : '') + (m.dr ? ' | DR ' + m.dr : ''));
     if (rs.limiteEmprestimoAtual != null) out.push('Limite de empréstimo atual: ' + rs.limiteEmprestimoAtual);
     out.push('');
+  }
+  const tp = Object.values(rs.tagsPessoas || {});
+  if (tp.length) {
+    out.push('## Pessoas e tags');
+    const nomesTag = (l) => l.map((x) => TAGS_PERSONAGEM[x] || x).join(', ');
+    for (const p of tp) out.push('- ' + limparTexto(p.nome) + (p.mais.length ? ' | mais: ' + nomesTag(p.mais) : '') + (p.menos.length ? ' | menos: ' + nomesTag(p.menos) : ''));
+    out.push('');
+  }
+  const pv = rs.pvp;
+  if (pv) {
+    const nomeDaChave = new Map([['contractor', 'contractor']]);
+    for (const b of r.blocos) for (const l of b.linhas) if (l.tipo === 'companion') nomeDaChave.set('m:' + normalizarNome(l.nome), l.nome);
+    const fora = Object.keys(pv.fora || {}).filter((k) => pv.fora[k] && nomeDaChave.has(k)).map((k) => limparTexto(nomeDaChave.get(k)));
+    const tiers = Object.entries(pv.tiers || {}).filter(([k, v]) => nomeDaChave.has(k) && normalizarTier(v) != null).map(([k, v]) => limparTexto(nomeDaChave.get(k)) + ' = ' + normalizarTier(v));
+    const linhasPvp = [];
+    if (pv.contractor === false) linhasPvp.push('Contractor no séquito: não');
+    if (fora.length) linhasPvp.push('Fora da luta: ' + fora.join('; '));
+    if (tiers.length) linhasPvp.push('Tier efetivo: ' + tiers.join('; '));
+    if (pv.rides > 0) linhasPvp.push('Scanned Rides: ' + Math.trunc(pv.rides));
+    if (linhasPvp.length) out.push('## PvP', ...linhasPvp, '');
   }
   const c = r.conferencia;
   out.push('## Conferência');
@@ -387,6 +408,35 @@ export function importarTexto(texto, dados) {
     const mm = /^(.*?)\s*(?:\[([^\]]*)\])?$/.exec(partes[0].trim());
     const dr = partes.slice(1).map((p) => /^DR\s+(\d+)$/.exec(p)).find(Boolean);
     estado.mundosVisitados.push({ mundo: mm[1].trim(), condicao: mm[2] || '', dr: dr ? Number(dr[1]) : null });
+  }
+  for (const l of blocos.get('Pessoas e tags') || []) {
+    if (!l.startsWith('- ')) continue;
+    const partes = partirCampos(l.slice(2));
+    const nome = partes[0].trim();
+    if (!nome) continue;
+    const reg = { nome, mais: [], menos: [] };
+    for (const p of partes.slice(1)) {
+      const m = /^(mais|menos):\s*(.*)$/.exec(p.trim());
+      if (m) reg[m[1]] = m[2].split(/\s*,\s*/).map(siglaDaTag).filter(Boolean);
+    }
+    estado.tagsPessoas[normalizarNome(nome)] = reg;
+  }
+  if (blocos.has('PvP')) {
+    const pv = { contractor: true, fora: {}, tiers: {}, rides: 0 };
+    const chave = (n) => (normalizarNome(n) === 'contractor' ? 'contractor' : 'm:' + normalizarNome(n));
+    for (const l of blocos.get('PvP')) {
+      const m = /^([^:]+):\s*(.*)$/.exec(l);
+      if (!m) continue;
+      const v = m[2].trim();
+      if (m[1] === 'Contractor no séquito') pv.contractor = !/^n[ãa]o$/i.test(v);
+      else if (m[1] === 'Fora da luta') for (const n of v.split(';')) { if (n.trim()) pv.fora[chave(n.trim())] = true; }
+      else if (m[1] === 'Tier efetivo') for (const par of v.split(';')) {
+        const mm = /^(.*?)\s*=\s*(\S+)$/.exec(par.trim());
+        if (mm && normalizarTier(mm[2]) != null) pv.tiers[chave(mm[1])] = normalizarTier(mm[2]);
+      }
+      else if (m[1] === 'Scanned Rides') pv.rides = Math.max(0, parseInt(v, 10) || 0);
+    }
+    estado.pvp = pv;
   }
   for (const l of blocos.get('Specific credit modifiers') || []) {
     if (!l.startsWith('- ')) continue;

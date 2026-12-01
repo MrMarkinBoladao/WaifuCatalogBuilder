@@ -5,6 +5,7 @@ import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
+import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP } from './pvp.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
@@ -76,6 +77,7 @@ function normalizarEstado(e) {
   const base = estadoVazio();
   const out = Object.assign(base, e || {});
   for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'mundosVisitados']) if (!Array.isArray(out[k])) out[k] = [];
+  if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   return out;
@@ -261,6 +263,8 @@ function abasDoCaderno() {
   return [
     { id: 'missoes', rotulo: t('aba.missoes'), n: E.missoes.length },
     { id: 'caderno', rotulo: t('aba.caderno'), n: 0 },
+    { id: 'pessoas', rotulo: t('aba.pessoas'), n: 0 },
+    { id: 'pvp', rotulo: 'PvP', n: 0 },
     { id: 'meus', rotulo: t('aba.meus'), n: meus.length },
   ];
 }
@@ -348,8 +352,7 @@ function controlesDaCompra(op, c, idx) {
     const marcados = new Set((Array.isArray(c.rebates) ? c.rebates : []).map((x) => normalizarNome(x)));
     const pessoas = [{ nome: 'contractor', rotulo: t('rebate.contractor') }].concat(
       E.companions.filter((cp) => cp.papel !== 'figurante' && cp.estado !== 'vendida').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')', sugere: sugereRebate(cp.nome, cp.obra, op.id) })));
-    const corigem = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
-    if (corigem && sugereRebate(corigem[1].trim(), '', op.id)) pessoas[0].sugere = true;
+    if (sugereRebatePessoa(pessoasDaBuild()[0], op.id)) pessoas[0].sugere = true;
     h.push(
       '<fieldset class="campo rebates"><legend>' + esc(t('rebate.titulo', rebate.condicao || '')) + '</legend>' +
       pessoas.map((p) => '<label class="check"><input type="checkbox" data-a="rebate" data-i="' + idx + '" data-v="' + esc(p.nome) + '" data-foco="rebate:' + idx + ':' + esc(p.nome) + '"' +
@@ -1074,6 +1077,232 @@ function resultadosDeVisita() {
 }
 
 // ---------------------------------------------------------------------------
+// Pessoas e tags: as tags de cada pessoa da build, vindas do banco ou de Meus personagens, com ajuste à mão.
+
+function pessoasDaBuild() {
+  const corigem = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
+  const nomeC = corigem ? corigem[1].trim() : '';
+  const lista = [{ rebate: 'contractor', nome: nomeC || E.contractor || 'Contractor', obra: '', personagem: nomeC, papel: t('rebate.contractor'), ativo: true, tier: E.tierContractor || '' }];
+  for (const cp of E.companions) {
+    if (!cp || !String(cp.nome || '').trim()) continue;
+    const ativo = cp.papel !== 'figurante' && (cp.estado || 'no séquito') === 'no séquito';
+    lista.push({ rebate: cp.nome, nome: cp.nome, obra: cp.obra || '', personagem: cp.nome, papel: t('cp.papel.' + (cp.papel || 'companion')) + ((cp.estado || 'no séquito') !== 'no séquito' ? ' · ' + t('cp.estado.' + cp.estado) : ''), ativo, tier: cp.tier });
+  }
+  return lista;
+}
+
+function tagsDaPessoa(p) {
+  const achado = p.personagem ? acharNoBanco(p.personagem, p.obra) : null;
+  const base = achado ? achado.tags.slice() : [];
+  const adj = (E.tagsPessoas || {})[normalizarNome(p.nome)] || null;
+  const menos = adj ? adj.menos : [];
+  const mais = adj ? adj.mais : [];
+  const efetivas = base.filter((x) => !menos.includes(x)).concat(mais.filter((x) => !base.includes(x)));
+  return { achado, base, adj, efetivas, mais, menos };
+}
+
+function sugereRebatePessoa(p, idDefense) {
+  return tagsDaPessoa(p).efetivas.some((tg) => TAG_DEFENSE[tg] === idDefense);
+}
+
+// Defenses compradas que dão desconto por pessoa: índice da compra, opção e quem está marcado.
+function defensesComRebate() {
+  const out = [];
+  E.compras.forEach((c, i) => {
+    const op = IX.porId.get(c.id);
+    if (op && (op.descontos || []).some((d) => d.tipo === 'porMembro')) out.push({ i, op, marcados: new Set((c.rebates || []).map(normalizarNome)) });
+  });
+  return out;
+}
+
+function mexerTag(nome, sigla, por) {
+  aplicar((e) => {
+    if (!e.tagsPessoas || typeof e.tagsPessoas !== 'object') e.tagsPessoas = {};
+    const k = normalizarNome(nome);
+    const r = e.tagsPessoas[k] || { nome, mais: [], menos: [] };
+    if (por) {
+      if (r.menos.includes(sigla)) r.menos = r.menos.filter((x) => x !== sigla);
+      else if (!r.mais.includes(sigla)) r.mais.push(sigla);
+    } else if (r.mais.includes(sigla)) r.mais = r.mais.filter((x) => x !== sigla);
+    else if (!r.menos.includes(sigla)) r.menos.push(sigla);
+    if (r.mais.length || r.menos.length) e.tagsPessoas[k] = r;
+    else delete e.tagsPessoas[k];
+  });
+}
+
+function marcarDescontosPelasTags() {
+  const pessoas = pessoasDaBuild().filter((p) => p.ativo);
+  let n = 0;
+  aplicar((e) => {
+    for (const d of defensesComRebate()) {
+      const c = e.compras[d.i];
+      const l = Array.isArray(c.rebates) ? c.rebates.slice() : [];
+      for (const p of pessoas) {
+        if (!sugereRebatePessoa(p, d.op.id)) continue;
+        if (l.some((x) => normalizarNome(x) === normalizarNome(p.rebate))) continue;
+        l.push(p.rebate);
+        n++;
+      }
+      if (l.length) c.rebates = l;
+    }
+  });
+  mensagemPessoas = t('pessoas.marcados', n);
+  renderizarTudo();
+}
+
+function gravarTagsNoMeu(idx) {
+  const p = pessoasDaBuild()[idx];
+  if (!p) return;
+  const tg = tagsDaPessoa(p);
+  const existente = acharNosMeus(meus, p.personagem || p.nome, p.obra) || (p.obra ? null : acharNosMeus(meus, p.personagem || p.nome, ''));
+  const r = existente
+    ? registroMeu({ ...existente, tags: tg.efetivas })
+    : registroMeu({ nome: p.personagem || p.nome, obra: p.obra || (tg.achado ? tg.achado.obra : ''), sub: tg.achado ? tg.achado.sub : '', tier: p.tier || (tg.achado ? tg.achado.tier : ''), tags: tg.efetivas });
+  if (!r) return;
+  const i = meus.findIndex((x) => x.id === r.id);
+  if (i >= 0) meus[i] = r; else meus.push(r);
+  gravarMeus();
+  mensagemPessoas = t('pessoas.gravado', r.nome);
+  aplicar((e) => { if (e.tagsPessoas) delete e.tagsPessoas[normalizarNome(p.nome)]; });
+  recalcular();
+  renderizarTudo();
+}
+
+let mensagemPessoas = '';
+
+function renderPessoas() {
+  const pessoas = pessoasDaBuild();
+  const defs = defensesComRebate();
+  const compradas = new Set(defs.map((d) => d.op.id));
+  let h = '<div class="painel-bloco"><h2>' + esc(t('pessoas.titulo')) + '</h2><p class="dica">' + esc(t('pessoas.dica')) + '</p>';
+  if (defs.length) {
+    h += '<div class="tabela-rolavel"><table class="sequito"><thead><tr><th>Defense</th><th>' + esc(t('pessoas.temTag')) + '</th><th>' + esc(t('pessoas.marcadas')) + '</th></tr></thead><tbody>' +
+      defs.map((d) => {
+        const com = pessoas.filter((p) => p.ativo && sugereRebatePessoa(p, d.op.id));
+        const marc = pessoas.filter((p) => d.marcados.has(normalizarNome(p.rebate)));
+        const faltam = com.filter((p) => !d.marcados.has(normalizarNome(p.rebate)));
+        return '<tr><td><b>' + esc(d.op.nome) + '</b></td><td>' + esc(com.map((p) => p.nome).join(', ') || '—') + '</td><td>' + esc(marc.map((p) => p.nome).join(', ') || '—') +
+          (faltam.length ? ' <span class="ficha ruim">' + esc(t('pessoas.faltam', faltam.length)) + '</span>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="linha-botoes"><button class="btn primario" data-a="tags-aplicar" data-foco="tags-aplicar">' + esc(t('pessoas.aplicar')) + '</button></div>';
+  } else h += '<p class="dica">' + esc(t('pessoas.semDefense')) + '</p>';
+  if (mensagemPessoas) h += '<p class="mensagem" role="status">' + esc(mensagemPessoas) + '</p>';
+  h += '<details class="regras"><summary>' + esc(t('pessoas.porque')) + '</summary><ul><li>' + esc(t('pessoas.porque1')) + '</li><li>' + esc(t('pessoas.porque2')) + '</li><li>' + esc(t('pessoas.porque3')) + '</li></ul></details></div>';
+
+  h += '<div class="opcoes">' + pessoas.map((p, idx) => {
+    const tg = tagsDaPessoa(p);
+    const fonte = tg.achado ? (tg.achado.meu ? t('meus.ficha') : tg.achado.oficial ? t('banco.oficial') : t('banco.interactive')) : '';
+    const chips = tg.efetivas.map((s) => {
+      const def = TAG_DEFENSE[s];
+      const vale = def && compradas.has(def) && p.ativo;
+      const mao = tg.mais.includes(s);
+      return '<button class="tag-chip' + (vale ? ' vale' : '') + (mao ? ' mao' : '') + '" data-a="tag-tirar" data-i="' + idx + '" data-id="' + s + '" title="' + esc(t(vale ? 'pessoas.chipVale' : 'pessoas.chip', rotuloDaTag(s))) + '">' + esc(rotuloDaTag(s)) + ' <span aria-hidden="true">×</span></button>';
+    }).join('');
+    const tiradas = tg.menos.filter((s) => tg.base.includes(s)).map((s) => '<button class="tag-chip tirada" data-a="tag-voltar" data-i="' + idx + '" data-id="' + s + '" title="' + esc(t('pessoas.voltarTag')) + '">' + esc(rotuloDaTag(s)) + '</button>').join('');
+    const outras = Object.keys(TAGS_PERSONAGEM).filter((s) => !tg.efetivas.includes(s));
+    return '<article class="opcao' + (p.ativo ? '' : ' falta') + '"><div class="opcao-cabeca"><h3>' + esc(p.nome) + '</h3><span class="dica">' + esc(p.papel) + (p.tier ? ' · T' + esc(p.tier) : '') + '</span></div>' +
+      '<p class="resumo">' + (tg.achado ? '<span class="ficha bom">' + esc(fonte) + '</span> ' + esc(t('pessoas.achado', tg.achado.nome + (tg.achado.obra ? ' (' + tg.achado.obra + ')' : ''))) : esc(p.personagem ? t('pessoas.naoAchado') : t('pessoas.semPersonagem'))) +
+      (!p.ativo ? ' · ' + esc(t('pessoas.naoDa')) : '') + '</p>' +
+      '<div class="tags-pessoa">' + (chips || '<span class="dica">' + esc(t('pessoas.semTags')) + '</span>') + tiradas +
+      '<select class="mais-tag" data-a="tag-por" data-i="' + idx + '" aria-label="' + esc(t('pessoas.maisTag')) + '"><option value="">' + esc(t('pessoas.maisTag')) + '</option>' +
+      outras.map((s) => '<option value="' + s + '">' + esc(rotuloDaTag(s)) + '</option>').join('') + '</select></div>' +
+      (tg.adj ? '<div class="controles"><span class="ficha">' + esc(t('pessoas.mao')) + '</span><button class="btn mini" data-a="tag-gravar" data-i="' + idx + '">' + esc(t('pessoas.gravar')) + '</button><button class="btn mini" data-a="tag-limpar" data-i="' + idx + '">' + esc(t('pessoas.limpar')) + '</button></div>' : '') +
+      '</article>';
+  }).join('') + '</div>';
+  return h;
+}
+
+// ---------------------------------------------------------------------------
+// PvP: valores pelas regras de Other Contractors do Main Sourcebook.
+
+let pvpCalc = { invDef: '', invAli: '', invN: 0, defInv: '', defAli: '', defN: 0, aliDef: '', aliInv: '', oponentes: [{ forca: 5, habilidade: 'average' }] };
+const TIERS_PVP = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
+
+function numeroPvp(k, rotulo) {
+  return '<label class="campo">' + esc(rotulo) + '<input type="number" inputmode="numeric" min="0" data-a="pvp-calc" data-k="' + k + '" data-foco="pvp-calc:' + k + '" value="' + esc(pvpCalc[k]) + '"></label>';
+}
+function aliadosPvp(k) {
+  return '<label class="campo">' + esc(t('pvp.nAliados')) + '<select data-a="pvp-calc" data-k="' + k + '">' + [0, 1, 2, 3].map((n) => '<option' + (n === pvpCalc[k] ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>';
+}
+const intOuNada = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : 0; };
+
+function renderPvp() {
+  const p = calcularValoresPvp(R, E, D);
+  const numero = (rot, v, sub) => '<span><b>' + esc(fmt(v)) + '</b> ' + esc(rot) + (sub ? '<small class="dica" style="display:block">' + esc(sub) + '</small>' : '') + '</span>';
+  let h = '<div class="painel-bloco"><h2>' + esc(t('pvp.titulo')) + '</h2><p class="dica">' + esc(t('pvp.dica')) + '</p>' +
+    '<div class="numeros">' +
+    numero('PvP Asset Value', p.ativoForca, p.ativoForca !== p.ativoTotal ? t('pvp.daForca', fmt(p.ativoTotal)) : t('pvp.todo')) +
+    numero('PvP Credit Value', p.creditValue, '') +
+    numero(t('pvp.saldo'), p.saldo, p.divida ? t('pvp.divida') : '') + '</div>' +
+    '<div class="fichas">' + Object.entries(ORBS_PVP).map(([id, o]) => '<span class="ficha' + (p.orbs.includes(id) ? ' bom' : '') + '">' + esc(o.nome) + ': ' + esc(p.orbs.includes(id) ? t('pvp.tem') : t('pvp.naoTem')) + '</span>').join('') +
+    (p.nahIdWin ? '<span class="ficha dr">' + esc(t('pvp.nah')) + '</span>' : '') + '</div>' +
+    '<details class="regras"><summary>' + esc(t('pvp.glossario')) + '</summary><ul><li>' + esc(t('pvp.g1')) + '</li><li>' + esc(t('pvp.g2')) + '</li></ul></details></div>';
+
+  // Quem vai para a luta
+  h += '<div class="painel-bloco"><h2>' + esc(t('pvp.quem')) + '</h2><p class="dica">' + esc(t('pvp.quemDica')) + '</p>' +
+    '<div class="tabela-rolavel"><table class="sequito"><thead><tr><th>' + esc(t('pvp.vai')) + '</th><th>' + esc(t('cp.nome')) + '</th><th>' + esc(t('pvp.passo1a')) + '</th><th>' + esc(t('pvp.tierEf')) + '</th><th class="n">' + esc(t('livro.valor')) + '</th></tr></thead><tbody>' +
+    p.membros.map((m) => {
+      const ativo = m.tipo === 'contractor' ? p.op.contractor : (m.estado || 'no séquito') === 'no séquito';
+      const sel = '<select data-a="pvp-tier" data-id="' + esc(m.chave) + '"' + (ativo ? '' : ' disabled') + ' aria-label="' + esc(t('pvp.tierEf')) + '"><option value="">—</option>' +
+        TIERS_PVP.map((x) => '<option value="' + x + '"' + (String(m.tier) === x ? ' selected' : '') + '>T' + x + ' (' + fmt(valorPvpDoTier(D.economia, x)) + ')</option>').join('') + '</select>';
+      return '<tr' + (m.conta ? '' : ' class="fora"') + '><td><input type="checkbox" data-a="pvp-fora" data-id="' + esc(m.chave) + '"' + (m.naForca ? ' checked' : '') + (ativo ? '' : ' disabled') + ' aria-label="' + esc(t('pvp.vai')) + '"></td>' +
+        '<td><b>' + esc(m.nome) + '</b>' + (m.tipo === 'contractor' ? ' <span class="dica">contractor</span>' : (m.estado && m.estado !== 'no séquito' ? ' <span class="dica">' + esc(t('cp.estado.' + m.estado)) + '</span>' : '')) + '</td>' +
+        '<td>' + (m.tier1a != null ? 'T' + esc(m.tier1a) : '—') + '</td><td>' + sel + (m.mexido ? ' <span class="dica">' + esc(t('pvp.mexido')) + '</span>' : '') + '</td>' +
+        '<td class="n">' + (m.conta ? esc(fmt(m.valor)) : '—') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    (p.semTierContractor ? '<p class="dica">' + esc(t('pvp.semTierC')) + '</p>' : '') +
+    '<label class="check"><input type="checkbox" data-a="pvp-contractor"' + (p.op.contractor ? ' checked' : '') + '> ' + esc(t('pvp.contaContractor')) + '</label>' +
+    '<div class="formulario"><label class="campo">' + esc(t('pvp.rides')) + '<input type="number" min="0" inputmode="numeric" data-a="pvp-rides" data-foco="pvp-rides" value="' + (p.rides || '') + '"></label></div>' +
+    '<p class="dica">' + esc(t('pvp.ridesDica')) + '</p></div>';
+
+  // De onde vem o Credit Value
+  const grupo = (titulo, g) => '<details class="regras"><summary>' + esc(titulo) + ': <b>' + esc(fmt(g.total)) + '</b></summary>' +
+    (g.itens.length ? '<ul>' + g.itens.map((x) => '<li>' + esc(x.nome) + (x.quantidade > 1 ? ' ×' + x.quantidade : '') + ': ' + esc(fmt(x.valor)) + '</li>').join('') + '</ul>' : '<p class="dica">' + esc(t('pvp.nada')) + '</p>') + '</details>';
+  h += '<div class="painel-bloco"><h2>' + esc(t('pvp.deOnde')) + '</h2>' +
+    '<p>' + esc(t('pvp.ativoTodo')) + ': <b>' + esc(fmt(p.ativoTotal)) + '</b></p>' +
+    grupo('Controls (Bindings, Lures, Other Controls)', p.controles) + grupo('Talents', p.talents) + grupo('Sanctuaries & Strongholds', p.santuarios) + grupo(t('pvp.defesas'), p.defesas) +
+    '<p style="margin-top:10px">PvP Credit Value: <b>' + esc(fmt(p.creditValue)) + '</b></p><p class="dica">' + esc(t('pvp.listaDica')) + '</p></div>';
+
+  // Invasão
+  const faixa = faixaDeInvasao(p.ativoForca);
+  const invDef = intOuNada(pvpCalc.invDef);
+  const prInv = premioDeInvasao({ invasor: p.ativoForca, aliados: intOuNada(pvpCalc.invAli), defensor: invDef, nAliados: pvpCalc.invN });
+  const defInv = intOuNada(pvpCalc.defInv);
+  const prDef = premioDeInvasao({ invasor: defInv, aliados: intOuNada(pvpCalc.defAli), defensor: p.creditValue, nAliados: pvpCalc.defN });
+  h += '<div class="painel-bloco"><h2>' + esc(t('pvp.invasao')) + '</h2><p class="dica">' + esc(t('pvp.invasaoDica')) + '</p>' +
+    '<h3>' + esc(t('pvp.voceInvade')) + '</h3>' +
+    (faixa ? '<p>' + esc(t('pvp.faixaAlvo', fmt(faixa.min), fmt(faixa.max))) + '</p>' : '<p class="dica">' + esc(t('pvp.semForca')) + '</p>') +
+    '<div class="formulario">' + numeroPvp('invDef', t('pvp.cvDefensor')) + numeroPvp('invAli', t('pvp.ativoAliados')) + aliadosPvp('invN') + '</div>' +
+    (invDef ? '<p>' + (dentroDe25(p.ativoForca, invDef) ? '<span class="ficha bom">' + esc(t('pvp.elegivel')) + '</span>' : '<span class="ficha ruim">' + esc(t('pvp.foraFaixa')) + '</span>') + ' ' + esc(t('pvp.premioInvasor', fmt(prInv.pote))) + '</p>' : '') +
+    '<h3>' + esc(t('pvp.voceDefende')) + '</h3>' +
+    '<div class="formulario">' + numeroPvp('defInv', t('pvp.ativoInvasor')) + numeroPvp('defAli', t('pvp.ativoAliados')) + aliadosPvp('defN') + '</div>' +
+    (defInv ? '<p>' + (dentroDe25(p.creditValue, defInv) ? '' : '<span class="ficha ruim">' + esc(t('pvp.foraFaixa')) + '</span> ') + esc(t('pvp.premioDefensor', fmt(prDef.pote), fmt(prDef.cadaDefensor))) + '</p>' : '') +
+    '<p class="dica">' + esc(t('pvp.semPerda')) + '</p></div>';
+
+  // White Eye Orb
+  const fa = faixaDeAliado(intOuNada(pvpCalc.aliDef), intOuNada(pvpCalc.aliInv));
+  h += '<div class="painel-bloco"><h2>' + esc(t('pvp.aliado')) + '</h2><p class="dica">' + esc(t('pvp.aliadoDica')) + '</p>' +
+    '<div class="formulario">' + numeroPvp('aliDef', t('pvp.valorDefensor')) + numeroPvp('aliInv', t('pvp.valorInvasor')) + '</div>' +
+    (fa ? (fa.min > fa.max ? '<p><span class="ficha ruim">' + esc(t('pvp.semFaixaAliado')) + '</span></p>'
+      : '<p>' + esc(t('pvp.faixaAliado', fmt(fa.min), fmt(fa.max))) + ' ' + (p.ativoForca >= fa.min && p.ativoForca <= fa.max ? '<span class="ficha bom">' + esc(t('pvp.suaForcaCabe', fmt(p.ativoForca))) + '</span>' : '<span class="ficha ruim">' + esc(t('pvp.suaForcaNao', fmt(p.ativoForca))) + '</span>') + '</p>') : '') + '</div>';
+
+  // Arranged
+  const ar = partidaArranjada(p.creditValue, pvpCalc.oponentes);
+  h += '<div class="painel-bloco"><h2>' + esc(t('pvp.arranjado')) + '</h2><p class="dica">' + esc(t('pvp.arranjadoDica')) + '</p>' +
+    (p.divida ? '<div class="mensagem alerta"><p>' + esc(t('pvp.dividaArranjado')) + '</p></div>' : '') +
+    '<p>' + esc(t('pvp.suaAposta', fmt(ar.suaAposta))) + '</p>' +
+    '<div class="tabela-rolavel"><table class="sequito"><thead><tr><th>#</th><th>' + esc(t('pvp.forca')) + '</th><th>' + esc(t('pvp.habilidade')) + '</th><th class="n">' + esc(t('pvp.orcamento')) + '</th><th class="n">' + esc(t('pvp.aposta')) + '</th><th></th></tr></thead><tbody>' +
+    ar.oponentes.map((o, k) => '<tr><td>' + (k + 1) + '</td><td><select data-a="pvp-op" data-k="forca" data-i="' + k + '">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<option value="' + n + '"' + (n === o.forca ? ' selected' : '') + '>' + n + ' (' + FORCA_PVP_TXT[n] + ')</option>').join('') + '</select></td>' +
+      '<td><select data-a="pvp-op" data-k="habilidade" data-i="' + k + '">' + Object.keys(APOSTA_PVP).map((x) => '<option value="' + x + '"' + (x === o.habilidade ? ' selected' : '') + '>' + esc(t('pvp.hab.' + x)) + '</option>').join('') + '</select></td>' +
+      '<td class="n">' + esc(fmt(o.orcamento)) + '</td><td class="n">' + esc(fmt(o.aposta)) + '</td><td><button class="btn mini perigo" data-a="pvp-op-remover" data-i="' + k + '"' + (ar.oponentes.length < 2 ? ' disabled' : '') + '>' + esc(t('op.remover')) + '</button></td></tr>').join('') +
+    '</tbody></table></div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="pvp-op-mais"' + (ar.oponentes.length >= 11 ? ' disabled' : '') + '>' + esc(t('pvp.maisOponente')) + '</button></div>' +
+    '<div class="numeros"><span><b>' + esc(fmt(ar.pote)) + '</b> ' + esc(t('pvp.pote')) + '</span><span><b>' + esc(fmt(ar.premio)) + '</b> ' + esc(t('pvp.premio')) + '</span></div>' +
+    '<p class="dica">' + esc(t('pvp.forcaNota')) + '</p></div>';
+  return h;
+}
+
+// ---------------------------------------------------------------------------
 // Meus personagens
 
 function gravarMeus() {
@@ -1215,8 +1444,7 @@ function personagemMeu(m) {
 }
 
 function sugereRebate(nome, obra, idDefense) {
-  const p = acharNoBanco(nome, obra);
-  return !!(p && p.tags.some((tg) => TAG_DEFENSE[tg] === idDefense));
+  return sugereRebatePessoa({ nome, obra, personagem: nome }, idDefense);
 }
 
 function resultadosDoBanco(q) {
@@ -1278,6 +1506,8 @@ function renderPrincipal() {
   else if (aba === 'missoes') return renderMissoes();
   else if (aba === 'caderno') return renderCaderno();
   else if (aba === 'meus') return renderMeus();
+  else if (aba === 'pessoas') return renderPessoas();
+  else if (aba === 'pvp') return renderPvp();
   else corpo = renderCategoria(aba);
   return corpo + (busca ? '' : navegacaoDePassos());
 }
@@ -1694,6 +1924,13 @@ function aoClicar(ev) {
     }
     case 'meu-editar': { const m = meus.find((x) => x.id === id); if (m) meuEmEdicao = { ...m, tags: m.tags.slice() }; renderizarTudo(); break; }
     case 'meu-salvar': salvarMeu(); break;
+    case 'tags-aplicar': marcarDescontosPelasTags(); break;
+    case 'tag-tirar': { const p = pessoasDaBuild()[i]; if (p) mexerTag(p.nome, id, false); break; }
+    case 'tag-voltar': { const p = pessoasDaBuild()[i]; if (p) mexerTag(p.nome, id, true); break; }
+    case 'tag-limpar': { const p = pessoasDaBuild()[i]; if (p) aplicar((e) => { if (e.tagsPessoas) delete e.tagsPessoas[normalizarNome(p.nome)]; }); break; }
+    case 'tag-gravar': gravarTagsNoMeu(i); break;
+    case 'pvp-op-mais': if (pvpCalc.oponentes.length < 11) pvpCalc.oponentes.push({ forca: 5, habilidade: 'average' }); renderizarTudo(); break;
+    case 'pvp-op-remover': if (pvpCalc.oponentes.length > 1) pvpCalc.oponentes.splice(i, 1); renderizarTudo(); break;
     case 'missao-nova': missaoEmEdicao = -1; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
     case 'missao-editar': missaoEmEdicao = i; renderizarTudo(); break;
     case 'missao-cancelar': missaoEmEdicao = null; renderizarTudo(); break;
@@ -1818,6 +2055,17 @@ function aoMudar(ev) {
       });
       break;
     }
+    case 'tag-por': { const p = pessoasDaBuild()[i]; if (p && v) mexerTag(p.nome, v, true); break; }
+    case 'pvp-fora': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); if (el.checked) delete e.pvp.fora[id]; else e.pvp.fora[id] = true; }); break;
+    case 'pvp-tier': aplicar((e) => {
+      e.pvp = limparPvpEstado(e.pvp);
+      const m = calcularValoresPvp(R, E, D).membros.find((x) => x.chave === id);
+      if (!v || (m && String(m.tier1a) === v)) delete e.pvp.tiers[id]; else e.pvp.tiers[id] = v;
+    }); break;
+    case 'pvp-contractor': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); e.pvp.contractor = el.checked; }); break;
+    case 'pvp-rides': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); e.pvp.rides = Math.max(0, parseInt(v, 10) || 0); }); break;
+    case 'pvp-calc': { const k = el.getAttribute('data-k'); pvpCalc[k] = /N$/.test(k) ? parseInt(v, 10) || 0 : v; renderizarTudo(); break; }
+    case 'pvp-op': { const k = el.getAttribute('data-k'); const o = pvpCalc.oponentes[i]; if (o) o[k] = k === 'forca' ? parseInt(v, 10) || 5 : v; renderizarTudo(); break; }
     case 'rebate': aplicar((e) => {
       const c = e.compras[i];
       const val = el.getAttribute('data-v');

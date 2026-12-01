@@ -409,6 +409,8 @@ export function estadoVazio() {
     emprestimos: [], // { descricao, valor } — empréstimo depois do chargen (valor > 0) ou pagamento da dívida (valor < 0)
     ajustes: [], // { descricao, valor } — créditos ganhos ou gastos fora do catálogo (Specific credit modifiers)
     mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
+    tagsPessoas: {}, // nome normalizado -> { nome, mais: [siglas], menos: [siglas] } — tags marcadas ou tiradas à mão
+    pvp: null, // { contractor, fora: {chave: true}, tiers: {chave: tier}, rides } — ver pvp.js
   };
 }
 
@@ -445,6 +447,22 @@ export const PERKS_DE_COMPRA = {
   yoink: { id: 'outros-perks/yoink', nome: 'Yoink', percentual: -20 },
   'yoink-gratis': { id: 'outros-perks/yoink', nome: 'Yoink (grátis, mundo natal)', percentual: -20, gratis: true },
 };
+
+// Tags marcadas ou tiradas à mão em Pessoas e tags; entradas vazias saem.
+export function limparTagsPessoas(t) {
+  const out = {};
+  if (!t || typeof t !== 'object') return out;
+  const sig = (l) => [...new Set((Array.isArray(l) ? l : []).map((x) => String(x).trim()).filter((x) => /^[a-z]{2}$/.test(x)))];
+  for (const [k, v] of Object.entries(t)) {
+    if (!v || typeof v !== 'object') continue;
+    const mais = sig(v.mais);
+    const menos = sig(v.menos).filter((x) => !mais.includes(x));
+    const nome = String(v.nome || '').trim();
+    if (!nome || (!mais.length && !menos.length)) continue;
+    out[normalizarNome(nome) || k] = { nome, mais, menos };
+  }
+  return out;
+}
 
 export function calcular(estado, dados) {
   const ix = indexarDados(dados);
@@ -1201,6 +1219,8 @@ export function calcular(estado, dados) {
       limiteEmprestimoAtual: limiteAtual,
       saldoDevedor: devedor,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
+      tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
+      pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,

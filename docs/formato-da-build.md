@@ -150,6 +150,24 @@ Uma pessoa capturada e vendida é **uma linha só**, com `ganho` (captura) e `ve
 
 ---
 
+## Caderno: Pessoas e tags e PvP
+
+Blocos opcionais, escritos só quando há algo mexido à mão.
+
+```
+## Pessoas e tags
+- Sora Exemplo | mais: Body, Mind | menos: Stress
+
+## PvP
+Contractor no séquito: não
+Fora da luta: Sora Exemplo
+Tier efetivo: Sora Exemplo = 7; contractor = 8
+Scanned Rides: 30
+```
+
+`Pessoas e tags` guarda as tags marcadas (`mais`) ou tiradas (`menos`) à mão sobre as do banco de personagens.
+`PvP` guarda quem não vai para a luta, o tier efetivo no passo 4 quando difere do passo 1a e o preço de lista somado dos Scanned Rides.
+
 ## Conferência
 
 Linhas `Rótulo: valor`, recalculadas na importação:
