@@ -21,9 +21,16 @@ The app does not contain the text of the document. It has option names, numbers 
 - **Always know the balance.** The balance is at the top of the page. Intensity, budget, loan, free gifts, discounts and the cost of each companion are calculated for you, with a ledger that lists every line and every subtotal. Going below zero is flagged as debt.
 - **Undo and redo** for every change, and a draft that is kept in the browser while you work.
 - **Companions** are typed in (name, work and tier), because the document keeps its character list in a separate spreadsheet.
+- **Automatic discounts.** Yeet, Slightly Used and Yoink are ticked on the purchased companion; the heritage archetype discount (Origin tab) and the Defense Rebates (tick who in the retinue has the trait) are worked out by the engine.
+- **Ready prompt for the LLM.** The *Prompt* tab gives one text to paste into a new chat with the narrator LLM: how to start, the Contract with the Company, what every purchased option does (full Portuguese explanation or short summary), the companions, the starting state and the build text. It needs nothing else.
 - **Export and import.** The *Text* tab gives you the build as plain text (format `wcb/1`). Importing the same text brings the build back exactly as it was.
 - **Saved versions and a full backup.** Save versions of a build in the browser, download any of them as a `.txt`, load them back, and download one `.json` backup with everything. Loading a backup adds its versions to yours and never deletes anything.
 - **Honest warnings.** Any value the data cannot confirm in the document, any rule the app does not calculate yet, and any rule your build breaks is shown in the app and written into the exported text, so the LLM and you both see it.
+
+## Using the ready prompt
+
+1. Build the character here and open the *Prompt* tab (or press *Make the LLM prompt* at the end of the steps).
+2. Copy the prompt and paste it into a new chat with the LLM. It shows its reading of the build, asks what the build does not say (name, looks, tone, opening scene) and waits for your ok before the first scene.
 
 ## Using the exported text
 

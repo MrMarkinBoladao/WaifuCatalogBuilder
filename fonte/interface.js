@@ -2,6 +2,7 @@
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
 import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ARQUETIPOS, precoDoTier, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
+import { gerarPrompt } from './prompt.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
@@ -804,7 +805,7 @@ function navegacaoDePassos() {
   return '<nav class="passos" aria-label="' + esc(t('passos.rotulo')) + '">' +
     (ant ? '<button class="btn" data-a="aba" data-id="' + esc(ant.id) + '" data-topo="1">← ' + esc(ant.rotulo) + '</button>' : '<span></span>') +
     (prox ? '<button class="btn primario" data-a="aba" data-id="' + esc(prox.id) + '" data-topo="1">' + esc(t('passos.proximo', prox.rotulo)) + ' →</button>'
-      : '<button class="btn primario" data-a="sub-livro" data-id="texto">' + esc(t('passos.exportar')) + ' →</button>') +
+      : '<button class="btn primario" data-a="sub-livro" data-id="prompt">' + esc(t('passos.exportar')) + ' →</button>') +
     '</nav>';
 }
 
@@ -862,6 +863,16 @@ function renderLivro() {
     corpo += renderAvisos();
   } else if (subLivro === 'saves') {
     corpo += renderSalvamentos();
+  } else if (subLivro === 'prompt') {
+    const texto = gerarPrompt(R, D, { completo: prefs.promptCompleto !== false });
+    corpo +=
+      '<p class="dica">' + esc(t('prompt.dica')) + '</p>' +
+      '<label class="check"><input type="checkbox" data-a="pref-prompt" data-foco="pref-prompt"' + (prefs.promptCompleto !== false ? ' checked' : '') + '> ' + esc(t('prompt.completo')) + '</label>' +
+      '<div class="linha-botoes"><button class="btn primario" data-a="copiar" data-foco="copiar">' + esc(t('prompt.copiar')) + '</button>' +
+      '<button class="btn" data-a="baixar-prompt" data-foco="baixar-prompt">' + esc(t('prompt.baixar')) + '</button></div>' +
+      '<p class="mensagem" id="msg-copia" role="status"></p>' +
+      '<p class="dica numero">' + esc(t('prompt.tamanho', fmt(texto.length))) + '</p>' +
+      '<textarea class="texto-build" readonly id="texto-build" aria-label="' + esc(t('prompt.rotulo')) + '">' + esc(texto) + '</textarea>';
   } else {
     const texto = renderizar(R, D);
     corpo +=
@@ -880,7 +891,7 @@ function renderLivro() {
   return (
     '<div class="livro-cabeca"><h2>' + esc(t('topo.livro')) + '</h2><button class="btn mini so-movel" data-a="fechar-livro">' + esc(t('livro.fechar')) + '</button></div>' +
     '<div class="livro-abas" role="tablist">' +
-    [['livro', t('livro.aba.livro')], ['avisos', t('livro.aba.avisos') + (nAv ? ' (' + nAv + ')' : '')], ['texto', t('livro.aba.texto')], ['saves', t('livro.aba.saves') + (salvamentos.length ? ' (' + salvamentos.length + ')' : '')]]
+    [['livro', t('livro.aba.livro')], ['avisos', t('livro.aba.avisos') + (nAv ? ' (' + nAv + ')' : '')], ['prompt', t('livro.aba.prompt')], ['texto', t('livro.aba.texto')], ['saves', t('livro.aba.saves') + (salvamentos.length ? ' (' + salvamentos.length + ')' : '')]]
       .map(([id, rot]) => '<button class="aba" role="tab" data-a="sub-livro" data-id="' + id + '" data-foco="sub:' + id + '" aria-selected="' + (subLivro === id) + '">' + esc(rot) + '</button>')
       .join('') +
     '</div><div class="livro-corpo">' + corpo + '</div>'
@@ -1140,6 +1151,7 @@ function aoClicar(ev) {
     case 'menos': aplicar((e) => { const q = (e.compras[i].quantidade || 1) - 1; if (q <= 1) delete e.compras[i].quantidade; else e.compras[i].quantidade = q; }); break;
     case 'copiar': copiar(); break;
     case 'baixar': baixar(nomeDeArquivo(), renderizar(R, D)); break;
+    case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-prompt.md', gerarPrompt(R, D, { completo: prefs.promptCompleto !== false }), 'text/markdown'); break;
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
     case 'cp-salvar': salvarCompanion(); break;
     case 'cp-cancelar': companionEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
@@ -1221,6 +1233,7 @@ function aoMudar(ev) {
     }); break;
     case 'arquetipo': aplicar((e) => { const l = (e.arquetipos || []).filter((x) => x !== id); if (el.checked) l.push(id); e.arquetipos = ARQUETIPOS.filter((a) => l.includes(a)); }); break;
     case 'tier-contractor': aplicar((e) => { e.tierContractor = v; }); break;
+    case 'pref-prompt': prefs.promptCompleto = el.checked; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
     case 'pref-bloqueadas': prefs.esconderBloqueadas = el.checked; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
     case 'origem': aplicar((e) => { e.origem = { id, escolha: '' }; }); break;
     case 'origem-nome': case 'origem-tier': {

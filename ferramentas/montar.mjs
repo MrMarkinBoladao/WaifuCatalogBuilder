@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Ordem dos módulos: cada um só usa o que vem antes.
-export const MODULOS = ['motor.js', 'texto.js', 'idiomas.js', 'saves.js', 'interface.js'];
+export const MODULOS = ['motor.js', 'texto.js', 'prompt.js', 'idiomas.js', 'saves.js', 'interface.js'];
 
 // Campos dos dados que não vão para a página (só o conferidor de dados usa).
 const CAMPOS_FORA_DA_PAGINA = ['referencia'];
@@ -47,7 +47,9 @@ export function carregarDados(pasta = join(raiz, 'dados'), { manterReferencia = 
   // textos-pt.json: a referência em português do autor. textos.json: o texto original em inglês (opcional, ainda não publicado).
   const pt = lerSeExiste('textos-pt.json');
   const en = lerSeExiste('textos.json');
+  const contrato = existsSync(join(pasta, 'documento', 'contrato.md')) ? readFileSync(join(pasta, 'documento', 'contrato.md'), 'utf8') : '';
   const documento = {
+    contrato,
     grupos: g ? g.grupos : {},
     pt: { intros: pt ? pt.grupos : {}, textos: pt ? pt.opcoes : {} },
     en: { intros: en ? en.grupos : {}, textos: en ? en.opcoes : {} },
