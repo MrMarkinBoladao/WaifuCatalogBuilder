@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -772,7 +772,7 @@ function renderCategoria(cat) {
   let visiveis = ops.filter(filtraBusca);
   const total = visiveis.length;
   if (prefs.esconderBloqueadas) {
-    visiveis = visiveis.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || requisitoAtendido(op, R, D).ok);
+    visiveis = visiveis.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || (requisitoAtendido(op, R, D).ok && cabeNoSaldo(op)));
   }
   let html = filtroBloqueadas(total - visiveis.length);
   if (!visiveis.length) return html + '<p class="vazio">' + esc(t('lista.vazia')) + '</p>';
@@ -789,6 +789,19 @@ function renderCategoria(cat) {
   }
   html += '</div>';
   return html;
+}
+
+// Dá para pagar a primeira compra com o saldo atual? Opção com desconto possível (arquétipo, Defense Rebate)
+// ou com preço que depende da escolha fica visível: o preço de lista não diz quanto ela vai custar.
+function cabeNoSaldo(op) {
+  if ((op.descontos || []).length) return true;
+  let p;
+  try { p = precoDaCompra(op, 1, []); } catch (e) { return true; }
+  if (!p || !p.ok) return true;
+  const c = R.conferencia || {};
+  if ((p.creditos || 0) > 0 && (p.creditos || 0) > (c.saldoFinal || 0)) return false;
+  if ((p.img || 0) > 0 && (p.img || 0) > ((c.img || {}).saldo || 0)) return false;
+  return true;
 }
 
 function filtroBloqueadas(escondidas) {
