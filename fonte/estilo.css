@@ -123,7 +123,7 @@ button { cursor: pointer; }
 .busca input { flex: 1; min-width: 0; border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px 12px; background: var(--painel); }
 
 /* Lista de opções */
-.grupo { margin: 22px 0 8px; font-size: 1.05rem; color: var(--tinta-2); }
+.grupo { margin: 14px 0 6px; font-size: 1.05rem; color: var(--tinta-2); }
 .opcoes { display: grid; gap: 8px; }
 .opcao {
   background: var(--painel);
@@ -349,3 +349,12 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .confirmar-limpar { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: min(320px, 90vw); background: var(--painel); border: 1px solid var(--selo); border-radius: var(--raio); padding: 12px 14px; box-shadow: 0 6px 24px rgb(24 12 48 / 18%); font-size: .9rem; }
 .confirmar-limpar p { margin: 0 0 6px; }
 .texto-build.codigo-build { min-height: 5.5rem; word-break: break-all; }
+/* Seções recolhíveis */
+.grupo .grupo-botao { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 8px; width: 100%; cursor: pointer; padding: 8px 12px; border-radius: 10px; color: var(--tinta); font: 700 1.05rem var(--sans); }
+.grupo .grupo-botao:hover { background: var(--azul-fundo); }
+.grupo .grupo-botao:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+.grupo .grupo-botao[aria-expanded="false"] { background: var(--painel); border: 1px solid var(--linha); box-shadow: var(--sombra); }
+.grupo .seta { display: inline-block; width: 1em; color: var(--azul); }
+.grupo-conta { margin-left: auto; font: 400 .85rem var(--sans); color: var(--tinta-2); }
+.grupos-acoes { margin-top: 4px; }
+.opcoes:empty { display: none; }

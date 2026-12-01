@@ -533,11 +533,33 @@ function fichaExclusoes(op) {
   return ex.length ? ['<span class="ficha ruim"><b>' + esc(t('ficha.incompativel')) + '</b> ' + esc(ex.join(', ')) + '</span>'] : [];
 }
 
-function cabecalhoDeGrupo(grupo) {
+// Grupos recolhidos (por exemplo Dragon, Lunarian e Machina em Heritage): ficam guardados nas preferências.
+// Na busca, tudo aparece aberto.
+function grupoRecolhido(grupo) {
+  return !busca && Array.isArray(prefs.recolhidos) && prefs.recolhidos.includes(grupo);
+}
+
+function contagemDoGrupo(ops) {
+  let compradas = 0;
+  for (const op of ops) if (comprasDe(op.id).length || E.intensity.includes(op.id)) compradas++;
+  return { total: ops.length, compradas };
+}
+
+function cabecalhoDeGrupo(grupo, ops) {
   const tx = textosDoIdioma();
   const intro = (tx.intros || {})[grupo] || '';
-  return '<h2 class="grupo">' + esc(tituloGrupo(grupo)) + '</h2>' +
-    (intro && prefs.texto === 'completo' ? textoRecortavel('grupo:' + grupo, intro, 'texto-doc intro-grupo', tx.formato, tx.lang) : '');
+  const fechado = grupoRecolhido(grupo);
+  const n = contagemDoGrupo(ops || []);
+  return '<h2 class="grupo"><button class="grupo-botao" data-a="grupo-alternar" data-id="' + esc(grupo) + '" data-foco="grupo:' + esc(grupo) + '" aria-expanded="' + (fechado ? 'false' : 'true') + '">' +
+    '<span class="seta" aria-hidden="true">' + (fechado ? '▸' : '▾') + '</span>' + esc(tituloGrupo(grupo)) +
+    '<span class="grupo-conta">' + esc(t('grupo.conta', n.total)) + (n.compradas ? ' · ' + esc(t('grupo.compradas', n.compradas)) : '') + '</span></button></h2>' +
+    (!fechado && intro && prefs.texto === 'completo' ? textoRecortavel('grupo:' + grupo, intro, 'texto-doc intro-grupo', tx.formato, tx.lang) : '');
+}
+
+function botoesDeGrupos(grupos) {
+  if (busca || grupos.length < 2) return '';
+  return '<div class="linha-botoes grupos-acoes"><button class="btn mini" data-a="grupos-recolher" data-id="' + esc(grupos.join('|')) + '">' + esc(t('grupo.recolherTodos')) + '</button>' +
+    '<button class="btn mini" data-a="grupos-abrir" data-id="' + esc(grupos.join('|')) + '">' + esc(t('grupo.abrirTodos')) + '</button></div>';
 }
 
 function renderOpcao(op, brindes, mostrarCategoria) {
@@ -622,13 +644,17 @@ function renderIntensity() {
   const it = R.intensity;
   let lista = '';
   let grupoAtual = null;
-  for (const op of ops.filter((o) => filtraBusca(o))) {
+  const filtradas = ops.filter((o) => filtraBusca(o));
+  const gruposIt = [...new Set(filtradas.map((o) => o.grupo || '').filter(Boolean))];
+  lista += botoesDeGrupos(gruposIt);
+  for (const op of filtradas) {
     if ((op.grupo || '') !== grupoAtual) {
       if (grupoAtual !== null) lista += '</div>';
       grupoAtual = op.grupo || '';
       const exclusivo = ops.some((o) => o.grupo === grupoAtual && o.grupoExclusivo);
-      lista += cabecalhoDeGrupo(grupoAtual) + (exclusivo ? '<p class="dica">' + esc(t('intensity.escolhaUma')) + '</p>' : '') + '<div class="opcoes">';
+      lista += cabecalhoDeGrupo(grupoAtual, filtradas.filter((o) => (o.grupo || '') === grupoAtual)) + (exclusivo && !grupoRecolhido(grupoAtual) ? '<p class="dica">' + esc(t('intensity.escolhaUma')) + '</p>' : '') + '<div class="opcoes">';
     }
+    if (grupoRecolhido(grupoAtual)) continue;
     lista += cartaoIntensity(op, false);
   }
   if (grupoAtual !== null) lista += '</div>';
@@ -728,12 +754,14 @@ function renderCategoria(cat) {
   let html = filtroBloqueadas(total - visiveis.length);
   if (!visiveis.length) return html + '<p class="vazio">' + esc(t('lista.vazia')) + '</p>';
   let grupoAtual = null;
+  html += botoesDeGrupos([...new Set(visiveis.map((o) => o.grupo || '').filter(Boolean))]);
   html += '<div class="opcoes">';
   for (const op of visiveis) {
     if ((op.grupo || '') !== grupoAtual) {
       grupoAtual = op.grupo || '';
-      if (grupoAtual) html += '</div>' + cabecalhoDeGrupo(grupoAtual) + '<div class="opcoes">';
+      if (grupoAtual) html += '</div>' + cabecalhoDeGrupo(grupoAtual, visiveis.filter((o) => (o.grupo || '') === grupoAtual)) + '<div class="opcoes">';
     }
+    if (grupoAtual && grupoRecolhido(grupoAtual)) continue;
     html += renderOpcao(op, brindes, false);
   }
   html += '</div>';
@@ -1932,6 +1960,23 @@ function aoClicar(ev) {
   switch (a) {
     case 'aba': aba = id; busca = ''; $('#busca').value = ''; companionEmEdicao = null; renderizarTudo(); if (el.hasAttribute('data-topo')) window.scrollTo(0, 0); break;
     case 'ler-tudo': if (textosAbertos.has(id)) textosAbertos.delete(id); else textosAbertos.add(id); renderizarTudo(); break;
+    case 'grupo-alternar': {
+      const l = Array.isArray(prefs.recolhidos) ? prefs.recolhidos.filter((g) => g !== id) : [];
+      if (!grupoRecolhido(id)) l.push(id);
+      prefs.recolhidos = l;
+      gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+      renderizarTudo();
+      break;
+    }
+    case 'grupos-recolher':
+    case 'grupos-abrir': {
+      const gs = String(id || '').split('|').filter(Boolean);
+      const l = (Array.isArray(prefs.recolhidos) ? prefs.recolhidos : []).filter((g) => !gs.includes(g));
+      prefs.recolhidos = a === 'grupos-recolher' ? l.concat(gs) : l;
+      gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+      renderizarTudo();
+      break;
+    }
     case 'modo-texto': prefs.texto = prefs.texto === 'completo' ? 'resumo' : 'completo'; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
     case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); break;
     case 'abrir-livro': livroAberto = true; renderizarTudo(); break;
