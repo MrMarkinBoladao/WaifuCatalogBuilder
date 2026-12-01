@@ -69,7 +69,9 @@ export function extrairReferencia(pasta, categorias, titulosDosGrupos) {
     const t = titulosDosGrupos[grupo];
     if (!t) continue;
     const s = secao(ler(arq), t, { soAteSubtitulo: true });
-    if (s) grupos[grupo] = limparMarkdown(s);
+    // Grupo com o mesmo nome de uma opção (Mystic Tattoo, Shroud of Power, Sanctuary…): a seção achada é a da opção,
+    // com custo, e não uma abertura do grupo; ela repetiria o texto do cartão.
+    if (s && !/^\s*-?\s*\*\*Custo/.test(limparMarkdown(s))) grupos[grupo] = limparMarkdown(s);
   }
   return { opcoes, grupos, faltando };
 }

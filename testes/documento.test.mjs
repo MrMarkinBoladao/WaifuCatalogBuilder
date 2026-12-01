@@ -144,3 +144,9 @@ test('banco/mundos.json, quando existe, traz mundo, condição e DR de 1 a 10', 
   }
   assert.ok(m.some(([mundo]) => mundo === 'Touhou'));
 });
+
+test('abertura de grupo não repete o texto de uma opção (Mystic Tattoo, Sanctuary…)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const tp = JSON.parse(readFileSync(new URL('../dados/documento/textos-pt.json', import.meta.url), 'utf8'));
+  for (const [g, txt] of Object.entries(tp.grupos)) assert.ok(!/^\s*-?\s*\*\*Custo/.test(txt), g + ' parece o texto de uma opção');
+});
