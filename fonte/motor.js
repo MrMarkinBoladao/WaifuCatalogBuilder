@@ -44,7 +44,7 @@ export const REGRAS_ESPECIAIS = {
     aviso: 'o Builder não calcula o preço pela diferença de tier; informe o custo à mão.',
   },
   'divisao-captura-venda': {
-    implementada: false,
+    implementada: true,
     titulo: 'Divisão entre captura e venda',
     aviso: 'o Builder calcula o ganho e a venda de cada companion pela divisão padrão; com esta cláusula, informe os valores à mão.',
   },
@@ -187,10 +187,34 @@ export function precoDoTier(economia, tier) {
   return typeof v === 'number' ? { creditos: v, img: 0 } : null;
 }
 
+// Divisão do pagamento (categoria Payment de Negotiations): a parte do total que vem na captura.
+// O total de captura mais venda é 16% × Intensity do preço do tier (a planilha oficial usa a mesma conta).
+export const DIVISAO_PAGAMENTO = {
+  'intensity/100-0': 1,
+  'intensity/75-25': 0.75,
+  'intensity/50-50': 0.5,
+  'intensity/25-75': 0.25,
+  'intensity/0-100': 0,
+};
+export const PARTE_CAPTURA_PADRAO = 0.25;
+
 // Pagamento de captura ou venda: { creditos, img }. `quando` = 'captura' | 'venda'.
-export function pagamento(economia, quando, tier, intensityEfetiva, figurante) {
+// parteCaptura: a divisão escolhida em Payment; sem ela (ou 25%), valem as tabelas do documento.
+export function pagamento(economia, quando, tier, intensityEfetiva, figurante, parteCaptura) {
   const t = normalizarTier(tier);
   if (t == null) return null;
+  if (parteCaptura != null && parteCaptura !== PARTE_CAPTURA_PADRAO && !ehTierImaginario(t)) {
+    const preco = precoDoTier(economia, t);
+    if (!preco) return null;
+    const total = preco.creditos * 0.16 * intensityEfetiva;
+    if (quando === 'captura') {
+      let v = Math.floor(total * parteCaptura + 1e-9);
+      if (figurante) v = Math.min(v, Math.floor(preco.creditos * 0.05 + 1e-9));
+      return { creditos: v, img: 0 };
+    }
+    if (figurante) return { creditos: 0, img: 0 };
+    return { creditos: Math.floor(total * (1 - parteCaptura) + 1e-9), img: 0 };
+  }
   if (ehTierImaginario(t)) {
     const tab = economia.tiersImaginarios && economia.tiersImaginarios[quando];
     const linha = tab && (tab.porIntensity || tab)[String(intensityEfetiva)];
@@ -709,6 +733,8 @@ export function calcular(estado, dados) {
   // Defense Rebates: cada pessoa com o traço da Defense dá o preço do tier dela no passo 1a, com teto de 40% de uma compra
   // da Defense; a soma do que uma pessoa dá não passa do preço do tier dela (menos Yeet e Slightly Used na compra dela).
   const rebatesDesligados = idsIntensity.includes('intensity/defense-rebates-disabled');
+  const idDivisao = idsIntensity.find((id) => id in DIVISAO_PAGAMENTO);
+  const parteCaptura = idDivisao ? DIVISAO_PAGAMENTO[idDivisao] : null;
   const saldoDeRebate = new Map(); // nome normalizado -> créditos que a pessoa ainda pode dar
   const pessoasDeRebate = new Map(); // nome normalizado -> { nome, valor } ou { nome, motivo }
   {
@@ -954,7 +980,7 @@ export function calcular(estado, dados) {
         if (!ehTierImaginario(t) && !(eco.precoPorTier && eco.precoPorTier.verificado)) naoConfirmadas.set('precoPorTier', true);
       }
     } else if (linha.entrada === 'captura') {
-      const pg = pagamento(eco, 'captura', t, intensity, figurante);
+      const pg = pagamento(eco, 'captura', t, intensity, figurante, parteCaptura);
       if (!pg) aviso('ERRO', 'Companion ' + cp.nome + ': sem valor de captura para o tier ' + t + '.');
       else {
         linha.ganho = pg.creditos;
@@ -966,12 +992,15 @@ export function calcular(estado, dados) {
       aviso('ERRO', 'Companion ' + cp.nome + ': entrada desconhecida (' + linha.entrada + ').');
     }
     if (linha.estado === 'vendida') {
-      const pg = pagamento(eco, 'venda', t, intensity, figurante);
+      const pg = pagamento(eco, 'venda', t, intensity, figurante, parteCaptura);
       if (!pg) aviso('ERRO', 'Companion ' + cp.nome + ': sem valor de venda para o tier ' + t + '.');
       else {
         linha.venda = pg.creditos;
         linha.vendaImg = pg.img;
       }
+    }
+    if ((linha.entrada === 'captura' || linha.estado === 'vendida') && ehTierImaginario(t) && parteCaptura != null && parteCaptura !== PARTE_CAPTURA_PADRAO) {
+      aviso('AVISO', 'Companion ' + cp.nome + ': tier imaginário usa as tabelas de IMG do documento; a divisão de Payment não foi aplicada.');
     }
     if (linha.entrada === 'captura' || linha.estado === 'vendida') {
       for (const idIt of idsIntensity) {

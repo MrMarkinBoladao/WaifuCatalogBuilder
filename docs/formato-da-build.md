@@ -315,19 +315,19 @@ Subtotal: 5
 
 ## Companions
 - Sora Exemplo | obra Obra Exemplo | tier 5 | entrada compra | papel companion | estado no séquito | custo 20 | saldo 10
-- Taro Exemplo | obra Obra Exemplo | tier 4 | entrada captura | papel companion | estado vendida | ganho 1 | venda 4 | saldo 15
-Subtotal: gastos 20, ganhos 5
+- Taro Exemplo | obra Obra Exemplo | tier 4 | entrada captura | papel companion | estado vendida | ganho 3 | venda 3 | saldo 16
+Subtotal: gastos 20, ganhos 6
 
 ## Conferência
 Budget inicial: 100
 Empréstimo: 100
-Ganhos: 5
+Ganhos: 6
 Gastos: 190
-Saldo final: 15
+Saldo final: 16
 Dívida: não
 
 ## Avisos
-- [NÃO IMPLEMENTADA] Divisão entre captura e venda: o Builder calcula o ganho e a venda de cada companion pela divisão padrão; com esta cláusula, informe os valores à mão. Afeta: 50%/50%.
+- nenhum
 ```
 
 ---

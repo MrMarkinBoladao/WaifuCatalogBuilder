@@ -280,17 +280,17 @@ test('Nomad: Pocket Apartment e Stronghold ficam fora, mas All Roads Lead to Hom
   assert.ok(avisosDe(lw, 'ERRO').some((t) => /Lawless e Sanctuary não podem estar na mesma build/.test(t)));
 });
 
-test('cláusula de divisão entre captura e venda avisa só quando há captura ou venda', () => {
+test('cláusula 50%/50%: captura e venda divididas ao meio, sem aviso de regra não implementada', () => {
   const comCaptura = base({
     intensity: ['intensity/hardcore', 'intensity/50-50'],
-    companions: [{ nome: 'Taro Exemplo', obra: 'Obra Exemplo', tier: 4, entrada: 'captura', papel: 'companion', estado: 'vendida' }],
+    companions: [{ nome: 'Taro Exemplo', obra: 'Obra Exemplo', tier: 8, entrada: 'captura', papel: 'companion', estado: 'vendida' }],
   });
   const r = calcular(comCaptura, dados);
-  assert.ok(avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /Divisão entre captura e venda/.test(t) && /50%\/50%/.test(t)));
-  const semCaptura = calcular(base({ intensity: ['intensity/hardcore', 'intensity/50-50'] }), dados);
-  assert.ok(!avisosDe(semCaptura, 'NÃO IMPLEMENTADA').some((t) => /Divisão entre captura e venda/.test(t)));
-  const padrao = calcular({ ...comCaptura, intensity: ['intensity/hardcore'] }, dados);
-  assert.ok(!avisosDe(padrao, 'NÃO IMPLEMENTADA').some((t) => /Divisão entre captura e venda/.test(t)));
+  assert.ok(!avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /Divisão entre captura e venda/.test(t)));
+  const l = r.blocos.find((b) => b.categoria === 'companions').linhas[0];
+  const total = Math.floor(200 * 0.16 * r.resumo.intensity);
+  assert.equal(l.ganho, Math.floor(total / 2));
+  assert.equal(l.venda, Math.floor(total / 2));
 });
 
 // ---------------------------------------------------------------------------
@@ -402,4 +402,32 @@ test('Power Swap na build: custo calculado, devolução no saldo, campo swap no 
   assert.deepEqual(volta.estado.compras[0].swap, { de: 6, para: 2, situacao: 'nova' });
   const sem = calcular(Object.assign(estadoVazio(), { compras: [{ id: 'outros-perks/power-swap' }] }), d);
   assert.ok(sem.avisos.some((a) => a.etiqueta === 'AVISO' && /Power Swap: informe o tier antigo e o tier novo/.test(a.texto)));
+});
+
+test('divisão de Payment: os exemplos do documento (tier 8, Intensity 5) e figurante limitado a 5%', async () => {
+  const { pagamento } = await import('../fonte/motor.js');
+  const eco = dados.economia;
+  const par = (p) => [pagamento(eco, 'captura', 8, 5, false, p).creditos, pagamento(eco, 'venda', 8, 5, false, p).creditos];
+  assert.deepEqual(par(1), [160, 0]);
+  assert.deepEqual(par(0.75), [120, 40]);
+  assert.deepEqual(par(0.5), [80, 80]);
+  assert.deepEqual(par(0.25), [40, 120]);
+  assert.deepEqual(par(0), [0, 160]);
+  assert.deepEqual(par(null), [40, 120]);
+  assert.equal(pagamento(eco, 'captura', 8, 5, true, 1).creditos, 10);
+  assert.equal(pagamento(eco, 'venda', 8, 5, true, 0).creditos, 0);
+});
+
+test('com 0%/100% marcada, a companion capturada recebe tudo na venda e a build não pede valor à mão', async () => {
+  const { calcular, estadoVazio } = await import('../fonte/motor.js');
+  const e = estadoVazio();
+  e.mundo = 'M'; e.dr = 3;
+  e.intensity = ['intensity/0-100'];
+  e.companions = [{ nome: 'C', obra: 'O', tier: 8, entrada: 'captura', papel: 'companion', estado: 'vendida' }];
+  const r = calcular(e, dados);
+  const l = r.blocos.find((b) => b.categoria === 'companions').linhas[0];
+  assert.equal(r.resumo.intensity, 2);
+  assert.equal(l.ganho, 0);
+  assert.equal(l.venda, Math.floor(200 * 0.16 * 2));
+  assert.ok(!r.avisos.some((a) => /Divisão entre captura e venda/.test(a.texto)));
 });
