@@ -373,7 +373,7 @@ function htmlDoTexto(corpo) {
 }
 
 // Texto do documento com corte: os longos mostram o começo e um botão para abrir o resto.
-function textoRecortavel(chave, corpo, classe) {
+function textoRecortavel(chave, corpo, classe, formato = 'doc', lang = 'en') {
   const aberto = textosAbertos.has(chave);
   const longo = corpo.length > TAMANHO_DO_TRECHO + 200;
   let mostrado = corpo;
@@ -381,7 +381,7 @@ function textoRecortavel(chave, corpo, classe) {
     const corte = corpo.lastIndexOf('\n', TAMANHO_DO_TRECHO);
     mostrado = corte > TAMANHO_DO_TRECHO / 2 ? corpo.slice(0, corte).trim() : corpo.slice(0, TAMANHO_DO_TRECHO).trim() + '…';
   }
-  let h = '<div class="' + classe + '" lang="en">' + htmlDoTexto(mostrado) + '</div>';
+  let h = '<div class="' + classe + '" lang="' + lang + '">' + (formato === 'md' ? htmlDoMarkdown(mostrado) : htmlDoTexto(mostrado)) + '</div>';
   if (longo) {
     h += '<button class="btn mini link" data-a="ler-tudo" data-id="' + esc(chave) + '" data-foco="ler-tudo:' + esc(chave) + '">' +
       esc(aberto ? t('texto.lerMenos') : t('texto.lerTudo', Math.max(1, Math.round(corpo.length / 1000)))) + '</button>';
@@ -389,31 +389,84 @@ function textoRecortavel(chave, corpo, classe) {
   return h;
 }
 
+// Markdown simples da referência em português: parágrafos, listas (com níveis), **negrito**, subtítulos e tabelas.
+function mdInline(s) {
+  return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
+}
+
+function htmlDoMarkdown(md) {
+  const out = [];
+  const pilha = []; // níveis de recuo das listas abertas
+  const fechar = (ate) => { while (pilha.length > ate) { pilha.pop(); out.push('</li></ul>'); } };
+  let tabela = null;
+  const fecharTabela = () => {
+    if (!tabela) return;
+    const linhas = tabela.filter((l) => !/^\|\s*:?-{2,}/.test(l));
+    out.push('<div class="tabela-rolavel"><table class="tabela-doc">' + linhas.map((l, k) => {
+      const cel = l.replace(/^\||\|$/g, '').split('|').map((c) => mdInline(c.trim()));
+      const tag = k === 0 ? 'th' : 'td';
+      return '<tr>' + cel.map((c) => '<' + tag + '>' + c + '</' + tag + '>').join('') + '</tr>';
+    }).join('') + '</table></div>');
+    tabela = null;
+  };
+  for (const bruta of String(md || '').split('\n')) {
+    if (/^\s*\|/.test(bruta)) { fechar(0); (tabela || (tabela = [])).push(bruta.trim()); continue; }
+    fecharTabela();
+    if (!bruta.trim()) continue;
+    const h = /^(#{1,6})\s+(.*)$/.exec(bruta);
+    if (h) { fechar(0); out.push('<h4 class="sub-doc">' + mdInline(h[2]) + '</h4>'); continue; }
+    const li = /^(\s*)[-*]\s+(.*)$/.exec(bruta);
+    if (li) {
+      const nivel = Math.floor(li[1].replace(/\t/g, '  ').length / 2);
+      if (pilha.length && nivel < pilha.length - 1) fechar(nivel + 1);
+      if (nivel + 1 > pilha.length) { pilha.push(nivel); out.push('<ul><li>'); }
+      else out.push('</li><li>');
+      out.push(mdInline(li[2]));
+      continue;
+    }
+    fechar(0);
+    out.push('<p>' + mdInline(bruta.trim()) + '</p>');
+  }
+  fecharTabela();
+  fechar(0);
+  return out.join('');
+}
+
+// Textos completos do idioma atual: em inglês, o original do documento (se a página tiver); se não, a referência em português.
+function textosDoIdioma() {
+  const d = D.documento || {};
+  if (idiomaAtual() === 'en' && d.en && Object.keys(d.en.textos || {}).length) return { ...d.en, formato: 'doc', lang: 'en' };
+  return { ...(d.pt || { textos: {}, intros: {} }), formato: 'md', lang: 'pt-BR' };
+}
+
+function temTextosCompletos() {
+  return Object.keys(textosDoIdioma().textos || {}).length > 0;
+}
+
 function nomesDeIds(ids) {
   return (ids || []).map((id) => (IX.porId.get(id) || { nome: id }).nome);
 }
 
-// Bloco de descrição de um cartão: fichas, texto do documento (se houver) e resumo em português.
+// Bloco de descrição de um cartão: fichas, texto completo (se houver e o modo for "completo") ou o resumo curto.
 function blocoDescricao(op, extrasFicha) {
-  const texto = D.documento && D.documento.textos ? D.documento.textos[op.id] : '';
+  const tx = textosDoIdioma();
+  const texto = prefs.texto === 'completo' ? (tx.textos || {})[op.id] : '';
   const fichas = [];
   let corpo = '';
-  if (texto && prefs.texto === 'completo') {
+  if (texto && tx.formato === 'doc') {
     const sep = separarTexto(texto);
     for (const f of sep.fichas) {
       const i = f.indexOf(':');
       fichas.push('<span class="ficha"><b>' + esc(f.slice(0, i)) + ':</b> ' + esc(f.slice(i + 1).trim()) + '</span>');
     }
     corpo = sep.corpo;
+  } else if (texto) {
+    corpo = texto;
   }
   for (const x of extrasFicha || []) fichas.push(x);
   let h = fichas.length ? '<div class="fichas">' + fichas.join('') + '</div>' : '';
-  if (corpo) {
-    h += textoRecortavel(op.id, corpo, 'texto-doc');
-    if (op.resumo) h += '<p class="resumo resumo-pt"><b>' + esc(t('texto.emPortugues')) + '</b> ' + esc(op.resumo) + '</p>';
-  } else if (op.resumo) {
-    h += '<p class="resumo">' + esc(op.resumo) + '</p>';
-  }
+  if (corpo) h += textoRecortavel(op.id, corpo, 'texto-doc', tx.formato, tx.lang);
+  else if (op.resumo) h += '<p class="resumo">' + esc(op.resumo) + '</p>';
   return h;
 }
 
@@ -423,9 +476,10 @@ function fichaExclusoes(op) {
 }
 
 function cabecalhoDeGrupo(grupo) {
-  const intro = D.documento && D.documento.intros ? D.documento.intros[grupo] : '';
+  const tx = textosDoIdioma();
+  const intro = (tx.intros || {})[grupo] || '';
   return '<h2 class="grupo">' + esc(tituloGrupo(grupo)) + '</h2>' +
-    (intro && prefs.texto === 'completo' ? textoRecortavel('grupo:' + grupo, intro, 'texto-doc intro-grupo') : '');
+    (intro && prefs.texto === 'completo' ? textoRecortavel('grupo:' + grupo, intro, 'texto-doc intro-grupo', tx.formato, tx.lang) : '');
 }
 
 function renderOpcao(op, brindes, mostrarCategoria) {
@@ -579,8 +633,8 @@ function filtraBusca(op) {
 }
 
 function textoDeBusca(op) {
-  const doc = D.documento && D.documento.textos ? D.documento.textos[op.id] || '' : '';
-  return semAcento(op.nome + ' ' + (op.resumo || '') + ' ' + doc);
+  const completo = (textosDoIdioma().textos || {})[op.id] || '';
+  return semAcento(op.nome + ' ' + (op.resumo || '') + ' ' + completo);
 }
 
 function renderCategoria(cat) {
@@ -849,8 +903,7 @@ function renderizarTudo() {
   livro.innerHTML = renderLivro();
   const modo = $('#modo-texto');
   if (modo) {
-    const temTextos = D.documento && D.documento.textos && Object.keys(D.documento.textos).length;
-    modo.hidden = !temTextos;
+    modo.hidden = !temTextosCompletos();
     modo.textContent = prefs.texto === 'completo' ? t('texto.soResumos') : t('texto.textoCompleto');
   }
   livro.classList.toggle('aberto', livroAberto);

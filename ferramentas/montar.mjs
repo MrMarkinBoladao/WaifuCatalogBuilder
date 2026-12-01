@@ -28,7 +28,7 @@ export function nomesExportados(src) {
   return nomes;
 }
 
-export function carregarDados(pasta = join(raiz, 'dados')) {
+export function carregarDados(pasta = join(raiz, 'dados'), { manterReferencia = false } = {}) {
   const economia = JSON.parse(readFileSync(join(pasta, 'economia.json'), 'utf8'));
   const categorias = {};
   for (const arq of readdirSync(pasta).sort()) {
@@ -36,7 +36,7 @@ export function carregarDados(pasta = join(raiz, 'dados')) {
     const j = JSON.parse(readFileSync(join(pasta, arq), 'utf8'));
     const opcoes = j.opcoes.map((o) => {
       const c = { ...o };
-      for (const f of CAMPOS_FORA_DA_PAGINA) delete c[f];
+      if (!manterReferencia) for (const f of CAMPOS_FORA_DA_PAGINA) delete c[f];
       return c;
     });
     categorias[j.categoria] = { titulo: j.titulo, opcoes };
@@ -44,8 +44,14 @@ export function carregarDados(pasta = join(raiz, 'dados')) {
   // Títulos dos grupos e, se existir, o texto de cada opção tirado do documento (dados/documento/).
   const lerSeExiste = (arq) => (existsSync(join(pasta, 'documento', arq)) ? JSON.parse(readFileSync(join(pasta, 'documento', arq), 'utf8')) : null);
   const g = lerSeExiste('grupos.json');
-  const tx = lerSeExiste('textos.json');
-  const documento = { grupos: g ? g.grupos : {}, intros: tx ? tx.grupos : {}, textos: tx ? tx.opcoes : {} };
+  // textos-pt.json: a referência em português do autor. textos.json: o texto original em inglês (opcional, ainda não publicado).
+  const pt = lerSeExiste('textos-pt.json');
+  const en = lerSeExiste('textos.json');
+  const documento = {
+    grupos: g ? g.grupos : {},
+    pt: { intros: pt ? pt.grupos : {}, textos: pt ? pt.opcoes : {} },
+    en: { intros: en ? en.grupos : {}, textos: en ? en.opcoes : {} },
+  };
   return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento };
 }
 

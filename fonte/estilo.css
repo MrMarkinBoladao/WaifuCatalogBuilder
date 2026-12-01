@@ -219,8 +219,14 @@ button { cursor: pointer; }
 .texto-doc ul { margin: 0 0 7px; padding-left: 20px; }
 .texto-doc li.sub { margin-left: 18px; list-style-type: circle; }
 .intro-grupo { color: var(--tinta-2); margin: -2px 0 10px; font-size: .9rem; }
-.resumo-pt { border-top: 1px dashed var(--linha); padding-top: 6px; margin-top: 6px; }
-.resumo-pt b { font-weight: 600; color: var(--tinta); }
+.texto-doc ul ul { margin: 3px 0 3px; }
+.texto-doc li { margin-bottom: 3px; }
+.texto-doc b { font-weight: 600; }
+.sub-doc { font: 600 .95rem/1.3 var(--sans); margin: 10px 0 4px; }
+.tabela-rolavel { overflow-x: auto; margin: 4px 0 8px; }
+.tabela-doc { border-collapse: collapse; font-size: .85rem; }
+.tabela-doc th, .tabela-doc td { border: 1px solid var(--linha); padding: 3px 8px; text-align: left; }
+.tabela-doc th { background: var(--azul-fundo); }
 .btn.link { border: 0; background: none; color: var(--azul); padding-left: 0; text-decoration: underline; }
 .filtros { margin: 0 0 6px; font-size: .9rem; }
 .passos { display: flex; justify-content: space-between; gap: 12px; margin: 26px 0 8px; padding-top: 16px; border-top: 1px solid var(--linha); }

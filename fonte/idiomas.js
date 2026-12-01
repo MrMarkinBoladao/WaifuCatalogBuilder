@@ -72,9 +72,8 @@ export const TEXTOS = {
     'lista.vazia': 'Nenhuma opção encontrada.',
     'texto.lerTudo': 'Ler o texto inteiro (~{0} mil caracteres)',
     'texto.lerMenos': 'Mostrar menos',
-    'texto.emPortugues': 'Em resumo:',
-    'texto.soResumos': 'Só resumos',
-    'texto.textoCompleto': 'Texto completo',
+    'texto.soResumos': 'Só resumos curtos',
+    'texto.textoCompleto': 'Explicação completa',
     'ficha.incompativel': 'Incompatível com:',
     'ficha.budget': 'Budget inicial:',
     'ficha.troca': 'Substitui:',
@@ -190,7 +189,7 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Erro',
     'etiqueta.AVISO': 'Aviso',
 
-    'rodape.aviso': 'Projeto de fã, sem ligação com os autores do Waifu Catalog. O texto do documento não está aqui: só nomes de opção, números e resumos próprios.',
+    'rodape.aviso': 'Projeto de fã, sem ligação com os autores do Waifu Catalog. O texto original do documento não está aqui: as explicações de cada opção são um resumo próprio em português, que mantém todos os números, custos, requisitos e limites.',
   },
 
   en: {
@@ -258,9 +257,8 @@ export const TEXTOS = {
     'lista.vazia': 'No options found.',
     'texto.lerTudo': 'Read the whole text (~{0}k characters)',
     'texto.lerMenos': 'Show less',
-    'texto.emPortugues': 'Summary (PT):',
-    'texto.soResumos': 'Summaries only',
-    'texto.textoCompleto': 'Full text',
+    'texto.soResumos': 'Short summaries only',
+    'texto.textoCompleto': 'Full explanation',
     'ficha.incompativel': 'Incompatible with:',
     'ficha.budget': 'Starting budget:',
     'ficha.troca': 'Replaces:',
@@ -376,7 +374,7 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Error',
     'etiqueta.AVISO': 'Notice',
 
-    'rodape.aviso': 'Fan project, not affiliated with the Waifu Catalog authors. The document text is not included: only option names, numbers and our own summaries.',
+    'rodape.aviso': 'Fan project, not affiliated with the Waifu Catalog authors. The original document text is not included: the explanation of each option is our own summary in Portuguese, keeping every number, cost, requirement and limit.',
   },
 };
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { extrairTextos, normalizarLinha } from '../ferramentas/extrair-textos.mjs';
 import { carregarDados } from '../ferramentas/montar.mjs';
+import { secao, limparMarkdown } from '../ferramentas/extrair-referencia.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dados = carregarDados();
@@ -16,12 +17,30 @@ test('grupos.json dá um título a todo grupo usado nos dados', () => {
   for (const g of usados) assert.ok(titulos[g], 'grupo sem título: ' + g);
 });
 
-test('textos.json, quando existe, tem texto para toda opção e só para opções que existem', { skip: !existsSync(join(raiz, 'dados', 'documento', 'textos.json')) }, () => {
-  const tx = dados.documento.textos;
-  const ids = new Set(todas.map((o) => o.id));
-  for (const id of ids) assert.ok(tx[id] && tx[id].trim(), 'opção sem texto: ' + id);
-  for (const id of Object.keys(tx)) assert.ok(ids.has(id), 'texto de opção que não existe: ' + id);
-  for (const g of Object.keys(dados.documento.intros)) assert.ok(dados.documento.grupos[g], 'introdução de grupo sem título: ' + g);
+for (const [idioma, arquivo] of [['pt', 'textos-pt.json'], ['en', 'textos.json']]) {
+  const existe = existsSync(join(raiz, 'dados', 'documento', arquivo));
+  test(arquivo + (idioma === 'en' ? ', quando existe,' : '') + ' tem texto para toda opção e só para opções que existem', { skip: idioma === 'en' && !existe }, () => {
+    assert.ok(existe, 'falta dados/documento/' + arquivo);
+    const tx = dados.documento[idioma].textos;
+    const ids = new Set(todas.map((o) => o.id));
+    for (const id of ids) assert.ok(tx[id] && tx[id].trim(), 'opção sem texto: ' + id);
+    for (const id of Object.keys(tx)) assert.ok(ids.has(id), 'texto de opção que não existe: ' + id);
+    for (const g of Object.keys(dados.documento[idioma].intros)) assert.ok(dados.documento.grupos[g], 'abertura de grupo sem título: ' + g);
+  });
+}
+
+test('a referência em português não leva links nem crases para a página', () => {
+  for (const [id, tx] of Object.entries(dados.documento.pt.textos)) {
+    assert.ok(!/\]\(/.test(tx), 'link markdown em ' + id);
+    assert.ok(!/`/.test(tx), 'crase em ' + id);
+  }
+});
+
+test('secao pega o título mais fundo quando grupo e opção têm o mesmo nome, e para no próximo título do mesmo nível', () => {
+  const md = ['## Space Truckin’', '- abertura do grupo', '### Space Truckin’', '- **Custo:** 100.', '- ver [Shipwright](x.md#shipwright).', '#### Detalhe', '- sub', '### Outra', '- não entra'];
+  assert.equal(secao(md, "Space Truckin'"), '- **Custo:** 100.\n- ver [Shipwright](x.md#shipwright).\n#### Detalhe\n- sub');
+  assert.equal(secao(md, 'Space Truckin’', { soAteSubtitulo: true }), '- abertura do grupo');
+  assert.equal(limparMarkdown('- ver [Shipwright](x.md#shipwright) e `Seal`.'), '- ver Shipwright e Seal.');
 });
 
 test('normalizarLinha ignora aspas curvas, espaços e o "(____)" de escolha', () => {
