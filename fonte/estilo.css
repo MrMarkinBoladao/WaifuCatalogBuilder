@@ -348,4 +348,4 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .acoes-topo { position: relative; }
 .confirmar-limpar { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: min(320px, 90vw); background: var(--painel); border: 1px solid var(--selo); border-radius: var(--raio); padding: 12px 14px; box-shadow: 0 6px 24px rgb(24 12 48 / 18%); font-size: .9rem; }
 .confirmar-limpar p { margin: 0 0 6px; }
-.painel-importar { width: min(460px, 92vw); border-color: var(--azul); }
+.texto-build.codigo-build { min-height: 5.5rem; word-break: break-all; }

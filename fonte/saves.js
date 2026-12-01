@@ -178,3 +178,61 @@ export function nomeDeArquivoDoSalvamento(s) {
 export function nomeDeArquivoDoBackup(agora = new Date()) {
   return 'waifu-catalog-backup-' + iso(agora).slice(0, 10) + '.json';
 }
+
+// ---------------------------------------------------------------------------
+// Código da build: o estado inteiro (build, caderno, foto do chargen) num texto curto para colar no chat
+// e abrir em outro aparelho. "WCB1." + base64url(deflate-raw(JSON)); sem CompressionStream, "WCB0." + base64url(JSON).
+
+const PREFIXO_CODIGO = /^WCB([01])\.([A-Za-z0-9_-]+)$/;
+
+function paraBase64Url(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function deBase64Url(txt) {
+  const b = txt.replace(/-/g, '+').replace(/_/g, '/');
+  const s = atob(b + '==='.slice((b.length + 3) % 4));
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+async function passarPorStream(bytes, stream) {
+  const r = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+export function pareceCodigoDaBuild(txt) {
+  return PREFIXO_CODIGO.test(String(txt || '').replace(/\s+/g, ''));
+}
+
+export async function codigoDaBuild(estado) {
+  const e = JSON.parse(JSON.stringify(estado || {}));
+  delete e.desconhecidas;
+  const bytes = new TextEncoder().encode(JSON.stringify(e));
+  if (typeof CompressionStream === 'function') {
+    try { return 'WCB1.' + paraBase64Url(await passarPorStream(bytes, new CompressionStream('deflate-raw'))); } catch (err) { /* sem compressão */ }
+  }
+  return 'WCB0.' + paraBase64Url(bytes);
+}
+
+export async function lerCodigoDaBuild(txt) {
+  const m = PREFIXO_CODIGO.exec(String(txt || '').replace(/\s+/g, ''));
+  if (!m) throw new ErroDeBackup('Isso não é um código de build: ele começa com WCB1. ou WCB0.');
+  let bytes;
+  try {
+    bytes = deBase64Url(m[2]);
+    if (m[1] === '1') {
+      if (typeof DecompressionStream !== 'function') throw new ErroDeBackup('Este navegador não abre códigos comprimidos. Atualize o navegador.');
+      bytes = await passarPorStream(bytes, new DecompressionStream('deflate-raw'));
+    }
+    const e = JSON.parse(new TextDecoder().decode(bytes));
+    if (!e || typeof e !== 'object' || Array.isArray(e)) throw new Error('formato');
+    return e;
+  } catch (err) {
+    if (err instanceof ErroDeBackup) throw err;
+    throw new ErroDeBackup('O código está incompleto ou foi alterado. Copie de novo o código inteiro.');
+  }
+}

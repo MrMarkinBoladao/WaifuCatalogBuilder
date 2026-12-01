@@ -9,7 +9,7 @@ import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, pr
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
-  mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup,
+  mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup, codigoDaBuild, lerCodigoDaBuild, pareceCodigoDaBuild,
 } from './saves.js';
 
 const CHAVE_RASCUNHO = 'wcb:rascunho';
@@ -227,14 +227,6 @@ function renderTopo() {
     '<button class="btn primario" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + '">' + esc(t('topo.salvar')) + '</button>' +
     '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '">' + esc(t('topo.copiar')) + '</button>' +
     '<span class="msg-topo" id="msg-topo" role="status"></span>' +
-    '<button class="btn" data-a="exportar-topo" data-foco="exportar-topo" title="' + esc(t('topo.exportarDica')) + '">' + esc(t('topo.exportar')) + '</button>' +
-    '<button class="btn" data-a="importar-topo" data-foco="importar-topo" title="' + esc(t('topo.importarDica')) + '" aria-expanded="' + (importarAberto ? 'true' : 'false') + '">' + esc(t('topo.importar')) + '</button>' +
-    (importarAberto
-      ? '<div class="confirmar-limpar painel-importar" role="dialog" aria-label="' + esc(t('topo.importar')) + '"><p><b>' + esc(t('topo.importarTitulo')) + '</b></p><p class="dica">' + esc(t('topo.importarDica')) + '</p>' +
-        '<textarea class="texto-build" style="min-height:9rem" id="importar-topo-texto" aria-label="' + esc(t('topo.importar')) + '"></textarea>' +
-        (erroImportarTopo ? '<p class="mensagem erro" role="alert">' + esc(erroImportarTopo) + '</p>' : '') +
-        '<div class="linha-botoes"><button class="btn primario" data-a="importar-topo-ok" data-foco="importar-topo-ok">' + esc(t('topo.importar')) + '</button><button class="btn" data-a="importar-topo-colar" data-foco="importar-topo-colar">' + esc(t('topo.colar')) + '</button><button class="btn" data-a="importar-topo-fechar">' + esc(t('cp.cancelar')) + '</button></div></div>'
-      : '') +
     '<button class="btn perigo" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '" aria-expanded="' + (confirmarLimpar ? 'true' : 'false') + '">' + esc(t('topo.limpar')) + '</button>' +
     (confirmarLimpar
       ? '<div class="confirmar-limpar" role="alertdialog" aria-label="' + esc(t('topo.limpar')) + '"><p>' + esc(t('topo.limparPergunta')) + '</p><p class="dica">' + esc(t('topo.limparDica')) + '</p><div class="linha-botoes"><button class="btn perigo" data-a="limpar-sim" data-foco="limpar-sim">' + esc(t('topo.limparSim')) + '</button><button class="btn" data-a="limpar-nao" data-foco="limpar-nao">' + esc(t('cp.cancelar')) + '</button></div></div>'
@@ -890,8 +882,6 @@ let mensagemCompanion = '';
 // Caderno: missões, chargen, mundos, empréstimos, ajustes e séquito
 
 let confirmarLimpar = false;
-let importarAberto = false;
-let erroImportarTopo = '';
 let missaoEmEdicao = null; // índice, -1 para nova, ou null
 let filtroVisita = { q: '', drMin: 1, drMax: 10 };
 
@@ -1615,6 +1605,54 @@ function dataLegivel(isoData) {
   }
 }
 
+let codigoGerado = '';
+let mensagemCodigo = null; // { erro, texto }
+
+async function exportarCodigo() {
+  try {
+    codigoGerado = await codigoDaBuild(E);
+  } catch (err) {
+    mensagemCodigo = { erro: true, texto: t('codigo.falhou') };
+    renderizarTudo();
+    return;
+  }
+  mensagemCodigo = null;
+  renderizarTudo();
+  const ok = () => { mensagemCodigo = { erro: false, texto: t('codigo.copiado') }; renderizarTudo(); };
+  const manual = () => {
+    mensagemCodigo = { erro: false, texto: t('codigo.copieManual') };
+    renderizarTudo();
+    const ta = $('#codigo-gerado');
+    if (ta) { ta.focus(); ta.select(); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(codigoGerado).then(ok, manual);
+  else manual();
+}
+
+async function importarCodigo() {
+  const campo = $('#codigo-importar');
+  const txt = campo ? campo.value : '';
+  if (!txt.trim()) { mensagemCodigo = { erro: true, texto: t('codigo.vazio') }; renderizarTudo(); return; }
+  if (!pareceCodigoDaBuild(txt)) {
+    // Também aceita o texto wcb/1 ou o do Interactive.
+    importar(txt);
+    mensagemCodigo = mensagemImportacao ? { erro: mensagemImportacao.erro, texto: mensagemImportacao.textos.join(' ') } : null;
+    renderizarTudo();
+    return;
+  }
+  try {
+    const novo = normalizarEstado(await lerCodigoDaBuild(txt));
+    aplicar((e) => { for (const k of Object.keys(e)) delete e[k]; Object.assign(e, novo); });
+    codigoGerado = '';
+    mensagemCodigo = { erro: false, texto: t('codigo.importado') };
+  } catch (err) {
+    mensagemCodigo = { erro: true, texto: err instanceof ErroDeBackup ? err.message : t('codigo.falhou') };
+  }
+  renderizarTudo();
+  const c = $('#codigo-importar');
+  if (c && mensagemCodigo.erro) c.value = txt;
+}
+
 function renderSalvamentos() {
   const lista = salvamentos
     .map((s) => {
@@ -1641,6 +1679,13 @@ function renderSalvamentos() {
     '<div class="linha-botoes"><button class="btn primario" data-a="save-criar" data-foco="save-criar">' + esc(t('saves.salvar')) + '</button></div>' +
     (mensagemSaves ? '<div class="mensagem' + (mensagemSaves.erro ? ' erro' : '') + '" role="status">' + mensagemSaves.textos.map((x) => '<p style="margin:2px 0">' + esc(x) + '</p>').join('') + '</div>' : '') +
     '<div class="opcoes">' + (lista || '<p class="vazio">' + esc(t('saves.vazio')) + '</p>') + '</div>' +
+    '<h2 style="font-size:1.05rem;margin-top:18px">' + esc(t('codigo.titulo')) + '</h2><p class="dica">' + esc(t('codigo.dica')) + '</p>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="codigo-exportar" data-foco="codigo-exportar">' + esc(t('codigo.exportar')) + '</button></div>' +
+    (codigoGerado ? '<textarea class="texto-build codigo-build" readonly id="codigo-gerado" aria-label="' + esc(t('codigo.gerado')) + '">' + esc(codigoGerado) + '</textarea><p class="dica">' + esc(t('codigo.tamanho', codigoGerado.length)) + '</p>' : '') +
+    '<label class="campo largo" style="display:flex;margin-top:10px">' + esc(t('codigo.colarRotulo')) + '<textarea class="texto-build codigo-build" id="codigo-importar" placeholder="WCB1.…"></textarea></label>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="codigo-importar" data-foco="codigo-importar">' + esc(t('codigo.importar')) + '</button>' +
+    '<button class="btn" data-a="codigo-colar" data-foco="codigo-colar">' + esc(t('codigo.colar')) + '</button></div>' +
+    (mensagemCodigo ? '<div class="mensagem' + (mensagemCodigo.erro ? ' erro' : '') + '" role="status"><p style="margin:2px 0">' + esc(mensagemCodigo.texto) + '</p></div>' : '') +
     '<h2 style="font-size:1.05rem;margin-top:18px">' + esc(t('saves.backupTitulo')) + '</h2><p class="dica">' + esc(t('saves.backupDica')) + '</p>' +
     '<div class="linha-botoes"><button class="btn" data-a="backup-baixar" data-foco="backup-baixar">' + esc(t('saves.backupBaixar')) + '</button>' +
     '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('saves.backupCarregar')) + '<input type="file" accept=".json,application/json" data-a="backup-arquivo" class="visualmente-oculto"></label></div>'
@@ -1786,66 +1831,12 @@ function importarInteractive(texto) {
   renderizarTudo();
 }
 
-// Exportar: o texto wcb/1 da build e, se o chargen foi encerrado, o da foto do chargen depois de uma marca.
-const MARCA_FOTO = '=== FOTO DO FIM DO CHARGEN ===';
-function textoDeExportacao() {
-  let txt = renderizar(R, D);
-  if (E.foto) {
-    try { txt += '\n' + MARCA_FOTO + '\n' + renderizar(calcular(normalizarEstado(E.foto), D), D); } catch (err) { /* sem foto */ }
-  }
-  return txt;
-}
-
-function avisoFlutuante(txt) {
-  const m = $('#msg-topo');
-  if (!m) return;
-  m.textContent = txt;
-  clearTimeout(avisoFlutuante.timer);
-  avisoFlutuante.timer = setTimeout(() => { const n = $('#msg-topo'); if (n) n.textContent = ''; }, 3500);
-}
-
-function exportarDoTopo() {
-  const texto = textoDeExportacao();
-  const falha = () => { subLivro = 'texto'; livroAberto = true; renderizarTudo(); avisoFlutuante(t('texto.copiarFalhou')); };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(() => avisoFlutuante(t('topo.exportado')), falha);
-  else falha();
-}
-
-function importarDoTopo() {
-  const campo = $('#importar-topo-texto');
-  const texto = campo ? campo.value : '';
-  if (!texto.trim()) { erroImportarTopo = t('topo.importarVazio'); renderizarTudo(); return; }
-  importar(texto);
-  if (mensagemImportacao && mensagemImportacao.erro) {
-    erroImportarTopo = mensagemImportacao.textos.join(' ');
-    renderizarTudo();
-    const c = $('#importar-topo-texto');
-    if (c) c.value = texto;
-    return;
-  }
-  importarAberto = false;
-  erroImportarTopo = '';
-  renderizarTudo();
-  avisoFlutuante(mensagemImportacao ? mensagemImportacao.textos[0] : t('importar.ok'));
-}
-
 function importar(texto) {
   if (pareceTextoDoInteractive(texto)) return importarInteractive(texto);
-  let fotoTxt = '';
-  const k = String(texto).indexOf(MARCA_FOTO);
-  if (k >= 0) {
-    fotoTxt = String(texto).slice(k + MARCA_FOTO.length);
-    texto = String(texto).slice(0, k);
-  }
   try {
     const r = importarEConferir(texto, D);
-    let foto = null;
-    if (fotoTxt.trim()) {
-      try { foto = fotoDoEstado(normalizarEstado(importarEConferir(fotoTxt, D).estado)); } catch (err) { foto = null; }
-    }
     aplicar((e) => {
       const novo = normalizarEstado(r.estado);
-      if (foto) novo.foto = foto;
       for (const k of Object.keys(e)) delete e[k];
       Object.assign(e, novo);
     });
@@ -1947,6 +1938,13 @@ function aoClicar(ev) {
     case 'fechar-livro': livroAberto = false; renderizarTudo(); break;
     case 'idioma': trocarIdioma(); break;
     case 'save-criar': criarVersao(); break;
+    case 'codigo-exportar': exportarCodigo(); break;
+    case 'codigo-importar': importarCodigo(); break;
+    case 'codigo-colar':
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then((x) => { const c = $('#codigo-importar'); if (c) { c.value = x; c.focus(); } }, () => { mensagemCodigo = { erro: true, texto: t('codigo.colarFalhou') }; renderizarTudo(); });
+      } else { mensagemCodigo = { erro: true, texto: t('codigo.colarFalhou') }; renderizarTudo(); }
+      break;
     case 'save-carregar': carregarVersao(id); break;
     case 'save-baixar': { const s = acharSalvamento(salvamentos, id); if (s) baixar(nomeDeArquivoDoSalvamento(s), s.texto); break; }
     case 'save-apagar': confirmandoApagar = id; renderizarTudo(); break;
@@ -1961,16 +1959,7 @@ function aoClicar(ev) {
     case 'menos': aplicar((e) => { const q = (e.compras[i].quantidade || 1) - 1; if (q <= 1) delete e.compras[i].quantidade; else e.compras[i].quantidade = q; }); break;
     case 'copiar': copiar(); break;
     case 'copiar-topo': copiarBuildDoTopo(); break;
-    case 'exportar-topo': exportarDoTopo(); break;
-    case 'importar-topo': importarAberto = !importarAberto; confirmarLimpar = false; erroImportarTopo = ''; renderizarTudo(); { const c = $('#importar-topo-texto'); if (c) c.focus(); } break;
-    case 'importar-topo-fechar': importarAberto = false; erroImportarTopo = ''; renderizarTudo(); break;
-    case 'importar-topo-ok': importarDoTopo(); break;
-    case 'importar-topo-colar':
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        navigator.clipboard.readText().then((txt) => { const c = $('#importar-topo-texto'); if (c) { c.value = txt; c.focus(); } }, () => { erroImportarTopo = t('topo.colarFalhou'); renderizarTudo(); });
-      } else { erroImportarTopo = t('topo.colarFalhou'); renderizarTudo(); }
-      break;
-    case 'limpar': confirmarLimpar = !confirmarLimpar; importarAberto = false; renderizarTudo(); { const b = $('[data-a="limpar-nao"]'); if (b) b.focus(); } break;
+    case 'limpar': confirmarLimpar = !confirmarLimpar; renderizarTudo(); { const b = $('[data-a="limpar-nao"]'); if (b) b.focus(); } break;
     case 'limpar-nao': confirmarLimpar = false; renderizarTudo(); break;
     case 'limpar-sim': {
       confirmarLimpar = false;
