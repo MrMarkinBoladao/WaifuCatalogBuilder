@@ -3,6 +3,7 @@
 import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
+import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
@@ -1229,7 +1230,31 @@ function nomeDeArquivo() {
   return 'waifu-catalog-' + base.toLowerCase() + '.txt';
 }
 
+function importarInteractive(texto) {
+  const r = importarDoInteractive(texto, D);
+  if (r.erro) {
+    mensagemImportacao = { erro: true, textos: [t('interactive.vazio')] };
+    renderizarTudo();
+    return;
+  }
+  aplicar((e) => {
+    const novo = normalizarEstado(r.estado);
+    for (const k of Object.keys(e)) delete e[k];
+    Object.assign(e, novo);
+  });
+  const textos = [t('interactive.ok', r.trazidas.length)];
+  textos.push(t('interactive.dr'));
+  if (r.avisos.includes('extra')) textos.push(t('interactive.extra'));
+  if (r.fora.length) {
+    textos.push(t('interactive.fora', r.fora.length));
+    for (const f of r.fora) textos.push('• ' + f.secao + ': ' + f.texto);
+  }
+  mensagemImportacao = { erro: false, textos };
+  renderizarTudo();
+}
+
 function importar(texto) {
+  if (pareceTextoDoInteractive(texto)) return importarInteractive(texto);
   try {
     const r = importarEConferir(texto, D);
     aplicar((e) => {
