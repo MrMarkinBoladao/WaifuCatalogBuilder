@@ -89,3 +89,24 @@ test('extrairTextos corta cada opção no começo da próxima, no título de gru
   assert.deepEqual(r.grupos, { 'g-pay': 'Introdução do grupo.' });
   assert.deepEqual(r.faltando, ['talents/sumiu']);
 });
+
+test('o banco de personagens converte tiers 11 a 13 em X, Y e Z, guarda só as tags usadas e pula tier inválido', async () => {
+  const { converter, lerDadosDoInteractive, TAG_DEFENSE } = await import('../ferramentas/importar-personagens.mjs');
+  const js = 'window.WC_DADOS = ' + JSON.stringify({ geradoEm: '2026-11-10', mundos: ['A', 'B'], personagens: [
+    ['Um', 0, '', 5, 'ps zz dg'], ['Dois', 1, 'Sub', 12, ''], ['Tres', 1, '', 0, 'cl'],
+  ] }) + ';\n';
+  const r = converter(lerDadosDoInteractive(js));
+  assert.deepEqual(r.obras, ['A', 'B']);
+  assert.deepEqual(r.personagens, [['Um', 0, '', 5, 'ps dg'], ['Dois', 1, 'Sub', 'Y', '']]);
+  for (const id of new Set(Object.values(TAG_DEFENSE))) assert.ok(todas.some((o) => o.id === id), 'tag aponta para Defense que não existe: ' + id);
+});
+
+test('banco/personagens.json, quando existe, tem obras e personagens no formato compacto', { skip: !existsSync(join(raiz, 'dados', 'banco', 'personagens.json')) }, () => {
+  const b = dados.banco;
+  assert.ok(b.personagens.length > 1000);
+  for (const p of b.personagens.slice(0, 500)) {
+    assert.equal(typeof p[0], 'string');
+    assert.ok(b.obras[p[1]] !== undefined);
+    assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'X', 'Y', 'Z'].includes(p[3]));
+  }
+});

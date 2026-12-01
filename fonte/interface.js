@@ -325,11 +325,13 @@ function controlesDaCompra(op, c, idx) {
   if (rebate) {
     const marcados = new Set((Array.isArray(c.rebates) ? c.rebates : []).map((x) => normalizarNome(x)));
     const pessoas = [{ nome: 'contractor', rotulo: t('rebate.contractor') }].concat(
-      E.companions.filter((cp) => cp.papel !== 'figurante' && cp.estado !== 'vendida').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')' })));
+      E.companions.filter((cp) => cp.papel !== 'figurante' && cp.estado !== 'vendida').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')', sugere: sugereRebate(cp.nome, cp.obra, op.id) })));
+    const corigem = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
+    if (corigem && sugereRebate(corigem[1].trim(), '', op.id)) pessoas[0].sugere = true;
     h.push(
       '<fieldset class="campo rebates"><legend>' + esc(t('rebate.titulo', rebate.condicao || '')) + '</legend>' +
       pessoas.map((p) => '<label class="check"><input type="checkbox" data-a="rebate" data-i="' + idx + '" data-v="' + esc(p.nome) + '" data-foco="rebate:' + idx + ':' + esc(p.nome) + '"' +
-        (marcados.has(normalizarNome(p.nome)) ? ' checked' : '') + '> ' + esc(p.rotulo) + '</label>').join('') +
+        (marcados.has(normalizarNome(p.nome)) ? ' checked' : '') + '> ' + esc(p.rotulo) + (p.sugere ? ' <span class="ficha bom" title="' + esc(t('banco.sugestaoDica')) + '">★ ' + esc(t('banco.sugestao')) + '</span>' : '') + '</label>').join('') +
       (E.companions.length ? '' : '<span class="dica">' + esc(t('rebate.semCompanions')) + '</span>') +
       '</fieldset>'
     );
@@ -599,6 +601,12 @@ function renderIntensity() {
   );
 }
 
+function dicaArquetipoDoBanco() {
+  const m = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
+  const p = m ? acharNoBanco(m[1].trim(), '') : null;
+  return p && p.tags.includes('dg') ? '<p class="dica">★ ' + esc(t('banco.dragon', p.nome)) + '</p>' : '';
+}
+
 function painelArquetipo() {
   const da = R.resumo.descontoArquetipo || { total: 0, sobra: 0 };
   const marcados = new Set(E.arquetipos || []);
@@ -607,6 +615,7 @@ function painelArquetipo() {
     ARQUETIPOS.map((a) => '<label class="check"><input type="checkbox" data-a="arquetipo" data-id="' + a + '" data-foco="arquetipo:' + a + '"' + (marcados.has(a) ? ' checked' : '') + '> ' + esc(a) + '</label>').join('') +
     '<label class="campo">' + esc(t('arq.tier')) + '<select data-a="tier-contractor" data-foco="tier-contractor"><option value="">' + esc(t('arq.tierDaOrigem')) + '</option>' +
     TIERS.map((x) => '<option value="' + x + '"' + (String(E.tierContractor || '') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>' +
+    dicaArquetipoDoBanco() +
     (da.total > 0 ? '<p class="numero">' + esc(t('arq.valor', fmt(da.total), fmt(da.total - da.sobra), fmt(da.sobra))) + '</p>' : '') +
     '</div>';
 }
@@ -741,6 +750,9 @@ function renderCompanions() {
   const linhas = R.blocos.find((b) => b.categoria === 'companions');
   return (
     '<div class="painel-bloco"><h2>' + esc(ed ? t('cp.editar') : t('cp.adicionar')) + '</h2><p class="dica">' + esc(t('cp.dica')) + '</p>' +
+    (banco() ? '<label class="campo largo busca-banco">' + esc(t('banco.rotulo', fmt(banco().personagens.length))) +
+      '<input type="search" id="cp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label>' +
+      '<div id="cp-resultados"></div><p class="dica">' + esc(t('banco.aviso')) + '</p>' : '') +
     '<div class="formulario" id="form-cp">' +
     '<label class="campo">' + esc(t('cp.nome')) + '<input type="text" id="cp-nome" value="' + esc(v.nome) + '"></label>' +
     '<label class="campo">' + esc(t('cp.obra')) + '<input type="text" id="cp-obra" value="' + esc(v.obra) + '"></label>' +
@@ -777,6 +789,79 @@ function renderCompanions() {
   );
 }
 let mensagemCompanion = '';
+
+// ---------------------------------------------------------------------------
+// Banco de personagens do Interactive (dados/banco/personagens.json)
+
+// Tags do Interactive que o Builder usa: Defense do Sourcebook com o mesmo traço, e o arquétipo Dragon.
+const TAG_DEFENSE = {
+  st: 'defenses/body-defense', hr: 'defenses/environmental-defense', hz: 'defenses/environmental-defense',
+  mt: 'defenses/creature-defense', cl: 'defenses/stress-defense', ml: 'defenses/addiction-defense',
+  ps: 'defenses/mind-defense', bj: 'defenses/possession-defense', dr: 'defenses/drain-defense',
+  id: 'defenses/fatality-defense', pl: 'defenses/polymorph-defense', ur: 'defenses/polymorph-defense',
+  cr: 'defenses/corruption-defense', sc: 'defenses/information-defense', di: 'defenses/trace-defense',
+  fm: 'defenses/destiny-defense', tm: 'defenses/paradox-defense',
+};
+let indiceBanco = null;
+
+function banco() {
+  return D && D.banco && Array.isArray(D.banco.personagens) ? D.banco : null;
+}
+
+function personagemDoBanco(i) {
+  const b = banco();
+  const p = b.personagens[i];
+  return { i, nome: p[0], obra: b.obras[p[1]] || '', sub: p[2] || '', tier: p[3], tags: p[4] ? p[4].split(' ') : [] };
+}
+
+function buscarNoBanco(q, limite = 12) {
+  const b = banco();
+  if (!b) return [];
+  if (!indiceBanco) indiceBanco = b.personagens.map((p) => semAcento(p[0] + ' ' + (b.obras[p[1]] || '') + ' ' + (p[2] || '')));
+  const termos = semAcento(q).split(/\s+/).filter(Boolean);
+  if (!termos.length) return [];
+  const achados = [];
+  for (let i = 0; i < indiceBanco.length && achados.length < 400; i++) if (termos.every((t) => indiceBanco[i].includes(t))) achados.push(i);
+  const primeiro = termos[0];
+  achados.sort((a, z) => (semAcento(b.personagens[a][0]).startsWith(primeiro) ? 0 : 1) - (semAcento(b.personagens[z][0]).startsWith(primeiro) ? 0 : 1));
+  return achados.slice(0, limite).map(personagemDoBanco);
+}
+
+// Acha no banco a pessoa da build: nome igual e, se a obra foi digitada, obra igual.
+function acharNoBanco(nome, obra) {
+  const b = banco();
+  if (!b || !nome) return null;
+  const n = semAcento(nome);
+  const o = semAcento(obra || '');
+  let melhor = null;
+  for (let i = 0; i < b.personagens.length; i++) {
+    if (semAcento(b.personagens[i][0]) !== n) continue;
+    const ob = semAcento(b.obras[b.personagens[i][1]] || '');
+    if (!o || ob === o) return personagemDoBanco(i);
+    if (!melhor) melhor = i;
+  }
+  return melhor == null || o ? null : personagemDoBanco(melhor);
+}
+
+function sugereRebate(nome, obra, idDefense) {
+  const p = acharNoBanco(nome, obra);
+  return !!(p && p.tags.some((tg) => TAG_DEFENSE[tg] === idDefense));
+}
+
+function resultadosDoBanco(q) {
+  const lista = buscarNoBanco(q);
+  if (!q.trim()) return '';
+  if (!lista.length) return '<p class="dica">' + esc(t('banco.nada')) + '</p>';
+  return '<ul class="resultados-banco">' + lista.map((p) => {
+    const defs = [...new Set(p.tags.map((tg) => TAG_DEFENSE[tg]).filter(Boolean))].map((id) => (IX.porId.get(id) || { nome: id }).nome.replace(/ Defense$/, ''));
+    return '<li><button class="btn resultado" data-a="cp-escolher" data-id="' + p.i + '">' +
+      '<b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span>' +
+      ' <span class="ficha">T' + esc(p.tier) + '</span>' +
+      (defs.length ? ' <span class="dica">' + esc(t('banco.rebates', defs.join(', '))) + '</span>' : '') +
+      (p.tags.includes('dg') ? ' <span class="ficha">Dragon</span>' : '') +
+      '</button></li>';
+  }).join('') + '</ul>';
+}
 
 // O que cabe em cada tier, para ajudar a escolher. A escala é a não oficial que a referência do autor usa.
 function guiaDeTier() {
@@ -1154,6 +1239,19 @@ function aoClicar(ev) {
     case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-prompt.md', gerarPrompt(R, D, { completo: prefs.promptCompleto !== false }), 'text/markdown'); break;
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
     case 'cp-salvar': salvarCompanion(); break;
+    case 'cp-escolher': {
+      const p = personagemDoBanco(parseInt(id, 10));
+      const pos = (sel, v) => { const x = $(sel); if (x) x.value = v; };
+      pos('#cp-nome', p.nome);
+      pos('#cp-obra', p.obra);
+      pos('#cp-tier', String(p.tier));
+      pos('#cp-busca', '');
+      const r = $('#cp-resultados');
+      if (r) r.innerHTML = '<p class="mensagem">' + esc(t('banco.escolhido', p.nome, p.tier)) + '</p>';
+      const nome = $('#cp-nome');
+      if (nome) nome.focus();
+      break;
+    }
     case 'cp-cancelar': companionEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
     case 'cp-editar': companionEmEdicao = i; renderizarTudo(); break;
     case 'cp-remover': aplicar((e) => e.companions.splice(i, 1)); break;
@@ -1328,6 +1426,12 @@ export function iniciar(documento) {
   const app = $('#app');
   app.addEventListener('click', aoClicar);
   app.addEventListener('change', aoMudar);
+  app.addEventListener('input', (ev) => {
+    if (ev.target && ev.target.id === 'cp-busca') {
+      const r = $('#cp-resultados');
+      if (r) r.innerHTML = resultadosDoBanco(ev.target.value);
+    }
+  });
   doc.addEventListener('keydown', aoTeclar);
   ligarBusca();
   renderizarTudo();

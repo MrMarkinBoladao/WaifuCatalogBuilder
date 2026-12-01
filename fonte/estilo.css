@@ -235,3 +235,6 @@ button { cursor: pointer; }
 .rebates { border: 1px solid var(--linha); border-radius: var(--raio); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 16px; width: 100%; }
 .rebates legend { font-size: .85rem; color: var(--tinta-2); padding: 0 4px; }
 .rebates .check { display: inline-flex; align-items: center; gap: 6px; }
+.busca-banco input { width: 100%; }
+.resultados-banco { list-style: none; padding: 0; margin: 6px 0 4px; display: grid; gap: 4px; max-height: 360px; overflow: auto; }
+.resultados-banco .resultado { width: 100%; text-align: left; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }

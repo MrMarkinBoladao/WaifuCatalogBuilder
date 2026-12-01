@@ -1,0 +1,54 @@
+# Banco de personagens: uma vez por semana, refaz dados/banco/personagens.json a partir do banco do Interactive que o
+# WaifuCatalogBuildFix mantém (dados/interactive-dados.js). Se nada mudou, não faz nada. Se mudou, roda os testes,
+# faz o commit na main e publica o site de novo. Também roda à mão: aba Actions → "Banco de personagens" → Run workflow.
+name: Banco de personagens
+
+on:
+  schedule:
+    - cron: '17 9 * * 1' # segunda-feira, 09:17 UTC (06:17 em Brasília), depois da atualização do BuildFix
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: banco-personagens
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Refazer o banco
+        run: node ferramentas/importar-personagens.mjs
+
+      - name: Ver se mudou
+        id: mudou
+        run: |
+          if git diff --quiet -- dados/banco; then echo "sim=nao" >> "$GITHUB_OUTPUT"; else echo "sim=sim" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Testes
+        if: steps.mudou.outputs.sim == 'sim'
+        run: npm test
+
+      - name: Commit e publicar
+        if: steps.mudou.outputs.sim == 'sim'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados/banco
+          git commit -m "Banco de personagens: atualização semanal a partir do Interactive"
+          git push origin main
+          # push feito com o token do Actions não dispara outros workflows: o site é publicado à mão aqui.
+          gh workflow run site.yml --ref main

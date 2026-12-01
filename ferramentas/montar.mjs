@@ -54,7 +54,10 @@ export function carregarDados(pasta = join(raiz, 'dados'), { manterReferencia = 
     pt: { intros: pt ? pt.grupos : {}, textos: pt ? pt.opcoes : {} },
     en: { intros: en ? en.grupos : {}, textos: en ? en.opcoes : {} },
   };
-  return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento };
+  // Banco de personagens do Interactive (dados/banco/personagens.json), para a busca de companions.
+  const arqBanco = join(pasta, 'banco', 'personagens.json');
+  const banco = existsSync(arqBanco) ? JSON.parse(readFileSync(arqBanco, 'utf8')) : null;
+  return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento, banco };
 }
 
 function jsonParaScript(obj) {
