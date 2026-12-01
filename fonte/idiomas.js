@@ -34,8 +34,7 @@ export const TEXTOS = {
     'topo.img': 'IMG',
     'topo.erros': '{0} erro|{0} erros',
     'topo.naoConfirmados': '{0} não confirmado|{0} não confirmados',
-    'topo.idioma': 'EN',
-    'topo.idiomaRotulo': 'Mudar a interface para inglês',
+    'topo.idiomaRotulo': 'Idioma',
 
     'aba.contrato': 'Contrato',
     'aba.companions': 'Companions',
@@ -491,7 +490,7 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Erro',
     'etiqueta.AVISO': 'Aviso',
 
-    'rodape.aviso': 'Projeto de fã, sem ligação com os autores do Waifu Catalog. O texto original do documento não está aqui: as explicações de cada opção são um resumo próprio em português, que mantém todos os números, custos, requisitos e limites.',
+    'rodape.aviso': 'Projeto de fã, sem ligação com os autores do Waifu Catalog. Em português, a explicação de cada opção é um resumo próprio, que mantém todos os números, custos, requisitos e limites; em inglês, aparece o texto do Main Sourcebook, de SwiftRosenthal e equipe.',
   },
 
   en: {
@@ -521,8 +520,7 @@ export const TEXTOS = {
     'topo.img': 'IMG',
     'topo.erros': '{0} error|{0} errors',
     'topo.naoConfirmados': '{0} unconfirmed|{0} unconfirmed',
-    'topo.idioma': 'PT',
-    'topo.idiomaRotulo': 'Switch the interface to Portuguese',
+    'topo.idiomaRotulo': 'Language',
 
     'aba.contrato': 'Contract',
     'aba.companions': 'Companions',
@@ -978,8 +976,19 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Error',
     'etiqueta.AVISO': 'Notice',
 
-    'rodape.aviso': 'Fan project, not affiliated with the Waifu Catalog authors. The original document text is not included: the explanation of each option is our own summary in Portuguese, keeping every number, cost, requirement and limit.',
+    'rodape.aviso': 'Fan project, not affiliated with the Waifu Catalog authors. In English, each option shows the Main Sourcebook text by SwiftRosenthal and team; in Portuguese, our own summary that keeps every number, cost, requirement and limit.',
   },
+};
+
+// Seletor de idioma do topo: nome, sigla e bandeira (SVG, porque emoji de bandeira não aparece no Windows).
+export const IDIOMAS_INFO = [
+  { codigo: 'pt', nome: 'Português (Brasil)', curto: 'PT', lang: 'pt-BR', bandeira: 'br' },
+  { codigo: 'en', nome: 'English (United States)', curto: 'EN', lang: 'en-US', bandeira: 'us' },
+];
+
+export const BANDEIRAS = {
+  br: '<svg viewBox="0 0 20 14" aria-hidden="true" focusable="false"><rect width="20" height="14" fill="#009c3b"/><path d="M10 1.6 18.2 7 10 12.4 1.8 7Z" fill="#ffdf00"/><circle cx="10" cy="7" r="3.3" fill="#002776"/><path d="M6.9 6.2c2.2-.5 4.5-.2 6.3 1" fill="none" stroke="#fff" stroke-width=".6"/></svg>',
+  us: '<svg viewBox="0 0 20 14" aria-hidden="true" focusable="false"><rect width="20" height="14" fill="#fff"/><path d="M0 0h20v1.08H0zm0 2.15h20v1.08H0zm0 2.16h20v1.08H0zm0 2.15h20v1.08H0zm0 2.16h20v1.07H0zm0 2.15h20v1.08H0zm0 2.15h20V14H0z" fill="#b22234"/><rect width="8.6" height="7.54" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.4" cy="1.2" r=".45"/><circle cx="3.3" cy="1.2" r=".45"/><circle cx="5.2" cy="1.2" r=".45"/><circle cx="7.1" cy="1.2" r=".45"/><circle cx="2.35" cy="2.55" r=".45"/><circle cx="4.25" cy="2.55" r=".45"/><circle cx="6.15" cy="2.55" r=".45"/><circle cx="1.4" cy="3.9" r=".45"/><circle cx="3.3" cy="3.9" r=".45"/><circle cx="5.2" cy="3.9" r=".45"/><circle cx="7.1" cy="3.9" r=".45"/><circle cx="2.35" cy="5.25" r=".45"/><circle cx="4.25" cy="5.25" r=".45"/><circle cx="6.15" cy="5.25" r=".45"/><circle cx="1.4" cy="6.6" r=".45"/><circle cx="3.3" cy="6.6" r=".45"/><circle cx="5.2" cy="6.6" r=".45"/><circle cx="7.1" cy="6.6" r=".45"/></g></svg>',
 };
 
 let atual = 'pt';
@@ -1003,4 +1012,92 @@ export function t(chave, ...args) {
     modelo = Number(args[0]) === 1 ? partes[0] : partes[1];
   }
   return modelo.replace(/\{(\d+)\}/g, (m, i) => (args[Number(i)] === undefined ? m : String(args[Number(i)])));
+}
+
+// ---------------------------------------------------------------- textos do motor e dos dados em inglês
+// O motor e os dados escrevem em português (é a língua do texto wcb/1). Na interface em inglês, tm() traduz:
+// primeiro as frases dos dados (dados/documento/traducao-en.json), depois os avisos e motivos do motor, por padrão.
+let traducaoDeDados = {};
+let frasesDeDados = [];
+
+export function definirTraducaoDeDados(mapa) {
+  traducaoDeDados = mapa || {};
+  frasesDeDados = Object.entries(traducaoDeDados).sort((a, b) => b[0].length - a[0].length);
+}
+
+const REGRAS_EN = [
+  [/^Opção desconhecida em (.+?): (.+)\. O Builder não adivinha o nome mais parecido\.$/, 'Unknown option in $1: $2. The Builder does not guess the closest name.'],
+  [/^Opção de Intensity desconhecida: /, 'Unknown Intensity option: '],
+  [/^Intensity abaixo de 0 \(conta (.+?)\): escolha mais opções que somem até a conta chegar a 0 ou mais\.$/, 'Intensity below 0 (sum $1): pick more options until the sum reaches 0 or more.'],
+  [/^DR fora da faixa de 1 a 10\.$/, 'DR outside the 1 to 10 range.'],
+  [/^Sem valor de budget para Intensity (\S+) e DR (\S+) nos dados\.$/, 'No budget value for Intensity $1 and DR $2 in the data.'],
+  [/^Empréstimo na criação \((.+?)\) acima do limite da build inicial \((.+?)\)\.$/, 'Chargen loan ($1) above the starting build limit ($2).'],
+  [/^Opção desconhecida: /, 'Unknown option: '],
+  [/^Origem desconhecida: /, 'Unknown origin: '],
+  [/^Brinde de (.+?) aponta para opção desconhecida: /, 'Freebie from $1 points to an unknown option: '],
+  [/^Requisito não atendido: (.+?) exige /, 'Requirement not met: $1 requires '],
+  [/^Requisito declarado, que o Builder não verifica: (.+)\. Afeta: (.+)\.$/, 'Declared requirement the Builder does not check: $1. Affects: $2.'],
+  [/ comprado (\d+) vezes; o máximo é (\d+)\.$/, ' bought $1 times; the maximum is $2.'],
+  [/^(.+?) bloqueia (.+?), mas a build tem (.+)\.$/, '$1 blocks $2, but the build has $3.'],
+  [/: informe o nome e o tier da companion, no formato "Nome, tier N"\.$/, ': enter the companion\'s name and tier, as "Name, tier N".'],
+  [/: tier inválido \(/, ': invalid tier ('],
+  [/ para o Builder calcular; por enquanto vale o custo informado à mão \((.+?)\)\.$/, ' for the Builder to calculate it; for now the hand-entered cost applies ($1).'],
+  [/: Defense Rebates Disabled desliga os descontos de Defense; os marcados não foram aplicados\.$/, ': Defense Rebates Disabled turns off Defense discounts; the marked ones were not applied.'],
+  [/: desconto de Defense de (.+?), que não está na build\.$/, ': Defense discount from $1, who is not in the build.'],
+  [/ não deu desconto \((.+)\)\.$/, ' gave no discount ($1).'],
+  [/^Descontos de (.+?) passam de (\d+)% do preço de lista; o motor limitou a (\d+)%\.$/, 'Discounts on $1 exceed $2% of the list price; capped at $3%.'],
+  [/^Desconto por arquétipo não aplicado \((.+?)\)\. Se a origem combina com o arquétipo de uma heritage, informe na aba Origin os arquétipos e o tier do contractor\. Afeta: (.+)\.$/, 'Archetype discount not applied ($1). If your origin matches a heritage archetype, enter the archetypes and the contractor\'s tier in the Origin tab. Affects: $2.'],
+  [/: sem preço para o tier (\S+)\.$/, ': no price for tier $1.'],
+  [/: mestre (.+?) não está na build; sem desconto de 50%\.$/, ': master $1 is not in the build; no 50% discount.'],
+  [/: perk de compra desconhecido \(/, ': unknown purchase perk ('],
+  [/: (.+?) não foi aplicado, porque o tier (\S+) é pago em IMG; confira à mão\.$/, ': $1 was not applied because tier $2 is paid in IMG; check it by hand.'],
+  [/: sem valor de captura para o tier (\S+)\.$/, ': no capture value for tier $1.'],
+  [/: entrada desconhecida \(/, ': unknown entry ('],
+  [/: sem valor de venda para o tier (\S+)\.$/, ': no sale value for tier $1.'],
+  [/: tier imaginário usa as tabelas de IMG do documento; a divisão de Payment não foi aplicada\.$/, ': imaginary tiers use the document\'s IMG tables; the Payment split was not applied.'],
+  [/^Os pagamentos passam do que foi emprestado \(saldo devedor (.+?)\)\.$/, 'Payments exceed what was borrowed (amount owed $1).'],
+  [/^Saldo devedor \((.+?)\) acima do limite de empréstimo \((.+?)\): o excesso de juros vira dívida\.$/, 'Amount owed ($1) above the loan limit ($2): interest beyond it becomes debt.'],
+  [/^Missões não existem durante a criação: marque "Chargen encerrado" no Caderno antes de lançar missões\.$/, 'Missions don\'t exist during chargen: mark chargen as finished in the Notebook before logging missions.'],
+  [/^Empréstimo depois do chargen lançado com o chargen ainda aberto: na criação, use o campo Empréstimo na criação\.$/, 'Post-chargen loan logged while chargen is still open: during creation, use the chargen loan field.'],
+  [/^Mudou depois do chargen, e só vale na criação: (.+)\. Desfaça ou refaça a foto do chargen no Caderno\.$/, 'Changed after chargen, which is only allowed during creation: $1. Undo it or retake the chargen snapshot in the Notebook.'],
+  [/^Saldo final negativo \((.+?)\): com dívida não há compras\.$/, 'Negative final balance ($1): no purchases while in debt.'],
+  [/^(.+?) e (.+?) não podem estar na mesma build\.$/, '$1 and $2 cannot be in the same build.'],
+  [/^(.+?) se excluem \(grupo (.+?)\); só uma pode estar na build\.$/, '$1 are mutually exclusive (group $2); only one can be in the build.'],
+  [/^Bloco desconhecido ignorado: /, 'Unknown block ignored: '],
+  [/^Linha diferente do recalculado: "(.*)" passou a "(.*)"\. O Builder usa o recalculado\.$/, 'Line differs from the recalculation: "$1" became "$2". The Builder uses the recalculated one.'],
+  // Motivos (descontos, Power Swap, arquétipo, Defense Rebates).
+  [/informe o tier antigo e o tier novo/g, 'enter the old tier and the new tier'],
+  [/tier imaginário: o Builder não calcula, informe o custo à mão/g, 'imaginary tier: the Builder does not calculate it, enter the cost by hand'],
+  [/além da última compra possível/g, 'beyond the last possible purchase'],
+  [/custo não calculável: /g, 'cost cannot be calculated: '],
+  [/ sem Power Swap não tem desconto por arquétipo/g, ' without Power Swap has no archetype discount'],
+  [/nenhum arquétipo informado/g, 'no archetype entered'],
+  [/tier do contractor não informado/g, 'contractor tier not entered'],
+  [/tier do contractor inválido/g, 'invalid contractor tier'],
+  [/tier imaginário só conta com Power Swap/g, 'imaginary tier only counts with Power Swap'],
+  [/Walk-In não dá desconto de Defense/g, 'Walk-In gives no Defense discount'],
+  [/informe o tier do contractor na aba Origin/g, 'enter the contractor tier in the Origin tab'],
+  [/figurante não dá desconto de Defense/g, 'extras give no Defense discount'],
+  [/tier imaginário ou inválido/g, 'imaginary or invalid tier'],
+  [/^sem origem$/, 'no origin'],
+  [/\(sem origem\)/g, '(no origin)'],
+  [/condição declarada: /g, 'declared condition: '],
+  [/informado pelo usuário/g, 'entered by the user'],
+  [/brinde duplicado de /g, 'duplicate freebie from '],
+  [/^arquétipo /, 'archetype '],
+  [/^50% do mestre /, '50% from master '],
+  // Requisitos (descreverRequisito).
+  [/ comprado (\d+) vezes/g, ' bought $1 times'],
+  [/ e /g, ' and '],
+  [/ ou /g, ' or '],
+];
+
+// Texto do motor ou dos dados no idioma atual.
+export function tm(texto) {
+  if (atual !== 'en' || texto == null || texto === '') return texto;
+  let s = String(texto);
+  if (traducaoDeDados[s]) return traducaoDeDados[s];
+  for (const [pt, en] of frasesDeDados) if (s.includes(pt)) s = s.split(pt).join(en);
+  for (const [re, en] of REGRAS_EN) s = s.replace(re, en);
+  return s;
 }

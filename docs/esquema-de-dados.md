@@ -28,7 +28,8 @@ Os textos que a interface mostra em cada cartão ficam em `dados/documento/`:
 
 - `grupos.json`: o título de cada `grupo`, como no cabeçalho da seção do documento (Team Play, Mystic Tattoo…). Todo grupo usado nos dados precisa de título (os testes conferem).
 - `textos-pt.json`: a explicação completa de cada opção e a abertura de cada grupo, em português, tiradas da referência do autor (`waifu-catalog-oficial/referencia/`) por `node ferramentas/extrair-referencia.mjs "<pasta referencia>"`. Toda opção precisa de texto. Refaça o arquivo sempre que a referência mudar.
-- `textos.json` (ainda não publicado): o texto original em inglês, tirado do export em texto do documento por `node ferramentas/extrair-textos.mjs "<Sourcebook .txt>"`. Quando existir, a interface em inglês mostra esse texto.
+- `textos.json`: o texto original em inglês, tirado do export em texto do documento por `node ferramentas/extrair-textos.mjs "<Sourcebook .txt>"`. A interface em inglês mostra esse texto, e o resumo curto em inglês é o começo dele.
+- `traducao-en.json`: as frases em português dos dados que aparecem na interface (rótulos e valores de escolha, condições de desconto, requisitos declarados), com a versão em inglês. Os avisos do motor são traduzidos por padrão em `fonte/idiomas.js` (`tm`). O texto exportado (`wcb/1`) continua em português.
 
 Um arquivo por categoria, espelhando os arquivos da referência em português usada na conferência. As companions **não** têm arquivo de opções: a busca da aba Companions usa o banco de personagens de `dados/banco/`, e o Builder também aceita companion digitada (nome, obra e tier).
 

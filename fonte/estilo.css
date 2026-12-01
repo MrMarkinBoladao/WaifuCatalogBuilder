@@ -358,3 +358,16 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .grupo-conta { margin-left: auto; font: 400 .85rem var(--sans); color: var(--tinta-2); }
 .grupos-acoes { margin-top: 4px; }
 .opcoes:empty { display: none; }
+
+/* Seletor de idioma (como no BuildFix) */
+.idioma { position: relative; flex: 0 0 auto; }
+.idioma-botao { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.idioma-botao::after { content: ""; width: 6px; height: 6px; margin: -3px 1px 0 1px; border: solid currentColor; opacity: .6; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.idioma-botao[aria-expanded="true"] { border-color: var(--azul); }
+.bandeira { display: inline-block; flex: 0 0 auto; width: 20px; height: 14px; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / 12%); }
+.bandeira svg { display: block; width: 100%; height: 100%; }
+.idioma-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 230px; padding: 6px; background: var(--painel); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: 0 6px 24px rgb(24 12 48 / 18%); }
+.idioma-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--tinta); font: 500 .92rem var(--sans); text-align: left; white-space: nowrap; cursor: pointer; }
+.idioma-menu button:hover { background: var(--azul-fundo); }
+.idioma-menu button[aria-checked="true"] { background: var(--azul-fundo); font-weight: 700; }
+@media (max-width: 700px) { .idioma-menu { left: 0; right: auto; min-width: 0; width: max-content; max-width: calc(100vw - 32px); } }

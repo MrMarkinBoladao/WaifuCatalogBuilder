@@ -54,6 +54,8 @@ export function carregarDados(pasta = join(raiz, 'dados'), { manterReferencia = 
     grupos: g ? g.grupos : {},
     pt: { intros: pt ? pt.grupos : {}, textos: pt ? pt.opcoes : {} },
     en: { intros: en ? en.grupos : {}, textos: en ? en.opcoes : {} },
+    // Frases dos dados (escolhas, condições, requisitos declarados) em inglês, para a interface em inglês.
+    traducaoEn: lerSeExiste('traducao-en.json') || {},
   };
   // Banco de personagens: planilha oficial (dados/banco/oficial.json) com prioridade, e o banco
   // do Interactive (dados/banco/personagens.json) para as tags e quem a planilha não tem.

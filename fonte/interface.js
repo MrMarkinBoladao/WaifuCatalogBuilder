@@ -6,7 +6,7 @@ import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP } from './pvp.js';
-import { t, definirIdioma, idiomaAtual } from './idiomas.js';
+import { t, tm, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
   mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup, codigoDaBuild, lerCodigoDaBuild, pareceCodigoDaBuild,
@@ -233,7 +233,7 @@ function renderTopo() {
       : '') +
     '<button class="btn" data-a="desfazer" data-foco="desfazer"' + (hist.passado.length ? '' : ' disabled') + '>' + esc(t('topo.desfazer')) + '</button>' +
     '<button class="btn" data-a="refazer" data-foco="refazer"' + (hist.futuro.length ? '' : ' disabled') + '>' + esc(t('topo.refazer')) + '</button>' +
-    '<button class="btn" data-a="idioma" data-foco="idioma" lang="' + (idiomaAtual() === 'en' ? 'pt-BR' : 'en') + '" aria-label="' + esc(t('topo.idiomaRotulo')) + '">' + esc(t('topo.idioma')) + '</button>' +
+    seletorDeIdioma() +
     '<button class="btn primario so-movel" data-a="abrir-livro" data-foco="abrir-livro">' + esc(t('topo.livro')) + (erros ? ' (' + erros + ')' : '') + '</button>' +
     '</div>' +
     '</div>' +
@@ -304,8 +304,8 @@ function marcasDe(op, brinde, falta) {
   if (op.verificado === false) m.push('<span class="marca nc" title="' + esc(t('marca.ncDica')) + '">' + esc(t('marca.naoConfirmado')) + '</span>');
   if (op.regraEspecial && !regraImpl(op.regraEspecial)) m.push('<span class="marca ni">' + esc(t('marca.naoImplementada')) + '</span>');
   if (brinde) m.push('<span class="marca grat">' + esc(t('marca.gratisDe', brinde)) + '</span>');
-  if (falta && !falta.ok) m.push('<span class="marca falta">' + esc(t('marca.falta', falta.falta)) + '</span>');
-  if (falta && falta.declarado) m.push('<span class="marca nc">' + esc(t('marca.declarado', falta.declarado.join('; '))) + '</span>');
+  if (falta && !falta.ok) m.push('<span class="marca falta">' + esc(t('marca.falta', tm(falta.falta))) + '</span>');
+  if (falta && falta.declarado) m.push('<span class="marca nc">' + esc(t('marca.declarado', falta.declarado.map(tm).join('; '))) + '</span>');
   return m.length ? '<div class="marcas">' + m.join('') + '</div>' : '';
 }
 
@@ -331,24 +331,24 @@ function controlesDaCompra(op, c, idx) {
     if (e.tipo === 'lista') {
       if (multipla) {
         h.push(
-          '<fieldset class="campo" style="border:0;padding:0;margin:0"><legend>' + esc(e.rotulo || t('op.escolha')) + '</legend>' +
+          '<fieldset class="campo" style="border:0;padding:0;margin:0"><legend>' + esc(tm(e.rotulo) || t('op.escolha')) + '</legend>' +
           (e.opcoes || [])
             .map((o) => {
               const marcado = atual.some((x) => normalizarNome(x) === normalizarNome(o.valor));
-              return '<label class="check"><input type="checkbox" data-a="escolha-multi" data-i="' + idx + '" data-v="' + esc(o.valor) + '"' + (marcado ? ' checked' : '') + '> ' + esc(o.valor) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '') + '</label>';
+              return '<label class="check"><input type="checkbox" data-a="escolha-multi" data-i="' + idx + '" data-v="' + esc(o.valor) + '"' + (marcado ? ' checked' : '') + '> ' + esc(tm(o.valor)) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '') + '</label>';
             })
             .join('') + '</fieldset>'
         );
       } else {
         h.push(
-          '<label class="campo">' + esc(e.rotulo || t('op.escolha')) + '<select data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '">' +
+          '<label class="campo">' + esc(tm(e.rotulo) || t('op.escolha')) + '<select data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '">' +
           '<option value="">' + esc(t('op.escolher')) + '</option>' +
-          (e.opcoes || []).map((o) => '<option' + (atual[0] && normalizarNome(atual[0]) === normalizarNome(o.valor) ? ' selected' : '') + ' value="' + esc(o.valor) + '">' + esc(o.valor) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '') + '</option>').join('') +
+          (e.opcoes || []).map((o) => '<option' + (atual[0] && normalizarNome(atual[0]) === normalizarNome(o.valor) ? ' selected' : '') + ' value="' + esc(o.valor) + '">' + esc(tm(o.valor)) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '') + '</option>').join('') +
           '</select></label>'
         );
       }
     } else {
-      h.push('<label class="campo largo">' + esc(e.rotulo || t('op.escolha')) + '<input type="text" data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '" value="' + esc(atual[0] || '') + '"></label>');
+      h.push('<label class="campo largo">' + esc(tm(e.rotulo) || t('op.escolha')) + '<input type="text" data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '" value="' + esc(atual[0] || '') + '"></label>');
     }
   }
   const rebate = (op.descontos || []).find((d) => d.tipo === 'porMembro');
@@ -358,7 +358,7 @@ function controlesDaCompra(op, c, idx) {
       E.companions.filter((cp) => cp.papel !== 'figurante' && cp.estado !== 'vendida').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')', sugere: sugereRebate(cp.nome, cp.obra, op.id) })));
     if (sugereRebatePessoa(pessoasDaBuild()[0], op.id)) pessoas[0].sugere = true;
     h.push(
-      '<fieldset class="campo rebates"><legend>' + esc(t('rebate.titulo', rebate.condicao || '')) + '</legend>' +
+      '<fieldset class="campo rebates"><legend>' + esc(t('rebate.titulo', tm(rebate.condicao) || '')) + '</legend>' +
       pessoas.map((p) => '<label class="check"><input type="checkbox" data-a="rebate" data-i="' + idx + '" data-v="' + esc(p.nome) + '" data-foco="rebate:' + idx + ':' + esc(p.nome) + '"' +
         (marcados.has(normalizarNome(p.nome)) ? ' checked' : '') + '> ' + esc(p.rotulo) + (p.sugere ? ' <span class="ficha bom" title="' + esc(t('banco.sugestaoDica')) + '">★ ' + esc(t('banco.sugestao')) + '</span>' : '') + '</label>').join('') +
       (E.companions.length ? '' : '<span class="dica">' + esc(t('rebate.semCompanions')) + '</span>') +
@@ -370,7 +370,7 @@ function controlesDaCompra(op, c, idx) {
     if (d.tipo === 'condicao') {
       h.push(
         '<label class="check"><input type="checkbox" data-a="declarar" data-i="' + idx + '" data-v="' + esc(d.id) + '"' + (decl.has(d.id) ? ' checked' : '') + '> ' +
-        esc(t('op.condicaoVale', d.percentual, d.condicao || d.id)) + '</label>'
+        esc(t('op.condicaoVale', d.percentual, tm(d.condicao) || d.id)) + '</label>'
       );
     }
   }
@@ -524,8 +524,20 @@ function blocoDescricao(op, extrasFicha) {
   for (const x of extrasFicha || []) fichas.push(x);
   let h = fichas.length ? '<div class="fichas">' + fichas.join('') + '</div>' : '';
   if (corpo) h += textoRecortavel(op.id, corpo, 'texto-doc', tx.formato, tx.lang);
-  else if (op.resumo) h += '<p class="resumo">' + esc(op.resumo) + '</p>';
+  else if (resumoDaOpcao(op)) h += '<p class="resumo">' + esc(resumoDaOpcao(op)) + '</p>';
   return h;
+}
+
+// Resumo curto: em português, o resumo próprio; em inglês, o começo do texto do documento (até duas frases).
+function resumoDaOpcao(op) {
+  const en = idiomaAtual() === 'en' ? ((D.documento || {}).en || {}).textos || {} : null;
+  if (!en || !en[op.id]) return op.resumo || '';
+  const primeiro = separarTexto(en[op.id]).corpo.split('\n').map((l) => l.trim()).find(Boolean) || '';
+  const frases = primeiro.match(/[^.!?]+[.!?]+(\s|$)/g) || [primeiro];
+  let r = '';
+  for (const f of frases) { if (r && (r + f).length > 280) break; r += f; if (r.length > 160) break; }
+  r = r.trim() || primeiro;
+  return r.length > 320 ? r.slice(0, 300).replace(/\s+\S*$/, '') + '…' : r;
 }
 
 function fichaExclusoes(op) {
@@ -723,10 +735,10 @@ function renderOrigem() {
         } else if (sel && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
           const valorAtual = (E.origem && E.origem.escolha) || '';
           extra =
-            '<div class="controles"><label class="campo largo">' + esc(op.escolha.rotulo || t('op.escolher')) +
+            '<div class="controles"><label class="campo largo">' + esc(tm(op.escolha.rotulo) || t('op.escolher')) +
             '<select data-a="origem-escolha"><option value="">' + esc(t('op.escolher')) + '</option>' +
             (op.escolha.opcoes || [])
-              .map((a) => '<option value="' + esc(a.valor) + '"' + (valorAtual === a.valor ? ' selected' : '') + '>' + esc(a.valor) + ' (' + esc(String(a.custo)) + ')</option>')
+              .map((a) => '<option value="' + esc(a.valor) + '"' + (valorAtual === a.valor ? ' selected' : '') + '>' + esc(tm(a.valor)) + ' (' + esc(String(a.custo)) + ')</option>')
               .join('') +
             '</select></label></div>';
         } else if (sel && op.custo && ['formula', 'diferencaDeTier'].includes(op.custo.tipo)) {
@@ -921,6 +933,21 @@ let mensagemCompanion = '';
 // Caderno: missões, chargen, mundos, empréstimos, ajustes e séquito
 
 let confirmarLimpar = false;
+let menuIdioma = false;
+
+// Seletor de idioma, como no BuildFix: bandeira e sigla no topo; o menu abre embaixo, alinhado à direita.
+function seletorDeIdioma() {
+  const atual = IDIOMAS_INFO.find((x) => x.codigo === idiomaAtual()) || IDIOMAS_INFO[0];
+  const bandeira = (x) => '<span class="bandeira" aria-hidden="true">' + BANDEIRAS[x.bandeira] + '</span>';
+  return '<div class="idioma">' +
+    '<button class="btn idioma-botao" data-a="idioma-menu" data-foco="idioma-menu" aria-haspopup="true" aria-expanded="' + (menuIdioma ? 'true' : 'false') + '" aria-label="' + esc(t('topo.idiomaRotulo')) + '" title="' + esc(t('topo.idiomaRotulo')) + '">' +
+    bandeira(atual) + '<span class="idioma-curto">' + esc(atual.curto) + '</span></button>' +
+    (menuIdioma
+      ? '<div class="idioma-menu" role="menu">' + IDIOMAS_INFO.map((x) =>
+        '<button type="button" role="menuitemradio" data-a="idioma" data-id="' + x.codigo + '" data-foco="idioma-' + x.codigo + '" lang="' + x.lang + '" aria-checked="' + (x.codigo === atual.codigo ? 'true' : 'false') + '">' + bandeira(x) + esc(x.nome) + '</button>').join('') + '</div>'
+      : '') +
+    '</div>';
+}
 let missaoEmEdicao = null; // índice, -1 para nova, ou null
 let filtroVisita = { q: '', drMin: 1, drMax: 10 };
 
@@ -1565,7 +1592,7 @@ function celulaLinha(l) {
   if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']</span>';
   if (l.quantidade > 1) nome += ' ×' + l.quantidade;
   if (l.gratisDe) nome += '<span class="nota">' + esc(t('marca.gratisDe', l.gratisDe)) + '</span>';
-  for (const d of l.descontos || []) nome += '<span class="nota">' + esc(t('livro.desconto', d.valor, d.motivo)) + '</span>';
+  for (const d of l.descontos || []) nome += '<span class="nota">' + esc(t('livro.desconto', d.valor, tm(d.motivo))) + '</span>';
   return nome;
 }
 
@@ -1735,7 +1762,7 @@ function renderSalvamentos() {
 function renderAvisos() {
   if (!R.avisos.length) return '<p class="vazio">' + esc(t('avisos.nenhum')) + '</p>';
   const cls = { ERRO: 'ERRO', 'NÃO CONFIRMADO': 'NC', 'NÃO IMPLEMENTADA': 'NI', AVISO: '' };
-  return '<ul class="avisos">' + R.avisos.map((a) => '<li class="' + cls[a.etiqueta] + '"><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(a.texto) + '</li>').join('') + '</ul>';
+  return '<ul class="avisos">' + R.avisos.map((a) => '<li class="' + cls[a.etiqueta] + '"><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(tm(a.texto)) + '</li>').join('') + '</ul>';
 }
 
 // ---------------------------------------------------------------------------
@@ -1880,7 +1907,7 @@ function importar(texto) {
       for (const k of Object.keys(e)) delete e[k];
       Object.assign(e, novo);
     });
-    mensagemImportacao = { erro: false, textos: [t('importar.ok')].concat(r.avisos.map((a) => a.texto)) };
+    mensagemImportacao = { erro: false, textos: [t('importar.ok')].concat(r.avisos.map((a) => tm(a.texto))) };
   } catch (err) {
     mensagemImportacao = { erro: true, textos: [err instanceof ErroDeImportacao ? err.message : t('importar.falhou')] };
   }
@@ -1914,7 +1941,7 @@ function carregarVersao(id) {
       for (const k of Object.keys(e)) delete e[k];
       Object.assign(e, novo);
     });
-    mensagemSaves = { erro: false, textos: [t('saves.carregado', s.nome)].concat(r.avisos.map((a) => a.texto)) };
+    mensagemSaves = { erro: false, textos: [t('saves.carregado', s.nome)].concat(r.avisos.map((a) => tm(a.texto))) };
   } catch (err) {
     mensagemSaves = { erro: true, textos: [err instanceof ErroDeImportacao ? err.message : t('importar.falhou')] };
   }
@@ -1964,6 +1991,7 @@ function lerCompanionDoForm() {
 }
 
 function aoClicar(ev) {
+  if (menuIdioma && !ev.target.closest('.idioma')) { menuIdioma = false; renderizarTudo(); }
   const el = ev.target.closest('[data-a]');
   if (!el) return;
   const a = el.getAttribute('data-a');
@@ -1993,7 +2021,8 @@ function aoClicar(ev) {
     case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); break;
     case 'abrir-livro': livroAberto = true; renderizarTudo(); break;
     case 'fechar-livro': livroAberto = false; renderizarTudo(); break;
-    case 'idioma': trocarIdioma(); break;
+    case 'idioma-menu': menuIdioma = !menuIdioma; renderizarTudo(); if (menuIdioma) { const b = $('.idioma-menu [aria-checked="true"]'); if (b) b.focus(); } break;
+    case 'idioma': menuIdioma = false; trocarIdioma(id); break;
     case 'save-criar': criarVersao(); break;
     case 'codigo-exportar': exportarCodigo(); break;
     case 'codigo-importar': importarCodigo(); break;
@@ -2151,11 +2180,12 @@ function aoClicar(ev) {
   }
 }
 
-function trocarIdioma() {
-  const novo = idiomaAtual() === 'en' ? 'pt' : 'en';
+function trocarIdioma(codigo) {
+  const novo = codigo === 'en' ? 'en' : 'pt';
+  if (novo === idiomaAtual()) { renderizarTudo(); return; }
   definirIdioma(novo);
   gravarLocal(CHAVE_IDIOMA, novo);
-  doc.documentElement.lang = novo === 'en' ? 'en' : 'pt-BR';
+  doc.documentElement.lang = novo === 'en' ? 'en-US' : 'pt-BR';
   const valorBusca = busca;
   montarEstrutura();
   const campo = $('#busca');
@@ -2325,6 +2355,11 @@ function aoTeclar(ev) {
   } else if (mod && (ev.key === 'y' || ev.key === 'Y') && !ev.target.matches('input[type="text"], input[type="search"], textarea')) {
     ev.preventDefault();
     refazer();
+  } else if (ev.key === 'Escape' && menuIdioma) {
+    menuIdioma = false;
+    renderizarTudo();
+    const b = $('[data-a="idioma-menu"]');
+    if (b) b.focus();
   } else if (ev.key === 'Escape' && livroAberto) {
     livroAberto = false;
     renderizarTudo();
@@ -2338,6 +2373,7 @@ export function iniciar(documento) {
   doc = documento;
   const bruto = $('#dados').textContent;
   D = JSON.parse(bruto);
+  definirTraducaoDeDados((D.documento || {}).traducaoEn);
   IX = indexarDados(D);
   IX.titulos = new Map(BLOCOS.map((b) => [b.categoria, b.titulo]));
   try {
@@ -2347,7 +2383,7 @@ export function iniciar(documento) {
   const idioma = lerLocal(CHAVE_IDIOMA);
   if (idioma) definirIdioma(idioma);
   else definirIdioma((window.navigator.language || 'pt').toLowerCase().startsWith('en') ? 'en' : 'pt');
-  doc.documentElement.lang = idiomaAtual() === 'en' ? 'en' : 'pt-BR';
+  doc.documentElement.lang = idiomaAtual() === 'en' ? 'en-US' : 'pt-BR';
   salvamentos = lerListaGuardada(lerLocal(CHAVE_SALVAMENTOS));
   meus = lerMeusGuardados(lerLocal(CHAVE_MEUS));
   const rasc = lerLocal(CHAVE_RASCUNHO);
