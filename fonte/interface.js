@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, precoDoTier, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ARQUETIPOS, precoDoTier, calcular, estadoVazio, normalizarNome, requisitoAtendido, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { t, definirIdioma, idiomaAtual } from './idiomas.js';
 import {
@@ -68,7 +68,7 @@ function gravarLocal(chave, valor) {
 function normalizarEstado(e) {
   const base = estadoVazio();
   const out = Object.assign(base, e || {});
-  for (const k of ['intensity', 'compras', 'companions']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['intensity', 'compras', 'companions', 'arquetipos']) if (!Array.isArray(out[k])) out[k] = [];
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   return out;
@@ -585,12 +585,25 @@ function renderIntensity() {
   );
 }
 
+function painelArquetipo() {
+  const da = R.resumo.descontoArquetipo || { total: 0, sobra: 0 };
+  const marcados = new Set(E.arquetipos || []);
+  return '<div class="painel-bloco"><h3>' + esc(t('arq.titulo')) + '</h3><p class="dica">' + esc(t('arq.dica')) + '</p>' +
+    '<div class="controles">' +
+    ARQUETIPOS.map((a) => '<label class="check"><input type="checkbox" data-a="arquetipo" data-id="' + a + '" data-foco="arquetipo:' + a + '"' + (marcados.has(a) ? ' checked' : '') + '> ' + esc(a) + '</label>').join('') +
+    '<label class="campo">' + esc(t('arq.tier')) + '<select data-a="tier-contractor" data-foco="tier-contractor"><option value="">' + esc(t('arq.tierDaOrigem')) + '</option>' +
+    TIERS.map((x) => '<option value="' + x + '"' + (String(E.tierContractor || '') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>' +
+    (da.total > 0 ? '<p class="numero">' + esc(t('arq.valor', fmt(da.total), fmt(da.total - da.sobra), fmt(da.sobra))) + '</p>' : '') +
+    '</div>';
+}
+
 function renderOrigem() {
   const ops = D.categorias.origens ? D.categorias.origens.opcoes : [];
   const atual = E.origem && E.origem.id;
   const brindes = brindesPorId();
   return (
     '<div class="painel-bloco"><h2>' + esc(t('origem.titulo')) + '</h2><p class="dica">' + esc(t('origem.dica')) + '</p></div>' +
+    painelArquetipo() +
     '<div class="opcoes">' +
     ops
       .filter((op) => filtraBusca(op))
@@ -1186,6 +1199,8 @@ function aoMudar(ev) {
       });
       break;
     }
+    case 'arquetipo': aplicar((e) => { const l = (e.arquetipos || []).filter((x) => x !== id); if (el.checked) l.push(id); e.arquetipos = ARQUETIPOS.filter((a) => l.includes(a)); }); break;
+    case 'tier-contractor': aplicar((e) => { e.tierContractor = v; }); break;
     case 'pref-bloqueadas': prefs.esconderBloqueadas = el.checked; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
     case 'origem': aplicar((e) => { e.origem = { id, escolha: '' }; }); break;
     case 'origem-nome': case 'origem-tier': {

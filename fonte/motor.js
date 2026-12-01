@@ -29,7 +29,7 @@ export const REGRAS_ESPECIAIS = {
     aviso: 'o Builder não calcula o desconto de Defenses por traços da origem do séquito.',
   },
   'desconto-por-arquetipo': {
-    implementada: false,
+    implementada: true,
     titulo: 'Desconto por arquétipo',
     aviso: 'o Builder não calcula o desconto de heritage por arquétipo compartilhado.',
   },
@@ -358,8 +358,13 @@ export function estadoVazio() {
     origem: null, // { id, escolha }
     compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes }
     companions: [],
+    arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
+    tierContractor: '', // tier do contractor no passo 1a, para o desconto por arquétipo (Possess e Substitute usam o da origem)
   };
 }
+
+export const ARQUETIPOS = ['Dragon', 'Lunarian', 'Machina', 'Theos'];
+const ARQUETIPO_DO_GRUPO = { 'heritages-dragon': 'Dragon', 'heritages-lunarian': 'Lunarian', 'heritages-machina': 'Machina', 'heritages-theos': 'Theos' };
 
 function lista(x) {
   if (x == null || x === '') return [];
@@ -659,6 +664,31 @@ export function calcular(estado, dados) {
     empurra('origens', linha);
   }
 
+  // Desconto por arquétipo: o preço do tier do contractor no passo 1a abate as heritages do arquétipo da origem,
+  // na ordem do documento, com teto de 80% por perk, até acabar. Drop-In e Walk-In só com Power Swap.
+  const arquetipos = lista(estado.arquetipos).filter((a) => ARQUETIPOS.includes(a));
+  let poolArquetipo = 0;
+  let motivoSemArquetipo = '';
+  {
+    const linhaOrigem = (linhasPorCat.get('origens') || [])[0];
+    const tierInformado = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
+    const tierC = tierInformado != null ? tierInformado : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null;
+    const temPowerSwap = (contagem.get('outros-perks/power-swap') || 0) > 0;
+    if (!origemOp) motivoSemArquetipo = 'sem origem';
+    else if (['drop-in', 'walk-in'].includes(origemSlug) && !temPowerSwap) motivoSemArquetipo = origemOp.nome + ' sem Power Swap não tem desconto por arquétipo';
+    else if (!arquetipos.length) motivoSemArquetipo = 'nenhum arquétipo informado';
+    else if (tierC == null) motivoSemArquetipo = 'tier do contractor não informado';
+    else {
+      const p = precoDoTier(eco, tierC);
+      if (!p) motivoSemArquetipo = 'tier do contractor inválido';
+      else if (ehTierImaginario(tierC) && !temPowerSwap) motivoSemArquetipo = 'tier imaginário só conta com Power Swap';
+      else poolArquetipo = ehTierImaginario(tierC) ? p.img * (eco.creditosPorImg || 1000) : p.creditos;
+    }
+  }
+  const poolArquetipoInicial = poolArquetipo;
+  const semDireitoArquetipo = !origemOp || motivoSemArquetipo.includes('sem Power Swap');
+  const heritagesSemArquetipo = [];
+
   // Intensity: linhas próprias
   // Compras explícitas, na ordem do documento
   for (const { c, op, q } of ordenadas) {
@@ -687,8 +717,10 @@ export function calcular(estado, dados) {
     for (const d of op.descontos || []) {
       if (d.tipo === 'condicao') {
         if (decl.has(d.id)) itens.push({ real: (linha.lista * d.percentual) / 100, motivo: 'condição declarada: ' + d.id });
+      } else if (d.tipo === 'porArquetipo') {
+        /* calculado abaixo, depois dos outros descontos, para respeitar o teto de 80% */
       } else {
-        const rid = d.tipo === 'porMembro' ? 'defense-rebates' : d.tipo === 'porArquetipo' ? 'desconto-por-arquetipo' : 'custo-textual';
+        const rid = d.tipo === 'porMembro' ? 'defense-rebates' : 'custo-textual';
         usaRegra(rid, op.nome);
       }
     }
@@ -702,6 +734,21 @@ export function calcular(estado, dados) {
     // teto de 80% (exceto Talents e Defenses)
     const semTeto = (eco.tetoDescontos && eco.tetoDescontos.semTeto) || ['talents', 'defenses'];
     const tetoPct = (eco.tetoDescontos && eco.tetoDescontos.percentual) || 80;
+    // desconto por arquétipo: o que ainda cabe sob o teto, até acabar o valor do tier
+    if ((op.descontos || []).some((d) => d.tipo === 'porArquetipo') && linha.lista > 0) {
+      const arq = ARQUETIPO_DO_GRUPO[op.grupo];
+      if (arq && arquetipos.includes(arq) && poolArquetipo > 0) {
+        const jaTem = itens.reduce((a, i) => a + i.real, 0);
+        const cabe = Math.max(0, Math.floor((linha.lista * tetoPct) / 100 - jaTem));
+        const usa = Math.min(poolArquetipo, cabe);
+        if (usa > 0) {
+          itens.push({ real: usa, motivo: 'arquétipo ' + arq });
+          poolArquetipo -= usa;
+        }
+      } else if (arq && poolArquetipoInicial === 0 && !semDireitoArquetipo) {
+        heritagesSemArquetipo.push(op.nome);
+      }
+    }
     let total = itens.reduce((a, i) => a + i.real, 0);
     if (!semTeto.includes(op.categoria)) {
       const max = (linha.lista * tetoPct) / 100;
@@ -718,6 +765,10 @@ export function calcular(estado, dados) {
     if (op.verificado === false) naoConfirmadas.set(op.nome, true);
     empurra(op.categoria, linha);
   }
+  if (heritagesSemArquetipo.length && poolArquetipoInicial === 0) {
+    aviso('AVISO', 'Desconto por arquétipo não aplicado (' + motivoSemArquetipo + '). Se a origem combina com o arquétipo de uma heritage, informe na aba Origin os arquétipos e o tier do contractor. Afeta: ' + heritagesSemArquetipo.join(', ') + '.');
+  }
+
   // Brindes
   for (const g of gifts) {
     const linha = {
@@ -943,6 +994,9 @@ export function calcular(estado, dados) {
       budgetInicial: budget,
       emprestimo,
       limiteEmprestimo: limite,
+      arquetipos,
+      tierContractor: estado.tierContractor === undefined || estado.tierContractor === null ? '' : String(estado.tierContractor),
+      descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,

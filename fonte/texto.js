@@ -96,6 +96,8 @@ export function renderizar(r, dados) {
   out.push('Budget inicial: ' + (rs.budgetInicial == null ? 0 : rs.budgetInicial));
   out.push('Empréstimo na criação: ' + rs.emprestimo);
   out.push('Limite de empréstimo: ' + (rs.limiteEmprestimo == null ? 0 : rs.limiteEmprestimo));
+  if (rs.arquetipos && rs.arquetipos.length) out.push('Arquétipos da origem: ' + rs.arquetipos.join(', '));
+  if (rs.tierContractor) out.push('Tier do contractor: ' + rs.tierContractor);
   out.push('');
   out.push('## Intensity');
   for (const l of r.intensity.linhas) out.push('- ' + l.nome + ' | valor ' + sinalTxt(l.valor));
@@ -216,6 +218,8 @@ export function importarTexto(texto, dados) {
       } else estado.mundo = v;
     } else if (m[1] === 'DR') estado.dr = numero(v) == null ? 1 : numero(v);
     else if (m[1] === 'Empréstimo na criação') estado.emprestimo = numero(v) || 0;
+    else if (m[1] === 'Arquétipos da origem') estado.arquetipos = v.split(',').map((x) => x.trim()).filter(Boolean);
+    else if (m[1] === 'Tier do contractor') estado.tierContractor = v;
   }
 
   const buscar = (cat, nome) => {

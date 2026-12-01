@@ -78,6 +78,8 @@ Linhas `Rótulo: valor`, nesta ordem. O que a build não tem fica de fora (só `
 | `Budget inicial` | O valor da tabela de budget para essa Intensity e esse DR. |
 | `Empréstimo na criação` | Quanto foi tomado de empréstimo na criação (0 se nenhum). |
 | `Limite de empréstimo` | O limite da build inicial para essa Intensity. |
+| `Arquétipos da origem` | Opcional. Os arquétipos de heritage com que a origem combina (`Dragon`, `Lunarian`, `Machina`, `Theos`), separados por vírgula, para o desconto por arquétipo. |
+| `Tier do contractor` | Opcional. O tier do contractor no passo 1a, quando a origem não traz um (Extra, ou Drop-In e Walk-In com Power Swap). |
 
 Se um número do `Resumo` não bater com o recalculado a partir dos blocos, a importação avisa e usa o recalculado.
 

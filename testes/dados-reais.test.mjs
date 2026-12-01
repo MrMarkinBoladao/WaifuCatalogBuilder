@@ -212,9 +212,33 @@ test('Defenses trazem o aviso de Defense Rebates não implementada', () => {
   assert.ok(avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /Defense Rebates/.test(t) && /Body Defense/.test(t)));
 });
 
-test('Heritage com arquétipo traz o aviso de desconto por arquétipo não implementado', () => {
-  const r = calcular(base({ emprestimo: 200, compras: [{ id: 'heritages/dragon-heart' }] }), dados);
-  assert.ok(avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /arquétipo/i.test(t) && /Dragon Heart/.test(t)));
+test('desconto por arquétipo: o preço do tier abate a raiz até o teto de 80% e a sobra passa ao perk seguinte', () => {
+  const possess = { id: 'origens/possess', escolha: 'Exemplo, tier 6' }; // tier 6 = 50 créditos
+  const compras = [{ id: 'heritages/dragon-heart' }, { id: 'heritages/power-overwhelming' }];
+  const r = calcular(base({ emprestimo: 400, origem: possess, arquetipos: ['Dragon'], compras }), dados);
+  assert.equal(achar(r, 'Dragon Heart').custo, 12); // 60 - 48 (teto de 80%)
+  assert.equal(achar(r, 'Power Overwhelming').custo, 48); // 50 - a sobra de 2
+  assert.deepEqual(r.resumo.descontoArquetipo, { total: 50, sobra: 0 });
+  assert.ok(!avisosDe(r, 'NÃO IMPLEMENTADA').some((t) => /arquétipo/i.test(t)));
+  const t1 = exportarTexto(base({ emprestimo: 400, origem: possess, arquetipos: ['Dragon'], compras }), dados);
+  assert.match(t1, /Arquétipos da origem: Dragon/);
+  assert.match(t1, /desconto 48 \(arquétipo Dragon\)/);
+  const { estado } = importarTexto(t1, dados);
+  assert.equal(exportarTexto(estado, dados), t1);
+});
+
+test('desconto por arquétipo: tier informado vale acima do da origem, outro arquétipo não ganha, e sem arquétipo há aviso', () => {
+  const extra = { id: 'origens/extra', escolha: '' };
+  const compras = [{ id: 'heritages/dragon-heart' }];
+  const comTier = calcular(base({ emprestimo: 400, origem: extra, arquetipos: ['Dragon'], tierContractor: '3', compras }), dados);
+  assert.equal(achar(comTier, 'Dragon Heart').custo, 55); // tier 3 = 5
+  const outro = calcular(base({ emprestimo: 400, origem: extra, arquetipos: ['Theos'], tierContractor: '3', compras }), dados);
+  assert.equal(achar(outro, 'Dragon Heart').custo, 60);
+  const semNada = calcular(base({ emprestimo: 400, origem: extra, compras }), dados);
+  assert.ok(avisosDe(semNada, 'AVISO').some((t) => /Desconto por arquétipo não aplicado/.test(t) && /Dragon Heart/.test(t)));
+  const dropIn = calcular(base({ emprestimo: 400, arquetipos: ['Dragon'], tierContractor: '5', compras }), dados);
+  assert.equal(achar(dropIn, 'Dragon Heart').custo, 60); // Drop-In sem Power Swap
+  assert.ok(!avisosDe(dropIn, 'AVISO').some((t) => /arquétipo/.test(t)));
 });
 
 test('Power Swap e Yoink pedem o custo à mão, e o custo informado vale', () => {
