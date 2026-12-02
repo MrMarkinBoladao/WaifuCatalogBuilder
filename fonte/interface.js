@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -962,6 +962,68 @@ function seletorDeIdioma() {
     '</div>';
 }
 let missaoEmEdicao = null; // índice, -1 para nova, ou null
+let missaoRascunho = null; // cópia da missão em edição (com os itens), para não perder o que foi digitado
+
+function abrirEditorDeMissao(i) {
+  missaoEmEdicao = i;
+  const base = i === -1 ? { situacao: 'concluida', escopo: 'quick', creditos: 0 } : E.missoes[i] || {};
+  missaoRascunho = JSON.parse(JSON.stringify(base));
+  if (!Array.isArray(missaoRascunho.itens)) missaoRascunho.itens = [];
+}
+
+// Passa para o rascunho o que está digitado no formulário da missão.
+function lerFormularioDeMissao() {
+  if (!missaoRascunho) return;
+  const v = (id) => { const el = $('#' + id); return el ? el.value.trim() : null; };
+  const campos = { nome: 'mi-nome', local: 'mi-local', escopo: 'mi-escopo', categoria: 'mi-categoria', situacao: 'mi-situacao', outras: 'mi-outras' };
+  for (const [k, id] of Object.entries(campos)) { const x = v(id); if (x !== null) missaoRascunho[k] = x; }
+  const cr = v('mi-creditos'); if (cr !== null) missaoRascunho.creditos = Math.max(0, parseInt(cr, 10) || 0);
+  const im = v('mi-img'); if (im !== null) missaoRascunho.img = Math.max(0, parseInt(im, 10) || 0);
+  for (const [i, it] of missaoRascunho.itens.entries()) {
+    const rec = $('#mi-it-rec-' + i); if (rec) it.recusado = rec.checked;
+    const est = $('#mi-it-est-' + i); if (est) it.estado = est.value;
+  }
+}
+
+// Acha uma opção do catálogo pelo nome (exato, sem diferença de maiúscula e acento).
+function opcaoPeloNome(nome) {
+  const n = normalizarNome(nome);
+  for (const cat of Object.values(D.categorias)) for (const op of cat.opcoes) if (normalizarNome(op.nome) === n) return op;
+  return null;
+}
+
+function editorDeItensDaMissao() {
+  const itens = missaoRascunho.itens;
+  const nomes = [];
+  for (const b of BLOCOS) if (D.categorias[b.categoria]) for (const op of D.categorias[b.categoria].opcoes) nomes.push(op.nome);
+  const lista = itens.length
+    ? '<ul class="itens-missao">' + itens.map((it, i) => {
+      const op = it.tipo === 'perk' ? IX.porId.get(it.id) : null;
+      const nome = it.tipo === 'perk' ? (op ? op.nome : it.id) + (it.escolha ? ' [' + it.escolha + ']' : '') : it.nome + ' (T' + it.tier + (it.obra ? ', ' + it.obra : '') + ')';
+      const tipo = it.tipo === 'perk' ? (op ? IX.titulos.get(op.categoria) || op.categoria : 'Perk') : t('cp.papel.' + (it.papel || 'companion'));
+      return '<li><span class="ficha">' + esc(tipo) + '</span> <b>' + esc(nome) + '</b>' +
+        ' <label class="check"><input type="checkbox" id="mi-it-rec-' + i + '"' + (it.recusado ? ' checked' : '') + '> ' + esc(t('missoes.recusar')) + '</label>' +
+        (it.tipo === 'companion' ? ' <select id="mi-it-est-' + i + '" aria-label="' + esc(t('cp.estado')) + '">' + ESTADOS_COMPANION.map((x) => '<option value="' + esc(x) + '"' + ((it.estado || 'no séquito') === x ? ' selected' : '') + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select>' : '') +
+        ' <button class="btn mini perigo" data-a="mi-item-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>';
+    }).join('') + '</ul>'
+    : '<p class="dica">' + esc(t('missoes.semItens')) + '</p>';
+  return '<fieldset class="painel-itens"><legend>' + esc(t('missoes.itensTitulo')) + '</legend>' +
+    '<p class="dica">' + esc(t('missoes.itensDica')) + '</p>' + lista +
+    '<div class="formulario">' +
+    '<label class="campo largo">' + esc(t('missoes.perkNome')) + '<input type="text" id="mi-perk" list="mi-perks-lista" autocomplete="off" placeholder="' + esc(t('missoes.perkPlaceholder')) + '"></label>' +
+    '<datalist id="mi-perks-lista">' + nomes.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
+    campoTexto('mi-perk-escolha', t('missoes.perkEscolha'), '') +
+    '</div><div class="linha-botoes"><button class="btn" data-a="mi-item-perk">' + esc(t('missoes.addPerk')) + '</button></div>' +
+    (mensagemItemMissao ? '<p class="mensagem erro" role="status">' + esc(mensagemItemMissao) + '</p>' : '') +
+    '<div class="formulario">' +
+    (banco() ? '<label class="campo largo busca-banco">' + esc(t('missoes.cpBuscar')) + '<input type="search" id="mi-cp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label><div id="mi-cp-resultados" class="largo"></div>' : '') +
+    campoTexto('mi-cp-nome', t('cp.nome'), '') + campoTexto('mi-cp-obra', t('cp.obra'), '') +
+    campoLista('mi-cp-tier', t('cp.tier'), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'].map((x) => [x, x]), '5') +
+    campoLista('mi-cp-papel', t('cp.papel'), ['companion', 'follower', 'familiar'].map((x) => [x, t('cp.papel.' + x)]), 'companion') +
+    '</div><div class="linha-botoes"><button class="btn" data-a="mi-item-cp">' + esc(t('missoes.addCompanion')) + '</button></div>' +
+    '</fieldset>';
+}
+let mensagemItemMissao = '';
 let filtroVisita = { q: '', drMin: 1, drMax: 10 };
 
 function avisoChargenAberto() {
@@ -981,7 +1043,8 @@ function campoLista(id, rotulo, opcoes, atual) {
 
 function renderMissoes() {
   const linhas = (R.blocos.find((b) => b.categoria === 'missoes') || { linhas: [] }).linhas;
-  const ed = missaoEmEdicao === -1 ? { situacao: 'concluida', escopo: 'quick', creditos: 0 } : missaoEmEdicao != null ? E.missoes[missaoEmEdicao] : null;
+  if (missaoEmEdicao != null && !missaoRascunho) abrirEditorDeMissao(missaoEmEdicao);
+  const ed = missaoEmEdicao != null ? missaoRascunho : null;
   const concl = E.missoes.filter((m) => (m.situacao || 'concluida') === 'concluida').length;
   const abertas = E.missoes.filter((m) => m.situacao === 'andamento').length;
   const ganhos = linhas.reduce((a, l) => a + l.ganho, 0);
@@ -995,11 +1058,13 @@ function renderMissoes() {
       campoTexto('mi-local', t('missoes.local'), ed.local == null ? (E.mundosVisitados.length ? E.mundosVisitados[E.mundosVisitados.length - 1].mundo : E.mundo) : ed.local) +
       campoLista('mi-escopo', t('missoes.escopo'), ESCOPOS_MISSAO.map((x) => [x, t('missoes.escopo.' + x)]), ed.escopo || 'quick') +
       campoLista('mi-categoria', t('missoes.categoria'), [['', '—']].concat(CATEGORIAS_MISSAO.map((x) => [x, x])), ed.categoria || '') +
+      '<p class="dica largo" id="mi-categoria-dica">' + esc(ed.categoria ? t('missoes.cat.' + chaveCategoria(ed.categoria)) : t('missoes.categoriaDica')) + '</p>' +
       campoLista('mi-situacao', t('missoes.situacao'), SITUACOES_MISSAO.map((x) => [x, t('missoes.sit.' + x)]), ed.situacao || 'concluida') +
       campoNumero('mi-creditos', t('missoes.recompensa'), ed.creditos || 0) +
       campoNumero('mi-img', t('missoes.img'), ed.img || 0) +
       campoTexto('mi-outras', t('missoes.outras'), ed.outras, ' largo') +
       '</div><p class="dica">' + esc(t('missoes.recompensaDica')) + '</p>' +
+      editorDeItensDaMissao() +
       '<div class="linha-botoes"><button class="btn primario" data-a="missao-salvar">' + esc(t('missoes.salvar')) + '</button><button class="btn" data-a="missao-cancelar">' + esc(t('cp.cancelar')) + '</button></div></div>';
   }
   h += '</div>';
@@ -1010,6 +1075,7 @@ function renderMissoes() {
       return '<article class="opcao cartao-missao ' + sit + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3><span class="preco">' +
         esc(sit === 'concluida' ? '+' + (l ? l.ganho : m.creditos) + (m.img ? ' + ' + m.img + ' IMG' : '') : t('missoes.vale', m.creditos || 0)) + '</span></div>' +
         '<p class="resumo">' + esc([m.local, m.escopo ? t('missoes.escopo.' + m.escopo) : '', m.categoria, m.outras].filter(Boolean).join(' · ')) + '</p>' +
+        (l && l.itens && l.itens.length ? '<p class="itens-recompensa">' + l.itens.map((it) => '<span class="ficha' + (it.recusado ? '' : ' bom') + '">' + esc(it.tipo === 'companion' ? it.nome + ' (T' + it.tier + ')' : it.nome + (it.escolha ? ' [' + it.escolha + ']' : '')) + (it.recusado ? ' · ' + esc(t('missoes.recusadoPor', it.valor + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : ''))) : '') + '</span>').join(' ') + '</p>' : '') +
         '<div class="controles"><select data-a="missao-situacao" data-i="' + i + '" aria-label="' + esc(t('missoes.situacao')) + '">' +
         SITUACOES_MISSAO.map((x) => '<option value="' + x + '"' + (x === sit ? ' selected' : '') + '>' + esc(t('missoes.sit.' + x)) + '</option>').join('') + '</select>' +
         '<button class="btn mini" data-a="missao-editar" data-i="' + i + '">' + esc(t('cp.editar')) + '</button>' +
@@ -1019,22 +1085,36 @@ function renderMissoes() {
   return h + regrasDasMissoes();
 }
 
+function chaveCategoria(c) {
+  return String(c || '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+}
+
 function regrasDasMissoes() {
-  return '<details class="painel-bloco regras"><summary>' + esc(t('missoes.regrasTitulo')) + '</summary><ul>' +
-    ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map((k) => '<li>' + esc(t('missoes.' + k)) + '</li>').join('') + '</ul></details>';
+  return '<details class="painel-bloco regras"><summary>' + esc(t('missoes.categoriasTitulo')) + '</summary><dl class="categorias-missao">' +
+    CATEGORIAS_MISSAO.map((c) => '<dt>' + esc(c) + '</dt><dd>' + esc(t('missoes.cat.' + chaveCategoria(c))) + '</dd>').join('') + '</dl></details>' +
+    '<details class="painel-bloco regras"><summary>' + esc(t('missoes.regrasTitulo')) + '</summary><ul>' +
+    ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'].map((k) => '<li>' + esc(t('missoes.' + k)) + '</li>').join('') + '</ul></details>';
 }
 
 function salvarMissao() {
-  const v = (id) => (($('#' + id) || {}).value || '').trim();
-  const nome = v('mi-nome');
+  lerFormularioDeMissao();
+  const r = missaoRascunho || {};
+  const nome = String(r.nome || '').trim();
   if (!nome) return;
-  const m = { nome, local: v('mi-local'), escopo: v('mi-escopo'), situacao: v('mi-situacao'), creditos: Math.max(0, parseInt(v('mi-creditos'), 10) || 0) };
-  if (v('mi-categoria')) m.categoria = v('mi-categoria');
-  const img = Math.max(0, parseInt(v('mi-img'), 10) || 0);
-  if (img) m.img = img;
-  if (v('mi-outras')) m.outras = v('mi-outras');
+  const m = { nome, local: r.local || '', escopo: r.escopo || 'quick', situacao: r.situacao || 'concluida', creditos: Math.max(0, Number(r.creditos) || 0) };
+  if (r.categoria) m.categoria = r.categoria;
+  if (r.img) m.img = r.img;
+  if (r.itens && r.itens.length) m.itens = r.itens.map((it) => {
+    const x = { ...it };
+    if (!x.recusado) delete x.recusado;
+    if (x.tipo === 'companion' && (!x.estado || x.estado === 'no séquito')) delete x.estado;
+    return x;
+  });
+  if (r.outras) m.outras = r.outras;
   const idx = missaoEmEdicao;
   missaoEmEdicao = null;
+  missaoRascunho = null;
+  mensagemItemMissao = '';
   aplicar((e) => { if (idx === -1 || idx == null) e.missoes.push(m); else e.missoes[idx] = m; });
   renderizarTudo();
 }
@@ -1629,7 +1709,7 @@ function renderLivro() {
       if (b.categoria === 'missoes') {
         corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n positivo">+' + esc(fmt(b.subtotal.ganhos)) + '</td><td></td></tr>';
       } else if (b.categoria !== 'origens' && b.categoria !== 'emprestimos' && b.categoria !== 'ajustes') {
-        corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc(b.categoria === 'companions' && b.subtotal.ganhos > 0 ? '−' + b.subtotal.gastos + ' +' + b.subtotal.ganhos : '−' + b.subtotal.gastos) + '</td><td></td></tr>';
+        corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc(b.categoria === 'companions' && b.subtotal.ganhos > 0 ? (b.subtotal.gastos ? '−' + b.subtotal.gastos + ' ' : '') + '+' + b.subtotal.ganhos : b.subtotal.gastos ? '−' + b.subtotal.gastos : '0') + '</td><td></td></tr>';
       }
       corpo += '</tbody></table>';
     }
@@ -2132,9 +2212,39 @@ function aoClicar(ev) {
     case 'tag-gravar': gravarTagsNoMeu(i); break;
     case 'pvp-op-mais': if (pvpCalc.oponentes.length < 11) pvpCalc.oponentes.push({ forca: 5, habilidade: 'average' }); renderizarTudo(); break;
     case 'pvp-op-remover': if (pvpCalc.oponentes.length > 1) pvpCalc.oponentes.splice(i, 1); renderizarTudo(); break;
-    case 'missao-nova': missaoEmEdicao = -1; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
-    case 'missao-editar': missaoEmEdicao = i; renderizarTudo(); break;
-    case 'missao-cancelar': missaoEmEdicao = null; renderizarTudo(); break;
+    case 'missao-nova': abrirEditorDeMissao(-1); mensagemItemMissao = ''; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
+    case 'missao-editar': abrirEditorDeMissao(i); mensagemItemMissao = ''; renderizarTudo(); break;
+    case 'missao-cancelar': missaoEmEdicao = null; missaoRascunho = null; mensagemItemMissao = ''; renderizarTudo(); break;
+    case 'mi-item-remover': lerFormularioDeMissao(); missaoRascunho.itens.splice(i, 1); renderizarTudo(); break;
+    case 'mi-item-perk': {
+      lerFormularioDeMissao();
+      const nome = (($('#mi-perk') || {}).value || '').trim();
+      const op = opcaoPeloNome(nome);
+      if (!op) { mensagemItemMissao = nome ? t('missoes.perkNaoAchado', nome) : t('missoes.perkVazio'); renderizarTudo(); break; }
+      const escolha = (($('#mi-perk-escolha') || {}).value || '').trim();
+      missaoRascunho.itens.push(escolha ? { tipo: 'perk', id: op.id, escolha } : { tipo: 'perk', id: op.id });
+      mensagemItemMissao = '';
+      renderizarTudo();
+      break;
+    }
+    case 'mi-item-cp': {
+      lerFormularioDeMissao();
+      const v = (x) => (($('#' + x) || {}).value || '').trim();
+      if (!v('mi-cp-nome')) { mensagemItemMissao = t('missoes.cpVazio'); renderizarTudo(); break; }
+      missaoRascunho.itens.push({ tipo: 'companion', nome: v('mi-cp-nome'), obra: v('mi-cp-obra'), tier: normalizarTier(v('mi-cp-tier')), papel: v('mi-cp-papel') || 'companion' });
+      mensagemItemMissao = '';
+      renderizarTudo();
+      break;
+    }
+    case 'mi-cp-escolher': {
+      const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
+      const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
+      if (!p) break;
+      const pr = (x, val) => { const el = $('#' + x); if (el) el.value = val; };
+      pr('mi-cp-nome', p.nome); pr('mi-cp-obra', p.obra || ''); if (p.tier) pr('mi-cp-tier', String(p.tier));
+      const r = $('#mi-cp-resultados'); if (r) r.innerHTML = '';
+      break;
+    }
     case 'missao-salvar': salvarMissao(); break;
     case 'missao-remover': missaoEmEdicao = null; aplicar((e) => e.missoes.splice(i, 1)); break;
     case 'refazer-foto': aplicar((e) => { e.foto = fotoDoEstado(e); }); break;
@@ -2426,6 +2536,14 @@ export function iniciar(documento) {
     if (ev.target && ev.target.id === 'origem-busca') {
       const r = $('#origem-resultados');
       if (r) r.innerHTML = resultadosDoBanco(ev.target.value, 'origem-personagem');
+    }
+    if (ev.target && ev.target.id === 'mi-categoria') {
+      const d = $('#mi-categoria-dica');
+      if (d) d.textContent = ev.target.value ? t('missoes.cat.' + chaveCategoria(ev.target.value)) : t('missoes.categoriaDica');
+    }
+    if (ev.target && ev.target.id === 'mi-cp-busca') {
+      const r = $('#mi-cp-resultados');
+      if (r) r.innerHTML = resultadosDoBanco(ev.target.value, 'mi-cp-escolher');
     }
     if (ev.target && ev.target.id === 'cp-busca') {
       const r = $('#cp-resultados');

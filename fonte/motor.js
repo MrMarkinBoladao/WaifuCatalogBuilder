@@ -405,13 +405,35 @@ export function estadoVazio() {
     tierContractor: '', // tier do contractor no passo 1a, para o desconto por arquétipo (Possess e Substitute usam o da origem)
     // Caderno (depois do chargen)
     chargenEncerrado: false,
-    missoes: [], // { nome, local, escopo, categoria, situacao, creditos, img, outras } — só as concluídas pagam
+    // { nome, local, escopo, categoria, situacao, creditos, img, itens, outras } — só as concluídas pagam.
+    // itens: [{ tipo: 'perk', id, escolha, recusado }] ou [{ tipo: 'companion', nome, obra, tier, papel, estado, recusado }]
+    missoes: [],
     emprestimos: [], // { descricao, valor } — empréstimo depois do chargen (valor > 0) ou pagamento da dívida (valor < 0)
     ajustes: [], // { descricao, valor } — créditos ganhos ou gastos fora do catálogo (Specific credit modifiers)
     mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
     tagsPessoas: {}, // nome normalizado -> { nome, mais: [siglas], menos: [siglas] } — tags marcadas ou tiradas à mão
     pvp: null, // { contractor, fora: {chave: true}, tiers: {chave: tier}, rides } — ver pvp.js
   };
+}
+
+// Recompensas em item das missões concluídas e aceitas (não recusadas): perks de graça e companions de graça.
+// "Missão: <nome>" é o gratis-de da linha. Item recusado vira 80% do preço em créditos, no bloco Mission Rewards.
+export const PREFIXO_MISSAO = 'Missão: ';
+export function recompensasDeMissoes(estado) {
+  const perks = [];
+  const companions = [];
+  for (const m of (estado && estado.missoes) || []) {
+    const nome = m && String(m.nome || '').trim();
+    if (!nome || (m.situacao || 'concluida') !== 'concluida') continue;
+    for (const it of m.itens || []) {
+      if (!it || it.recusado) continue;
+      if (it.tipo === 'perk' && it.id) perks.push({ id: it.id, escolha: it.escolha || '', missao: nome });
+      else if (it.tipo === 'companion' && String(it.nome || '').trim()) {
+        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_MISSAO + nome, daMissao: nome });
+      }
+    }
+  }
+  return { perks, companions };
 }
 
 // Situação de cada membro do séquito. Só quem está no séquito dá Defense Rebates.
@@ -464,8 +486,10 @@ export function limparTagsPessoas(t) {
   return out;
 }
 
-export function calcular(estado, dados) {
+export function calcular(estadoBruto, dados) {
   const ix = indexarDados(dados);
+  const deMissoes = recompensasDeMissoes(estadoBruto);
+  const estado = deMissoes.companions.length ? { ...estadoBruto, companions: (estadoBruto.companions || []).concat(deMissoes.companions) } : estadoBruto;
   const eco = dados.economia;
   const avisos = []; // { etiqueta, texto }
   const aviso = (etiqueta, texto) => avisos.push({ etiqueta, texto });
@@ -608,10 +632,27 @@ export function calcular(estado, dados) {
     }
   }
 
+  // --- Perks recebidos de missão: de graça, como brinde. Recompensa de missão pula requisitos, menos perk de
+  // Heritage (Mantling: "Heritage perks rewarded by Missions cannot bypass requirements").
+  const perksDeMissao = [];
+  for (const pm of deMissoes.perks) {
+    const alvo = ix.porId.get(pm.id);
+    if (!alvo) { aviso('ERRO', 'Recompensa da missão ' + pm.missao + ' aponta para opção desconhecida: ' + pm.id + '.'); continue; }
+    gifts.push({ op: alvo, de: { nome: PREFIXO_MISSAO + pm.missao }, escolha: pm.escolha ? [pm.escolha] : [] });
+    posse.set(alvo.id, (posse.get(alvo.id) || 0) + 1);
+    cont(alvo.id, 1);
+    perksDeMissao.push({ op: alvo, missao: pm.missao });
+  }
+
   // --- Requisitos, exclusões e limites das compras explícitas
   const { liberados, dispensas } = efeitosDeRegra(idsIntensity, ix);
   const ctx = { contagem, intensity: it.conta, origemSlug, dispensas };
   const ctxIntensity = { ...ctx, intensity: it.conta };
+  for (const { op, missao } of perksDeMissao) {
+    if (!op.requisitos || avaliar(op.requisitos, ctxIntensity, ix, op.id, true)) continue;
+    if (op.categoria === 'heritages') aviso('ERRO', 'Requisito não atendido: ' + op.nome + ' (recompensa da missão ' + missao + ') exige ' + descreverRequisito(op.requisitos, ix) + '. Perk de Heritage ganho em missão não pula requisito.');
+    else aviso('AVISO', op.nome + ' veio da missão ' + missao + ' sem o requisito (' + descreverRequisito(op.requisitos, ix) + '): recompensa de missão pula requisitos.');
+  }
   for (const l of intensityLinhas) {
     if (l.op.requisitos && !avaliar(l.op.requisitos, ctxIntensity, ix, l.op.id, false)) {
       aviso('ERRO', 'Requisito não atendido: ' + l.op.nome + ' exige ' + descreverRequisito(l.op.requisitos, ix) + '.');
@@ -923,7 +964,7 @@ export function calcular(estado, dados) {
     const linha = {
       tipo: 'opcao',
       nome: g.op.nome,
-      escolha: [],
+      escolha: g.escolha || [],
       quantidade: 1,
       op: g.op,
       categoria: g.op.categoria,
@@ -1098,8 +1139,38 @@ export function calcular(estado, dados) {
     const ls = missoes.map((m) => {
       const situacao = SITUACOES_MISSAO.includes(m.situacao) ? m.situacao : 'concluida';
       const paga = situacao === 'concluida';
-      const ganho = paga ? Math.max(0, Math.trunc(Number(m.creditos) || 0)) : 0;
-      const img = paga ? Math.max(0, Math.trunc(Number(m.img) || 0)) : 0;
+      // Itens da recompensa. Recusar um item do catálogo dá 80% do preço de lista dele em créditos (ou IMG).
+      const itens = [];
+      let recusaCred = 0;
+      let recusaImg = 0;
+      for (const it of m.itens || []) {
+        if (!it) continue;
+        const item = { tipo: it.tipo, recusado: !!it.recusado, valor: 0, valorImg: 0 };
+        let preco = null;
+        if (it.tipo === 'perk') {
+          const op = ix.porId.get(it.id);
+          item.nome = op ? op.nome : String(it.id || '');
+          item.id = it.id;
+          item.escolha = it.escolha || '';
+          if (op) { const p = precoDaCompra(op, 1, it.escolha ? [it.escolha] : []); if (p.ok) preco = p; }
+        } else if (it.tipo === 'companion') {
+          if (!String(it.nome || '').trim()) continue;
+          item.nome = String(it.nome).trim();
+          item.obra = it.obra || '';
+          item.tier = normalizarTier(it.tier);
+          item.papel = it.papel || 'companion';
+          item.estado = it.estado || 'no séquito';
+          if (item.tier != null) preco = precoDoTier(eco, item.tier);
+        } else continue;
+        if (item.recusado && preco) {
+          item.valor = Math.floor(((preco.creditos || 0) * 80) / 100 + 1e-9);
+          item.valorImg = Math.floor(((preco.img || 0) * 80) / 100 + 1e-9);
+          if (paga) { recusaCred += item.valor; recusaImg += item.valorImg; }
+        }
+        itens.push(item);
+      }
+      const ganho = paga ? Math.max(0, Math.trunc(Number(m.creditos) || 0)) + recusaCred : 0;
+      const img = paga ? Math.max(0, Math.trunc(Number(m.img) || 0)) + recusaImg : 0;
       saldo += ganho;
       ganhos += ganho;
       sn += ganho;
@@ -1108,7 +1179,7 @@ export function calcular(estado, dados) {
         tipo: 'missao', nome: String(m.nome).trim(), local: String(m.local || '').trim(),
         escopo: ESCOPOS_MISSAO.includes(m.escopo) ? m.escopo : '', categoria: String(m.categoria || '').trim(), situacao,
         recompensa: Math.max(0, Math.trunc(Number(m.creditos) || 0)), recompensaImg: Math.max(0, Math.trunc(Number(m.img) || 0)),
-        ganho, ganhoImg: img, outras: String(m.outras || '').trim(), saldo,
+        ganho, ganhoImg: img, itens, outras: String(m.outras || '').trim(), saldo,
       };
     });
     blocos.push({ categoria: 'missoes', titulo: 'Mission Rewards', linhas: ls, subtotal: { gastos: 0, ganhos: sn } });

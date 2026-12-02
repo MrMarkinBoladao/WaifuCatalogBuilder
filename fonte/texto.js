@@ -1,6 +1,6 @@
 // Exportação e importação do texto da build (formato wcb/1, docs/formato-da-build.md).
 // Puro: sem DOM. Depende só de motor.js.
-import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier, PREFIXO_MISSAO } from './motor.js';
 import { TAGS_PERSONAGEM, siglaDaTag } from './personagens.js';
 
 export const FORMATO = 'wcb/1';
@@ -83,11 +83,46 @@ export function linhaDeMissao(l) {
   if (l.escopo) campos.push('escopo ' + l.escopo);
   if (l.categoria) campos.push('categoria ' + limparTexto(l.categoria));
   if (l.situacao !== 'concluida') campos.push('situacao ' + l.situacao, 'recompensa ' + l.recompensa + (l.recompensaImg ? ' + ' + l.recompensaImg + ' IMG' : ''));
+  for (const it of l.itens || []) campos.push(campoDeItemDeMissao(it));
   campos.push('ganho ' + l.ganho);
   if (l.ganhoImg > 0) campos.push('ganho-img ' + l.ganhoImg);
   if (l.outras) campos.push('outras ' + limparTexto(l.outras));
   campos.push('saldo ' + l.saldo);
   return campos.join(' | ');
+}
+
+// Item de recompensa: "perk Nome [escolha]" ou "companion Nome; Obra; tier N; papel; estado", e "; recusado +N" (+ "IMG").
+function campoDeItemDeMissao(it) {
+  const p = (x) => limparTexto(x).replace(/;/g, ',');
+  let txt = it.tipo === 'perk'
+    ? 'perk ' + p(it.nome) + (it.escolha ? ' [' + p(it.escolha).replace(/\]/g, ')') + ']' : '')
+    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].join('; ');
+  if (it.recusado) txt += '; recusado +' + (it.valor || 0) + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : '');
+  return txt;
+}
+
+// Lê um item de recompensa de missão escrito por campoDeItemDeMissao. Devolve o item e os créditos/IMG da recusa.
+export function lerItemDeMissao(tipo, v, buscarPerk) {
+  const partes = v.split(';').map((x) => x.trim());
+  let recusa = null;
+  if (partes.length && /^recusado\b/.test(partes[partes.length - 1])) recusa = partes.pop();
+  const ri = recusa ? /\+(\d+)(?:\s*\+\s*(\d+)\s*IMG)?/.exec(recusa) : null;
+  const valor = ri ? Number(ri[1]) : 0;
+  const valorImg = ri && ri[2] ? Number(ri[2]) : 0;
+  let item;
+  if (tipo === 'perk') {
+    const cab = lerCabecaDaLinha(partes[0] || '');
+    const op = buscarPerk(cab.nome);
+    if (!op) return { erro: cab.nome };
+    item = { tipo: 'perk', id: op.id };
+    if (cab.escolha.length) item.escolha = cab.escolha.join(', ');
+  } else {
+    const [nome, obra, tier, papel, estado] = partes;
+    item = { tipo: 'companion', nome: nome || '', obra: obra && obra !== '-' ? obra : '', tier: normalizarTier(String(tier || '').replace(/^tier\s*/i, '')), papel: papel || 'companion' };
+    if (estado && estado !== 'no séquito') item.estado = estado;
+  }
+  if (recusa) item.recusado = true;
+  return { item, valor, valorImg };
 }
 
 export function linhaDeEmprestimo(l) {
@@ -368,6 +403,7 @@ export function importarTexto(texto, dados) {
         default: break;
       }
     }
+    if (c.gratisDe && c.gratisDe.startsWith(PREFIXO_MISSAO)) continue; // vem da linha da missão
     estado.companions.push(c);
   }
   // Missões e ajustes
@@ -380,10 +416,28 @@ export function importarTexto(texto, dados) {
     }
     return c;
   };
+  const buscarPerk = (nome) => {
+    const n = normalizarNome(nome);
+    for (const cat of Object.values(dados.categorias)) for (const op of cat.opcoes) if (normalizarNome(op.nome) === n) return op;
+    return null;
+  };
   for (const l of blocos.get('Mission Rewards') || []) {
     if (!l.startsWith('- ')) continue;
     const c = camposDe(l);
-    const m = { nome: c.nome, creditos: numero(c.ganho) || 0 };
+    const itens = [];
+    let recusaCred = 0;
+    let recusaImg = 0;
+    for (const p of partirCampos(l.slice(2)).slice(1)) {
+      const mi = /^(perk|companion)\s+(.*)$/.exec(p);
+      if (!mi) continue;
+      const r = lerItemDeMissao(mi[1], mi[2], buscarPerk);
+      if (r.erro) { estado.desconhecidas.push({ bloco: 'Mission Rewards', texto: r.erro }); continue; }
+      itens.push(r.item);
+      recusaCred += r.valor;
+      recusaImg += r.valorImg;
+    }
+    const m = { nome: c.nome, creditos: Math.max(0, (numero(c.ganho) || 0) - recusaCred) };
+    if (itens.length) m.itens = itens;
     if (c.local) m.local = c.local;
     if (c.escopo) m.escopo = c.escopo;
     if (c.categoria) m.categoria = c.categoria;
@@ -393,7 +447,7 @@ export function importarTexto(texto, dados) {
       m.creditos = mr ? Number(mr[1]) : 0;
       if (mr && mr[2]) m.img = Number(mr[2]);
     }
-    if (c['ganho-img']) m.img = numero(c['ganho-img']) || 0;
+    if (c['ganho-img']) m.img = Math.max(0, (numero(c['ganho-img']) || 0) - recusaImg);
     if (c.outras) m.outras = c.outras;
     estado.missoes.push(m);
   }

@@ -371,3 +371,11 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .idioma-menu button:hover { background: var(--azul-fundo); }
 .idioma-menu button[aria-checked="true"] { background: var(--azul-fundo); font-weight: 700; }
 @media (max-width: 700px) { .idioma-menu { left: 0; right: auto; min-width: 0; width: max-content; max-width: calc(100vw - 32px); } }
+/* Recompensas em item das missões */
+.painel-itens { border: 1px solid var(--linha); border-radius: var(--raio); padding: 10px 12px; margin: 10px 0; }
+.painel-itens legend { font-weight: 700; padding: 0 6px; }
+.itens-missao { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.itens-missao li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.itens-recompensa { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.categorias-missao dt { font-weight: 700; margin-top: 8px; }
+.categorias-missao dd { margin: 2px 0 0; }

@@ -39,13 +39,26 @@ function descontosColar(l) {
   return ' (list ' + l.lista + '; ' + ds.join('; ') + ')';
 }
 
+// "Missão: X" (gratis-de das recompensas de missão) vira "Mission: X" no texto em inglês.
+function deColar(de) {
+  return String(de).replace(/^Missão: /, 'Mission: ');
+}
+
+// Itens da recompensa de uma missão, em inglês.
+function itensDeMissaoColar(l) {
+  return (l.itens || []).map((it) => {
+    const nome = it.tipo === 'companion' ? it.nome + '(T' + (it.tier == null ? '?' : it.tier) + ')' + (it.obra ? ' from ' + it.obra : '') : it.nome + (it.escolha ? ': ' + it.escolha : '');
+    return it.recusado ? nome + ' refused for +' + it.valor + (it.valorImg ? ' +' + it.valorImg + ' IMG' : '') : nome;
+  });
+}
+
 function linhaOpcaoColar(l) {
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
   if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
-  if (l.gratisDe) return s + ' free (from ' + l.gratisDe + ') [' + l.saldo + ']';
+  if (l.gratisDe) return s + ' free (from ' + deColar(l.gratisDe) + ') [' + l.saldo + ']';
   return s + ' ' + custoColar(l) + descontosColar(l) + ' [' + l.saldo + ']';
 }
 
@@ -60,7 +73,7 @@ function linhaCompanionColar(l) {
   if (l.obra && l.obra !== '-') s += ' from ' + l.obra;
   const valores = [];
   if (l.entrada === 'compra') valores.push(custoColar(l) + descontosColar(l));
-  else if (l.gratisDe) valores.push('free (from ' + l.gratisDe + ')');
+  else if (l.gratisDe) valores.push('free (from ' + deColar(l.gratisDe) + ')');
   else if (l.entrada === 'captura') valores.push('+' + l.ganho + (l.ganhoImg > 0 ? ' +' + l.ganhoImg + ' IMG' : ''));
   else valores.push('free');
   if (l.estado === 'vendida') valores.push('sold +' + l.venda + (l.vendaImg > 0 ? ' +' + l.vendaImg + ' IMG' : ''));
@@ -91,7 +104,7 @@ export function gerarBuildColar(r) {
     }
     for (const l of b.linhas) {
       if (l.tipo === 'missao') {
-        const extra = [l.ganhoImg > 0 ? '+' + l.ganhoImg + ' IMG' : '', l.outras].filter(Boolean).join('; ');
+        const extra = [l.ganhoImg > 0 ? '+' + l.ganhoImg + ' IMG' : ''].concat(itensDeMissaoColar(l), [l.outras]).filter(Boolean).join('; ');
         const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
         out.push(l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']');
       } else if (l.tipo === 'emprestimo') {

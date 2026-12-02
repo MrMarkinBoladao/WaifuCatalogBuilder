@@ -180,7 +180,10 @@ Subtotal: 10
 Limite de empréstimo atual: 300
 ```
 
-- **Mission Rewards:** `local`, `escopo` (`quick`, `standard`, `grand`), `categoria`, `situacao` (só quando não é `concluida`: `andamento` ou `falhou`), `recompensa` e `recompensa-img` (o que a missão promete), `ganho` e `ganho-img` (o que entrou no saldo: só missão concluída paga) e `outras` (item recebido ou outra recompensa, em texto).
+- **Mission Rewards:** `local`, `escopo` (`quick`, `standard`, `grand`), `categoria`, `situacao` (só quando não é `concluida`: `andamento` ou `falhou`), `recompensa` e `recompensa-img` (o que a missão promete), `perk` e `companion` (itens da recompensa, um campo por item, antes de `ganho`), `ganho` e `ganho-img` (o que entrou no saldo: só missão concluída paga, já com as recusas) e `outras` (outra recompensa, em texto).
+  - `perk Nome [escolha]`: perk do catálogo recebido de graça. Na missão concluída, ele aparece no bloco da categoria com `custo 0 | gratis-de Missão: <nome da missão>`. Recompensa de missão pula requisitos, menos perk de Heritage (regra de Mantling): esse dá `[ERRO]` se faltar o requisito; os outros dão `[AVISO]`.
+  - `companion Nome; Obra; tier N; papel; estado`: companion recebida de graça. Aparece no bloco `Companions` com `entrada gratis | gratis-de Missão: <nome>`; na importação, só a linha da missão conta.
+  - `; recusado +N` (e `+ M IMG`) no fim do item: o item foi recusado e virou 80% do preço de lista em créditos (ou IMG), somados ao `ganho`.
 - **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
 - **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui).
 - **Mundos visitados:** cada mundo novo sobe o limite de empréstimo em 100, até 5.000.
