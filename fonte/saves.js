@@ -29,9 +29,11 @@ function validarSalvamento(s) {
 
 function limparSalvamento(s) {
   const out = { id: s.id, nome: s.nome.trim().slice(0, 80), criadoEm: s.criadoEm, texto: s.texto.replace(/^﻿/, '') };
+  if (typeof s.atualizadoEm === 'string' && !Number.isNaN(Date.parse(s.atualizadoEm))) out.atualizadoEm = s.atualizadoEm;
   if (ehObjeto(s.resumo)) {
     const r = {};
     if (typeof s.resumo.contractor === 'string') r.contractor = s.resumo.contractor.slice(0, 80);
+    if (typeof s.resumo.mundo === 'string') r.mundo = s.resumo.mundo.slice(0, 120);
     if (Number.isFinite(s.resumo.intensity)) r.intensity = s.resumo.intensity;
     if (Number.isFinite(s.resumo.saldo)) r.saldo = s.resumo.saldo;
     if (Object.keys(r).length) out.resumo = r;
@@ -41,7 +43,8 @@ function limparSalvamento(s) {
   return out;
 }
 
-const porDataDecrescente = (a, b) => Date.parse(b.criadoEm) - Date.parse(a.criadoEm) || (a.id < b.id ? 1 : -1);
+const dataDe = (s) => Date.parse(s.atualizadoEm || s.criadoEm);
+const porDataDecrescente = (a, b) => dataDe(b) - dataDe(a) || (a.id < b.id ? 1 : -1);
 
 // Identificador novo que não repete nenhum dos que já existem.
 export function novoId(existentes, agora = new Date()) {
@@ -71,6 +74,22 @@ export function criarSalvamento(lista, { nome, texto, resumo, foto }, agora = ne
     foto,
   });
   return [s, ...lista].sort(porDataDecrescente);
+}
+
+// Grava a build atual por cima de um salvamento que já existe (o "em uso"), mantendo nome, id e data de criação.
+export function atualizarSalvamento(lista, id, { texto, resumo, foto }, agora = new Date()) {
+  if (!ehTextoDeBuild(texto)) throw new ErroDeBackup('O texto da build não começa com "' + CABECALHO + '".');
+  const velho = lista.find((s) => s.id === id);
+  if (!velho) throw new ErroDeBackup('Esse salvamento não existe mais.');
+  const novo = limparSalvamento({ ...velho, texto, resumo, foto, atualizadoEm: iso(agora) });
+  if (!foto) delete novo.foto;
+  return lista.map((s) => (s.id === id ? novo : s)).sort(porDataDecrescente);
+}
+
+export function renomearSalvamento(lista, id, nome) {
+  const n = String(nome || '').trim().slice(0, 80);
+  if (!n) return lista;
+  return lista.map((s) => (s.id === id ? { ...s, nome: n } : s));
 }
 
 export function apagarSalvamento(lista, id) {

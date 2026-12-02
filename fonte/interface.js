@@ -8,7 +8,7 @@ import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMe
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP } from './pvp.js';
 import { t, tm, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
 import {
-  ErroDeBackup, criarSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
+  ErroDeBackup, criarSalvamento, atualizarSalvamento, renomearSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
   mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup, codigoDaBuild, lerCodigoDaBuild, pareceCodigoDaBuild,
 } from './saves.js';
 
@@ -17,6 +17,7 @@ const CHAVE_IDIOMA = 'wcb:idioma';
 const CHAVE_SALVAMENTOS = 'wcb:saves';
 const CHAVE_PREFS = 'wcb:prefs';
 const CHAVE_MEUS = 'wcb:meus';
+const CHAVE_SAVE_EM_USO = 'wcb:saveEmUso';
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
 let doc = null;
@@ -30,6 +31,8 @@ let subLivro = 'livro';
 let livroAberto = false;
 let mensagemImportacao = null; // { erro, textos }
 let salvamentos = []; // versões salvas (fonte/saves.js)
+let saveEmUso = null; // id do salvamento carregado ou criado por último: o botão Salvar grava nele
+let renomeando = null; // id do salvamento com o campo de nome aberto
 let mensagemSaves = null; // { erro, textos }
 let confirmandoApagar = null; // id do salvamento à espera de confirmação
 let companionEmEdicao = null; // índice ou null
@@ -254,17 +257,19 @@ function renderTopo() {
     (negativo ? '<span class="selo-divida">' + esc(t('topo.divida')) + '</span>' : '') +
     '</div>' +
     '<div class="acoes-topo">' +
-    '<button class="btn primario" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + '">' + esc(t('topo.salvar')) + '</button>' +
+    '<button class="btn primario' + (temMudancaNaoSalva() ? ' pendente' : '') + '" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + '">' + esc(t('topo.salvar')) + '</button>' +
     '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '">' + esc(t('topo.copiar')) + '</button>' +
     '<span class="msg-topo" id="msg-topo" role="status"></span>' +
     '<button class="btn perigo" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '" aria-expanded="' + (confirmarLimpar ? 'true' : 'false') + '">' + esc(t('topo.limpar')) + '</button>' +
     (confirmarLimpar
       ? '<div class="confirmar-limpar" role="alertdialog" aria-label="' + esc(t('topo.limpar')) + '"><p>' + esc(t('topo.limparPergunta')) + '</p><p class="dica">' + esc(t('topo.limparDica')) + '</p><div class="linha-botoes"><button class="btn perigo" data-a="limpar-sim" data-foco="limpar-sim">' + esc(t('topo.limparSim')) + '</button><button class="btn" data-a="limpar-nao" data-foco="limpar-nao">' + esc(t('cp.cancelar')) + '</button></div></div>'
       : '') +
-    '<button class="btn" data-a="desfazer" data-foco="desfazer"' + (hist.passado.length ? '' : ' disabled') + '>' + esc(t('topo.desfazer')) + '</button>' +
-    '<button class="btn" data-a="refazer" data-foco="refazer"' + (hist.futuro.length ? '' : ' disabled') + '>' + esc(t('topo.refazer')) + '</button>' +
+    '<button class="btn icone" data-a="desfazer" data-foco="desfazer" title="' + esc(t('topo.desfazer')) + ' (Ctrl+Z)" aria-label="' + esc(t('topo.desfazer')) + '"' + (hist.passado.length ? '' : ' disabled') + '><span aria-hidden="true">↶</span><span class="rot">' + esc(t('topo.desfazer')) + '</span></button>' +
+    '<button class="btn icone" data-a="refazer" data-foco="refazer" title="' + esc(t('topo.refazer')) + ' (Ctrl+Y)" aria-label="' + esc(t('topo.refazer')) + '"' + (hist.futuro.length ? '' : ' disabled') + '><span aria-hidden="true">↷</span><span class="rot">' + esc(t('topo.refazer')) + '</span></button>' +
+    '</div>' +
+    '<div class="acoes-fixas">' +
     seletorDeIdioma() +
-    '<button class="btn primario so-movel" data-a="abrir-livro" data-foco="abrir-livro">' + esc(t('topo.livro')) + (erros ? ' (' + erros + ')' : '') + '</button>' +
+    '<button class="btn primario so-movel" data-a="abrir-livro" data-foco="abrir-livro">' + esc(t('topo.livro')) + (erros ? ' <span class="selo-erros">' + erros + '</span>' : '') + '</button>' +
     '</div>' +
     '</div>' +
     '<div class="fatos numero">' +
@@ -1844,41 +1849,60 @@ async function importarCodigo() {
 }
 
 function renderSalvamentos() {
+  const emUso = saveEmUso ? acharSalvamento(salvamentos, saveEmUso) : null;
+  const mudou = temMudancaNaoSalva();
   const lista = salvamentos
     .map((s) => {
       const r = s.resumo || {};
-      const fatos = [r.intensity != null ? t('topo.intensity') + ' ' + r.intensity : '', r.saldo != null ? t('topo.saldo') + ' ' + fmt(r.saldo) : ''].filter(Boolean).join(', ');
+      const fatos = [r.contractor, r.mundo, r.intensity != null ? t('topo.intensity') + ' ' + r.intensity : '', r.saldo != null ? t('topo.saldo') + ' ' + fmt(r.saldo) : ''].filter(Boolean).join(' · ');
       const apagando = confirmandoApagar === s.id;
+      const usa = emUso && emUso.id === s.id;
+      const quando = s.atualizadoEm ? t('saves.atualizadoEm', dataLegivel(s.atualizadoEm)) : t('saves.criadoEm', dataLegivel(s.criadoEm));
       return (
-        '<article class="opcao"><div class="opcao-cabeca"><h3>' + esc(s.nome) + '</h3></div>' +
-        '<p class="dica">' + esc(dataLegivel(s.criadoEm)) + (fatos ? ' — ' + esc(fatos) : '') + '</p>' +
+        '<article class="opcao cartao-save' + (usa ? ' em-uso' : '') + '"><div class="opcao-cabeca">' +
+        (renomeando === s.id
+          ? '<label class="campo largo">' + esc(t('saves.novoNome')) + '<input type="text" id="save-renome" maxlength="80" value="' + esc(s.nome) + '"></label>'
+          : '<h3>' + esc(s.nome) + '</h3>') +
+        (usa ? '<span class="ficha bom">' + esc(t('saves.emUso')) + '</span>' : '') + '</div>' +
+        (fatos ? '<p class="resumo">' + esc(fatos) + '</p>' : '') +
+        '<p class="dica">' + esc(quando) + (usa && mudou ? ' · <b>' + esc(t('saves.naoSalvo')) + '</b>' : '') + '</p>' +
         '<div class="controles">' +
-        '<button class="btn mini primario" data-a="save-carregar" data-id="' + esc(s.id) + '" data-foco="save-carregar:' + esc(s.id) + '">' + esc(t('saves.carregar')) + '</button>' +
-        '<button class="btn mini" data-a="save-baixar" data-id="' + esc(s.id) + '" data-foco="save-baixar:' + esc(s.id) + '">' + esc(t('saves.baixar')) + '</button>' +
-        (apagando
-          ? '<button class="btn mini perigo" data-a="save-apagar-sim" data-id="' + esc(s.id) + '" data-foco="save-apagar-sim:' + esc(s.id) + '">' + esc(t('saves.apagarSim')) + '</button>' +
-            '<button class="btn mini" data-a="save-apagar-nao" data-foco="save-apagar-nao">' + esc(t('saves.apagarNao')) + '</button>'
-          : '<button class="btn mini perigo" data-a="save-apagar" data-id="' + esc(s.id) + '" data-foco="save-apagar:' + esc(s.id) + '">' + esc(t('saves.apagar')) + '</button>') +
+        (renomeando === s.id
+          ? '<button class="btn mini primario" data-a="save-renomear-ok" data-id="' + esc(s.id) + '">' + esc(t('saves.renomearOk')) + '</button><button class="btn mini" data-a="save-renomear" data-id="' + esc(s.id) + '">' + esc(t('cp.cancelar')) + '</button>'
+          : (usa
+            ? '<button class="btn mini primario" data-a="save-atualizar" data-id="' + esc(s.id) + '" data-foco="save-atualizar:' + esc(s.id) + '"' + (mudou ? '' : ' disabled') + '>' + esc(t('saves.atualizar')) + '</button>'
+            : '<button class="btn mini primario" data-a="save-carregar" data-id="' + esc(s.id) + '" data-foco="save-carregar:' + esc(s.id) + '">' + esc(t('saves.carregar')) + '</button>') +
+            '<button class="btn mini" data-a="save-renomear" data-id="' + esc(s.id) + '" data-foco="save-renomear:' + esc(s.id) + '">' + esc(t('saves.renomear')) + '</button>' +
+            '<button class="btn mini" data-a="save-baixar" data-id="' + esc(s.id) + '" data-foco="save-baixar:' + esc(s.id) + '">' + esc(t('saves.baixar')) + '</button>' +
+            (apagando
+              ? '<button class="btn mini perigo" data-a="save-apagar-sim" data-id="' + esc(s.id) + '" data-foco="save-apagar-sim:' + esc(s.id) + '">' + esc(t('saves.apagarSim')) + '</button>' +
+                '<button class="btn mini" data-a="save-apagar-nao" data-foco="save-apagar-nao">' + esc(t('saves.apagarNao')) + '</button>'
+              : '<button class="btn mini perigo" data-a="save-apagar" data-id="' + esc(s.id) + '" data-foco="save-apagar:' + esc(s.id) + '">' + esc(t('saves.apagar')) + '</button>')) +
         '</div></article>'
       );
     })
     .join('');
+  const estado = emUso
+    ? '<div class="estado-save' + (mudou ? ' pendente' : '') + '"><p>' + esc(t(mudou ? 'saves.estadoMudou' : 'saves.estadoOk', emUso.nome)) + '</p>' +
+      '<button class="btn mini" data-a="save-desvincular">' + esc(t('saves.desvincular')) + '</button></div>'
+    : '<div class="estado-save' + (mudou ? ' pendente' : '') + '"><p>' + esc(t('saves.estadoNenhum')) + '</p></div>';
   return (
-    '<p class="dica">' + esc(t('saves.dica')) + '</p>' +
-    '<div class="formulario"><label class="campo largo">' + esc(t('saves.nome')) + '<input type="text" id="save-nome" maxlength="80" placeholder="' + esc(t('saves.nomePlaceholder')) + '"></label></div>' +
-    '<div class="linha-botoes"><button class="btn primario" data-a="save-criar" data-foco="save-criar">' + esc(t('saves.salvar')) + '</button></div>' +
+    '<section class="secao-saves"><h2>' + esc(t('saves.titulo')) + '</h2>' +
+    '<p class="dica">' + esc(t('saves.dica')) + '</p>' + estado +
     (mensagemSaves ? '<div class="mensagem' + (mensagemSaves.erro ? ' erro' : '') + '" role="status">' + mensagemSaves.textos.map((x) => '<p style="margin:2px 0">' + esc(x) + '</p>').join('') + '</div>' : '') +
-    '<div class="opcoes">' + (lista || '<p class="vazio">' + esc(t('saves.vazio')) + '</p>') + '</div>' +
-    '<h2 style="font-size:1.05rem;margin-top:18px">' + esc(t('codigo.titulo')) + '</h2><p class="dica">' + esc(t('codigo.dica')) + '</p>' +
+    '<div class="formulario"><label class="campo largo">' + esc(t('saves.nome')) + '<input type="text" id="save-nome" maxlength="80" placeholder="' + esc(t('saves.nomePlaceholder')) + '"></label></div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="save-criar" data-foco="save-criar">' + esc(t('saves.salvar')) + '</button></div>' +
+    '<div class="opcoes">' + (lista || '<p class="vazio">' + esc(t('saves.vazio')) + '</p>') + '</div></section>' +
+    '<section class="secao-saves"><h2>' + esc(t('codigo.titulo')) + '</h2><p class="dica">' + esc(t('codigo.dica')) + '</p>' +
     '<div class="linha-botoes"><button class="btn primario" data-a="codigo-exportar" data-foco="codigo-exportar">' + esc(t('codigo.exportar')) + '</button></div>' +
     (codigoGerado ? '<textarea class="texto-build codigo-build" readonly id="codigo-gerado" aria-label="' + esc(t('codigo.gerado')) + '">' + esc(codigoGerado) + '</textarea><p class="dica">' + esc(t('codigo.tamanho', codigoGerado.length)) + '</p>' : '') +
     '<label class="campo largo" style="display:flex;margin-top:10px">' + esc(t('codigo.colarRotulo')) + '<textarea class="texto-build codigo-build" id="codigo-importar" placeholder="WCB1.…"></textarea></label>' +
     '<div class="linha-botoes"><button class="btn primario" data-a="codigo-importar" data-foco="codigo-importar">' + esc(t('codigo.importar')) + '</button>' +
     '<button class="btn" data-a="codigo-colar" data-foco="codigo-colar">' + esc(t('codigo.colar')) + '</button></div>' +
     (mensagemCodigo ? '<div class="mensagem' + (mensagemCodigo.erro ? ' erro' : '') + '" role="status"><p style="margin:2px 0">' + esc(mensagemCodigo.texto) + '</p></div>' : '') +
-    '<h2 style="font-size:1.05rem;margin-top:18px">' + esc(t('saves.backupTitulo')) + '</h2><p class="dica">' + esc(t('saves.backupDica')) + '</p>' +
+    '</section><section class="secao-saves"><h2>' + esc(t('saves.backupTitulo')) + '</h2><p class="dica">' + esc(t('saves.backupDica')) + '</p>' +
     '<div class="linha-botoes"><button class="btn" data-a="backup-baixar" data-foco="backup-baixar">' + esc(t('saves.backupBaixar')) + '</button>' +
-    '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('saves.backupCarregar')) + '<input type="file" accept=".json,application/json" data-a="backup-arquivo" class="visualmente-oculto"></label></div>'
+    '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('saves.backupCarregar')) + '<input type="file" accept=".json,application/json" data-a="backup-arquivo" class="visualmente-oculto"></label></div></section>'
   );
 }
 
@@ -2041,16 +2065,66 @@ function guardarSalvamentos() {
   return gravarLocal(CHAVE_SALVAMENTOS, guardarLista(salvamentos));
 }
 
-function criarVersao() {
+function resumoDoSave() {
+  const mundoAtual = R.resumo.mundosVisitados && R.resumo.mundosVisitados.length ? R.resumo.mundosVisitados[R.resumo.mundosVisitados.length - 1].mundo : E.mundo;
+  return { contractor: E.contractor || '', mundo: mundoAtual || '', intensity: R.resumo.intensity, saldo: R.conferencia.saldoFinal };
+}
+
+function definirSaveEmUso(id) {
+  saveEmUso = id || null;
+  if (saveEmUso) gravarLocal(CHAVE_SAVE_EM_USO, saveEmUso);
+  else { try { window.localStorage.removeItem(CHAVE_SAVE_EM_USO); } catch (e) { /* sem armazenamento */ } }
+}
+
+// A build mudou desde a última vez que foi salva (ou carregada)?
+function temMudancaNaoSalva() {
+  const s = saveEmUso ? acharSalvamento(salvamentos, saveEmUso) : null;
+  if (s) return s.texto !== renderizar(R, D);
+  return !!(E.compras.length || E.intensity.length || E.companions.length || E.origem || E.missoes.length);
+}
+
+function avisarNoTopo(txt) {
+  const m = $('#msg-topo');
+  if (m) m.textContent = txt;
+  setTimeout(() => { const n = $('#msg-topo'); if (n && n.textContent === txt) n.textContent = ''; }, 3500);
+}
+
+function criarVersao(nomeDado) {
   const campo = $('#save-nome');
-  const resumo = { contractor: E.contractor || '', intensity: R.resumo.intensity, saldo: R.conferencia.saldoFinal };
+  const nome = nomeDado != null ? nomeDado : campo ? campo.value : '';
   try {
-    salvamentos = criarSalvamento(salvamentos, { nome: campo ? campo.value : '', texto: renderizar(R, D), resumo, foto: E.foto || undefined });
-    mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.salvo')] } : { erro: true, textos: [t('saves.naoGuardou')] };
+    salvamentos = criarSalvamento(salvamentos, { nome, texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined });
+    definirSaveEmUso(salvamentos[0].id);
+    mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.salvoComo', salvamentos[0].nome)] } : { erro: true, textos: [t('saves.naoGuardou')] };
   } catch (err) {
     mensagemSaves = { erro: true, textos: [err instanceof ErroDeBackup ? err.message : t('saves.falhou')] };
   }
   renderizarTudo();
+  return !mensagemSaves.erro;
+}
+
+// Grava a build atual no salvamento em uso.
+function atualizarVersao(id) {
+  try {
+    salvamentos = atualizarSalvamento(salvamentos, id, { texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined });
+    const s = acharSalvamento(salvamentos, id);
+    mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.atualizado', s.nome)] } : { erro: true, textos: [t('saves.naoGuardou')] };
+  } catch (err) {
+    mensagemSaves = { erro: true, textos: [err instanceof ErroDeBackup ? err.message : t('saves.falhou')] };
+  }
+  renderizarTudo();
+  return !mensagemSaves.erro;
+}
+
+// Botão Salvar do topo: grava por cima do salvamento em uso, ou cria um novo se não houver.
+function salvarDoTopo() {
+  const s = saveEmUso ? acharSalvamento(salvamentos, saveEmUso) : null;
+  if (s) {
+    if (!temMudancaNaoSalva()) { avisarNoTopo(t('saves.semMudanca', s.nome)); return; }
+    if (atualizarVersao(s.id)) avisarNoTopo(t('saves.atualizado', s.nome));
+    else { subLivro = 'saves'; livroAberto = true; renderizarTudo(); }
+  } else if (criarVersao('')) avisarNoTopo(t('saves.salvoComo', salvamentos[0].nome));
+  else { subLivro = 'saves'; livroAberto = true; renderizarTudo(); }
 }
 
 function carregarVersao(id) {
@@ -2064,6 +2138,7 @@ function carregarVersao(id) {
       for (const k of Object.keys(e)) delete e[k];
       Object.assign(e, novo);
     });
+    definirSaveEmUso(s.id);
     mensagemSaves = { erro: false, textos: [t('saves.carregado', s.nome)].concat(r.avisos.map((a) => tm(a.texto))) };
   } catch (err) {
     mensagemSaves = { erro: true, textos: [err instanceof ErroDeImportacao ? err.message : t('importar.falhou')] };
@@ -2147,6 +2222,16 @@ function aoClicar(ev) {
     case 'idioma-menu': menuIdioma = !menuIdioma; renderizarTudo(); if (menuIdioma) { const b = $('.idioma-menu [aria-checked="true"]'); if (b) b.focus(); } break;
     case 'idioma': menuIdioma = false; trocarIdioma(id); break;
     case 'save-criar': criarVersao(); break;
+    case 'save-atualizar': atualizarVersao(id); break;
+    case 'save-renomear': renomeando = renomeando === id ? null : id; renderizarTudo(); { const c = $('#save-renome'); if (c) { c.focus(); c.select(); } } break;
+    case 'save-renomear-ok': {
+      const c = $('#save-renome');
+      if (c && c.value.trim()) { salvamentos = renomearSalvamento(salvamentos, id, c.value); guardarSalvamentos(); }
+      renomeando = null;
+      renderizarTudo();
+      break;
+    }
+    case 'save-desvincular': definirSaveEmUso(null); renderizarTudo(); break;
     case 'codigo-exportar': exportarCodigo(); break;
     case 'codigo-importar': importarCodigo(); break;
     case 'codigo-colar':
@@ -2158,7 +2243,7 @@ function aoClicar(ev) {
     case 'save-baixar': { const s = acharSalvamento(salvamentos, id); if (s) baixar(nomeDeArquivoDoSalvamento(s), s.texto); break; }
     case 'save-apagar': confirmandoApagar = id; renderizarTudo(); break;
     case 'save-apagar-nao': confirmandoApagar = null; renderizarTudo(); break;
-    case 'save-apagar-sim': salvamentos = apagarSalvamento(salvamentos, id); confirmandoApagar = null; guardarSalvamentos(); mensagemSaves = { erro: false, textos: [t('saves.apagado')] }; renderizarTudo(); break;
+    case 'save-apagar-sim': salvamentos = apagarSalvamento(salvamentos, id); if (saveEmUso === id) definirSaveEmUso(null); confirmandoApagar = null; guardarSalvamentos(); mensagemSaves = { erro: false, textos: [t('saves.apagado')] }; renderizarTudo(); break;
     case 'backup-baixar': baixarBackup(); break;
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
@@ -2181,12 +2266,13 @@ function aoClicar(ev) {
       filtroMundos = { q: '', drMin: 1, drMax: 10 };
       filtroVisita = { q: '', drMin: 1, drMax: 10 };
       aplicar((e) => { for (const k of Object.keys(e)) delete e[k]; Object.assign(e, estadoVazio()); });
+      definirSaveEmUso(null);
       renderizarTudo();
       const m = $('#msg-topo');
       if (m) { m.textContent = t('topo.limpo'); setTimeout(() => { const n = $('#msg-topo'); if (n) n.textContent = ''; }, 4000); }
       break;
     }
-    case 'salvar-topo': subLivro = 'saves'; livroAberto = true; criarVersao(); break;
+    case 'salvar-topo': salvarDoTopo(); break;
     case 'baixar': baixar(nomeDeArquivo(), renderizar(R, D)); break;
     case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-build.txt', gerarBuildColar(R), 'text/plain'); break;
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
@@ -2511,6 +2597,9 @@ function aoTeclar(ev) {
   } else if (mod && (ev.key === 'y' || ev.key === 'Y') && !ev.target.matches('input[type="text"], input[type="search"], textarea')) {
     ev.preventDefault();
     refazer();
+  } else if (mod && (ev.key === 's' || ev.key === 'S')) {
+    ev.preventDefault();
+    salvarDoTopo();
   } else if (ev.key === 'Escape' && menuIdioma) {
     menuIdioma = false;
     renderizarTudo();
@@ -2541,6 +2630,8 @@ export function iniciar(documento) {
   else definirIdioma((window.navigator.language || 'pt').toLowerCase().startsWith('en') ? 'en' : 'pt');
   doc.documentElement.lang = idiomaAtual() === 'en' ? 'en-US' : 'pt-BR';
   salvamentos = lerListaGuardada(lerLocal(CHAVE_SALVAMENTOS));
+  saveEmUso = lerLocal(CHAVE_SAVE_EM_USO) || null;
+  if (saveEmUso && !acharSalvamento(salvamentos, saveEmUso)) saveEmUso = null;
   meus = lerMeusGuardados(lerLocal(CHAVE_MEUS));
   const rasc = lerLocal(CHAVE_RASCUNHO);
   if (rasc) {
@@ -2584,6 +2675,16 @@ export function iniciar(documento) {
     }
   });
   doc.addEventListener('keydown', aoTeclar);
+  // Botão de voltar ao topo, para as listas longas.
+  const subir = doc.createElement('button');
+  subir.className = 'btn voltar-topo';
+  subir.type = 'button';
+  subir.textContent = '↑';
+  subir.setAttribute('aria-label', t('topo.voltar'));
+  subir.title = t('topo.voltar');
+  subir.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  doc.body.appendChild(subir);
+  window.addEventListener('scroll', () => subir.classList.toggle('visivel', window.scrollY > 900), { passive: true });
   ligarBusca();
   renderizarTudo();
 }

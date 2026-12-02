@@ -379,3 +379,42 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .itens-recompensa { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .categorias-missao dt { font-weight: 700; margin-top: 8px; }
 .categorias-missao dd { margin: 2px 0 0; }
+
+/* Topo reorganizado: ações da build, e à parte idioma e Livro-caixa */
+.acoes-fixas { display: flex; gap: 6px; align-items: center; }
+.btn.icone { display: inline-flex; align-items: center; gap: 5px; }
+.btn.icone > span[aria-hidden] { font-size: 1.05rem; line-height: 1; }
+.btn.primario.pendente::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: #f5b93a; vertical-align: 1px; box-shadow: 0 0 0 2px rgb(255 255 255 / 35%); }
+.selo-erros { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-left: 4px; border-radius: 999px; background: var(--selo); color: #fff; font-size: .78rem; line-height: 1.4; text-align: center; }
+.livro-abas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.livro-abas .aba { padding: 4px 10px; white-space: nowrap; flex: 0 0 auto; }
+@media (max-width: 960px) {
+  .topo-linha { gap: 8px 10px; }
+  .marca-app { display: none; }
+  .saldo { order: 1; margin-left: 0; }
+  .acoes-fixas { order: 2; margin-left: auto; }
+  .acoes-topo { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .acoes-topo::-webkit-scrollbar { display: none; }
+  .acoes-topo .btn { flex: 0 0 auto; white-space: nowrap; }
+  .btn.icone .rot { display: none; }
+  .medidor { margin-top: 6px; }
+  .confirmar-limpar { position: fixed; top: 110px; left: 12px; right: 12px; width: auto; }
+}
+/* Salvamentos */
+.secao-saves { margin-bottom: 18px; }
+.secao-saves > h2 { font-size: 1.05rem; margin: 6px 0 4px; }
+.estado-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; margin: 8px 0; border-radius: 10px; background: var(--azul-fundo); font-size: .88rem; }
+.estado-save p { margin: 0; flex: 1 1 180px; }
+.estado-save.pendente { background: #fff3d6; color: #5a4300; }
+@media (prefers-color-scheme: dark) { .estado-save.pendente { background: #3a2f12; color: #f3dca0; } }
+.cartao-save.em-uso { border-left-color: var(--ok); }
+.cartao-save .opcao-cabeca { align-items: center; }
+.grupos-acoes .btn { font-size: .82rem; }
+/* Listas de escolha soltas (situação da missão, estado na missão…) com o mesmo jeito dos campos */
+.controles select, .itens-missao select { border: 1px solid var(--linha-forte); border-radius: 8px; padding: 4px 8px; min-height: 32px; background: var(--painel-2); color: var(--tinta); }
+/* Abas principais um pouco mais compactas no computador */
+@media (min-width: 961px) { .abas .aba { padding-top: 5px; padding-bottom: 5px; font-size: .95rem; } }
+.voltar-topo { position: fixed; right: 18px; bottom: 18px; z-index: 25; width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; box-shadow: 0 4px 14px rgb(24 12 48 / 22%); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.voltar-topo.visivel { opacity: 1; pointer-events: auto; }
+@media (min-width: 1341px) { .voltar-topo { right: calc(50% - 222px); } }
+@media (min-width: 961px) and (max-width: 1340px) { .voltar-topo { right: 454px; } }

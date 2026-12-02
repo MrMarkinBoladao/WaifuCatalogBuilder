@@ -117,3 +117,20 @@ test('um salvamento reabre a mesma build: texto exportado, importado e exportado
   assert.equal(exportarTexto(r.estado, dados), texto);
   assert.equal(calcular(r.estado, dados).conferencia.saldoFinal, calcular(estadoMedio(), dados).conferencia.saldoFinal);
 });
+
+test('atualizarSalvamento grava por cima mantendo id, nome e criação; renomear troca só o nome', async () => {
+  const { criarSalvamento, atualizarSalvamento, renomearSalvamento } = await import('../fonte/saves.js');
+  const txt = (n) => 'WAIFU CATALOG BUILD\nFormato: wcb/1\n# ' + n + '\n';
+  let l = criarSalvamento([], { nome: 'A', texto: txt(1), resumo: { contractor: 'X', mundo: 'RWBY' } }, new Date('2026-01-01T00:00:00Z'));
+  l = criarSalvamento(l, { nome: 'B', texto: txt(2) }, new Date('2026-01-02T00:00:00Z'));
+  const idA = l.find((s) => s.nome === 'A').id;
+  l = atualizarSalvamento(l, idA, { texto: txt(3), resumo: { contractor: 'X', mundo: 'DxD' } }, new Date('2026-01-03T00:00:00Z'));
+  const a = l.find((s) => s.id === idA);
+  assert.equal(a.texto, txt(3));
+  assert.equal(a.criadoEm, '2026-01-01T00:00:00.000Z');
+  assert.equal(a.atualizadoEm, '2026-01-03T00:00:00.000Z');
+  assert.equal(a.resumo.mundo, 'DxD');
+  assert.equal(l[0].id, idA, 'o atualizado sobe para o topo');
+  l = renomearSalvamento(l, idA, '  Novo nome ');
+  assert.equal(l.find((s) => s.id === idA).nome, 'Novo nome');
+});
