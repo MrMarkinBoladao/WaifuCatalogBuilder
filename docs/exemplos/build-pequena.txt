@@ -1,7 +1,7 @@
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 0.1.0
+Builder: 1.0.0
 
 ## Resumo
 Contractor: Aiko Exemplo

@@ -3,7 +3,7 @@
 // Roda em Node (testes) e dentro da página (montada por ferramentas/montar.mjs).
 // Contrato dos dados: docs/esquema-de-dados.md. Formato do texto: docs/formato-da-build.md.
 
-export const VERSAO_BUILDER = '0.1.0';
+export const VERSAO_BUILDER = '1.0.0';
 
 // Ordem fixa dos blocos de opção no texto (blocos 2 a 13 do formato).
 export const BLOCOS = [

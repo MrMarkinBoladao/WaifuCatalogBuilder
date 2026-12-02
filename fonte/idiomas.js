@@ -533,7 +533,14 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Erro',
     'etiqueta.AVISO': 'Aviso',
 
-    'rodape.aviso': 'Projeto de fã, sem ligação com os autores do Waifu Catalog. Em português, a explicação de cada opção é um resumo próprio, que mantém todos os números, custos, requisitos e limites; em inglês, aparece o texto do Main Sourcebook, de SwiftRosenthal e equipe.',
+    'rodape.feito': 'Feito com',
+    'rodape.amor': 'amor',
+    'rodape.por': 'por',
+    'rodape.codigo': 'Código no GitHub',
+    'rodape.regras': 'Regras do',
+    'rodape.personagens': 'Personagens da Main Listing oficial e do Waifu Catalog Interactive',
+    'rodape.fa': 'Ferramenta de fã, sem ligação oficial com o Waifu Catalog.',
+    'rodape.aviso': 'Em português, a explicação de cada opção é um resumo próprio, que mantém todos os números, custos, requisitos e limites; em inglês, aparece o texto do Main Sourcebook, de SwiftRosenthal e equipe.',
   },
 
   en: {
@@ -1062,7 +1069,14 @@ export const TEXTOS = {
     'etiqueta.ERRO': 'Error',
     'etiqueta.AVISO': 'Notice',
 
-    'rodape.aviso': 'Fan project, not affiliated with the Waifu Catalog authors. In English, each option shows the Main Sourcebook text by SwiftRosenthal and team; in Portuguese, our own summary that keeps every number, cost, requirement and limit.',
+    'rodape.feito': 'Made with',
+    'rodape.amor': 'love',
+    'rodape.por': 'by',
+    'rodape.codigo': 'Code on GitHub',
+    'rodape.regras': 'Rules from the',
+    'rodape.personagens': 'Characters from the official Main Listing and the Waifu Catalog Interactive',
+    'rodape.fa': 'Fan-made tool, not officially affiliated with the Waifu Catalog.',
+    'rodape.aviso': 'In English, each option shows the Main Sourcebook text by SwiftRosenthal and team; in Portuguese, our own summary that keeps every number, cost, requirement and limit.',
   },
 };
 

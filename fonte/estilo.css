@@ -195,7 +195,14 @@ button { cursor: pointer; }
 .mensagem { font-size: .88rem; margin: 6px 0; }
 .mensagem.erro { color: var(--selo); }
 
-.rodape { color: var(--tinta-2); font-size: .8rem; margin-top: 32px; max-width: 72ch; }
+.rodape { margin-top: 40px; padding: 18px 8px 24px; border-top: 1px solid var(--linha); text-align: center; color: var(--tinta-2); }
+.rodape p { margin: 0; font-size: 14px; color: var(--tinta); }
+.rodape .nota { margin-top: 6px; color: var(--tinta-2); }
+.rodape .nota.pequena { font-size: 12.5px; max-width: 80ch; margin-left: auto; margin-right: auto; }
+.rodape a { color: var(--azul); font-weight: 600; text-decoration: none; }
+.rodape a:hover { text-decoration: underline; }
+.rodape .nota a { font-weight: 500; }
+.coracao { color: #e0245e; }
 
 /* Celular */
 @media (max-width: 960px) {

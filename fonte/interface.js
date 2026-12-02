@@ -1941,6 +1941,18 @@ function renderizarTudo() {
   window.scrollTo(0, y);
 }
 
+function rodapeHtml() {
+  const link = (url, texto) => '<a href="' + url + '" target="_blank" rel="noopener">' + esc(texto) + '</a>';
+  return '<footer class="rodape">' +
+    '<p>' + esc(t('rodape.feito')) + ' <span class="coracao" role="img" aria-label="' + esc(t('rodape.amor')) + '">❤️</span> ' + esc(t('rodape.por')) + ' ' +
+    link('https://github.com/MrMarkinBoladao', 'MrMarkinBoladao') + '</p>' +
+    '<p class="nota">' + link('https://github.com/MrMarkinBoladao/WaifuCatalogBuilder', t('rodape.codigo')) + ' · ' +
+    esc(t('rodape.regras')) + ' ' + link('https://docs.google.com/document/d/1ILzH_MYYTsS40Dx4YnnqbGiFaHiqVRZD-yJBEz4CnEg/edit', 'Main Sourcebook') + ' · ' +
+    esc(t('rodape.personagens')) + ' · ' + esc(t('rodape.fa')) + '</p>' +
+    '<p class="nota pequena">' + esc(t('rodape.aviso')) + '</p>' +
+    '</footer>';
+}
+
 function montarEstrutura() {
   const app = $('#app');
   app.innerHTML =
@@ -1950,7 +1962,7 @@ function montarEstrutura() {
     '<div class="busca"><input type="search" id="busca" placeholder="' + esc(t('busca.placeholder')) + '" aria-label="' + esc(t('busca.rotulo')) + '">' +
     '<button class="btn" id="modo-texto" data-a="modo-texto"></button></div>' +
     '<div id="conteudo"></div>' +
-    '<p class="rodape">' + esc(t('rodape.aviso')) + '</p>' +
+    rodapeHtml() +
     '</main>' +
     '<div class="fundo-livro" id="fundo-livro" hidden data-a="fechar-livro"></div>' +
     '<aside class="livro" id="livro" aria-label="' + esc(t('topo.livro')) + '"></aside>';
