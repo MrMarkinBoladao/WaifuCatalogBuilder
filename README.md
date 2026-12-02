@@ -102,12 +102,6 @@ Values that could not be confirmed in the text of the document are listed in [`d
 
 The most useful help is feedback. If you find a wrong number, a rule that is easy to get wrong, or a mechanic you would like to see handled better, open an [issue](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/issues).
 
-## Credits and disclaimer
-
-Made with ❤️ by [MrMarkinBoladao](https://github.com/MrMarkinBoladao).
+## Disclaimer
 
 This is a fan-made tool and is not officially affiliated with the Waifu Catalog. The rules, options and mechanics belong to the Waifu Catalog and its authors (the Main Sourcebook is by SwiftRosenthal and team). Character data comes from the official Main Listing and the Waifu Catalog Interactive.
-
-## License
-
-To be defined.
