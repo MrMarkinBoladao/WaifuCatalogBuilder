@@ -59,3 +59,17 @@ test('recompensas de missão sobrevivem ao texto wcb/1 e aparecem no Copiar buil
   assert.match(colar, /Martial Talent free \(from Mission: Salvar a vila\)/);
   assert.match(colar, /Exploration Talent refused for \+4/);
 });
+
+test('companion de missão dá Defense Rebate, e quem foi desmarcado sobrevive ao texto', () => {
+  const e = comRecompensas();
+  e.compras.push({ id: 'defenses/information-defense', rebates: ['Rias'], rebatesTirados: ['Sora Exemplo'] });
+  const R = calcular(e, D);
+  const l = R.blocos.find((b) => b.categoria === 'defenses').linhas.find((x) => x.nome === 'Information Defense');
+  assert.ok(l.descontos.some((d) => d.motivo === 'rebate: Rias'));
+  const txt = exportarTexto(e, D);
+  assert.match(txt, /sem-rebate Sora Exemplo/);
+  const imp = importarTexto(txt, D);
+  const c = imp.estado.compras.find((x) => x.id === 'defenses/information-defense');
+  assert.deepEqual(c.rebatesTirados, ['Sora Exemplo']);
+  assert.deepEqual(c.rebates, ['Rias']);
+});

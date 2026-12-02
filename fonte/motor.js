@@ -857,6 +857,8 @@ export function calcular(estadoBruto, dados) {
       lista: r.lista,
       custoImg: r.img,
     };
+    // Pessoas que o usuário desmarcou de propósito no Defense Rebate (a interface marca as outras pelas tags).
+    if (Array.isArray(c.rebatesTirados) && c.rebatesTirados.length) linha.semRebate = c.rebatesTirados.slice();
     if (r.fatal) aviso('ERRO', op.nome + ': ' + r.fatal + '.');
     // regras especiais
     const itens = []; // { real, motivo }

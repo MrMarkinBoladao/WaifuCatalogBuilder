@@ -113,6 +113,7 @@ Toda linha de compra dos blocos 3 a 13 tem a forma:
 | `lista` | Preço de lista, antes de descontos, quando difere de `custo`. | Linha com desconto. |
 | `desconto` | Valor do desconto e o motivo entre parênteses: `desconto 8 (condição declarada: familia)`. O campo se repete, um por motivo (`desconto 5 (informado pelo usuário) | desconto 5 (brinde duplicado de Aesthetic Talent)`). Motivos: `condição declarada: <id>`, `informado pelo usuário`, `brinde duplicado de <opção>`, `50% do mestre <nome>`. | Linha com desconto. |
 | `gratis-de` | Nome da opção que deu esta de graça. | Linha de brinde. |
+| `sem-rebate` | Pessoas desmarcadas de propósito no Defense Rebate, separadas por `; `. O Builder marca sozinho quem tem a tag da Defense; quem está aqui não é marcado de novo. | Defense com desconto por pessoa. |
 | `swap` | Só no Power Swap: `swap DE>PARA situação`, com o tier da pessoa no passo 1a, o tier do dono original do poder e `nova` (na compra, ou o contractor na criação), `comprada` (já no séquito) ou `outra` (não comprada). Vem logo depois do nome, e o `custo` é o calculado a partir dele. | Linha de Power Swap com custo calculado. |
 | `saldo` | Saldo de créditos logo depois desta linha. | Toda linha com `custo` ou `ganho`. |
 

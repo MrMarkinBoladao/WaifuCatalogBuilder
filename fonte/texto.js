@@ -40,6 +40,7 @@ export function linhaDeOpcao(l) {
     for (const d of l.descontos || []) campos.push('desconto ' + d.valor + ' (' + limparTexto(d.motivo) + ')');
   }
   if (l.gratisDe) campos.push('gratis-de ' + l.gratisDe);
+  if (l.semRebate && l.semRebate.length) campos.push('sem-rebate ' + l.semRebate.map((x) => limparTexto(x).replace(/;/g, ',')).join('; '));
   if (!soImg) campos.push('saldo ' + l.saldo);
   return [s].concat(campos).join(' | ');
 }
@@ -371,6 +372,7 @@ export function importarTexto(texto, dados) {
           compra.declaracoes = (compra.declaracoes || []).concat(/^condição declarada:\s*(.+)$/.exec(motivo)[1].trim());
         }
       }
+      if (campos['sem-rebate']) compra.rebatesTirados = campos['sem-rebate'].split(';').map((x) => x.trim()).filter(Boolean);
       const chave = JSON.stringify([compra.id, compra.escolha || null, compra.custoManual || 0, compra.swap || null]);
       if (comprasPorChave.has(chave)) {
         const ex = comprasPorChave.get(chave);

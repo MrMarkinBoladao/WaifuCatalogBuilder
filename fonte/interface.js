@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -101,7 +101,37 @@ export function estadoAtual() {
 }
 
 function recalcular() {
+  if (IX && D) sincronizarRebates();
   R = calcular(E, D);
+}
+
+// Companions da build, contando as que vieram de missão (essas não estão em E.companions).
+function companionsDaBuild() {
+  return E.companions.concat(recompensasDeMissoes(E).companions);
+}
+
+// Defense Rebates automáticos: em cada Defense com desconto por pessoa, marca quem tem a tag dela
+// (banco de personagens, Meus personagens ou ajuste à mão em Pessoas e tags). Quem o usuário desmarcou
+// fica em rebatesTirados e não volta sozinho.
+function sincronizarRebates() {
+  if (!Array.isArray(E.compras) || !E.compras.length) return;
+  let pessoas = null;
+  E.compras.forEach((c) => {
+    const op = IX.porId.get(c.id);
+    if (!op || !(op.descontos || []).some((d) => d.tipo === 'porMembro')) return;
+    if (!pessoas) pessoas = pessoasDaBuild().filter((p) => p.ativo);
+    const tirados = new Set((c.rebatesTirados || []).map(normalizarNome));
+    const l = Array.isArray(c.rebates) ? c.rebates.slice() : [];
+    let mudou = false;
+    for (const p of pessoas) {
+      const n = normalizarNome(p.rebate);
+      if (tirados.has(n) || l.some((x) => normalizarNome(x) === n)) continue;
+      if (!sugereRebatePessoa(p, op.id)) continue;
+      l.push(p.rebate);
+      mudou = true;
+    }
+    if (mudou) c.rebates = l;
+  });
 }
 
 function guardarRascunho() {
@@ -355,13 +385,13 @@ function controlesDaCompra(op, c, idx) {
   if (rebate) {
     const marcados = new Set((Array.isArray(c.rebates) ? c.rebates : []).map((x) => normalizarNome(x)));
     const pessoas = [{ nome: 'contractor', rotulo: t('rebate.contractor') }].concat(
-      E.companions.filter((cp) => cp.papel !== 'figurante' && cp.estado !== 'vendida').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')', sugere: sugereRebate(cp.nome, cp.obra, op.id) })));
+      companionsDaBuild().filter((cp) => cp.papel !== 'figurante' && (cp.estado || 'no séquito') === 'no séquito').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')', sugere: sugereRebate(cp.nome, cp.obra, op.id) })));
     if (sugereRebatePessoa(pessoasDaBuild()[0], op.id)) pessoas[0].sugere = true;
     h.push(
       '<fieldset class="campo rebates"><legend>' + esc(t('rebate.titulo', tm(rebate.condicao) || '')) + '</legend>' +
       pessoas.map((p) => '<label class="check"><input type="checkbox" data-a="rebate" data-i="' + idx + '" data-v="' + esc(p.nome) + '" data-foco="rebate:' + idx + ':' + esc(p.nome) + '"' +
         (marcados.has(normalizarNome(p.nome)) ? ' checked' : '') + '> ' + esc(p.rotulo) + (p.sugere ? ' <span class="ficha bom" title="' + esc(t('banco.sugestaoDica')) + '">★ ' + esc(t('banco.sugestao')) + '</span>' : '') + '</label>').join('') +
-      (E.companions.length ? '' : '<span class="dica">' + esc(t('rebate.semCompanions')) + '</span>') +
+      (companionsDaBuild().length ? '<span class="dica">' + esc(t('rebate.auto')) + '</span>' : '<span class="dica">' + esc(t('rebate.semCompanions')) + '</span>') +
       '</fieldset>'
     );
   }
@@ -1247,7 +1277,7 @@ function pessoasDaBuild() {
   const corigem = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
   const nomeC = corigem ? corigem[1].trim() : '';
   const lista = [{ rebate: 'contractor', nome: nomeC || E.contractor || 'Contractor', obra: '', personagem: nomeC, papel: t('rebate.contractor'), ativo: true, tier: E.tierContractor || '' }];
-  for (const cp of E.companions) {
+  for (const cp of companionsDaBuild()) {
     if (!cp || !String(cp.nome || '').trim()) continue;
     const ativo = cp.papel !== 'figurante' && (cp.estado || 'no séquito') === 'no séquito';
     lista.push({ rebate: cp.nome, nome: cp.nome, obra: cp.obra || '', personagem: cp.nome, papel: t('cp.papel.' + (cp.papel || 'companion')) + ((cp.estado || 'no séquito') !== 'no séquito' ? ' · ' + t('cp.estado.' + cp.estado) : ''), ativo, tier: cp.tier });
@@ -2381,9 +2411,12 @@ function aoMudar(ev) {
     case 'rebate': aplicar((e) => {
       const c = e.compras[i];
       const val = el.getAttribute('data-v');
-      let l = Array.isArray(c.rebates) ? c.rebates.filter((x) => normalizarNome(x) !== normalizarNome(val)) : [];
-      if (el.checked) l.push(val);
+      const n = normalizarNome(val);
+      const l = Array.isArray(c.rebates) ? c.rebates.filter((x) => normalizarNome(x) !== n) : [];
+      const tirados = (c.rebatesTirados || []).filter((x) => normalizarNome(x) !== n);
+      if (el.checked) l.push(val); else tirados.push(val);
       if (l.length) c.rebates = l; else delete c.rebates;
+      if (tirados.length) c.rebatesTirados = tirados; else delete c.rebatesTirados;
     }); break;
     case 'arquetipo': aplicar((e) => { const l = (e.arquetipos || []).filter((x) => x !== id); if (el.checked) l.push(id); e.arquetipos = ARQUETIPOS.filter((a) => l.includes(a)); }); break;
     case 'tier-contractor': aplicar((e) => { e.tierContractor = v; }); break;
