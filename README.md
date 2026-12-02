@@ -52,13 +52,6 @@ The language selector at the top (with flags, like in the BuildFix) switches bet
   - **Take it to another device:** export a compact code with the exact build (purchases, companions, notebook, missions, tags, PvP), send it by chat and import it on the other device. The import box also accepts the `wcb/1` text and builds copied from the Waifu Catalog Interactive, which are converted to Sourcebook options and re-priced.
   - **Full backup:** one `.json` file with every version. Loading a backup adds its versions to yours and never deletes anything.
 
-## Using the build with an LLM
-
-1. Build the character here and press **Copy build** at the top (or open the *Build* tab).
-2. Paste it into a new chat with the LLM, together with your proposal for the story.
-
-In the author's repository, the protocol that turns the build into a roleplay prompt lives in `waifu-catalog-oficial/`, and the request looks like this: *I want to create a prompt with Waifu Catalog Oficial. My build is this: {{BUILD TEXT}}*. For that protocol, the `wcb/1` text from the *Text* tab carries the most detail, including the notebook. The format is described in [`docs/formato-da-build.md`](docs/formato-da-build.md).
-
 ## Running it yourself
 
 You need Node.js 22 or newer. There is nothing to install.
