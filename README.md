@@ -1,6 +1,6 @@
 # Waifu Catalog Builder
 
-![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-6a3fd1) ![Tests](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/testes.yml/badge.svg) ![Site](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/site.yml/badge.svg)
+![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-6a3fd1) ![Tests](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/testes.yml/badge.svg) ![Site](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/site.yml/badge.svg)
 
 A build creator and contractor notebook for Waifu Catalog, based on the [Main Sourcebook (Current/unstable ver.)](https://docs.google.com/document/d/1ILzH_MYYTsS40Dx4YnnqbGiFaHiqVRZD-yJBEz4CnEg/edit). You pick options, the app keeps the balance, and it gives you a text of the build to paste into a conversation with an LLM, which turns it into a roleplay prompt. After chargen, the same page keeps track of the story: missions, worlds, loans, swaps and the fate of every retinue member.
 

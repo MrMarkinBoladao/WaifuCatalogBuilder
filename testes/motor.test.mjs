@@ -267,3 +267,31 @@ test('requisitoAtendido: diz o que falta antes da compra e libera depois dela', 
   assert.equal(declarado.ok, true);
   assert.deepEqual(declarado.declarado, ['alguém com a mente suja']);
 });
+
+test('IMG: ajustes contam IMG; a troca vira créditos pelo câmbio, só depois do chargen e só com IMG que há', async () => {
+  const { trocaDeImg } = await import('../fonte/motor.js');
+  const e = base({ chargenEncerrado: true });
+  e.ajustes = [{ descricao: 'IMG de um evento', valor: 0, img: 3 }];
+  let r = calcular(e, dados);
+  assert.equal(r.conferencia.img.saldo, 3);
+  const saldo0 = r.conferencia.saldoFinal;
+  e.ajustes.push(trocaDeImg(dados, 2));
+  r = calcular(e, dados);
+  assert.equal(r.conferencia.img.saldo, 1);
+  assert.equal(r.conferencia.saldoFinal, saldo0 + 2000);
+  assert.deepEqual(avisosDe(r, 'ERRO').filter((t) => /IMG/.test(t)), []);
+  // Mais do que há.
+  e.ajustes.push(trocaDeImg(dados, 5));
+  assert.ok(avisosDe(calcular(e, dados), 'ERRO').some((t) => /Saldo de IMG negativo/.test(t)));
+  e.ajustes.pop();
+  // Câmbio errado e chargen aberto.
+  e.ajustes.push({ descricao: 'Troca torta', valor: 500, img: -1, troca: true });
+  assert.ok(avisosDe(calcular(e, dados), 'ERRO').some((t) => /cada IMG vale 1000/.test(t)));
+  e.ajustes.pop();
+  e.chargenEncerrado = false;
+  assert.ok(avisosDe(calcular(e, dados), 'ERRO').some((t) => /depois da build inicial/.test(t)));
+  // Vai e volta pelo texto.
+  e.chargenEncerrado = true;
+  const volta = importarTexto(exportarTexto(e, dados), dados).estado;
+  assert.deepEqual(volta.ajustes, e.ajustes);
+});

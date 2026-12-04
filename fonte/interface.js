@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, trocaDeImg } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -1245,11 +1245,21 @@ function renderCaderno() {
     '<div class="linha-botoes"><button class="btn" data-a="emprestimo-pegar">' + esc(t('caderno.pegar')) + '</button><button class="btn" data-a="emprestimo-pagar">' + esc(t('caderno.pagar')) + '</button>' +
     (juros > 0 ? '<button class="btn" data-a="juros" data-id="' + juros + '">' + esc(t('caderno.juros', fmt(juros))) + '</button>' : '') + '</div></div>';
 
-  // Ajustes
+  // Ajustes (créditos e IMG)
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.ajustes')) + '</h2><p class="dica">' + esc(t('caderno.ajustesDica')) + '</p>' +
-    (E.ajustes.length ? '<ul class="lista-meus">' + E.ajustes.map((a, i) => '<li>' + esc(a.descricao) + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="ajuste-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>').join('') + '</ul>' : '') +
-    '<div class="formulario">' + campoTexto('aj-desc', t('caderno.descricao'), '') + campoNumero('aj-valor', t('caderno.valorSinal'), '') + '</div>' +
+    (E.ajustes.length ? '<ul class="lista-meus">' + E.ajustes.map((a, i) => '<li>' + esc(a.descricao) + ' <b>' + esc([a.valor || !a.img ? comSinal(a.valor || 0) : '', a.img ? comSinal(a.img) + ' IMG' : ''].filter(Boolean).join(' ')) + '</b> <button class="btn mini perigo" data-a="ajuste-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>').join('') + '</ul>' : '') +
+    '<div class="formulario">' + campoTexto('aj-desc', t('caderno.descricao'), '') + campoNumero('aj-valor', t('caderno.valorSinal'), '') + campoNumero('aj-img', t('caderno.imgSinal'), '') + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="ajuste-adicionar">' + esc(t('caderno.adicionarAjuste')) + '</button></div></div>';
+
+  // Troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois da build inicial, sem volta.
+  const imgSaldo = R.conferencia.img.saldo;
+  const cambio = (D.economia.tiersImaginarios && D.economia.tiersImaginarios.creditosPorImg) || 1000;
+  h += '<div class="painel-bloco"><h2>' + esc(t('caderno.trocaImg')) + '</h2>' +
+    '<div class="numeros"><span>' + esc(t('livro.imgSaldo')) + ' <b>' + esc(fmt(imgSaldo)) + ' IMG</b></span></div>' +
+    '<p class="dica">' + esc(t('caderno.trocaImgDica', fmt(cambio))) + '</p>' +
+    (!E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.trocaImgChargen')) + '</p>' : imgSaldo > 0
+      ? '<div class="formulario">' + campoNumero('troca-img', t('caderno.trocaImgQuantos'), '1') + '</div><div class="linha-botoes"><button class="btn" data-a="trocar-img">' + esc(t('caderno.trocaImgBotao')) + '</button></div>'
+      : '<p class="dica">' + esc(t('caderno.trocaImgSem')) + '</p>') + '</div>';
 
   // Séquito
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.sequito')) + '</h2><p class="dica">' + esc(t('caderno.sequitoDica')) + '</p>';
@@ -1737,7 +1747,8 @@ function renderLivro() {
         let valor = '';
         if (b.categoria === 'companions') valor = valorDaLinhaCompanion(l);
         else if (l.tipo === 'missao') valor = (l.ganho ? '+' + l.ganho : '0') + (l.ganhoImg ? ' +' + l.ganhoImg + ' IMG' : '') + (l.situacao !== 'concluida' ? ' (' + t('missoes.sit.' + l.situacao) + ')' : '');
-        else if (l.tipo === 'emprestimo' || l.tipo === 'ajuste') valor = comSinal(l.valor);
+        else if (l.tipo === 'emprestimo') valor = comSinal(l.valor);
+        else if (l.tipo === 'ajuste') valor = comSinal(l.valor) + (l.img ? ' ' + comSinal(l.img) + ' IMG' : '');
         else valor = (l.custo ? '−' + l.custo : '0') + (l.custoImg ? ' −' + l.custoImg + ' IMG' : '');
         corpo += '<tr><td>' + celulaLinha(l) + '</td><td class="n' + (l.ganho || l.venda ? ' positivo' : '') + '">' + esc(valor) + '</td><td class="n">' + esc(fmt(l.saldo)) + '</td></tr>';
       }
@@ -2399,8 +2410,15 @@ function aoClicar(ev) {
     case 'juros': aplicar((e) => e.ajustes.push({ descricao: t('caderno.jurosDesc'), valor: -Math.abs(parseInt(id, 10) || 0) })); break;
     case 'ajuste-adicionar': {
       const v = parseInt(($('#aj-valor') || {}).value, 10) || 0;
+      const im = parseInt(($('#aj-img') || {}).value, 10) || 0;
       const desc = (($('#aj-desc') || {}).value || '').trim();
-      if (v && desc) aplicar((e) => e.ajustes.push({ descricao: desc, valor: v }));
+      if ((v || im) && desc) aplicar((e) => e.ajustes.push(im ? { descricao: desc, valor: v, img: im } : { descricao: desc, valor: v }));
+      break;
+    }
+    case 'trocar-img': {
+      const n = parseInt(($('#troca-img') || {}).value, 10) || 0;
+      const tem = R.conferencia.img.saldo;
+      if (n > 0 && n <= tem) aplicar((e) => e.ajustes.push(trocaDeImg(D, n, t('caderno.trocaImgDesc', n))));
       break;
     }
     case 'ajuste-remover': aplicar((e) => e.ajustes.splice(i, 1)); break;

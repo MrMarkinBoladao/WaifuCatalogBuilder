@@ -30,7 +30,7 @@ As quatro primeiras linhas, nesta ordem:
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.0.0
+Builder: 1.1.0
 ```
 
 - `Formato` diz a versão deste documento. Mudança que quebra a leitura sobe o número (`wcb/2`); acréscimo de campo opcional não sobe. O Builder abre `wcb/1` e recusa outra versão, dizendo qual.
@@ -174,7 +174,8 @@ Saldo devedor: 200
 
 ## Specific credit modifiers
 - Suborno | valor -10 | saldo 202
-Subtotal: 10
+- Troca de 1 IMG por créditos | valor +1000 | img -1 | troca de IMG | saldo 1202
+Subtotal: gastos 10, ganhos 1000
 
 ## Mundos visitados
 - RWBY [Canon] | DR 6
@@ -186,7 +187,7 @@ Limite de empréstimo atual: 300
   - `companion Nome; Obra; tier N; papel; estado`: companion recebida de graça. Aparece no bloco `Companions` com `entrada gratis | gratis-de Missão: <nome>`; na importação, só a linha da missão conta.
   - `; recusado +N` (e `+ M IMG`) no fim do item: o item foi recusado e virou 80% do preço de lista em créditos (ou IMG), somados ao `ganho`.
 - **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
-- **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui).
+- **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui). `img` (opcional) é IMG ganho (positivo) ou gasto (negativo), e entra no saldo de IMG da `Conferência`. `troca de IMG` marca a troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois do chargen, `valor` tem de ser `img` × 1000 (o câmbio de `economia.json`), e a troca não pode deixar o saldo de IMG negativo; senão, `[ERRO]`.
 - **Mundos visitados:** cada mundo novo sobe o limite de empréstimo em 100, até 5.000.
 
 ## Caderno: Pessoas e tags e PvP
@@ -269,7 +270,7 @@ Intensity 2, mundo DR 3, Drop-In, dois Talents, um perk e duas companions compra
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.0.0
+Builder: 1.1.0
 
 ## Resumo
 Contractor: Aiko Exemplo
@@ -323,7 +324,7 @@ Intensity 4, mundo DR 5, Possess, binding Mystic Tattoo com uma expansão, brind
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.0.0
+Builder: 1.1.0
 
 ## Resumo
 Contractor: Kenji Exemplo
