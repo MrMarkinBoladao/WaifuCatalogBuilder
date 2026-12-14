@@ -2416,12 +2416,6 @@ function renderAvisos() {
 // ---------------------------------------------------------------------------
 // Renderização geral
 
-// Foca um botão só se ele aparece na tela (no desktop o livro-caixa é um painel fixo e não tem Fechar).
-function focarSeVisivel(seletor) {
-  const el = $(seletor);
-  if (el && el.getClientRects().length && window.getComputedStyle(el).visibility !== 'hidden') el.focus();
-}
-
 function renderizarTudo() {
   const foco = doc.activeElement && doc.activeElement.getAttribute ? doc.activeElement.getAttribute('data-foco') : null;
   const topo = $('#topo');
@@ -3269,6 +3263,12 @@ function aoMudar(ev) {
     }
     default: break;
   }
+}
+
+// Foca um botão só se ele aparece na tela (no desktop o livro-caixa é um painel fixo e não tem Fechar).
+function focarSeVisivel(seletor) {
+  const el = $(seletor);
+  if (el && el.getClientRects().length && window.getComputedStyle(el).visibility !== 'hidden') el.focus();
 }
 
 function aoTeclar(ev) {
