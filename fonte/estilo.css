@@ -562,6 +562,8 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .tag-chip.tirada { text-decoration: line-through; color: var(--text-2); opacity: .75; }
 .mais-tag { border: 1px dashed var(--border-strong); border-radius: 999px; padding: 2px 8px; min-height: 30px; background: transparent; font-size: .84rem; }
 .lista-meus { list-style: none; padding: 0; margin: 10px 0; }
+.lista-verbas { margin: 8px 0; padding-left: 20px; }
+.lista-verbas li { margin: 4px 0; }
 .lista-meus li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .lista-meus .btn.mini { margin-left: 6px; }
 .editor-meu { border: 1px solid var(--accent); border-radius: var(--raio); background: var(--surface-2); padding: 12px 14px; margin: 10px 0; }

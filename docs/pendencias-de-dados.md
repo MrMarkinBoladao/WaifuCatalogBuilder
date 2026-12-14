@@ -32,9 +32,8 @@ A cláusula de cada opção de Intensity entra na soma, mas o app não aplica os
 - Preço de outras opções: `intensity/couples-account-cooperative`, `intensity/a-la-carte`, `intensity/expiring-warranty`, `intensity/brick-and-mortar`, `intensity/no-skill-framework`.
 - Limites de compra: `intensity/one-each`, `intensity/only-one-heritage`, `intensity/ancestral-diversity`, `intensity/open-heritages`, `intensity/manual-connection`, `intensity/submissive-and-yeetable`, `intensity/snail-mail`. (`intensity/defense-rebates-disabled` já é aplicada: desliga os rebates.)
 - Funcionamento do jogo, sem bloquear compra: `intensity/resistance-only`, `intensity/no-defenses`, `intensity/only-followers`, `intensity/no-loyalty`, `intensity/intact-weaknesses`, `intensity/hardcore`, `intensity/hustle`, `intensity/peril`, prazos de entrega, regras de exploração e missões, co-op e `intensity/nah-id-win` (PvP).
-- Danger Rating X: Intensity base 6, conta conjunta obrigatória e verbas perdidas com Heritages Banned, No Bindings, Nomad e Lawless. Não está modelado.
 
-O que o motor **aplica**: a soma das cláusulas, a Intensity efetiva, o budget e o limite de empréstimo por Intensity e DR, o bloqueio de categoria de `intensity/no-bindings` (com exceção do Empty Hand) e `intensity/heritages-banned`, os requisitos de `intensity/calming-up`, e as exclusões entre opções de Intensity e entre elas e as compras (Nomad, Lawless, Twilight Zone, No Templates, Disabled Warranty, What You See Is What You Get, Power Swap Banned, Not in Kansas Anymore).
+O que o motor **aplica**: o modo Danger Rating X (ver `docs/esquema-de-dados.md`, bloco `dangerRatingX`), a soma das cláusulas, a Intensity efetiva, o budget e o limite de empréstimo por Intensity e DR, o bloqueio de categoria de `intensity/no-bindings` (com exceção do Empty Hand) e `intensity/heritages-banned`, os requisitos de `intensity/calming-up`, e as exclusões entre opções de Intensity e entre elas e as compras (Nomad, Lawless, Twilight Zone, No Templates, Disabled Warranty, What You See Is What You Get, Power Swap Banned, Not in Kansas Anymore).
 
 ## 4. Regras que o esquema não escreve
 

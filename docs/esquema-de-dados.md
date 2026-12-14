@@ -293,7 +293,8 @@ Regras gerais do motor (não são do esquema, mas de toda build): arredondamento
   "venda":    { "verificado": true, "porIntensity": { "…": "…" } },
   "emprestimo": { "verificado": true, "limiteBuildInicial": { "…": "…" }, "acrescimoPorMundo": 100, "maximo": 5000 },
   "reembolso": { "verificado": true, "percentual": 80 },
-  "tetoDescontos": { "verificado": true, "percentual": 80, "semTeto": ["talents", "defenses"] }
+  "tetoDescontos": { "verificado": true, "percentual": 80, "semTeto": ["talents", "defenses"] },
+  "dangerRatingX": { "verificado": true, "intensityBase": 6, "verbas": { "origem": 50, "…": "…" } }
 }
 ```
 
@@ -301,6 +302,7 @@ Regras gerais do motor (não são do esquema, mas de toda build): arredondamento
 - `budgetInicial.porIntensity[N]` é uma lista de 10 valores, DR 1 a DR 10. A mesma convenção vale para a venda (`venda.porIntensity[N]`, tier 1 a 10). A captura tem duas tabelas do mesmo formato: `captura.regular[N]` e `captura.figurante[N]` (o valor do figurante que não passa no teste de três de quatro). Intensity 0 existe nas três.
 - `tiersImaginarios.captura.porIntensity[N]` e `tiersImaginarios.venda.porIntensity[N]` trazem, por tier `X`, `Y`, `Z`, `{ creditos, img }`; na captura, `figurante` traz o mesmo par do figurante. `creditosPorImg` é 1000.
 - `emprestimo.limiteBuildInicial[N]` é o limite do empréstimo na build inicial, de Intensity 0 a 10; `acrescimoPorMundo`, `maximo` e `jurosPor30Dias` são do documento. O motor só usa o limite da build inicial.
+- `dangerRatingX` traz as regras do início em Danger Rating X (Basic Rules > Danger Rating X): `intensityBase` (6, no lugar de `intensity.base`), `tiersParceira` (a companion do contrato é `X` ou `Y`), `tierMaximoOrigem` (8), `obrigatorias` e `proibidas` (ids de Intensity), `verbas` (origem 50, bindingsELures 275, heritages 500, sanctuaries 650, livre 1560), `perdeVerba` (id de Intensity → verba que ela tira), `verbaDaOrigem` (ids que gastam da verba da origem, como o Power Swap), `brindes` (a binding de controle grátis pelo `grupoExclusivo`, e quantas cópias de graça por categoria, grupo ou id) e `esperaDaSobraHoras` (168). O que passa de uma verba sai da verba livre; a verba livre não compra companions na criação.
 - Todos os blocos de economia estão `verificado: true` (a tabela de preço por tier é uma imagem do documento, conferida na versão em PDF).
 
 ---

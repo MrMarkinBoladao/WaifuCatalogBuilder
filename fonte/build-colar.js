@@ -20,7 +20,7 @@ const SECAO = {
   ajustes: 'Specific credit modifiers',
 };
 
-const ENTRADA = { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin', yeet: 'yeeted' };
+const ENTRADA = { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin', yeet: 'yeeted', drx: 'Danger Rating X contract partner' };
 const PERK = { yeet: 'Yeet', 'slightly-used': 'Slightly Used', yoink: 'Yoink', 'yoink-gratis': 'Yoink (free)' };
 
 const comSinalColar = (n) => (n > 0 ? '+' + n : String(n));
@@ -85,8 +85,14 @@ export function gerarBuildColar(r) {
   const c = r.conferencia;
   const out = [];
   if (rs.contractor) out.push('Contractor: ' + rs.contractor);
-  out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + ' [DR ' + rs.dr + ']');
+  out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + ' [DR ' + (rs.drx ? 'X' : rs.dr) + ']');
   out.push('Starting budget ' + c.budgetInicial);
+  if (rs.drx) {
+    const v = rs.drx.verbas;
+    const nomes = { origem: 'Origin', bindingsELures: 'Binding expansions and Lures', heritages: 'Heritages', sanctuaries: 'Sanctuaries & Strongholds', livre: 'Discretionary' };
+    out.push('Danger Rating X budgets: ' + Object.keys(nomes).filter((k) => v[k] && v[k].verba > 0).map((k) => nomes[k] + ' ' + v[k].verba).join(', '));
+    if (rs.drx.perdidas.length) out.push('Forfeited: ' + rs.drx.perdidas.map((p) => nomes[p.chave] + ' (' + p.por + ')').join(', '));
+  }
   if (rs.chargenEncerrado) out.push('Chargen finished');
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
   if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));

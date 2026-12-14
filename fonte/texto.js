@@ -154,11 +154,20 @@ export function renderizar(r, dados) {
   const rs = r.resumo;
   if (rs.contractor) out.push('Contractor: ' + limparTexto(rs.contractor));
   if (rs.mundo) out.push('Mundo inicial: ' + limparTexto(rs.mundo) + (rs.condicao ? ' [' + limparTexto(rs.condicao) + ']' : ''));
-  out.push('DR: ' + rs.dr);
+  if (rs.drx) {
+    out.push('DR: X');
+    out.push('DR do mundo: ' + rs.dr);
+  } else out.push('DR: ' + rs.dr);
   out.push('Intensity: ' + rs.intensity);
   out.push('Budget inicial: ' + (rs.budgetInicial == null ? 0 : rs.budgetInicial));
   out.push('Empréstimo na criação: ' + rs.emprestimo);
   out.push('Limite de empréstimo: ' + (rs.limiteEmprestimo == null ? 0 : rs.limiteEmprestimo));
+  if (rs.drx) {
+    const v = rs.drx.verbas;
+    const nomes = { origem: 'origem', bindingsELures: 'bindings e lures', heritages: 'heritages', sanctuaries: 'sanctuaries e strongholds', livre: 'livre' };
+    out.push('Verbas do DR X: ' + Object.keys(nomes).filter((k) => v[k]).map((k) => nomes[k] + ' ' + v[k].verba + ' (gasto ' + v[k].gasto + ')').join(', '));
+    if (rs.drx.perdidas.length) out.push('Verbas perdidas: ' + rs.drx.perdidas.map((p) => nomes[p.chave] + ' (' + p.por + ')').join(', '));
+  }
   if (rs.arquetipos && rs.arquetipos.length) out.push('Arquétipos da origem: ' + rs.arquetipos.join(', '));
   if (rs.tierContractor) out.push('Tier do contractor: ' + rs.tierContractor);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
@@ -310,7 +319,10 @@ export function importarTexto(texto, dados) {
         estado.mundo = mm[1];
         estado.condicao = mm[2];
       } else estado.mundo = v;
-    } else if (m[1] === 'DR') estado.dr = numero(v) == null ? 1 : numero(v);
+    } else if (m[1] === 'DR') {
+      if (/^x$/i.test(v)) estado.drx = true;
+      else estado.dr = numero(v) == null ? 1 : numero(v);
+    } else if (m[1] === 'DR do mundo') estado.dr = numero(v) == null ? 1 : numero(v);
     else if (m[1] === 'Empréstimo na criação') estado.emprestimo = numero(v) || 0;
     else if (m[1] === 'Arquétipos da origem') estado.arquetipos = v.split(',').map((x) => x.trim()).filter(Boolean);
     else if (m[1] === 'Tier do contractor') estado.tierContractor = v;
