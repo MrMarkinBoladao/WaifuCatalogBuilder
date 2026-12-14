@@ -255,3 +255,18 @@ test('DR X: abrir um save não marca nada sozinho (só a escolha do modo marca)'
   assert.equal(estado.drx, true);
   assert.deepEqual(estado.intensity, []);
 });
+
+test('Origem: no DR X aparece a dica discreta do limite de Tier 8 e da verba de 50, em PT e EN', () => {
+  for (const lingua of ['pt', 'en']) {
+    const txt = TEXTOS[lingua]['origem.drxLimite'];
+    assert.ok(txt && txt.includes('{0}') && txt.includes('{1}'), lingua);
+  }
+  assert.ok(!PT.test(TEXTOS.en['origem.drxLimite']), TEXTOS.en['origem.drxLimite']);
+  const cfg = D.economia.dangerRatingX;
+  assert.equal(cfg.tierMaximoOrigem, 8);
+  assert.equal(cfg.verbas.origem, 50);
+  const dica = fonteInterface.slice(fonteInterface.indexOf('function dicaOrigemDrx'), fonteInterface.indexOf('function renderOrigem'));
+  assert.match(dica, /E\.drx && D\.economia && D\.economia\.dangerRatingX/, 'só aparece no DR X');
+  assert.match(dica, /t\('origem\.drxLimite', cfg\.tierMaximoOrigem/, 'usa o teto dos dados, não um número fixo');
+  assert.match(fonteInterface, /esc\(t\('origem\.dica'\)\) \+ '<\/p>' \+ dicaOrigemDrx\(\)/);
+});

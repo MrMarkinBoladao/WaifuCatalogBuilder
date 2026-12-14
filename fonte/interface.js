@@ -889,12 +889,19 @@ function painelArquetipo() {
     '</div>';
 }
 
+// No Danger Rating X, a origem tem verba própria e vai até um tier máximo (Basic Rules > Danger Rating X).
+function dicaOrigemDrx() {
+  const cfg = E.drx && D.economia && D.economia.dangerRatingX;
+  if (!cfg) return '';
+  return '<p class="dica dica-drx">' + esc(t('origem.drxLimite', cfg.tierMaximoOrigem || 8, (cfg.verbas || {}).origem || 0)) + '</p>';
+}
+
 function renderOrigem() {
   const ops = D.categorias.origens ? D.categorias.origens.opcoes : [];
   const atual = E.origem && E.origem.id;
   const brindes = brindesPorId();
   return (
-    '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('origem.dica')) + '</p>' + conviteEquipe() + '</div>' +
+    '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('origem.dica')) + '</p>' + dicaOrigemDrx() + conviteEquipe() + '</div>' +
     painelArquetipo() +
     '<div class="opcoes">' +
     ops
