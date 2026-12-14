@@ -36,13 +36,50 @@ export function secao(linhas, nome, { soAteSubtitulo = false } = {}) {
   return linhas.slice(i + 1, k).join('\n').trim();
 }
 
+// Nome da seção do documento para cada arquivo da referência citado no texto ("ver shipwright.md").
+// Na página o nome do arquivo não diz nada; o nome da seção, sim.
+export const SECAO_DO_ARQUIVO = {
+  'regras-basicas': 'regras básicas',
+  'regras-adicionais': 'regras adicionais',
+  'negociacoes-intensity': 'Intensity',
+  'origens': 'Origin',
+  'heritages/regras-gerais': 'regras gerais de Heritages',
+  'bindings/regras-gerais': 'regras gerais de Bindings',
+  'bindings/harmonic-union': 'Harmonic Union',
+  'lures-e-outros-controles': 'Lures e Other Controls',
+  'talents': 'Talents',
+  'defenses': 'Defenses',
+  'outros-perks': 'Other Perks',
+  'demiplane': 'Demiplane',
+  'sanctuary': 'Sanctuary',
+  'stronghold': 'Stronghold',
+  'shipwright': 'Personal Shipwright',
+};
+
+export function trocarArquivosPorSecoes(texto) {
+  // As seções trocadas ficam marcadas (\u0001…\u0002) só enquanto se tiram as repetições abaixo.
+  return texto
+    .replace(/(?:\.\.\/)*((?:[a-z0-9-]+\/)*[a-z0-9-]+)\.md\b/g, (m, caminho) => {
+      const sem = caminho.replace(/^sanctuaries-e-strongholds\//, '');
+      const secao = SECAO_DO_ARQUIVO[sem] || SECAO_DO_ARQUIVO[sem.split('/').pop()];
+      return secao ? '\u0001' + secao + '\u0002' : m;
+    })
+    // "(perk de Other Perks, em Other Perks)" e "simbiontes de Harmonic Union (ver Harmonic Union)": a seção já foi dita.
+    .replace(/\b([A-Z][\w]*(?: [A-Z][\w]*)*)\)?, em \u0001\1\u0002\)/g, (m, nome) => nome + ')')
+    .replace(/\b([A-Z][\w]*(?: [A-Z][\w]*)*) \(ver \u0001\1\u0002\)/g, '$1')
+    .replace(/[\u0001\u0002]/g, '');
+}
+
 // Links internos da referência viram só o texto: na página eles não levam a lugar nenhum.
+// Nomes de arquivo da referência citados no texto viram o nome da seção.
 export function limparMarkdown(md) {
-  return md
-    .replace(/\[([^\]]+)\]\((?:[^)(]|\([^)]*\))*\)/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return trocarArquivosPorSecoes(
+    md
+      .replace(/\[([^\]]+)\]\((?:[^)(]|\([^)]*\))*\)/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
+  );
 }
 
 export function extrairReferencia(pasta, categorias, titulosDosGrupos) {
