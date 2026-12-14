@@ -36,6 +36,7 @@ The language selector at the top (with flags, like in the BuildFix) switches bet
 ### After chargen
 
 - **Missions.** Each mission has location, scope, category (with an explanation of each one), status and rewards. A completed mission can give credits, IMG tickets, **perks** (added to the build at no cost, with a warning if a requirement is missing) and **companions** (who join the retinue, the People tab and the rebates). A reward can be refused for 80% of its value.
+- **Intensity rules.** À la carte and Expiring Warranty (Warranty Plan per person, at 40 and 20), No Skill Framework (Template Stacking at 10), Submissive and Yeetable (buy only with Yeet), Snail Mail, Only One Heritage, Ancestral Diversity (one more root per fully bought Heritage), Cash Still Rules (spending the starting budget becomes a loan at 20%) and Intensity Buybacks in the Notebook (500, 1,000, 1,500... per point).
 - **Notebook.** Tick *Chargen finished* and the app keeps a snapshot of the build, then lists what changed since. It tracks worlds visited (each one raising the loan limit), loans and interest, credit adjustments, power swaps and the status of each retinue member (in retinue, sold, dead, exiled, traded away).
 - **People and tags.** Each person gets their Defense tags from the character bank or from *My characters*; tags can be changed by hand and saved.
 - **My characters.** Your own character bank, with tags, to reuse in any build.

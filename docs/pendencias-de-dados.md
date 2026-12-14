@@ -26,20 +26,19 @@ O aviso `[NÃO CONFIRMADO]` continua no app e no texto exportado: ele aparece se
 
 A cláusula de cada opção de Intensity entra na soma, mas o app não aplica os efeitos abaixo (ficam só no `resumo` da opção):
 
-- Captura, venda e pagamento: `intensity/100-0`, `intensity/75-25`, `intensity/50-50`, `intensity/25-75`, `intensity/0-100`, `intensity/demoted`, `intensity/no-skill-framework`.
-- Empréstimo e juros: `intensity/cash-still-rules`, `intensity/interest-enforced`. Nenhuma opção desta versão do documento soma `budget` ou `limiteEmprestimo` em número.
+- Captura, venda e pagamento: `intensity/100-0`, `intensity/75-25`, `intensity/50-50`, `intensity/25-75`, `intensity/0-100`, `intensity/demoted`. (`intensity/no-skill-framework` já baixa o preço de Template Stacking I e II.)
+- Empréstimo e juros: `intensity/interest-enforced`. (`intensity/cash-still-rules` já é aplicada: o gasto do budget inicial vira dívida, com juros de 20%, e acima do limite não há empréstimo novo.) Nenhuma opção desta versão do documento soma `budget` ou `limiteEmprestimo` em número.
 - DR e budget inicial: `intensity/wild-shot`, `intensity/spray-and-pray`, `intensity/interesting-times`, `intensity/calming-up`.
-- Preço de outras opções: `intensity/couples-account-cooperative`, `intensity/a-la-carte`, `intensity/expiring-warranty`, `intensity/brick-and-mortar`, `intensity/no-skill-framework`.
-- Limites de compra: `intensity/one-each`, `intensity/only-one-heritage`, `intensity/ancestral-diversity`, `intensity/open-heritages`, `intensity/manual-connection`, `intensity/submissive-and-yeetable`, `intensity/snail-mail`. (`intensity/defense-rebates-disabled` já é aplicada: desliga os rebates.)
+- Preço de outras opções: `intensity/couples-account-cooperative` (meio preço nas Heritages da outra pessoa da conta, que está em outra build). `intensity/brick-and-mortar` só muda a conta do tempo de renascimento. (`intensity/a-la-carte` e `intensity/expiring-warranty` já são aplicadas: Warranty Plan por pessoa, a 40 e a 20.)
+- Limites de compra: `intensity/one-each`, `intensity/open-heritages`, `intensity/manual-connection`. (Já aplicadas: `intensity/defense-rebates-disabled` desliga os rebates; `intensity/submissive-and-yeetable` só aceita compra de companion por Yeet; `intensity/snail-mail` avisa que, sem Dominion, a compra vem por Yeet; `intensity/only-one-heritage` barra a segunda Heritage; `intensity/ancestral-diversity` libera uma raiz a mais por Heritage completa, sem o capstone de IMG.)
 - Funcionamento do jogo, sem bloquear compra: `intensity/resistance-only`, `intensity/no-defenses`, `intensity/only-followers`, `intensity/no-loyalty`, `intensity/intact-weaknesses`, `intensity/hardcore`, `intensity/hustle`, `intensity/peril`, prazos de entrega, regras de exploração e missões, co-op e `intensity/nah-id-win` (PvP).
 
-O que o motor **aplica**: o modo Danger Rating X (ver `docs/esquema-de-dados.md`, bloco `dangerRatingX`), a soma das cláusulas, a Intensity efetiva, o budget e o limite de empréstimo por Intensity e DR, o bloqueio de categoria de `intensity/no-bindings` (com exceção do Empty Hand) e `intensity/heritages-banned`, os requisitos de `intensity/calming-up`, e as exclusões entre opções de Intensity e entre elas e as compras (Nomad, Lawless, Twilight Zone, No Templates, Disabled Warranty, What You See Is What You Get, Power Swap Banned, Not in Kansas Anymore).
+O que o motor **aplica**: Intensity Buybacks no Caderno (500 por ponto, mais 500 por ponto já pago), o modo Danger Rating X (ver `docs/esquema-de-dados.md`, bloco `dangerRatingX`), a soma das cláusulas, a Intensity efetiva, o budget e o limite de empréstimo por Intensity e DR, o bloqueio de categoria de `intensity/no-bindings` (com exceção do Empty Hand) e `intensity/heritages-banned`, os requisitos de `intensity/calming-up`, e as exclusões entre opções de Intensity e entre elas e as compras (Nomad, Lawless, Twilight Zone, No Templates, Disabled Warranty, What You See Is What You Get, Power Swap Banned, Not in Kansas Anymore).
 
 ## 4. Regras que o esquema não escreve
 
 Ver `docs/regras-especiais.md` para `defense-rebates`, `desconto-por-arquetipo`, `custo-textual` e `diferenca-de-tier`. Além delas, não há campo no esquema para:
 
-- **Moeda mista dentro de uma opção.** Sanctuary e Stronghold custam 15 créditos, ou 1 IMG para quem já tem o outro caminho; a 13ª compra de Pocket Star II custa 1 IMG e devolve 900 créditos. Os dados guardam o caminho em créditos; o IMG fica fora do saldo nesses casos.
 - **Bônus de tier dos perks de heritage** (Dragon Heart 6, Scaleborn 7, Elder Dragon 8 e outros): só no `resumo`.
 - **Origens, Heritages e a outra metade da Couple's Account não são reembolsáveis** (o reembolso de 80% vale para as demais compras), e a **expansão de lure é reembolsada junto com o lure**: não há campo no esquema, e a regra de reembolso está só em `economia.json`.
 - **Brinde por escolha em Prismatic Shroud e Elemental Inkarnation**: o documento só fala de brindes por elemento no Elemental Shroud.

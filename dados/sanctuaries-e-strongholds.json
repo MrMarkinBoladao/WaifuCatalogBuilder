@@ -175,10 +175,10 @@
       "nome": "Pocket Star II: Voyages",
       "categoria": "sanctuaries-e-strongholds",
       "grupo": "sanctuaries-planetary",
-      "custo": {"tipo": "sequencia", "valores": [200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, -900]},
+      "custo": {"tipo": "sequencia", "valores": [200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, -900], "valoresImg": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
       "repeticao": {"max": 13},
       "requisitos": {"id": "sanctuaries-e-strongholds/pocket-star"},
-      "resumo": "Estende o reino pessoal além do sistema, com estrelas, galáxias e outros objetos gerados sozinhos; a 1ª compra leva o raio a 2 anos-luz. Até 13 compras: 200, depois 100 (2ª a 12ª); a 13ª custa 1 IMG e devolve 900 créditos. O Builder lança só os créditos (400 no total); o IMG fica por conta do usuário.",
+      "resumo": "Estende o reino pessoal além do sistema, com estrelas, galáxias e outros objetos gerados sozinhos; a 1ª compra leva o raio a 2 anos-luz. Até 13 compras: 200, depois 100 (2ª a 12ª); a 13ª custa 1 IMG e devolve 900 créditos. O Builder lança os créditos e o IMG.",
       "verificado": true,
       "referencia": "sanctuaries-e-strongholds/demiplane.md"
     },
@@ -316,7 +316,7 @@
       "escolha": {
         "rotulo": "Preço",
         "tipo": "lista",
-        "opcoes": [{"valor": "15 créditos", "custo": 15}, {"valor": "1 IMG (já tem o Stronghold)", "custo": 0}]
+        "opcoes": [{"valor": "15 créditos", "custo": 15}, {"valor": "1 IMG (já tem o Stronghold)", "custo": 0, "custoImg": 1, "exige": "sanctuaries-e-strongholds/stronghold"}]
       },
       "resumo": "Tranca o demiplane num Sanctuary: ele convida terceiros, expulsa quem quiser, e ele e o séquito se recuperam melhor ali; atacá-lo é Infraction Extreme e toda Infraction sobe um grau de gravidade. Custa 15 créditos, ou 1 IMG se já tiver o Stronghold (o Builder não lança o IMG).",
       "verificado": true,
@@ -444,7 +444,7 @@
       "escolha": {
         "rotulo": "Preço",
         "tipo": "lista",
-        "opcoes": [{"valor": "15 créditos", "custo": 15}, {"valor": "1 IMG (já tem o Sanctuary)", "custo": 0}]
+        "opcoes": [{"valor": "15 créditos", "custo": 15}, {"valor": "1 IMG (já tem o Sanctuary)", "custo": 0, "custoImg": 1, "exige": "sanctuaries-e-strongholds/sanctuary"}]
       },
       "resumo": "Abre o demiplane ao multiverso: a residência vira a Citadel e ele estende Bastions a outros mundos por Gateways. Passa a poder dedicar membros do séquito (DP), e os Dominions corrompem e capturam aos poucos quem não é do séquito (50 de Corruption capturam). Custa 15 créditos, ou 1 IMG se já tiver o Sanctuary (o Builder não lança o IMG).",
       "verificado": true,
