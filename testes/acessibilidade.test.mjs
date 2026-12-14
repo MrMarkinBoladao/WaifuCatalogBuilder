@@ -58,3 +58,8 @@ test('o livro-caixa leva o foco para Fechar ao abrir e devolve para a barra ao f
 test('setas andam pelo menu de idioma', () => {
   assert.match(fonte, /ArrowDown' \|\| ev\.key === 'ArrowUp'\) && menuIdioma/);
 });
+
+test('texto só para leitor de tela dentro de tabela rolável não alarga a página', () => {
+  // .visualmente-oculto é position: absolute; sem um pai posicionado ele escapa da rolagem da tabela.
+  assert.match(css, /\.tabela-rolavel\s*\{[^}]*position:\s*relative/);
+});

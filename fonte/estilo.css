@@ -467,7 +467,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .texto-doc li.sub { margin-left: 18px; list-style-type: circle; }
 .texto-doc b { font-weight: 650; }
 .sub-doc { font: 650 .95rem/1.3 var(--sans); margin: 12px 0 4px; }
-.tabela-rolavel { overflow-x: auto; margin: 6px 0 10px; }
+.tabela-rolavel { position: relative; overflow-x: auto; margin: 6px 0 10px; }
 .tabela-doc { border-collapse: collapse; font-size: .85rem; }
 .tabela-doc th, .tabela-doc td { border: 1px solid var(--border); padding: 4px 9px; text-align: left; vertical-align: top; }
 .tabela-doc th { background: var(--surface-3); font-weight: 650; }
