@@ -33,6 +33,7 @@ let recentesPersonagem = [];
 let filtroPersonagem = { tier: '', obra: '' }; // filtros da busca de personagens, os mesmos em todas as buscas
 let subLivro = 'livro';
 let livroAberto = false;
+let subLivroDesenhado = null; // aba do livro-caixa no último desenho, para voltar ao começo ao trocar
 let mensagemImportacao = null; // { erro, textos }
 let salvamentos = []; // versões salvas (fonte/saves.js)
 let saveEmUso = null; // id do salvamento carregado ou criado por último: o botão Salvar grava nele
@@ -2462,6 +2463,8 @@ function renderizarTudo() {
   const corpoLivro = $('.livro-corpo');
   if (corpoLivro) corpoLivro.scrollTop = rolagemLivro;
   livro.scrollTop = rolagemFolha;
+  if (subLivroDesenhado !== null && subLivroDesenhado !== subLivro) voltarAoComecoDaAba();
+  subLivroDesenhado = subLivro;
   const modo = $('#modo-texto');
   if (modo) {
     modo.hidden = !temTextosCompletos();
@@ -2811,7 +2814,7 @@ function aoClicar(ev) {
       break;
     }
     case 'modo-texto': prefs.texto = prefs.texto === 'completo' ? 'resumo' : 'completo'; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
-    case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); voltarAoComecoDaAba(); break;
+    case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); break;
     case 'abrir-livro': livroAberto = true; renderizarTudo(); break;
     case 'fechar-livro': livroAberto = false; renderizarTudo(); break;
     case 'idioma-menu': menuIdioma = !menuIdioma; renderizarTudo(); if (menuIdioma) { const b = $('.idioma-menu [aria-checked="true"]'); if (b) b.focus(); } break;
