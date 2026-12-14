@@ -53,16 +53,42 @@ function itensDeMissaoColar(l) {
   });
 }
 
-// Walk-In com personagem: "Walked-In as Gawr Gura (from Hololive) of T6 -0 [2045]".
-function linhaWalkInColar(l) {
-  const p = l.personagem;
-  let s = 'Walked-In as ' + p.nome + (p.obra ? ' (from ' + p.obra + ')' : '');
-  if (p.tier != null) s += ' of T' + p.tier;
-  return s + ' -' + (l.custo || 0) + ' [' + l.saldo + ']';
+// Origens no formato do Interactive e do WaifuCatalogBuildFix:
+//   You as Gray Fullbuster (Possess) of T6 from Fairy Tail
+//   You as Reimu Hakurei (Substitute) of T5 from Touhou Project
+//   Walked-In as Gawr Gura of T6 from Hololive
+//   Dropped-In
+// quem é quem fica no lugar de "You" (o nome do contractor, do parceiro ou do membro); rotulo vai na frente de
+// Walked-In e Dropped-In ("Ana: Dropped-In"). Sem nome ou sem tier o formato não fecha e devolve null.
+const TIPO_DE_ORIGEM = { 'origens/possess': 'Possess', 'origens/substitute': 'Substitute', 'origens/walk-in': 'Walk-In', 'origens/drop-in': 'Drop-In' };
+
+function origemNoFormatoInteractive(id, quem, rotulo, escolha, obra) {
+  const tipo = TIPO_DE_ORIGEM[id];
+  if (!tipo) return null;
+  const antes = rotulo ? rotulo + ': ' : '';
+  if (tipo === 'Drop-In') return antes + 'Dropped-In';
+  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
+  if (!m || !m[1].trim()) return null;
+  const de = obra ? ' from ' + obra : '';
+  if (tipo === 'Walk-In') return antes + 'Walked-In as ' + m[1].trim() + ' of T' + m[2].toUpperCase() + de;
+  return quem + ' as ' + m[1].trim() + ' (' + tipo + ') of T' + m[2].toUpperCase() + de;
 }
 
-function linhaOpcaoColar(l) {
-  if (l.personagem && (l.categoria === 'origens' || l.categoria === 'origens-parceiro')) return linhaWalkInColar(l);
+function linhaOrigemColar(l, rs) {
+  const parceiro = l.categoria === 'origens-parceiro';
+  const nome = parceiro ? l.parceiro : rs.contractor;
+  const s = origemNoFormatoInteractive(l.op && l.op.id, nome || (parceiro ? 'Your SO' : 'You'), nome || (parceiro ? 'Your SO' : ''), (l.escolha || []).join(', '), l.obra);
+  if (!s) return null;
+  if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
+  const custo = l.op && l.op.id === 'origens/walk-in' && !(l.custo > 0) && !(l.custoImg > 0) ? '-0' : custoColar(l);
+  return s + ' ' + custo + descontosColar(l) + ' [' + l.saldo + ']';
+}
+
+function linhaOpcaoColar(l, rs) {
+  if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && rs) {
+    const s = linhaOrigemColar(l, rs);
+    if (s) return s;
+  }
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
@@ -119,8 +145,11 @@ export function gerarBuildColar(r) {
     equipeFeita = true;
     out.push('Team (With A Little Help From My Friends)');
     equipe.forEach((m, k) => {
+      const quem = m.nome || 'Member ' + (k + 2);
+      const formato = origemNoFormatoInteractive(m.id, quem, quem, m.escolha, m.obra);
+      if (formato) { out.push(formato); return; }
       const origem = m.origem ? m.origem + (m.escolha ? ': ' + m.escolha : '') + (m.obra ? ' from ' + m.obra : '') : 'origin not set';
-      out.push((m.nome || 'Member ' + (k + 2)) + ': ' + origem);
+      out.push(quem + ': ' + origem);
     });
     out.push('');
   };
@@ -148,7 +177,7 @@ export function gerarBuildColar(r) {
         out.push(l.nome + ' (' + l.pontos + ' point' + (l.pontos === 1 ? '' : 's') + ') -' + l.custo + ' [' + l.saldo + ']');
       } else if (l.tipo === 'ajuste') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
-      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l));
+      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l, rs));
     }
     out.push('');
   }

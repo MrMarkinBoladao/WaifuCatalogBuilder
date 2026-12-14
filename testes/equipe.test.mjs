@@ -61,7 +61,7 @@ test('My Friends: a equipe fica registrada e não mexe no saldo', () => {
   assert.equal(com.conferencia.saldoFinal, so.conferencia.saldoFinal);
   assert.deepEqual(com.resumo.equipe.map((m) => [m.nome, m.origem, m.escolha, m.obra]), [['Bruno', 'Drop-In', '', ''], ['Carla', 'Possess', 'Reimu Hakurei, tier 5', 'Touhou Project']]);
   const s = gerarBuildColar(com);
-  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nBruno: Drop-In\nCarla: Possess: Reimu Hakurei, tier 5 from Touhou Project\n/);
+  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nBruno: Dropped-In\nCarla as Reimu Hakurei \(Possess\) of T5 from Touhou Project\n/);
 
   const fora = calcular(base({ equipe }), dados);
   assert.deepEqual(fora.resumo.equipe, []);
@@ -71,8 +71,8 @@ test('My Friends: a equipe fica registrada e não mexe no saldo', () => {
 test('build para colar: o bloco do parceiro diz quem é e que só a mais cara é paga', () => {
   const r = calcular(base({ origemParceiro: { nome: 'Ana', id: 'origens/substitute', escolha: 'Akemi Homura, tier 7', obra: 'Madoka Magica' } }), dados);
   const s = gerarBuildColar(r);
-  assert.match(s, /\nOrigin\nPossess: Kaname Madoka, tier 6 from Madoka Magica free \(list 50; Couple’s Account -50\) \[\d+\]\n/);
-  assert.match(s, /\nPartner Origin\nPartner: Ana\nOnly the more expensive of the two Origins is paid \(Couple’s Account\)\.\nSubstitute: Akemi Homura, tier 7 from Madoka Magica -100 \[\d+\]\n/);
+  assert.match(s, /\nOrigin\nYou as Kaname Madoka \(Possess\) of T6 from Madoka Magica free \(list 50; Couple’s Account -50\) \[\d+\]\n/);
+  assert.match(s, /\nPartner Origin\nPartner: Ana\nOnly the more expensive of the two Origins is paid \(Couple’s Account\)\.\nAna as Akemi Homura \(Substitute\) of T7 from Madoka Magica -100 \[\d+\]\n/);
 });
 
 test('texto do Builder: parceiro e equipe vão e voltam; texto antigo importa sem eles', () => {

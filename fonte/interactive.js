@@ -223,9 +223,9 @@ export function importarDoInteractive(texto, dados) {
     // Origem
     let origem = null;
     if (resto === 'Dropped-In') origem = { id: 'origens/drop-in' };
-    else if ((m = resto.match(RX_INT.walkIn))) { origem = { id: 'origens/walk-in' }; tierOrigem = tierInteractive(m[2]); }
+    else if ((m = resto.match(RX_INT.walkIn))) { origem = { id: 'origens/walk-in', escolha: m[1].trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierOrigem = tierInteractive(m[2]); }
     else if ((m = resto.match(RX_INT.extra))) origem = { id: 'origens/extra' };
-    else if ((m = resto.match(RX_INT.substitute))) { origem = { id: 'origens/substitute', escolha: m[1].trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierOrigem = tierInteractive(m[2]); }
+    else if ((m = resto.match(RX_INT.substitute))) { origem = { id: 'origens/substitute', escolha: m[1].replace(/^.*?\bas\s+/i, '').trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierOrigem = tierInteractive(m[2]); }
     else if ((m = resto.match(RX_INT.possess))) { origem = { id: 'origens/possess', escolha: m[1].replace(/^.*?\bas\s+/i, '').trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierOrigem = tierInteractive(m[2]); }
     if (origem) {
       if (/^Your SO\b/i.test(resto)) { fora.push({ secao: 'Origin', texto: t, motivo: 'semPar' }); continue; }

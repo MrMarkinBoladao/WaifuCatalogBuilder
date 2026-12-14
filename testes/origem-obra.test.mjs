@@ -26,15 +26,15 @@ test('Possess com obra: a linha da origem leva a obra no motor e na build para c
   assert.equal(l.obra, 'Puella Magi Madoka Magica');
   assert.deepEqual(l.companion, { nome: 'Kaname Madoka', tier: 6, obra: 'Puella Magi Madoka Magica' });
   const s = gerarBuildColar(r);
-  assert.match(s, /\nOrigin\nPossess: Kaname Madoka, tier 6 from Puella Magi Madoka Magica -50 \[\d+\]\n/);
+  assert.match(s, /\nOrigin\nYou as Kaname Madoka \(Possess\) of T6 from Puella Magi Madoka Magica -50 \[\d+\]\n/);
 });
 
 test('Substitute também mostra a obra; sem obra a linha fica como antes', () => {
   const sub = calcular(base({ id: 'origens/substitute', escolha: 'Reimu Hakurei, tier 5', obra: 'Touhou Project' }), dados);
-  assert.match(gerarBuildColar(sub), /\nSubstitute: Reimu Hakurei, tier 5 from Touhou Project -\d+ \[\d+\]\n/);
+  assert.match(gerarBuildColar(sub), /\nYou as Reimu Hakurei \(Substitute\) of T5 from Touhou Project -\d+ \[\d+\]\n/);
   const sem = calcular(base({ id: 'origens/possess', escolha: 'Kaname Madoka, tier 6' }), dados);
   assert.equal(linhaOrigem(sem).obra, undefined);
-  assert.match(gerarBuildColar(sem), /\nPossess: Kaname Madoka, tier 6 -50 \[\d+\]\n/);
+  assert.match(gerarBuildColar(sem), /\nYou as Kaname Madoka \(Possess\) of T6 -50 \[\d+\]\n/);
   assert.doesNotMatch(gerarBuildColar(sem), / from /);
 });
 
@@ -66,27 +66,46 @@ test('Interactive: o "from" do Possess vira a obra da origem', () => {
 });
 
 // Walk-In: o contractor é um personagem canônico. Nome, obra e tier ficam anotados; o tier não tem preço.
-test('Walk-In com nome, obra e tier: custo 0 e build para colar "Walked-In as ... of T6 -0"', () => {
+// A build para colar segue o formato do Interactive e do WaifuCatalogBuildFix.
+test('Walk-In com nome, obra e tier: custo 0 e build para colar "Walked-In as ... of T6 from ... -0"', () => {
   const r = calcular(base({ id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' }), dados);
   const l = linhaOrigem(r);
   assert.equal(l.custo, 0);
   assert.equal(l.obra, 'Hololive');
-  assert.deepEqual(l.personagem, { nome: 'Gawr Gura', tier: 6, obra: 'Hololive' });
   assert.equal(l.companion, undefined);
-  assert.match(gerarBuildColar(r), /\nWalked-In as Gawr Gura \(from Hololive\) of T6 -0 \[\d+\]\n/);
+  assert.match(gerarBuildColar(r), /\nOrigin\nWalked-In as Gawr Gura of T6 from Hololive -0 \[\d+\]\n/);
   // O mesmo personagem em tier 10 continua custando 0.
   assert.equal(linhaOrigem(calcular(base({ id: 'origens/walk-in', escolha: 'Gawr Gura, tier 10', obra: 'Hololive' }), dados)).custo, 0);
 });
 
-test('Walk-In sem tier, sem obra ou sem nada: a linha se ajusta e saves antigos continuam iguais', () => {
-  const soNome = calcular(base({ id: 'origens/walk-in', escolha: 'Reimu Hakurei', obra: 'Touhou Project' }), dados);
-  assert.match(gerarBuildColar(soNome), /\nWalked-In as Reimu Hakurei \(from Touhou Project\) -0 \[\d+\]\n/);
+test('Origens no formato do BuildFix: sem obra, com nome do contractor, Drop-In e Walk-In sem tier', () => {
   const semObra = calcular(base({ id: 'origens/walk-in', escolha: 'Reimu Hakurei, tier X' }), dados);
   assert.match(gerarBuildColar(semObra), /\nWalked-In as Reimu Hakurei of TX -0 \[\d+\]\n/);
+  const comNome = base({ id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' });
+  comNome.contractor = 'Alex';
+  assert.match(gerarBuildColar(calcular(comNome, dados)), /\nAlex: Walked-In as Gawr Gura of T6 from Hololive -0 \[\d+\]\n/);
+  const possessNome = base({ id: 'origens/possess', escolha: 'Kafka, tier 8' });
+  possessNome.contractor = 'Alex';
+  assert.match(gerarBuildColar(calcular(possessNome, dados)), /\nAlex as Kafka \(Possess\) of T8 -200 \[\d+\]\n/);
+  assert.match(gerarBuildColar(calcular(base({ id: 'origens/drop-in', escolha: '' }), dados)), /\nOrigin\nDropped-In free \[\d+\]\n/);
+  // Sem tier o formato não fecha: fica a linha simples de antes.
+  const soNome = calcular(base({ id: 'origens/walk-in', escolha: 'Reimu Hakurei', obra: 'Touhou Project' }), dados);
+  assert.match(gerarBuildColar(soNome), /\nWalk-In: Reimu Hakurei from Touhou Project free \[\d+\]\n/);
   const semNada = calcular(base({ id: 'origens/walk-in', escolha: '' }), dados);
   assert.equal(linhaOrigem(semNada).custo, 0);
-  assert.equal(linhaOrigem(semNada).personagem, undefined);
   assert.match(gerarBuildColar(semNada), /\nWalk-In free \[\d+\]\n/);
+});
+
+test('Origens no formato do BuildFix voltam pelo importador do Interactive', () => {
+  for (const origem of [
+    { id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' },
+    { id: 'origens/possess', escolha: 'Kaname Madoka, tier 6', obra: 'Puella Magi Madoka Magica' },
+    { id: 'origens/substitute', escolha: 'Reimu Hakurei, tier 5', obra: 'Touhou Project' },
+    { id: 'origens/drop-in', escolha: '' },
+  ]) {
+    const texto = gerarBuildColar(calcular(base(origem), dados));
+    assert.deepEqual(importarDoInteractive(texto, dados).estado.origem, origem, origem.id);
+  }
 });
 
 test('Walk-In: texto do Builder leva nome, tier e obra e volta igual; saves antigos continuam abrindo', () => {

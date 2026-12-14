@@ -931,9 +931,6 @@ export function calcular(estadoBruto, dados) {
         // Walk-In: o contractor é um personagem canônico. Nome, obra e tier são só rótulo; o tier não tem preço.
         const obra = typeof origem.obra === 'string' ? origem.obra.trim() : '';
         if (obra) linha.obra = obra;
-        const m = /^(.*?),\s*tier\s+([0-9]+|[XYZ])\s*$/i.exec(String(origem.escolha || ''));
-        const nome = (m ? m[1] : String(origem.escolha || '')).trim();
-        if (nome) linha.personagem = { nome, tier: m ? (/^[0-9]+$/.test(m[2]) ? Number(m[2]) : m[2].toUpperCase()) : null, obra: obra || '' };
       }
       const p = precoDaCompra(op, 1, rotuloEscolha);
       if (p.ok) {
