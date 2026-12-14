@@ -1,7 +1,7 @@
 // Danger Rating X (Basic Rules > Danger Rating X do documento oficial).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcular, estadoVazio, verbasDoDrx } from '../fonte/motor.js';
+import { calcular, estadoVazio, verbasDoDrx, intensityAoEscolherDrx } from '../fonte/motor.js';
 import { exportarTexto, importarTexto } from '../fonte/texto.js';
 import { gerarBuildColar } from '../fonte/build-colar.js';
 import { definirIdioma, tm, definirTraducaoDeDados, TEXTOS } from '../fonte/idiomas.js';
@@ -198,7 +198,7 @@ test('Contrato: a lista do DR vai só de 1 a 10, e o DR X é escolhido à parte'
   assert.ok(!/value="X"/.test(contrato), 'a lista do DR não tem mais a opção X');
   assert.match(contrato, /type="radio" name="modo-build" data-a="modo-build" value="normal"/);
   assert.match(contrato, /type="radio" name="modo-build" data-a="modo-build" value="drx"/);
-  assert.match(fonteInterface, /case 'modo-build': aplicar\(\(e\) => \{ e\.drx = v === 'drx'; \}\)/);
+  assert.match(fonteInterface, /case 'modo-build': aplicar\(\(e\) => \{\s*e\.drx = v === 'drx';\s*if \(e\.drx\) e\.intensity = intensityAoEscolherDrx\(e\.intensity, D\);/);
   const campoNum = fonteInterface.slice(fonteInterface.indexOf("case 'campo-num'"), fonteInterface.indexOf("case 'modo-build'"));
   assert.ok(!/drx/.test(campoNum), 'mudar o DR do mundo não liga nem desliga o DR X');
 });
@@ -216,4 +216,42 @@ test('saves antigos com DR X continuam abrindo em DR X, com o DR do mundo guarda
   const normal = importarTexto(antigo.replace(/^DR: X$/m, 'DR: 7').replace(/^DR do mundo: 7\n/m, ''), D).estado;
   assert.equal(normal.drx, false);
   assert.equal(normal.dr, 7);
+});
+
+// ---------------------------------------------------------------------------
+// Ao escolher o DR X, o Couple's Account (obrigatório) é marcado sozinho
+// quando nenhuma opção de Team Play está marcada.
+
+const CA = 'intensity/couples-account-cooperative';
+
+test("DR X: com nada de Team Play marcado, escolher o DR X marca o Couple's Account e mantém o resto", () => {
+  const antes = ['intensity/snail-mail'];
+  const depois = intensityAoEscolherDrx(antes, D);
+  assert.deepEqual(depois, ['intensity/snail-mail', CA]);
+  assert.deepEqual(antes, ['intensity/snail-mail'], 'não mexe na lista original (o desfazer guarda a de antes)');
+  assert.deepEqual(intensityAoEscolherDrx([], D), [CA]);
+  const e = estadoDrx();
+  e.intensity = intensityAoEscolherDrx([], D);
+  assert.ok(!erros(calcular(e, D)).some((x) => /Couple/.test(x)), 'o erro de requisito some');
+});
+
+test("DR X: Couple's Account já marcado fica como está, sem duplicar", () => {
+  assert.deepEqual(intensityAoEscolherDrx([CA, 'intensity/snail-mail'], D), [CA, 'intensity/snail-mail']);
+});
+
+test("DR X: outra opção de Team Play marcada não muda nada, e o erro de requisito continua", () => {
+  for (const outra of ['intensity/me-and-my-girlfriend-s-pve', 'intensity/with-a-little-help-from-my-friends-cooperative']) {
+    assert.deepEqual(intensityAoEscolherDrx([outra], D), [outra]);
+    const e = estadoDrx();
+    e.intensity = [outra];
+    assert.ok(erros(calcular(e, D)).some((x) => /Couple/.test(x)), outra);
+  }
+});
+
+test('DR X: abrir um save não marca nada sozinho (só a escolha do modo marca)', () => {
+  const e = estadoDrx();
+  e.intensity = [];
+  const { estado } = importarTexto(exportarTexto(e, D), D);
+  assert.equal(estado.drx, true);
+  assert.deepEqual(estado.intensity, []);
 });

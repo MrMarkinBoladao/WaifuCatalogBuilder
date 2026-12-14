@@ -138,6 +138,28 @@ export function budgetInicial(economia, intensityEfetiva, dr) {
 
 // Verbas fixas do Danger Rating X depois das Intensity que fazem perder uma delas (Heritages Banned, No Bindings,
 // Nomad, Lawless). total = soma das verbas que sobram.
+// Ao escolher o modo Danger Rating X: cada opção de Intensity obrigatória
+// (Couple's Account) é marcada sozinha quando nada do grupo dela está marcado.
+// Se outra opção do mesmo grupo já está marcada, nada muda e o erro de
+// requisito continua avisando.
+export function intensityAoEscolherDrx(idsIntensity, dados) {
+  const cfg = dados && dados.economia && dados.economia.dangerRatingX;
+  const ops = dados && dados.categorias && dados.categorias.intensity ? dados.categorias.intensity.opcoes : [];
+  const ids = Array.isArray(idsIntensity) ? idsIntensity.slice() : [];
+  if (!cfg) return ids;
+  const porId = new Map(ops.map((o) => [o.id, o]));
+  for (const id of cfg.obrigatorias || []) {
+    const op = porId.get(id);
+    if (!op || ids.includes(id)) continue;
+    const ocupado = ids.some((x) => {
+      const o = porId.get(x);
+      return o && ((op.grupo && o.grupo === op.grupo) || (op.exclusoes || []).includes(x) || (o.exclusoes || []).includes(id));
+    });
+    if (!ocupado) ids.push(id);
+  }
+  return ids;
+}
+
 export function verbasDoDrx(cfg, idsIntensity) {
   const verbas = { ...((cfg && cfg.verbas) || {}) };
   const perdidas = [];
