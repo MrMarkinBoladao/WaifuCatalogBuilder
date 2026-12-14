@@ -100,6 +100,8 @@ Campo desconhecido é erro do conferidor.
 
 Preço em IMG: `"moeda": "IMG"` dentro de `custo` (`{ "tipo": "fixo", "valor": 2, "moeda": "IMG" }`). IMG tem saldo separado do saldo de créditos e não entra na `Conferência` de créditos.
 
+Moeda mista: em `porEscolha`, uma escolha pode ter `custoImg` (o IMG que ela custa, além de `custo` em créditos) e `exige` (o id de outra opção que precisa estar na build para essa escolha valer). Ex.: Sanctuary por 1 IMG para quem já tem o Stronghold. Em `sequencia`, `valoresImg` dá o IMG de cada compra ao lado de `valores` (a 13ª compra de Pocket Star II custa 1 IMG e devolve 900 créditos).
+
 **Custo que varia com a quantidade.** Duas formas:
 
 - *Preço igual em toda compra, com limite de compras:* `fixo` e `repeticao.max`. Ex.: "6 por compra (96 pelas dezesseis)" é `fixo 6` com `max 16`; o total (96) é só conferência no texto da referência.
@@ -303,6 +305,9 @@ Regras gerais do motor (não são do esquema, mas de toda build): arredondamento
 - `tiersImaginarios.captura.porIntensity[N]` e `tiersImaginarios.venda.porIntensity[N]` trazem, por tier `X`, `Y`, `Z`, `{ creditos, img }`; na captura, `figurante` traz o mesmo par do figurante. `creditosPorImg` é 1000.
 - `emprestimo.limiteBuildInicial[N]` é o limite do empréstimo na build inicial, de Intensity 0 a 10; `acrescimoPorMundo`, `maximo` e `jurosPor30Dias` são do documento. O motor só usa o limite da build inicial.
 - `dangerRatingX` traz as regras do início em Danger Rating X (Basic Rules > Danger Rating X): `intensityBase` (6, no lugar de `intensity.base`), `tiersParceira` (a companion do contrato é `X` ou `Y`), `tierMaximoOrigem` (8), `obrigatorias` e `proibidas` (ids de Intensity), `verbas` (origem 50, bindingsELures 275, heritages 500, sanctuaries 650, livre 1560), `perdeVerba` (id de Intensity → verba que ela tira), `verbaDaOrigem` (ids que gastam da verba da origem, como o Power Swap), `brindes` (a binding de controle grátis pelo `grupoExclusivo`, e quantas cópias de graça por categoria, grupo ou id) e `esperaDaSobraHoras` (168). O que passa de uma verba sai da verba livre; a verba livre não compra companions na criação.
+- `intensityNosPrecos.opcoes` liga um id de Intensity às opções cujo preço ou limite ela muda: `custo` (preço fixo novo), `fator` (multiplica o preço, também em cada escolha de `porEscolha`), `semLimite` (compra sem limite) e `porPessoa` (uma cópia por pessoa do séquito). Usado por À la carte, Expiring Warranty e No Skill Framework.
+- `regrasDeIntensity` dá os ids das Intensity com regra de compra no motor: `soYeet` (Submissive and Yeetable), `yoinkDoMundoNatal` (origens que ainda usam Yoink), `yeetSemDominion` (Snail Mail), `umaHeritage` (Only One Heritage), `raizPorHeritageCompleta` (Ancestral Diversity) e `bonusViraEmprestimo` com `jurosBonusViraEmprestimo` (Cash Still Rules, 20%) e `umaCopiaPorPessoa` (One Each: a única escolha de Template Stacking I que vale).
+- `recompraIntensity` traz `diasDeContrato` (180) e `precoPorPonto` (500) de Intensity Buybacks.
 - Todos os blocos de economia estão `verificado: true` (a tabela de preço por tier é uma imagem do documento, conferida na versão em PDF).
 
 ---

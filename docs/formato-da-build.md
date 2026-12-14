@@ -61,13 +61,14 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | 14 | `Mission Rewards` | Caderno: missões depois do chargen. Só as concluídas pagam. |
 | 15 | `Loans` | Caderno: empréstimos tomados e pagos depois do chargen. |
 | 16 | `Specific credit modifiers` | Caderno: créditos ganhos ou gastos fora do catálogo (juros, subornos, prêmios). |
-| 17 | `Mundos visitados` | Caderno: mundos novos depois do inicial; o último é o mundo atual. |
-| 18 | `Pessoas e tags` | Caderno: tags de pessoas marcadas ou tiradas à mão. |
-| 19 | `PvP` | Caderno: quem fica fora da luta, tier efetivo no passo 4 e Scanned Rides. |
-| 20 | `Conferência` | A equação do saldo. Sempre presente. |
-| 21 | `Avisos` | Avisos, não confirmados, regras não implementadas e erros. Sempre presente (pode ter uma linha `- nenhum`). |
+| 17 | `Intensity Buybacks` | Caderno: pontos de Intensity pagos depois de 180 dias de contrato. |
+| 18 | `Mundos visitados` | Caderno: mundos novos depois do inicial; o último é o mundo atual. |
+| 19 | `Pessoas e tags` | Caderno: tags de pessoas marcadas ou tiradas à mão. |
+| 20 | `PvP` | Caderno: quem fica fora da luta, tier efetivo no passo 4 e Scanned Rides. |
+| 21 | `Conferência` | A equação do saldo. Sempre presente. |
+| 22 | `Avisos` | Avisos, não confirmados, regras não implementadas e erros. Sempre presente (pode ter uma linha `- nenhum`). |
 
-Os blocos 3 a 19 só aparecem se tiverem linhas. `Resumo`, `Intensity`, `Conferência` e `Avisos` sempre aparecem.
+Os blocos 3 a 20 só aparecem se tiverem linhas. `Resumo`, `Intensity`, `Conferência` e `Avisos` sempre aparecem.
 
 ---
 
@@ -180,6 +181,10 @@ Saldo devedor: 200
 - Troca de 1 IMG por créditos | valor +1000 | img -1 | troca de IMG | saldo 1202
 Subtotal: gastos 10, ganhos 1000
 
+## Intensity Buybacks
+- Snail Mail | pontos 2 | custo 1500 | saldo -298
+Subtotal: 1500
+
 ## Mundos visitados
 - RWBY [Canon] | DR 6
 Limite de empréstimo atual: 300
@@ -189,6 +194,7 @@ Limite de empréstimo atual: 300
   - `perk Nome [escolha]`: perk do catálogo recebido de graça. Na missão concluída, ele aparece no bloco da categoria com `custo 0 | gratis-de Missão: <nome da missão>`. Recompensa de missão pula requisitos, menos perk de Heritage (regra de Mantling): esse dá `[ERRO]` se faltar o requisito; os outros dão `[AVISO]`.
   - `companion Nome; Obra; tier N; papel; estado`: companion recebida de graça. Aparece no bloco `Companions` com `entrada gratis | gratis-de Missão: <nome>`; na importação, só a linha da missão conta.
   - `; recusado +N` (e `+ M IMG`) no fim do item: o item foi recusado e virou 80% do preço de lista em créditos (ou IMG), somados ao `ganho`.
+- **Intensity Buybacks:** depois do chargen, cada linha paga `pontos` de uma opção de Intensity que soma (até +0 nela). O `custo` é 500 por ponto, mais 500 por ponto já pago antes, contando as linhas de cima (500, 1000, 1500...). A Intensity da build não muda.
 - **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
 - **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui). `img` (opcional) é IMG ganho (positivo) ou gasto (negativo), e entra no saldo de IMG da `Conferência`. `troca de IMG` marca a troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois do chargen, `valor` tem de ser `img` × 1000 (o câmbio de `economia.json`), e a troca não pode deixar o saldo de IMG negativo; senão, `[ERRO]`.
 - **Mundos visitados:** cada mundo novo sobe o limite de empréstimo em 100, até 5.000.

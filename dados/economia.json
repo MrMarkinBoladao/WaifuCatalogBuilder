@@ -1102,5 +1102,62 @@
    }
   },
   "esperaDaSobraHoras": 168
+ },
+ "intensityNosPrecos": {
+  "verificado": true,
+  "referencia": "intensity.md",
+  "opcoes": {
+   "intensity/a-la-carte": [
+    {
+     "id": "outros-perks/warranty-plan",
+     "custo": 40,
+     "semLimite": true,
+     "porPessoa": true
+    }
+   ],
+   "intensity/expiring-warranty": [
+    {
+     "id": "outros-perks/warranty-plan",
+     "custo": 20,
+     "semLimite": true,
+     "porPessoa": true
+    }
+   ],
+   "intensity/no-skill-framework": [
+    {
+     "id": "outros-perks/template-stacking-i",
+     "fator": 0.5
+    },
+    {
+     "id": "outros-perks/template-stacking-ii",
+     "custo": 10
+    }
+   ]
+  }
+ },
+ "regrasDeIntensity": {
+  "verificado": true,
+  "referencia": "intensity.md",
+  "soYeet": "intensity/submissive-and-yeetable",
+  "yoinkDoMundoNatal": [
+   "origens/drop-in",
+   "origens/walk-in"
+  ],
+  "yeetSemDominion": "intensity/snail-mail",
+  "umaHeritage": "intensity/only-one-heritage",
+  "raizPorHeritageCompleta": "intensity/ancestral-diversity",
+  "bonusViraEmprestimo": "intensity/cash-still-rules",
+  "jurosBonusViraEmprestimo": 20,
+  "umaCopiaPorPessoa": {
+   "intensity": "intensity/one-each",
+   "id": "outros-perks/template-stacking-i",
+   "escolhaPermitida": "1ª cópia na pessoa"
+  }
+ },
+ "recompraIntensity": {
+  "verificado": true,
+  "referencia": "regras-basicas.md#Intensity Buybacks",
+  "diasDeContrato": 180,
+  "precoPorPonto": 500
  }
 }

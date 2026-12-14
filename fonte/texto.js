@@ -8,7 +8,7 @@ export const FORMATO = 'wcb/1';
 const TITULOS_BLOCO = [
   'Resumo', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Sanctuaries & Strongholds', 'Talents', 'Defenses', 'Other Perks', 'Company Services',
-  'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
+  'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
 ];
 
 function sinalTxt(n) {
@@ -130,6 +130,10 @@ export function linhaDeEmprestimo(l) {
   return ['- ' + limparTexto(l.nome), 'valor ' + sinalTxt(l.valor), 'devedor ' + l.devedor, 'saldo ' + l.saldo].join(' | ');
 }
 
+export function linhaDeRecompra(l) {
+  return ['- ' + limparTexto(l.nome), 'pontos ' + l.pontos, 'custo ' + l.custo, 'saldo ' + l.saldo].join(' | ');
+}
+
 export function linhaDeAjuste(l) {
   const campos = ['- ' + limparTexto(l.nome), 'valor ' + sinalTxt(l.valor)];
   if (l.img) campos.push('img ' + sinalTxt(l.img));
@@ -183,7 +187,7 @@ export function renderizar(r, dados) {
   out.push('');
   for (const b of r.blocos) {
     out.push('## ' + b.titulo);
-    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : l.tipo === 'missao' ? linhaDeMissao(l) : l.tipo === 'ajuste' ? linhaDeAjuste(l) : l.tipo === 'emprestimo' ? linhaDeEmprestimo(l) : linhaDeOpcao(l));
+    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : l.tipo === 'missao' ? linhaDeMissao(l) : l.tipo === 'ajuste' ? linhaDeAjuste(l) : l.tipo === 'emprestimo' ? linhaDeEmprestimo(l) : l.tipo === 'recompra' ? linhaDeRecompra(l) : linhaDeOpcao(l));
     if (b.categoria === 'emprestimos') {
       out.push('Saldo devedor: ' + r.resumo.saldoDevedor);
     } else if (b.categoria === 'missoes') {
@@ -509,6 +513,16 @@ export function importarTexto(texto, dados) {
       else if (m[1] === 'Scanned Rides') pv.rides = Math.max(0, parseInt(v, 10) || 0);
     }
     estado.pvp = pv;
+  }
+  for (const l of blocos.get('Intensity Buybacks') || []) {
+    if (!l.startsWith('- ')) continue;
+    const c = camposDe(l);
+    const op = buscar('intensity', c.nome);
+    if (!op) {
+      estado.desconhecidas.push({ bloco: 'Intensity Buybacks', texto: c.nome });
+      continue;
+    }
+    estado.recompras.push({ id: op.id, pontos: numero(c.pontos) || 0 });
   }
   for (const l of blocos.get('Specific credit modifiers') || []) {
     if (!l.startsWith('- ')) continue;
