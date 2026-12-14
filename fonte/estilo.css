@@ -100,6 +100,7 @@
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 90px; }
 body {
   margin: 0;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   font: 15px/1.5 var(--sans);
@@ -139,12 +140,19 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
   position: sticky; top: 0; z-index: 30;
   height: var(--topo-h);
   display: flex; align-items: center;
+}
+/* O fundo de ponta a ponta fica num pseudo-elemento. Filtro, clip-path ou transform
+   no próprio .topo recortariam o menu de idioma e a confirmação de limpar, e
+   prenderiam o aviso fixo (#msg-topo) dentro do topo. */
+.topo::before {
+  content: "";
+  position: absolute; z-index: -1;
+  top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw);
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: saturate(1.4) blur(10px);
   -webkit-backdrop-filter: saturate(1.4) blur(10px);
   border-bottom: 1px solid var(--border);
-  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--bg) 88%, transparent);
-  clip-path: inset(0 -100vmax);
+  pointer-events: none;
 }
 .coluna-trilha { grid-area: trilha; position: sticky; top: calc(var(--topo-h) + 20px); margin-top: 20px; max-height: calc(100vh - var(--topo-h) - 40px); overflow: auto; scrollbar-width: thin; }
 .principal { grid-area: principal; min-width: 0; padding-top: 20px; }
