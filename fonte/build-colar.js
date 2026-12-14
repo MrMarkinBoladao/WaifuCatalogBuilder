@@ -53,7 +53,42 @@ function itensDeMissaoColar(l) {
   });
 }
 
-function linhaOpcaoColar(l) {
+// Origens no formato do Interactive e do WaifuCatalogBuildFix:
+//   You as Gray Fullbuster (Possess) of T6 from Fairy Tail
+//   You as Reimu Hakurei (Substitute) of T5 from Touhou Project
+//   Walked-In as Gawr Gura of T6 from Hololive
+//   Dropped-In
+// quem é quem fica no lugar de "You" (o nome do contractor, do parceiro ou do membro); rotulo vai na frente de
+// Walked-In e Dropped-In ("Ana: Dropped-In"). Sem nome ou sem tier o formato não fecha e devolve null.
+const TIPO_DE_ORIGEM = { 'origens/possess': 'Possess', 'origens/substitute': 'Substitute', 'origens/walk-in': 'Walk-In', 'origens/drop-in': 'Drop-In' };
+
+function origemNoFormatoInteractive(id, quem, rotulo, escolha, obra) {
+  const tipo = TIPO_DE_ORIGEM[id];
+  if (!tipo) return null;
+  const antes = rotulo ? rotulo + ': ' : '';
+  if (tipo === 'Drop-In') return antes + 'Dropped-In';
+  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
+  if (!m || !m[1].trim()) return null;
+  const de = obra ? ' from ' + obra : '';
+  if (tipo === 'Walk-In') return antes + 'Walked-In as ' + m[1].trim() + ' of T' + m[2].toUpperCase() + de;
+  return quem + ' as ' + m[1].trim() + ' (' + tipo + ') of T' + m[2].toUpperCase() + de;
+}
+
+function linhaOrigemColar(l, rs) {
+  const parceiro = l.categoria === 'origens-parceiro';
+  const nome = parceiro ? l.parceiro : rs.contractor;
+  const s = origemNoFormatoInteractive(l.op && l.op.id, nome || (parceiro ? 'Your SO' : 'You'), nome || (parceiro ? 'Your SO' : ''), (l.escolha || []).join(', '), l.obra);
+  if (!s) return null;
+  if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
+  const custo = l.op && l.op.id === 'origens/walk-in' && !(l.custo > 0) && !(l.custoImg > 0) ? '-0' : custoColar(l);
+  return s + ' ' + custo + descontosColar(l) + ' [' + l.saldo + ']';
+}
+
+function linhaOpcaoColar(l, rs) {
+  if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && rs) {
+    const s = linhaOrigemColar(l, rs);
+    if (s) return s;
+  }
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
@@ -82,6 +117,90 @@ function linhaCompanionColar(l) {
   return s + ' ' + valores.join(', ') + ' [' + l.saldo + ']';
 }
 
+// Couple’s Account no formato do WaifuCatalogBuildFix: as duas origens com o preço cheio, uma depois da outra,
+// e uma linha que devolve a mais barata ("Couple’s Account: only the more expensive origin is paid (...) +100").
+// O motor desconta a mais barata na própria linha; aqui o desconto vira essa linha, e o saldo no fim é o mesmo.
+const E_DESCONTO_DO_CASAL = (d) => /^Couple.s Account$/i.test(String(d.motivo || ''));
+
+function origensDoCasalColar(linhasC, linhasP, rs) {
+  const out = [];
+  let devolvido = 0;
+  const precos = [];
+  const linhaCheia = (l, nomePessoa) => {
+    const d = (l.descontos || []).filter(E_DESCONTO_DO_CASAL).reduce((a, x) => a + x.valor, 0);
+    devolvido += d;
+    const cheia = { ...l, custo: (l.custo || 0) + d, descontos: (l.descontos || []).filter((x) => !E_DESCONTO_DO_CASAL(x)), saldo: l.saldo - devolvido };
+    precos.push(nomePessoa + ' ' + cheia.custo);
+    return linhaOpcaoColar(cheia, rs);
+  };
+  for (const l of linhasC) out.push(linhaCheia(l, rs.contractor || 'You'));
+  for (const l of linhasP) out.push(linhaCheia(l, l.parceiro || 'Your SO'));
+  const ultima = linhasP.length ? linhasP[linhasP.length - 1] : linhasC[linhasC.length - 1];
+  if (devolvido > 0 && ultima) out.push('Couple’s Account: only the more expensive origin is paid (' + precos.join(', ') + ') +' + devolvido + ' [' + ultima.saldo + ']');
+  return out;
+}
+
+// "Possess of T7", "Walk-In of T6", "Drop-In": a origem de cada contractor no resumo do fim.
+function descricaoDaOrigem(id, nomeOrigem, escolha) {
+  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
+  return (nomeOrigem || 'origin not set') + (m ? ' of T' + m[2].toUpperCase() : '');
+}
+
+function pessoaColar(nome, escolha, obra) {
+  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
+  const personagem = (m ? m[1] : String(escolha || '')).trim();
+  const quem = personagem ? (nome ? nome + ' as ' + personagem : personagem) : nome || 'You';
+  return quem + (obra ? ' (' + obra + ')' : '');
+}
+
+// O resumo da Couple’s Account no fim, como o BuildFix escreve.
+function resumoDoCasalColar(r, rs) {
+  const linhasDe = (cat) => (r.blocos.find((b) => b.categoria === cat) || { linhas: [] }).linhas;
+  const lc = linhasDe('origens')[0];
+  const lp = linhasDe('origens-parceiro')[0];
+  const companionDrx = r.blocos.flatMap((b) => b.linhas).find((l) => l.tipo === 'companion' && l.entrada === 'drx');
+  const out = ['Couple’s Account (Cooperative) — contractors'];
+  const c1 = lc ? pessoaColar(rs.contractor || '', (lc.escolha || []).join(', '), lc.obra) + ' — ' + descricaoDaOrigem(lc.op && lc.op.id, lc.nome, (lc.escolha || []).join(', ')) : (rs.contractor || 'You') + ' — origin not set';
+  out.push('Contractor 1: ' + c1);
+  if (lp) out.push('Contractor 2 (SO): ' + pessoaColar(lp.parceiro || 'Your SO', (lp.escolha || []).join(', '), lp.obra) + ' — ' + descricaoDaOrigem(lp.op && lp.op.id, lp.nome, (lp.escolha || []).join(', ')));
+  else if (companionDrx) out.push('Contractor 2 (SO): ' + companionDrx.nome + (companionDrx.obra && companionDrx.obra !== '-' ? ' (' + companionDrx.obra + ')' : '') + ' — Walk-In of T' + (companionDrx.tier == null ? '?' : companionDrx.tier) + ', the DRX start companion');
+  else out.push('Contractor 2 (SO): not set');
+  out.push('Per person: Heritage, Template Stacking and Waifu Perks. Everything else in this build was bought once and works for both.');
+  return out;
+}
+
+// O resumo das verbas do Danger Rating X no fim, no padrão do BuildFix, com as verbas do documento oficial.
+const NOMES_VERBAS_DRX = { origem: 'Origin', bindingsELures: 'Binding expansions and Lures', heritages: 'Heritages', sanctuaries: 'Sanctuaries & Strongholds', livre: 'Discretionary' };
+
+function resumoDrxColar(r, rs) {
+  const v = rs.drx.verbas;
+  const out = ['DRX start (Danger Rating X) — chargen budgets' + (rs.chargenEncerrado ? ', chargen closed' : '')];
+  let sobra = 0;
+  for (const k of Object.keys(NOMES_VERBAS_DRX)) {
+    const perdida = rs.drx.perdidas.find((p) => p.chave === k);
+    if (perdida) { out.push(NOMES_VERBAS_DRX[k] + ': forfeited (' + perdida.por + ')'); continue; }
+    const x = v[k];
+    if (!x || !(x.verba > 0)) continue;
+    if (k === 'livre') {
+      const resta = Math.max(0, rs.drx.livreRestante);
+      const gasto = x.verba - resta;
+      sobra += resta;
+      out.push('Discretionary: ' + gasto + ' of ' + x.verba + ' spent' + (x.recebe > 0 ? ' (' + x.recebe + ' of it over the other budgets)' : '') + ', ' + resta + ' left');
+      continue;
+    }
+    sobra += x.sobra;
+    out.push(NOMES_VERBAS_DRX[k] + ': ' + x.gasto + ' of ' + x.verba + ' spent, ' + (x.daLivre > 0 ? x.daLivre + ' over, paid from the discretionary budget' : x.sobra + ' left'));
+  }
+  const companion = r.blocos.flatMap((b) => b.linhas).find((l) => l.tipo === 'companion' && l.entrada === 'drx');
+  const gratis = ['a single Binding-type control', 'all official Sensory Lures', 'all official Talents', 'both purchases of all official Defenses', 'Body Tune-Up', 'Everlasting Tune-Up'];
+  if (companion) gratis.push(companion.nome + ' (T' + (companion.tier == null ? '?' : companion.tier) + (companion.obra && companion.obra !== '-' ? ', ' + companion.obra : '') + '), the DRX start companion, who shares the Couple’s Account');
+  out.push('Free with DRX start: ' + gratis.slice(0, -1).join(', ') + ' and ' + gratis[gratis.length - 1] + '.');
+  const h = rs.drx.esperaHoras || 168;
+  if (!rs.chargenEncerrado) out.push('Left in the DRX budgets: ' + sobra + '. When chargen ends, it goes to the regular account and can only be used after 7 days (' + h + ' hours).');
+  else out.push('DRX budget leftover: ' + sobra + ', in the regular account, usable 7 days (' + h + ' hours) after chargen.');
+  return out;
+}
+
 export function gerarBuildColar(r) {
   const rs = r.resumo;
   const c = r.conferencia;
@@ -89,12 +208,6 @@ export function gerarBuildColar(r) {
   if (rs.contractor) out.push('Contractor: ' + rs.contractor);
   out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + ' [DR ' + (rs.drx ? 'X' : rs.dr) + ']');
   out.push('Starting budget ' + c.budgetInicial);
-  if (rs.drx) {
-    const v = rs.drx.verbas;
-    const nomes = { origem: 'Origin', bindingsELures: 'Binding expansions and Lures', heritages: 'Heritages', sanctuaries: 'Sanctuaries & Strongholds', livre: 'Discretionary' };
-    out.push('Danger Rating X budgets: ' + Object.keys(nomes).filter((k) => v[k] && v[k].verba > 0).map((k) => nomes[k] + ' ' + v[k].verba).join(', '));
-    if (rs.drx.perdidas.length) out.push('Forfeited: ' + rs.drx.perdidas.map((p) => nomes[p.chave] + ' (' + p.por + ')').join(', '));
-  }
   if (rs.chargenEncerrado) out.push('Chargen finished');
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
   if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
@@ -110,23 +223,28 @@ export function gerarBuildColar(r) {
     equipeFeita = true;
     out.push('Team (With A Little Help From My Friends)');
     equipe.forEach((m, k) => {
+      const quem = m.nome || 'Member ' + (k + 2);
+      const formato = origemNoFormatoInteractive(m.id, quem, quem, m.escolha, m.obra);
+      if (formato) { out.push(formato); return; }
       const origem = m.origem ? m.origem + (m.escolha ? ': ' + m.escolha : '') + (m.obra ? ' from ' + m.obra : '') : 'origin not set';
-      out.push((m.nome || 'Member ' + (k + 2)) + ': ' + origem);
+      out.push(quem + ': ' + origem);
     });
     out.push('');
   };
+  const blocoParceiro = r.blocos.find((b) => b.categoria === 'origens-parceiro' && b.linhas.length);
   for (const b of r.blocos) {
     if (!b.linhas.length) continue;
+    if (b.categoria === 'origens-parceiro' && blocoParceiro) continue; // já saiu junto da origem do contractor
     if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') empurraEquipe();
     out.push(SECAO[b.categoria] || b.titulo);
     if (b.categoria === 'origens') {
       if (rs.tierContractor) out.push('Contractor tier: T' + rs.tierContractor);
       if (rs.arquetipos && rs.arquetipos.length) out.push('Archetypes: ' + rs.arquetipos.join(', '));
-    }
-    if (b.categoria === 'origens-parceiro') {
-      const nome = b.linhas[0] && b.linhas[0].parceiro;
-      if (nome) out.push('Partner: ' + nome);
-      out.push('Only the more expensive of the two Origins is paid (Couple’s Account).');
+      if (blocoParceiro) {
+        out.push(...origensDoCasalColar(b.linhas, blocoParceiro.linhas, rs));
+        out.push('');
+        continue;
+      }
     }
     for (const l of b.linhas) {
       if (l.tipo === 'missao') {
@@ -139,11 +257,14 @@ export function gerarBuildColar(r) {
         out.push(l.nome + ' (' + l.pontos + ' point' + (l.pontos === 1 ? '' : 's') + ') -' + l.custo + ' [' + l.saldo + ']');
       } else if (l.tipo === 'ajuste') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
-      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l));
+      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l, rs));
     }
     out.push('');
   }
   empurraEquipe();
+  if (rs.drx) out.push(...resumoDrxColar(r, rs), '');
+  const casal = blocoParceiro || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
+  if (casal) out.push(...resumoDoCasalColar(r, rs), '');
   out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
   const avisos = r.avisos.filter((a) => a.etiqueta !== 'INFO');
   if (avisos.length) {

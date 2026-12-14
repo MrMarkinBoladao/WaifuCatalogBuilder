@@ -142,8 +142,19 @@ test('DR X: build para colar mostra as verbas', () => {
   const e = estadoDrx();
   const R = calcular(e, D);
   const txt = gerarBuildColar(R);
-  assert.match(txt, /Danger Rating X budgets/);
   assert.match(txt, /Danger Rating X contract partner/);
+  // Resumo no fim, no padrão do WaifuCatalogBuildFix, com as verbas do documento oficial.
+  assert.match(txt, /\nDRX start \(Danger Rating X\) — chargen budgets\nOrigin: 0 of 50 spent, 50 left\nBinding expansions and Lures: 0 of 275 spent, 275 left\nHeritages: 0 of 500 spent, 500 left\nSanctuaries & Strongholds: 0 of 650 spent, 650 left\nDiscretionary: 0 of 1560 spent, 1560 left\n/);
+  assert.match(txt, /\nFree with DRX start: a single Binding-type control, all official Sensory Lures, all official Talents, both purchases of all official Defenses, Body Tune-Up, Everlasting Tune-Up and Parceira \(TX, Obra\), the DRX start companion, who shares the Couple’s Account\.\n/);
+  assert.match(txt, /\nLeft in the DRX budgets: 3035\. When chargen ends, it goes to the regular account and can only be used after 7 days \(168 hours\)\.\n/);
+  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Teste — Drop-In\nContractor 2 \(SO\): Parceira \(Obra\) — Walk-In of TX, the DRX start companion\nPer person: Heritage, Template Stacking and Waifu Perks\./);
+  assert.doesNotMatch(txt, /Danger Rating X budgets/);
+  // Verba perdida por Intensity aparece como "forfeited"; chargen encerrado muda a última linha.
+  const banida = calcular({ ...estadoDrx(), intensity: ['intensity/couples-account-cooperative', 'intensity/heritages-banned'], chargenEncerrado: true }, D);
+  const t2 = gerarBuildColar(banida);
+  assert.match(t2, /\nDRX start \(Danger Rating X\) — chargen budgets, chargen closed\n/);
+  assert.match(t2, /\nHeritages: forfeited \(Heritages Banned\)\n/);
+  assert.match(t2, /\nDRX budget leftover: \d+, in the regular account, usable 7 days \(168 hours\) after chargen\.\n/);
 });
 
 test('DR X: em inglês, avisos saem sem português', () => {

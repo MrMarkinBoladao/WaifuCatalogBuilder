@@ -10,7 +10,7 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const CAMPOS_OPCAO = new Set([
   'id', 'nome', 'categoria', 'grupo', 'custo', 'repeticao', 'requisitos', 'gratis', 'exclusoes', 'grupoExclusivo',
-  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia',
+  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem',
 ]);
 const OBRIGATORIOS = ['id', 'nome', 'categoria', 'custo', 'resumo', 'verificado'];
 const TIPOS_CUSTO = new Set(['fixo', 'gratis', 'sequencia', 'porCompra', 'percentualDoTier', 'diferencaDeTier', 'precoDoTier', 'porEscolha', 'formula']);
@@ -156,6 +156,7 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
   const { erro, ids, regrasDocumentadas, pendenciasTxt, categoriasConhecidas, gruposExclusivos } = ctx;
   if (!objeto(op)) return ctx.erros.push(arquivoCategoria + ': opção que não é objeto');
   for (const c of Object.keys(op)) if (!CAMPOS_OPCAO.has(c)) erro(op, 'campo desconhecido: ' + c);
+  if ('personagem' in op && op.personagem !== 'semPreco') erro(op, 'personagem deve ser "semPreco"');
   for (const c of OBRIGATORIOS) if (op[c] === undefined) erro(op, 'falta o campo ' + c);
   if (typeof op.id !== 'string' || !/^[a-z0-9-]+\/[a-z0-9]+(-[a-z0-9]+)*$/.test(op.id)) erro(op, 'id fora do formato categoria/slug');
   else if (op.id.split('/')[0] !== arquivoCategoria) erro(op, 'o prefixo do id não é a categoria do arquivo (' + arquivoCategoria + ')');

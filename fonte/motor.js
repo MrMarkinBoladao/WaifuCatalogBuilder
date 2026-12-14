@@ -927,6 +927,11 @@ export function calcular(estadoBruto, dados) {
         }
       }
     } else {
+      if (op.personagem === 'semPreco') {
+        // Walk-In: o contractor é um personagem canônico. Nome, obra e tier são só rótulo; o tier não tem preço.
+        const obra = typeof origem.obra === 'string' ? origem.obra.trim() : '';
+        if (obra) linha.obra = obra;
+      }
       const p = precoDaCompra(op, 1, rotuloEscolha);
       if (p.ok) {
         custoCred = p.creditos;

@@ -21,6 +21,7 @@
       "grupo": "origens-origem",
       "custo": {"tipo": "gratis"},
       "grupoExclusivo": "origens-origem",
+      "personagem": "semPreco",
       "resumo": "O contractor é um personagem canônico de uma obra conhecida, que começa no mundo natal (com o DR original) ou em outro lugar. Custa 0 e, para o personagem, não difere do Drop-In; só sabe dos mundos o que viu nas próprias obras e nos spoilers dos sistemas da Company.",
       "verificado": true,
       "referencia": "origens.md"

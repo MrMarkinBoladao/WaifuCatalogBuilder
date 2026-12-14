@@ -75,6 +75,7 @@ Cada arquivo de categoria tem a forma:
 | `soNaCriacao` | booleano | não | `true` se só se compra na criação (chargen). Padrão `false`. |
 | `tipo` | lista de textos | não | Etiquetas do documento (`Root`, `Self`, `Party`, `Lure`, `Capture`…), usadas pela interface. |
 | `referencia` | texto | não | Caminho do arquivo da referência em português de onde a opção foi conferida (`bindings/mystic-tattoo.md`). Só o conferidor de dados usa. |
+| `personagem` | texto | não | Só `"semPreco"`. A origem pede nome, obra e tier do personagem (busca de personagem), mas o tier não tem preço. Usado no Walk-In. |
 
 Campo desconhecido é erro do conferidor.
 

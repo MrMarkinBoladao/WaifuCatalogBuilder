@@ -220,15 +220,32 @@ export function importarDoInteractive(texto, dados) {
     if (/^Companions bought$/.test(resto)) { secao = 'Companions'; modo = 'comprados'; continue; }
     if (/^Specific credit modifiers$/.test(resto)) { modo = 'mods'; continue; }
     if (/^Mission Rewards$/.test(resto)) { modo = 'missoes'; missaoAtual = null; continue; }
-    // Origem
+    // A linha da Couple's Account que esta página e o WaifuCatalogBuildFix escrevem: a conta, não uma compra.
+    if (/^Couple.s Account: (?:only the more expensive origin|half price)/i.test(resto)) continue;
+    // Origem. "Sam: Walked-In as ..." e "Sam: Dropped-In" trazem na frente o nome de quem é a origem.
+    const comDono = resto.match(/^(.+?):\s+(Walked-In as .*|Dropped-In)$/);
+    const linhaOrigem = comDono ? comDono[2] : resto;
     let origem = null;
-    if (resto === 'Dropped-In') origem = { id: 'origens/drop-in' };
-    else if ((m = resto.match(RX_INT.walkIn))) { origem = { id: 'origens/walk-in' }; tierOrigem = tierInteractive(m[2]); }
-    else if ((m = resto.match(RX_INT.extra))) origem = { id: 'origens/extra' };
-    else if ((m = resto.match(RX_INT.substitute))) { origem = { id: 'origens/substitute', escolha: m[1].trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierOrigem = tierInteractive(m[2]); }
-    else if ((m = resto.match(RX_INT.possess))) { origem = { id: 'origens/possess', escolha: m[1].replace(/^.*?\bas\s+/i, '').trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierOrigem = tierInteractive(m[2]); }
+    let dono = comDono ? comDono[1].trim() : '';
+    let tierDaLinha = null;
+    const tirarDono = (x) => { const md = x.match(/^(.*?)\s+as\s+/i); if (md) dono = md[1].trim(); return x.replace(/^.*?\bas\s+/i, '').trim(); };
+    if (linhaOrigem === 'Dropped-In') origem = { id: 'origens/drop-in' };
+    else if ((m = linhaOrigem.match(RX_INT.walkIn))) { origem = { id: 'origens/walk-in', escolha: m[1].trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierDaLinha = tierInteractive(m[2]); }
+    else if ((m = linhaOrigem.match(RX_INT.extra))) origem = { id: 'origens/extra' };
+    else if ((m = linhaOrigem.match(RX_INT.substitute))) { origem = { id: 'origens/substitute', escolha: tirarDono(m[1]) + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierDaLinha = tierInteractive(m[2]); }
+    else if ((m = linhaOrigem.match(RX_INT.possess))) { origem = { id: 'origens/possess', escolha: tirarDono(m[1]) + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierDaLinha = tierInteractive(m[2]); }
     if (origem) {
-      if (/^Your SO\b/i.test(resto)) { fora.push({ secao: 'Origin', texto: t, motivo: 'semPar' }); continue; }
+      const nomeDoDono = /^(you|your so)$/i.test(dono) ? '' : dono;
+      // A segunda origem (ou a de "Your SO") é a do parceiro da Couple's Account.
+      if (estado.origem || /^Your SO\b/i.test(resto)) {
+        if (estado.origemParceiro) { fora.push({ secao: 'Origin', texto: t, motivo: 'semPar' }); continue; }
+        estado.origemParceiro = { nome: nomeDoDono, id: origem.id, escolha: origem.escolha || '' };
+        if (origem.obra) estado.origemParceiro.obra = origem.obra;
+        trazidas.push({ de: resto, para: 'Partner Origin' });
+        continue;
+      }
+      tierOrigem = tierDaLinha;
+      if (nomeDoDono && !estado.contractor) estado.contractor = nomeDoDono;
       estado.origem = { id: origem.id, escolha: origem.escolha || '' };
       if (origem.obra) estado.origem.obra = origem.obra;
       if (origem.id === 'origens/extra') avisos.push('extra');

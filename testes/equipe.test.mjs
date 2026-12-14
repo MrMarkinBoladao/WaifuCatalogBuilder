@@ -61,7 +61,7 @@ test('My Friends: a equipe fica registrada e não mexe no saldo', () => {
   assert.equal(com.conferencia.saldoFinal, so.conferencia.saldoFinal);
   assert.deepEqual(com.resumo.equipe.map((m) => [m.nome, m.origem, m.escolha, m.obra]), [['Bruno', 'Drop-In', '', ''], ['Carla', 'Possess', 'Reimu Hakurei, tier 5', 'Touhou Project']]);
   const s = gerarBuildColar(com);
-  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nBruno: Drop-In\nCarla: Possess: Reimu Hakurei, tier 5 from Touhou Project\n/);
+  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nBruno: Dropped-In\nCarla as Reimu Hakurei \(Possess\) of T5 from Touhou Project\n/);
 
   const fora = calcular(base({ equipe }), dados);
   assert.deepEqual(fora.resumo.equipe, []);
@@ -71,8 +71,14 @@ test('My Friends: a equipe fica registrada e não mexe no saldo', () => {
 test('build para colar: o bloco do parceiro diz quem é e que só a mais cara é paga', () => {
   const r = calcular(base({ origemParceiro: { nome: 'Ana', id: 'origens/substitute', escolha: 'Akemi Homura, tier 7', obra: 'Madoka Magica' } }), dados);
   const s = gerarBuildColar(r);
-  assert.match(s, /\nOrigin\nPossess: Kaname Madoka, tier 6 from Madoka Magica free \(list 50; Couple’s Account -50\) \[\d+\]\n/);
-  assert.match(s, /\nPartner Origin\nPartner: Ana\nOnly the more expensive of the two Origins is paid \(Couple’s Account\)\.\nSubstitute: Akemi Homura, tier 7 from Madoka Magica -100 \[\d+\]\n/);
+  // No padrão do WaifuCatalogBuildFix: as duas origens com o preço cheio e a linha que devolve a mais barata.
+  assert.match(s, /\nOrigin\nYou as Kaname Madoka \(Possess\) of T6 from Madoka Magica -50 \[(\d+)\]\nAna as Akemi Homura \(Substitute\) of T7 from Madoka Magica -100 \[(\d+)\]\nCouple’s Account: only the more expensive origin is paid \(You 50, Ana 100\) \+50 \[(\d+)\]\n/);
+  const [, a, b, c] = s.match(/of T6 from Madoka Magica -50 \[(\d+)\]\n.*-100 \[(\d+)\]\nCouple.*\+50 \[(\d+)\]/);
+  assert.equal(Number(a) - 100, Number(b));
+  assert.equal(Number(b) + 50, Number(c));
+  assert.equal(Number(c), r.conferencia.saldoFinal);
+  assert.doesNotMatch(s, /Partner Origin/);
+  assert.match(s, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Kaname Madoka \(Madoka Magica\) — Possess of T6\nContractor 2 \(SO\): Ana as Akemi Homura \(Madoka Magica\) — Substitute of T7\nPer person: Heritage, Template Stacking and Waifu Perks\. Everything else in this build was bought once and works for both\.\n/);
 });
 
 test('texto do Builder: parceiro e equipe vão e voltam; texto antigo importa sem eles', () => {
@@ -95,4 +101,24 @@ test('texto do Builder: parceiro e equipe vão e voltam; texto antigo importa se
   assert.equal(velho.origemParceiro, null);
   assert.deepEqual(velho.equipe, []);
   assert.equal(exportarTexto(velho, dados), antigo);
+});
+
+test('Build para colar da Couple’s Account volta pelo importador: as duas origens e o nome do parceiro', async () => {
+  const { importarDoInteractive } = await import('../fonte/interactive.js');
+  for (const parceiro of [
+    { nome: 'Ana', id: 'origens/substitute', escolha: 'Akemi Homura, tier 7', obra: 'Madoka Magica' },
+    { nome: 'Ana', id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' },
+    { nome: 'Ana', id: 'origens/drop-in', escolha: '' },
+  ]) {
+    const e = base({ origemParceiro: parceiro });
+    const res = importarDoInteractive(gerarBuildColar(calcular(e, dados)), dados);
+    assert.deepEqual(res.estado.origem, e.origem, parceiro.id);
+    assert.deepEqual(res.estado.origemParceiro, parceiro, parceiro.id);
+    assert.deepEqual(res.fora, [], parceiro.id);
+  }
+  // No texto do Interactive o parceiro vem como "Your SO": ele vira o parceiro, sem nome.
+  const texto = 'Starting World: Teste\nStarting budget 960\n\nYou as Kafka (Possess) of T8 -200 [760]\nYour SO as Tsukino Usagi (Possess) of T9 from Sailor Moon -500 [260]';
+  const so = importarDoInteractive(texto, dados).estado;
+  assert.deepEqual(so.origem, { id: 'origens/possess', escolha: 'Kafka, tier 8' });
+  assert.deepEqual(so.origemParceiro, { nome: '', id: 'origens/possess', escolha: 'Tsukino Usagi, tier 9', obra: 'Sailor Moon' });
 });
