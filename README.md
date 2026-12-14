@@ -25,7 +25,7 @@ The language selector at the top (with flags, like in the BuildFix) switches bet
 
 - **Guided tabs.** Contract, the 11 categories (Intensity, Origin, Heritage, Bindings, Lures, Other Controls, Sanctuaries & Strongholds, Talents, Defenses, Other Perks, Company Services) and Companions, with *Previous / Next* buttons and the real section titles of the document.
 - **Contract.** The 655 worlds of the official World Ratings, searchable, with condition and DR; one click fills in the starting world.
-- **Danger Rating X.** Pick DR X in Contract to start the way the Basic Rules describe it: a Couple's Account with a tier X or Y companion, Intensity starting at 6, the fixed Origin, Binding and Lures, Heritages, Sanctuaries and discretionary budgets (and the ones forfeited by Heritages Banned, No Bindings, Nomad and Lawless), and every free Talent, Defense, Sensory Lure, Tune-Up and the free binding.
+- **Danger Rating X.** In Contract, under "How the build starts", pick Danger Rating X (special mode) to start the way the Basic Rules describe it: a Couple's Account with a tier X or Y companion, Intensity starting at 6, the fixed Origin, Binding and Lures, Heritages, Sanctuaries and discretionary budgets (and the ones forfeited by Heritages Banned, No Bindings, Nomad and Lawless), and every free Talent, Defense, Sensory Lure, Tune-Up and the free binding.
 - **Always know the balance.** Intensity, budget, loan, gifts, discounts and the cost of each companion are calculated for you. Going below zero is flagged as debt.
 - **Search and filter.** A search box, and a button that hides what you cannot buy now (missing requirement or not enough credits).
 - **Honest requirements.** Each card says what is missing when you do not meet a requirement yet.
