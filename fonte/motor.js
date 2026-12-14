@@ -150,6 +150,39 @@ export function verbasDoDrx(cfg, idsIntensity) {
   return { verbas, perdidas, total: Object.values(verbas).reduce((a, v) => a + v, 0) };
 }
 
+// Índice com as opções que uma Intensity reprecifica (bloco `intensityNosPrecos` de economia.json): preço fixo novo,
+// fator sobre o preço (também em cada escolha de `porEscolha`) e repetição sem limite.
+export function indiceComIntensity(ix, idsIntensity, eco) {
+  const cfg = eco && eco.intensityNosPrecos && eco.intensityNosPrecos.opcoes;
+  if (!cfg) return ix;
+  const muda = new Map();
+  for (const idI of idsIntensity) {
+    for (const m of cfg[idI] || []) {
+      const op = muda.get(m.id) || ix.porId.get(m.id);
+      if (!op) continue;
+      const nova = { ...op, precoPorIntensity: idI };
+      if (typeof m.custo === 'number') nova.custo = { ...(op.custo || {}), tipo: 'fixo', valor: m.custo };
+      if (typeof m.fator === 'number' && op.custo) {
+        if (op.custo.tipo === 'porEscolha' && op.escolha && Array.isArray(op.escolha.opcoes)) {
+          nova.escolha = { ...op.escolha, opcoes: op.escolha.opcoes.map((a) => (typeof a.custo === 'number' ? { ...a, custo: Math.ceil(a.custo * m.fator) } : a)) };
+        } else if (op.custo.tipo === 'fixo') nova.custo = { ...op.custo, valor: Math.ceil(op.custo.valor * m.fator) };
+      }
+      if (m.semLimite) nova.repeticao = { ...(op.repeticao || {}), max: null };
+      if (m.porPessoa) nova.porPessoa = true;
+      muda.set(m.id, nova);
+    }
+  }
+  if (!muda.size) return ix;
+  const troca = (o) => muda.get(o.id) || o;
+  const porId = new Map(ix.porId);
+  for (const [k, v] of muda) porId.set(k, v);
+  const porCategoria = new Map();
+  for (const [cat, l] of ix.porCategoria) porCategoria.set(cat, l.map(troca));
+  const porNome = new Map();
+  for (const [cat, m] of ix.porNome) porNome.set(cat, new Map([...m].map(([k, o]) => [k, troca(o)])));
+  return { porId, porCategoria, porNome, ordem: ix.ordem };
+}
+
 export function limiteEmprestimoInicial(economia, intensityEfetiva) {
   const e = economia.emprestimo;
   if (!e) return null;
@@ -265,6 +298,8 @@ export function precoDaCompra(op, k, escolhas) {
     case 'sequencia':
     case 'porCompra': {
       const vs = c.valores || [];
+      // Moeda mista: `valoresImg` dá o IMG de cada compra ao lado dos créditos (13ª compra de Pocket Star II).
+      if (k <= vs.length && Array.isArray(c.valoresImg) && c.valoresImg[k - 1]) return { ok: true, creditos: vs[k - 1], img: c.valoresImg[k - 1] };
       if (k <= vs.length) return out(vs[k - 1]);
       if (c.depois && typeof c.depois.incremento === 'number' && vs.length > 0) {
         return out(vs[vs.length - 1] + c.depois.incremento * (k - vs.length));
@@ -274,10 +309,13 @@ export function precoDaCompra(op, k, escolhas) {
     case 'porEscolha': {
       const lista = (op.escolha && op.escolha.opcoes) || [];
       let soma = 0;
+      let somaImg = 0;
       for (const e of escolhas || []) {
         const alt = lista.find((a) => normalizarNome(a.valor) === normalizarNome(e));
         if (alt && typeof alt.custo === 'number') soma += alt.custo;
+        if (alt && typeof alt.custoImg === 'number') somaImg += alt.custoImg; // moeda mista: a escolha paga em IMG
       }
+      if (somaImg) return { ok: true, creditos: moeda === 'creditos' ? soma : 0, img: (moeda === 'img' ? soma : 0) + somaImg };
       return out(soma);
     }
     default:
@@ -425,6 +463,7 @@ export function estadoVazio() {
     missoes: [],
     emprestimos: [], // { descricao, valor } — empréstimo depois do chargen (valor > 0) ou pagamento da dívida (valor < 0)
     ajustes: [], // { descricao, valor } — créditos ganhos ou gastos fora do catálogo (Specific credit modifiers)
+    recompras: [], // { id, pontos } — Intensity Buybacks, depois de 180 dias de contrato
     mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
     tagsPessoas: {}, // nome normalizado -> { nome, mais: [siglas], menos: [siglas] } — tags marcadas ou tiradas à mão
     pvp: null, // { contractor, fora: {chave: true}, tiers: {chave: tier}, rides } — ver pvp.js
@@ -468,6 +507,10 @@ const MOTIVO_SEM_REBATE = {
 
 export const ARQUETIPOS = ['Dragon', 'Lunarian', 'Machina', 'Theos'];
 const ARQUETIPO_DO_GRUPO = { 'heritages-dragon': 'Dragon', 'heritages-lunarian': 'Lunarian', 'heritages-machina': 'Machina', 'heritages-theos': 'Theos' };
+
+function comSinalTxt(n) {
+  return n >= 0 ? '+' + n : String(n);
+}
 
 function nomeDe(ix, id) {
   const o = ix.porId.get(id);
@@ -514,7 +557,7 @@ export function trocaDeImg(dados, quantidade, descricao = 'Troca de IMG por cré
 }
 
 export function calcular(estadoBruto, dados) {
-  const ix = indexarDados(dados);
+  let ix = indexarDados(dados);
   const deMissoes = recompensasDeMissoes(estadoBruto);
   const estado = deMissoes.companions.length ? { ...estadoBruto, companions: (estadoBruto.companions || []).concat(deMissoes.companions) } : estadoBruto;
   const eco = dados.economia;
@@ -551,6 +594,8 @@ export function calcular(estadoBruto, dados) {
     intensityLinhas.push({ id, nome: op.nome, valor, op });
   }
   intensityLinhas.sort((a, b) => ix.ordem.get(a.id) - ix.ordem.get(b.id));
+  // Intensity que muda o preço ou o limite de outra opção (À la carte, Expiring Warranty, No Skill Framework).
+  ix = indiceComIntensity(ix, idsIntensity, eco);
   // Danger Rating X: Intensity base 6 (antes da Couple's Account, que é obrigatória), sem Cash Still Rules nem
   // With A Little Help From My Friends.
   const cfgDrx = eco.dangerRatingX || null;
@@ -754,6 +799,14 @@ export function calcular(estadoBruto, dados) {
     }
     if (op.soNaCriacao) {
       /* a build é só o estado de criação: nada a avisar */
+    }
+  }
+  // Escolha de preço que só vale com outra opção (moeda mista: Sanctuary ou Stronghold por 1 IMG para quem já tem o outro).
+  for (const { c, op } of comprasValidas) {
+    const alts = (op.escolha && op.escolha.opcoes) || [];
+    for (const e of lista(c.escolha)) {
+      const alt = alts.find((a) => a.exige && normalizarNome(a.valor) === normalizarNome(e));
+      if (alt && !(contagem.get(alt.exige) > 0)) aviso('ERRO', op.nome + ': o preço "' + alt.valor + '" exige ' + nomeDe(ix, alt.exige) + ' na build.');
     }
   }
   const vistos = new Set();
@@ -1233,6 +1286,72 @@ export function calcular(estadoBruto, dados) {
     resumoDrx = { verbas, perdidas: verbasPerdidas, livreRestante, esperaHoras: cfgDrx.esperaDaSobraHoras || 168 };
   }
 
+  // --- Regras de Intensity que limitam compras (Intensity Options do documento)
+  const cfgRI = eco.regrasDeIntensity || {};
+  {
+    const temI = (id) => !!id && idsIntensity.includes(id);
+    const nomeI = (id) => nomeDe(ix, id);
+    const compradas = companions.filter((l) => l.entrada === 'compra');
+    // Submissive and Yeetable: compra de subject só por Yeet; Drop-In e Walk-In ainda usam Yoink no mundo natal.
+    if (temI(cfgRI.soYeet)) {
+      const yoinkOk = (cfgRI.yoinkDoMundoNatal || []).includes(origemOp && origemOp.id);
+      for (const l of compradas) {
+        if (l.perk === 'yeet') continue;
+        if (yoinkOk && /^yoink/.test(l.perk || '')) {
+          aviso('AVISO', 'Companion ' + l.nome + ': com ' + nomeI(cfgRI.soYeet) + ', o Yoink só vale para quem é do mundo natal do contractor (Walk-In só se começar num mundo novo); o Builder não confere.');
+          continue;
+        }
+        aviso('ERRO', 'Companion ' + l.nome + ': com ' + nomeI(cfgRI.soYeet) + ', compra de companion só por Yeet.');
+      }
+    }
+    // Snail Mail: sem nenhum Dominion, as compras de subject vêm por Yeet.
+    if (temI(cfgRI.yeetSemDominion) && !temI(cfgRI.soYeet)) {
+      const semYeet = compradas.filter((l) => l.perk !== 'yeet');
+      if (semYeet.length) aviso('AVISO', nomeI(cfgRI.yeetSemDominion) + ': sem nenhum Dominion, companion comprada tem de vir por Yeet (' + semYeet.map((l) => l.nome).join(', ') + '). Se você tem um Dominion, ignore.');
+    }
+    // Heritages: árvores (grupo) com alguma compra, e raízes compradas.
+    const ops = (ix.porCategoria.get('heritages') || []);
+    const posseH = new Map();
+    for (const l of linhasPorCat.get('heritages') || []) if (l.op) posseH.set(l.op.id, (posseH.get(l.op.id) || 0) + (l.quantidade || 1));
+    const arvores = new Map(); // grupo -> { raiz, compradas, total }
+    for (const o of ops) {
+      if (!o.grupo) continue;
+      if (!arvores.has(o.grupo)) arvores.set(o.grupo, { nome: o.grupo, raiz: null, temCompra: false, completa: true });
+      const a = arvores.get(o.grupo);
+      if (o.grupoExclusivo === 'heritages-raiz') a.raiz = o;
+      if (posseH.has(o.id)) a.temCompra = true;
+      else if (!(o.custo && o.custo.moeda === 'IMG')) a.completa = false;
+    }
+    const comCompra = [...arvores.values()].filter((a) => a.temCompra);
+    if (temI(cfgRI.umaHeritage) && comCompra.length > 1) {
+      aviso('ERRO', nomeI(cfgRI.umaHeritage) + ': só uma Heritage na build, e há ' + comCompra.length + ' (' + comCompra.map((a) => (a.raiz ? a.raiz.nome : a.nome)).join(', ') + ').');
+    }
+    if (temI(cfgRI.raizPorHeritageCompleta)) {
+      const raizes = comCompra.filter((a) => a.raiz && posseH.has(a.raiz.id));
+      const completas = raizes.filter((a) => a.completa).length;
+      if (raizes.length > 1 + completas) {
+        aviso('ERRO', nomeI(cfgRI.raizPorHeritageCompleta) + ': ' + raizes.length + ' raízes de Heritage, mas só ' + completas + ' Heritage completa (sem o capstone de IMG); cada Heritage completa libera uma raiz a mais.');
+      }
+    }
+    // One Each: no máximo uma cópia comprada de Template Stacking I por pessoa (recompensa de missão não conta).
+    const umaCopia = cfgRI.umaCopiaPorPessoa;
+    if (umaCopia && temI(umaCopia.intensity)) {
+      for (const { c, op } of comprasValidas) {
+        if (op.id !== umaCopia.id) continue;
+        const extras = lista(c.escolha).filter((e) => normalizarNome(e) !== normalizarNome(umaCopia.escolhaPermitida));
+        if (extras.length) aviso('ERRO', nomeI(umaCopia.intensity) + ': ' + op.nome + ' só uma cópia por pessoa (' + extras.join(', ') + ').');
+      }
+    }
+    // À la carte e Expiring Warranty: uma cópia de Warranty Plan por pessoa do séquito.
+    for (const op of ix.porId.values()) {
+      if (!op.porPessoa) continue;
+      const copias = contagem.get(op.id) || 0;
+      if (!copias) continue;
+      const pessoas = companions.filter((l) => (l.estado || 'no séquito') === 'no séquito').length;
+      if (copias < pessoas) aviso('AVISO', nomeI(op.precoPorIntensity) + ': ' + op.nome + ' vale para uma pessoa por cópia; o séquito tem ' + pessoas + ' pessoas e há ' + copias + ' cópias.');
+    }
+  }
+
   // --- Saldo corrente
   let saldo = (budget == null ? 0 : budget) + emprestimo;
   let gastos = 0;
@@ -1270,6 +1389,11 @@ export function calcular(estadoBruto, dados) {
       l.saldo = saldo;
     }
     blocos.push({ categoria: 'companions', titulo: 'Companions', linhas: companions, subtotal: { gastos: sg, ganhos: sn } });
+  }
+  // Cash Still Rules: o que se gasta do signing bonus (o budget inicial) vira empréstimo, com juros de 20%.
+  let bonusEmprestado = 0;
+  if (cfgRI.bonusViraEmprestimo && idsIntensity.includes(cfgRI.bonusViraEmprestimo) && budget != null) {
+    bonusEmprestado = Math.max(0, Math.min(budget, gastos));
   }
   // Recompensas de missões (créditos e IMG; o resto fica escrito)
   const missoes = (estado.missoes || []).filter((m) => m && String(m.nome || '').trim());
@@ -1325,7 +1449,7 @@ export function calcular(estadoBruto, dados) {
   }
   // Empréstimos e pagamentos depois do chargen
   const emprestimos = (estado.emprestimos || []).filter((a) => a && Math.trunc(Number(a.valor) || 0) !== 0);
-  let devedor = emprestimo;
+  let devedor = emprestimo + bonusEmprestado;
   if (emprestimos.length) {
     const ls = emprestimos.map((a) => {
       const v = Math.trunc(Number(a.valor));
@@ -1339,6 +1463,20 @@ export function calcular(estadoBruto, dados) {
   const limiteAtual = limite == null ? null : Math.min(LIMITE_EMPRESTIMO_MAXIMO, Math.max(limite, limite + LIMITE_POR_MUNDO * mundosVisitados.length));
   if (devedor < 0) aviso('AVISO', 'Os pagamentos passam do que foi emprestado (saldo devedor ' + devedor + ').');
   if (limiteAtual != null && devedor > limiteAtual) aviso('AVISO', 'Saldo devedor (' + devedor + ') acima do limite de empréstimo (' + limiteAtual + '): o excesso de juros vira dívida.');
+  if (bonusEmprestado > 0) {
+    aviso('AVISO', nomeDe(ix, cfgRI.bonusViraEmprestimo) + ': os ' + bonusEmprestado + ' créditos gastos do budget inicial viram empréstimo, com juros de ' + (cfgRI.jurosBonusViraEmprestimo || 20) + '% a cada 30 dias.');
+    // Acima do limite, nenhum empréstimo novo até a dívida cair (pagamentos) ou o limite subir (mundos visitados).
+    let corrente = emprestimo + bonusEmprestado;
+    const novos = [];
+    for (const a of emprestimos) {
+      const v = Math.trunc(Number(a.valor));
+      if (v > 0 && limiteAtual != null && corrente > limiteAtual) novos.push(a);
+      corrente += v;
+    }
+    if (novos.length) {
+      aviso('ERRO', nomeDe(ix, cfgRI.bonusViraEmprestimo) + ': com o saldo devedor acima do limite de empréstimo, não dá para pegar empréstimo novo (' + novos.map((a) => String(a.descricao || 'Loan').trim()).join(', ') + ').');
+    }
+  }
 
   // Ajustes de crédito (e de IMG) fora do catálogo. `img` > 0 é IMG ganho, < 0 é IMG gasto.
   // Troca de IMG (regras-basicas.md#tiers-imaginários): depois da build inicial, IMG que sobra pode
@@ -1368,6 +1506,37 @@ export function calcular(estadoBruto, dados) {
       return l;
     });
     blocos.push({ categoria: 'ajustes', titulo: 'Specific credit modifiers', linhas: ls, subtotal: { gastos: sg, ganhos: sn } });
+  }
+  // Intensity Buybacks: depois de 180 dias de contrato, cada ponto de Intensity que soma pode ser pago, até +0 em cada
+  // opção. O ponto custa 500, mais 500 por ponto já pago antes (500, 1000, 1500...). A conta da Intensity não muda.
+  const recompras = (estado.recompras || []).filter((r) => r && r.id && Math.trunc(Number(r.pontos) || 0) > 0);
+  if (recompras.length) {
+    const cfgR = eco.recompraIntensity || {};
+    const porPonto = cfgR.precoPorPonto || 500;
+    let pagos = 0;
+    let sg = 0;
+    const jaPago = new Map();
+    const ls = recompras.map((r) => {
+      const pontos = Math.trunc(Number(r.pontos));
+      const linhaI = intensityLinhas.find((l) => l.id === r.id);
+      const nome = linhaI ? linhaI.nome : nomeDe(ix, r.id);
+      if (!linhaI) aviso('ERRO', 'Intensity Buybacks: ' + nome + ' não está na Intensity da build.');
+      else {
+        const total = (jaPago.get(r.id) || 0) + pontos;
+        jaPago.set(r.id, total);
+        if (total > Math.max(0, linhaI.valor)) aviso('ERRO', 'Intensity Buybacks: ' + nome + ' soma ' + comSinalTxt(linhaI.valor) + '; dá para pagar no máximo ' + Math.max(0, linhaI.valor) + ' ponto(s), e há ' + total + '.');
+      }
+      let custo = 0;
+      for (let k = 0; k < pontos; k++) custo += porPonto * (pagos + k + 1);
+      pagos += pontos;
+      saldo -= custo;
+      gastos += custo;
+      sg += custo;
+      return { tipo: 'recompra', nome, id: r.id, pontos, custo, saldo };
+    });
+    if (!estado.chargenEncerrado) aviso('ERRO', 'Intensity Buybacks só existem depois do chargen (marque "Chargen encerrado" no Caderno).');
+    else aviso('AVISO', 'Intensity Buybacks: só depois de ' + (cfgR.diasDeContrato || 180) + ' dias como contractor; o Builder não confere o tempo.');
+    blocos.push({ categoria: 'recompras', titulo: 'Intensity Buybacks', linhas: ls, subtotal: { gastos: sg, ganhos: 0 } });
   }
   // Caderno: o que só vale na criação, e o que só existe depois dela
   if (!estado.chargenEncerrado) {
@@ -1446,6 +1615,8 @@ export function calcular(estadoBruto, dados) {
       mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
       limiteEmprestimoAtual: limiteAtual,
       saldoDevedor: devedor,
+      bonusEmprestado,
+      jurosPor30Dias: bonusEmprestado || (cfgRI.bonusViraEmprestimo && idsIntensity.includes(cfgRI.bonusViraEmprestimo)) ? cfgRI.jurosBonusViraEmprestimo || 20 : (eco.emprestimo && eco.emprestimo.jurosPor30Dias) || null,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,

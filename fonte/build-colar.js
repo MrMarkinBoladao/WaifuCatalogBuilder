@@ -18,6 +18,7 @@ const SECAO = {
   missoes: 'Mission Rewards',
   emprestimos: 'Loans',
   ajustes: 'Specific credit modifiers',
+  recompras: 'Intensity Buybacks',
 };
 
 const ENTRADA = { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin', yeet: 'yeeted', drx: 'Danger Rating X contract partner' };
@@ -115,6 +116,8 @@ export function gerarBuildColar(r) {
         out.push(l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']');
       } else if (l.tipo === 'emprestimo') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + '] (owed ' + l.devedor + ')');
+      } else if (l.tipo === 'recompra') {
+        out.push(l.nome + ' (' + l.pontos + ' point' + (l.pontos === 1 ? '' : 's') + ') -' + l.custo + ' [' + l.saldo + ']');
       } else if (l.tipo === 'ajuste') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
       } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l));

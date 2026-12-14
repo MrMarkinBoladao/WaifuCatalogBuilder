@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, trocaDeImg } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, indiceComIntensity, trocaDeImg } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -23,6 +23,7 @@ const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z']
 let doc = null;
 let D = null; // dados
 let IX = null; // índice
+let IXP = null; // índice com os preços que a Intensity escolhida muda (À la carte, No Skill Framework)
 let E = estadoVazio(); // estado da build
 let R = null; // resultado do cálculo
 let aba = 'contrato';
@@ -147,7 +148,7 @@ function gravarLocal(chave, valor) {
 function normalizarEstado(e) {
   const base = estadoVazio();
   const out = Object.assign(base, e || {});
-  for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'mundosVisitados']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'recompras', 'mundosVisitados']) if (!Array.isArray(out[k])) out[k] = [];
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
@@ -175,6 +176,7 @@ export function estadoAtual() {
 function recalcular() {
   if (IX && D) sincronizarRebates();
   R = calcular(E, D);
+  IXP = IX ? indiceComIntensity(IX, E.intensity || [], D.economia) : null;
 }
 
 // Companions da build, contando as que vieram de missão (essas não estão em E.companions).
@@ -706,7 +708,8 @@ function botoesDeGrupos(grupos) {
     '<button class="btn mini" data-a="grupos-abrir" data-id="' + esc(grupos.join('|')) + '">' + esc(t('grupo.abrirTodos')) + '</button></div>';
 }
 
-function renderOpcao(op, brindes, mostrarCategoria) {
+function renderOpcao(opDado, brindes, mostrarCategoria) {
+  const op = (IXP && IXP.porId.get(opDado.id)) || opDado;
   const compras = comprasDe(op.id);
   const brinde = brindes.get(op.id);
   const falta = compras.length ? null : requisitoAtendido(op, R, D);
@@ -1436,6 +1439,25 @@ function renderCaderno() {
     '<div class="formulario">' + campoTexto('aj-desc', t('caderno.descricao'), '') + campoNumero('aj-valor', t('caderno.valorSinal'), '') + campoNumero('aj-img', t('caderno.imgSinal'), '') + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="ajuste-adicionar">' + esc(t('caderno.adicionarAjuste')) + '</button></div></div>';
 
+  // Intensity Buybacks: depois de 180 dias, pagar os pontos de Intensity que somam (500, 1000, 1500... por ponto).
+  {
+    const positivas = R.intensity.linhas.filter((l) => l.valor > 0);
+    const blocoR = R.blocos.find((b) => b.categoria === 'recompras');
+    const pagos = E.recompras.reduce((a, r) => a + Math.max(0, parseInt(r.pontos, 10) || 0), 0);
+    const porPonto = (D.economia.recompraIntensity && D.economia.recompraIntensity.precoPorPonto) || 500;
+    h += '<div class="painel-bloco"><h2>' + esc(t('caderno.recompras')) + '</h2><p class="dica">' + esc(t('caderno.recomprasDica', fmt(porPonto * (pagos + 1)))) + '</p>' +
+      (E.recompras.length ? '<ul class="lista-meus">' + E.recompras.map((r, i) => {
+        const l = blocoR && blocoR.linhas[i];
+        return '<li>' + esc(l ? l.nome : (IX.porId.get(r.id) || { nome: r.id }).nome) + ' <b>' + esc(t('caderno.recompraPontos', r.pontos)) + '</b>' + (l ? ' −' + esc(fmt(l.custo)) : '') +
+          ' <button class="btn mini perigo" data-a="recompra-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>';
+      }).join('') + '</ul>' : '') +
+      (!E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.recomprasChargen')) + '</p>' : positivas.length
+        ? '<div class="formulario">' + campoLista('rc-id', t('caderno.recompraOpcao'), positivas.map((l) => [l.id, l.nome + ' (' + comSinal(l.valor) + ')']), '') + campoNumero('rc-pontos', t('caderno.recompraQuantos'), 1) + '</div>' +
+          '<div class="linha-botoes"><button class="btn" data-a="recompra-adicionar">' + esc(t('caderno.recompraPagar')) + '</button></div>'
+        : '<p class="dica">' + esc(t('caderno.recomprasNada')) + '</p>') +
+      '</div>';
+  }
+
   // Troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois da build inicial, sem volta.
   const imgSaldo = R.conferencia.img.saldo;
   const cambio = (D.economia.tiersImaginarios && D.economia.tiersImaginarios.creditosPorImg) || 1000;
@@ -2013,6 +2035,7 @@ function celulaLinha(l) {
   let nome = esc(l.nome);
   if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']</span>';
   if (l.quantidade > 1) nome += ' ×' + l.quantidade;
+  if (l.tipo === 'recompra') nome += ' <span class="nota">(' + esc(t('caderno.recompraPontos', l.pontos)) + ')</span>';
   if (l.gratisDe) nome += '<span class="nota">' + esc(t('marca.gratisDe', l.gratisDe)) + '</span>';
   for (const d of l.descontos || []) nome += '<span class="nota">' + esc(t('livro.desconto', d.valor, tm(d.motivo))) + '</span>';
   return nome;
@@ -2772,6 +2795,13 @@ function aoClicar(ev) {
       if ((v || im) && desc) aplicar((e) => e.ajustes.push(im ? { descricao: desc, valor: v, img: im } : { descricao: desc, valor: v }));
       break;
     }
+    case 'recompra-adicionar': {
+      const idR = (($('#rc-id') || {}).value || '').trim();
+      const n = parseInt(($('#rc-pontos') || {}).value, 10) || 0;
+      if (idR && n > 0) aplicar((e) => e.recompras.push({ id: idR, pontos: n }));
+      break;
+    }
+    case 'recompra-remover': aplicar((e) => e.recompras.splice(i, 1)); break;
     case 'trocar-img': {
       const n = parseInt(($('#troca-img') || {}).value, 10) || 0;
       const tem = R.conferencia.img.saldo;
