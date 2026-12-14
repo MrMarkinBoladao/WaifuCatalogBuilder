@@ -33,6 +33,7 @@ let recentesPersonagem = [];
 let filtroPersonagem = { tier: '', obra: '' }; // filtros da busca de personagens, os mesmos em todas as buscas
 let subLivro = 'livro';
 let livroAberto = false;
+let subLivroDesenhado = null; // aba do livro-caixa no último desenho, para voltar ao começo ao trocar
 let mensagemImportacao = null; // { erro, textos }
 let salvamentos = []; // versões salvas (fonte/saves.js)
 let saveEmUso = null; // id do salvamento carregado ou criado por último: o botão Salvar grava nele
@@ -261,9 +262,8 @@ function precoTexto(op) {
       return c.valor + moeda;
     case 'sequencia':
     case 'porCompra': {
-      const vs = (c.valores || []).join(' + ');
       const dep = c.depois ? ' +' + c.depois.incremento + '…' : '';
-      return vs + dep + moeda;
+      return textoDaSequencia(c.valores || [], c.valoresImg) + dep + moeda;
     }
     case 'porEscolha':
       return t('preco.porEscolha');
@@ -272,6 +272,27 @@ function precoTexto(op) {
     default:
       return t('preco.varia');
   }
+}
+
+// Preço de cada compra em sequência. Sequências longas juntam os valores repetidos ("200 + 11×100") para o preço caber no
+// cartão; uma compra que também custa IMG vai entre parênteses com o crédito que ela cobra ou devolve ("(1 IMG − 900)").
+export function textoDaSequencia(valores, valoresImg) {
+  const imgs = valoresImg || [];
+  const rotulo = (k) => {
+    const v = valores[k];
+    const img = imgs[k] || 0;
+    if (!img) return String(v);
+    return '(' + img + ' IMG' + (v ? (v < 0 ? ' − ' + -v : ' + ' + v) : '') + ')';
+  };
+  if (valores.length <= 4) return valores.map((v, k) => rotulo(k)).join(' + ');
+  const grupos = [];
+  valores.forEach((v, k) => {
+    const r = rotulo(k);
+    const g = grupos[grupos.length - 1];
+    if (g && g.r === r) g.n++;
+    else grupos.push({ r, n: 1 });
+  });
+  return grupos.map((g) => (g.n > 1 ? g.n + '×' + g.r : g.r)).join(' + ');
 }
 
 function custoEhManual(op) {
@@ -2416,6 +2437,17 @@ function renderAvisos() {
 // ---------------------------------------------------------------------------
 // Renderização geral
 
+// No celular a folha do livro-caixa rola inteira. Ao trocar de aba com a folha já rolada para baixo,
+// a aba nova começa do topo do conteúdo, logo abaixo das abas presas.
+function voltarAoComecoDaAba() {
+  const folha = $('#livro');
+  const corpo = $('.livro-corpo');
+  if (!folha || !corpo || folha.scrollHeight <= folha.clientHeight) return;
+  const presos = ($('.livro-cabeca') ? $('.livro-cabeca').offsetHeight : 0) + ($('.livro-abas') ? $('.livro-abas').offsetHeight : 0);
+  const inicio = Math.max(0, corpo.offsetTop - presos);
+  if (folha.scrollTop > inicio) folha.scrollTop = inicio;
+}
+
 function renderizarTudo() {
   const foco = doc.activeElement && doc.activeElement.getAttribute ? doc.activeElement.getAttribute('data-foco') : null;
   const topo = $('#topo');
@@ -2423,12 +2455,16 @@ function renderizarTudo() {
   const livro = $('#livro');
   const y = window.scrollY;
   const rolagemLivro = $('.livro-corpo') ? $('.livro-corpo').scrollTop : 0;
+  const rolagemFolha = livro ? livro.scrollTop : 0; // no celular quem rola é a folha inteira
   topo.innerHTML = renderTopo();
   desenharNavegacao();
   principal.innerHTML = renderPrincipal();
   livro.innerHTML = renderLivro();
   const corpoLivro = $('.livro-corpo');
   if (corpoLivro) corpoLivro.scrollTop = rolagemLivro;
+  livro.scrollTop = rolagemFolha;
+  if (subLivroDesenhado !== null && subLivroDesenhado !== subLivro) voltarAoComecoDaAba();
+  subLivroDesenhado = subLivro;
   const modo = $('#modo-texto');
   if (modo) {
     modo.hidden = !temTextosCompletos();
