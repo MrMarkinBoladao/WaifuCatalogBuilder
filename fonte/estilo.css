@@ -889,3 +889,11 @@ button.chip-alerta:hover { text-decoration: underline; }
 .membro-equipe { margin: 12px 0; }
 .membro-equipe > .btn.mini { margin-top: 8px; }
 .convite-equipe { margin-top: 8px; }
+
+/* A confirmação de limpar fica dentro de .acoes-topo, mas os botões dela têm texto: não são os quadrados de
+   ícone do topo (36-38px no celular). Esta regra vem por último para ganhar das regras do topo nas @media. */
+.acoes-topo .confirmar-limpar .btn { width: auto; min-width: 0; height: auto; min-height: 40px; padding: 8px 16px; white-space: nowrap; }
+.confirmar-limpar .linha-botoes { margin-bottom: 0; }
+@media (max-width: 960px) {
+  .acoes-topo .confirmar-limpar .btn { flex: 1 1 0; }
+}
