@@ -92,6 +92,7 @@ const ICONES_SVG = {
   editar: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   carteira: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/>',
   desconto: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  linhas: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/>',
 };
 
 function svgIcone(nome, classe) {
@@ -321,8 +322,8 @@ function renderTopo() {
     btnIcone('desfazer', 'desfazer', t('topo.desfazer') + ' (Ctrl+Z)', hist.passado.length ? '' : ' disabled') +
     btnIcone('refazer', 'refazer', t('topo.refazer') + ' (Ctrl+Y)', hist.futuro.length ? '' : ' disabled') +
     '</div>' +
-    '<button class="btn primario' + (temMudancaNaoSalva() ? ' pendente' : '') + '" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + ' (Ctrl+S)">' + svgIcone('salvar') + '<span class="rot">' + esc(t('topo.salvar')) + '</span></button>' +
-    '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '">' + svgIcone('copiar') + '<span class="rot">' + esc(t('topo.copiar')) + '</span></button>' +
+    '<button class="btn primario' + (temMudancaNaoSalva() ? ' pendente' : '') + '" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + ' (Ctrl+S)" aria-label="' + esc(t('topo.salvar')) + '">' + svgIcone('salvar') + '<span class="rot">' + esc(t('topo.salvar')) + '</span></button>' +
+    '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '" aria-label="' + esc(t('topo.copiar')) + '">' + svgIcone('copiar') + '<span class="rot">' + esc(t('topo.copiar')) + '</span></button>' +
     '<div class="limpar-ancora">' +
     '<button class="btn perigo-suave" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '" aria-label="' + esc(t('topo.limpar')) + '" aria-expanded="' + (confirmarLimpar ? 'true' : 'false') + '">' + svgIcone('lixeira') + '<span class="rot">' + esc(t('topo.limpar')) + '</span></button>' +
     (confirmarLimpar
@@ -2251,7 +2252,10 @@ function renderizarTudo() {
   const modo = $('#modo-texto');
   if (modo) {
     modo.hidden = !temTextosCompletos();
-    modo.textContent = prefs.texto === 'completo' ? t('texto.soResumos') : t('texto.textoCompleto');
+    const rotuloModo = prefs.texto === 'completo' ? t('texto.soResumos') : t('texto.textoCompleto');
+    modo.innerHTML = svgIcone('linhas') + '<span class="rot">' + esc(rotuloModo) + '</span>';
+    modo.title = rotuloModo;
+    modo.setAttribute('aria-label', rotuloModo);
     modo.setAttribute('aria-pressed', prefs.texto === 'completo' ? 'false' : 'true');
   }
   livro.classList.toggle('aberto', livroAberto);

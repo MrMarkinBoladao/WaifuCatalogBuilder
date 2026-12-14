@@ -103,7 +103,7 @@ export const TEXTOS = {
     'passos.exportar': 'Copiar a build',
     'busca.resultados': '{0} resultado|{0} resultados',
     'busca.refine': 'Mostrando as 80 primeiras. Refine a busca para ver as outras.',
-    'busca.placeholder': 'Buscar opção pelo nome ou pelo texto…',
+    'busca.placeholder': 'Buscar por nome ou texto…',
     'busca.rotulo': 'Buscar opções',
 
     'contrato.titulo': 'Dados do contrato',
@@ -724,7 +724,7 @@ export const TEXTOS = {
     'passos.exportar': 'Copy the build',
     'busca.resultados': '{0} result|{0} results',
     'busca.refine': 'Showing the first 80. Narrow the search to see the rest.',
-    'busca.placeholder': 'Search options by name or text…',
+    'busca.placeholder': 'Search by name or text…',
     'busca.rotulo': 'Search options',
 
     'contrato.titulo': 'Contract details',
