@@ -473,7 +473,7 @@ export function estadoVazio() {
     drx: false, // Danger Rating X: o modo de criação em que a companion de tier X ou Y faz o contrato (Basic Rules)
     emprestimo: 0,
     intensity: [],
-    origem: null, // { id, escolha }
+    origem: null, // { id, escolha, obra? }
     compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes, rebates: [nomes] }
     companions: [],
     arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
@@ -913,6 +913,11 @@ export function calcular(estadoBruto, dados) {
           custoCred = p.creditos;
           custoImg = p.img;
           linha.companion = { nome: m[1].trim(), tier: normalizarTier(m[2]) };
+          const obra = typeof estado.origem.obra === 'string' ? estado.origem.obra.trim() : '';
+          if (obra) {
+            linha.companion.obra = obra;
+            linha.obra = obra;
+          }
           if (!(eco.precoPorTier && eco.precoPorTier.verificado)) naoConfirmadas.set('precoPorTier', true);
         }
       }

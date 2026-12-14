@@ -31,6 +31,7 @@ export function linhaDeOpcao(l) {
   if (l.escolha && l.escolha.length) s += ' [' + l.escolha.map(limparEscolha).join(', ') + ']';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   const campos = [];
+  if (l.categoria === 'origens' && l.obra) campos.push('obra ' + limparTexto(l.obra));
   if (l.swap) campos.push('swap ' + l.swap.de + '>' + l.swap.para + ' ' + l.swap.situacao);
   const soImg = (l.custoImg || 0) > 0 && !(l.custo > 0) && !l.gratisDe && !(l.lista > 0);
   if (!soImg) campos.push('custo ' + l.custo);
@@ -372,6 +373,7 @@ export function importarTexto(texto, dados) {
       }
       if (b.categoria === 'origens') {
         estado.origem = { id: op.id, escolha: cab.escolha.join(', ') };
+        if (campos.obra && campos.obra.trim() && op.custo && op.custo.tipo === 'precoDoTier') estado.origem.obra = campos.obra.trim();
         if (campos.custo !== undefined && op.custo && op.custo.tipo === 'formula') estado.origem.custoManual = numero(campos.custo) || 0;
         continue;
       }

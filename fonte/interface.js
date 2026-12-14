@@ -905,6 +905,7 @@ function renderOrigem() {
             '<div class="busca-banco"><label class="campo largo" style="display:flex">' + esc(t('origem.buscar')) +
             '<input type="search" id="origem-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label><div id="origem-resultados"></div></div>' +
             '<div class="controles"><label class="campo largo">' + esc(t('origem.nome')) + '<input type="text" data-a="origem-nome" value="' + esc(nome) + '"></label>' +
+            '<label class="campo largo">' + esc(t('cp.obra')) + '<input type="text" data-a="origem-obra" value="' + esc((E.origem && E.origem.obra) || '') + '"></label>' +
             '<label class="campo">' + esc(t('origem.tier')) + '<select data-a="origem-tier"><option value="">' + esc(t('op.escolher')) + '</option>' +
             TIERS.map((x) => '<option value="' + x + '"' + (tier === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>';
         } else if (sel && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
@@ -1501,7 +1502,7 @@ function resultadosDeVisita() {
 function pessoasDaBuild() {
   const corigem = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
   const nomeC = corigem ? corigem[1].trim() : '';
-  const lista = [{ rebate: 'contractor', nome: nomeC || E.contractor || 'Contractor', obra: '', personagem: nomeC, papel: t('rebate.contractor'), ativo: true, tier: E.tierContractor || '' }];
+  const lista = [{ rebate: 'contractor', nome: nomeC || E.contractor || 'Contractor', obra: (nomeC && E.origem && E.origem.obra) || '', personagem: nomeC, papel: t('rebate.contractor'), ativo: true, tier: E.tierContractor || '' }];
   for (const cp of companionsDaBuild()) {
     if (!cp || !String(cp.nome || '').trim()) continue;
     const ativo = cp.papel !== 'figurante' && (cp.estado || 'no séquito') === 'no séquito';
@@ -1944,7 +1945,13 @@ function renderCabeca() {
   else if (aba === 'intensity') nums.push(t('cabeca.intensity', R.resumo.intensity));
   else if (aba === 'origens') {
     const op = E.origem && E.origem.id ? IX.porId.get(E.origem.id) : null;
-    nums.push(op ? t('cabeca.escolhida', op.nome) : t('cabeca.semOrigem'));
+    let rotulo = op ? op.nome : '';
+    if (op && op.custo && op.custo.tipo === 'precoDoTier') {
+      const mo = /^(.*?),\s*tier\b/i.exec(E.origem.escolha || '');
+      const quem = (mo ? mo[1] : E.origem.escolha || '').trim();
+      if (quem) rotulo += ': ' + quem + (E.origem.obra ? ' (' + E.origem.obra + ')' : '');
+    }
+    nums.push(op ? t('cabeca.escolhida', rotulo) : t('cabeca.semOrigem'));
   } else if (aba === 'companions') nums.push(t('cabeca.sequito', E.companions.length));
   else if (D.categorias[aba]) {
     nums.push(t('cabeca.opcoes', D.categorias[aba].opcoes.length));
@@ -2036,7 +2043,7 @@ function renderPrincipal() {
 
 function celulaLinha(l) {
   let nome = esc(l.nome);
-  if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']</span>';
+  if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']' + (l.categoria === 'origens' && l.obra ? ' · ' + esc(l.obra) : '') + '</span>';
   if (l.quantidade > 1) nome += ' ×' + l.quantidade;
   if (l.tipo === 'recompra') nome += ' <span class="nota">(' + esc(t('caderno.recompraPontos', l.pontos)) + ')</span>';
   if (l.gratisDe) nome += '<span class="nota">' + esc(t('marca.gratisDe', l.gratisDe)) + '</span>';
@@ -2694,6 +2701,8 @@ function aoClicar(ev) {
       aplicar((e) => {
         if (!e.origem) return;
         e.origem.escolha = p.nome + (p.tier ? ', tier ' + p.tier : '');
+        if (p.obra) e.origem.obra = p.obra;
+        else delete e.origem.obra;
         if (arqs.length) e.arquetipos = ARQUETIPOS.filter((a) => (e.arquetipos || []).includes(a) || arqs.includes(a));
       });
       break;
@@ -2947,6 +2956,12 @@ function aoMudar(ev) {
       aplicar((e) => { if (e.origem) e.origem.escolha = tier ? nome + ', tier ' + tier : nome; });
       break;
     }
+    case 'origem-obra': aplicar((e) => {
+      if (!e.origem) return;
+      const o = v.trim();
+      if (o) e.origem.obra = o;
+      else delete e.origem.obra;
+    }); break;
     case 'origem-escolha': aplicar((e) => { if (e.origem) e.origem.escolha = v; }); break;
     case 'origem-custo': aplicar((e) => { if (e.origem) e.origem.custoManual = parseInt(v, 10) || 0; }); break;
     case 'escolha': aplicar((e) => { e.compras[i].escolha = v; if (!v) delete e.compras[i].escolha; }); break;

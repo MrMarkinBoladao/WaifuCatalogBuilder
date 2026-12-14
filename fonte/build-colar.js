@@ -56,6 +56,7 @@ function itensDeMissaoColar(l) {
 function linhaOpcaoColar(l) {
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
+  if (l.categoria === 'origens' && l.obra) s += ' from ' + l.obra;
   if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
