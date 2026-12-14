@@ -254,7 +254,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .check.grande { font-size: 1rem; font-weight: 600; align-items: center; }
 .check.grande input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; }
 .formulario { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 16px; margin: 16px 0; }
-.grupo-campos { border: 1px solid var(--border); border-radius: var(--raio); padding: 12px 14px 14px; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 14px; min-width: 0; }
+.grupo-campos { border: 1px solid var(--border); border-radius: var(--raio); padding: 12px 14px 14px; margin: 0; display: grid; align-content: start; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 14px; min-width: 0; }
 .grupo-campos legend { font-weight: 700; font-size: .85rem; color: var(--text); padding: 0 6px; }
 .linha-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
@@ -903,3 +903,11 @@ button.chip-alerta:hover { text-decoration: underline; }
 @media (max-width: 960px) {
   .acoes-topo .confirmar-limpar .btn { flex: 1 1 0; }
 }
+
+/* Legendas de grupos com borda: ficam dentro da caixa, como título, em vez de em cima da borda.
+   Uma legenda longa (ex.: a pergunta do desconto de Defense) quebra em várias linhas no celular,
+   e a borda passava pelo meio do texto. Com float a legenda deixa de ser desenhada sobre a borda. */
+.rebates > legend, .grupo-campos > legend, .painel-itens > legend, .modo-build > legend {
+  float: left; width: 100%; padding: 0; margin: 0 0 4px; grid-column: 1 / -1; line-height: 1.35;
+}
+.rebates > legend + *, .grupo-campos > legend + *, .painel-itens > legend + *, .modo-build > legend + * { clear: both; }

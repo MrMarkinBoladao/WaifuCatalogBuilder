@@ -51,3 +51,13 @@ test('no celular a folha do livro-caixa rola inteira, com cabeçalho e abas pres
   assert.match(regras(m, '.livro-cabeca'), /position:\s*sticky/);
   assert.match(regras(m, '.livro-abas'), /position:\s*sticky/);
 });
+
+test('legenda de grupo com borda fica dentro da caixa, não em cima da borda', () => {
+  // A pergunta do desconto (ex.: Creature Defense) quebra em várias linhas no celular;
+  // como legenda normal, a borda do fieldset passava pelo meio do texto.
+  const css = readFileSync(new URL('../fonte/estilo.css', import.meta.url), 'utf8');
+  const regra = css.match(/\.rebates > legend, \.grupo-campos > legend, \.painel-itens > legend, \.modo-build > legend \{([^}]*)\}/);
+  assert.ok(regra, 'regra das legendas existe');
+  assert.match(regra[1], /float:\s*left/);
+  assert.match(regra[1], /width:\s*100%/);
+});
