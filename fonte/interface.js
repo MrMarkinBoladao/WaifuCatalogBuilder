@@ -1270,7 +1270,7 @@ function seletorDeIdioma() {
   const atual = IDIOMAS_INFO.find((x) => x.codigo === idiomaAtual()) || IDIOMAS_INFO[0];
   const bandeira = (x) => '<span class="bandeira" aria-hidden="true">' + BANDEIRAS[x.bandeira] + '</span>';
   return '<div class="idioma">' +
-    '<button class="btn idioma-botao" data-a="idioma-menu" data-foco="idioma-menu" aria-haspopup="true" aria-expanded="' + (menuIdioma ? 'true' : 'false') + '" aria-label="' + esc(t('topo.idiomaRotulo')) + '" title="' + esc(t('topo.idiomaRotulo')) + '">' +
+    '<button class="btn idioma-botao" data-a="idioma-menu" data-foco="idioma-menu" aria-haspopup="true" aria-expanded="' + (menuIdioma ? 'true' : 'false') + '" aria-label="' + esc(t('topo.idiomaRotulo') + ': ' + atual.curto) + '" title="' + esc(t('topo.idiomaRotulo')) + '">' +
     bandeira(atual) + '<span class="idioma-curto">' + esc(atual.curto) + '</span></button>' +
     (menuIdioma
       ? '<div class="idioma-menu" role="menu">' + IDIOMAS_INFO.map((x) =>
@@ -1802,10 +1802,10 @@ function renderPvp() {
   h += '<div class="painel-bloco"><h2>' + esc(t('pvp.arranjado')) + '</h2><p class="dica">' + esc(t('pvp.arranjadoDica')) + '</p>' +
     (p.divida ? '<div class="mensagem alerta"><p>' + esc(t('pvp.dividaArranjado')) + '</p></div>' : '') +
     '<p>' + esc(t('pvp.suaAposta', fmt(ar.suaAposta))) + '</p>' +
-    '<div class="tabela-rolavel"><table class="sequito"><thead><tr><th>#</th><th>' + esc(t('pvp.forca')) + '</th><th>' + esc(t('pvp.habilidade')) + '</th><th class="n">' + esc(t('pvp.orcamento')) + '</th><th class="n">' + esc(t('pvp.aposta')) + '</th><th></th></tr></thead><tbody>' +
-    ar.oponentes.map((o, k) => '<tr><td>' + (k + 1) + '</td><td><select data-a="pvp-op" data-k="forca" data-i="' + k + '">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<option value="' + n + '"' + (n === o.forca ? ' selected' : '') + '>' + n + ' (' + FORCA_PVP_TXT[n] + ')</option>').join('') + '</select></td>' +
-      '<td><select data-a="pvp-op" data-k="habilidade" data-i="' + k + '">' + Object.keys(APOSTA_PVP).map((x) => '<option value="' + x + '"' + (x === o.habilidade ? ' selected' : '') + '>' + esc(t('pvp.hab.' + x)) + '</option>').join('') + '</select></td>' +
-      '<td class="n">' + esc(fmt(o.orcamento)) + '</td><td class="n">' + esc(fmt(o.aposta)) + '</td><td><button class="btn mini perigo" data-a="pvp-op-remover" data-i="' + k + '"' + (ar.oponentes.length < 2 ? ' disabled' : '') + '>' + esc(t('op.remover')) + '</button></td></tr>').join('') +
+    '<div class="tabela-rolavel"><table class="sequito"><thead><tr><th>#</th><th>' + esc(t('pvp.forca')) + '</th><th>' + esc(t('pvp.habilidade')) + '</th><th class="n">' + esc(t('pvp.orcamento')) + '</th><th class="n">' + esc(t('pvp.aposta')) + '</th><th><span class="visualmente-oculto">' + esc(t('op.remover')) + '</span></th></tr></thead><tbody>' +
+    ar.oponentes.map((o, k) => '<tr><td>' + (k + 1) + '</td><td><select data-a="pvp-op" data-k="forca" data-i="' + k + '" data-foco="pvp-op:forca:' + k + '" aria-label="' + esc(t('pvp.forca') + ' · ' + (k + 1)) + '">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<option value="' + n + '"' + (n === o.forca ? ' selected' : '') + '>' + n + ' (' + FORCA_PVP_TXT[n] + ')</option>').join('') + '</select></td>' +
+      '<td><select data-a="pvp-op" data-k="habilidade" data-i="' + k + '" data-foco="pvp-op:habilidade:' + k + '" aria-label="' + esc(t('pvp.habilidade') + ' · ' + (k + 1)) + '">' + Object.keys(APOSTA_PVP).map((x) => '<option value="' + x + '"' + (x === o.habilidade ? ' selected' : '') + '>' + esc(t('pvp.hab.' + x)) + '</option>').join('') + '</select></td>' +
+      '<td class="n">' + esc(fmt(o.orcamento)) + '</td><td class="n">' + esc(fmt(o.aposta)) + '</td><td><button class="btn mini perigo" data-a="pvp-op-remover" data-i="' + k + '" aria-label="' + esc(t('op.remover') + ' · ' + (k + 1)) + '"' + (ar.oponentes.length < 2 ? ' disabled' : '') + '>' + esc(t('op.remover')) + '</button></td></tr>').join('') +
     '</tbody></table></div>' +
     '<div class="linha-botoes"><button class="btn" data-a="pvp-op-mais"' + (ar.oponentes.length >= 11 ? ' disabled' : '') + '>' + esc(t('pvp.maisOponente')) + '</button></div>' +
     '<div class="numeros"><span><b>' + esc(fmt(ar.pote)) + '</b> ' + esc(t('pvp.pote')) + '</span><span><b>' + esc(fmt(ar.premio)) + '</b> ' + esc(t('pvp.premio')) + '</span></div>' +
@@ -2288,7 +2288,7 @@ function renderLivro() {
     [['livro', t('livro.aba.livro')], ['avisos', t('livro.aba.avisos') + (nAv ? ' (' + nAv + ')' : '')], ['prompt', t('livro.aba.prompt')], ['texto', t('livro.aba.texto')], ['saves', t('livro.aba.saves') + (salvamentos.length ? ' (' + salvamentos.length + ')' : '')]]
       .map(([id, rot]) => '<button class="aba" role="tab" data-a="sub-livro" data-id="' + id + '" data-foco="sub:' + id + '" aria-selected="' + (subLivro === id) + '">' + esc(rot) + '</button>')
       .join('') +
-    '</div><div class="livro-corpo">' + corpo + '</div>'
+    '</div><div class="livro-corpo" tabindex="0" aria-label="' + esc(t('topo.livro')) + '">' + corpo + '</div>'
   );
 }
 
@@ -2415,6 +2415,12 @@ function renderAvisos() {
 
 // ---------------------------------------------------------------------------
 // Renderização geral
+
+// Foca um botão só se ele aparece na tela (no desktop o livro-caixa é um painel fixo e não tem Fechar).
+function focarSeVisivel(seletor) {
+  const el = $(seletor);
+  if (el && el.getClientRects().length && window.getComputedStyle(el).visibility !== 'hidden') el.focus();
+}
 
 function renderizarTudo() {
   const foco = doc.activeElement && doc.activeElement.getAttribute ? doc.activeElement.getAttribute('data-foco') : null;
@@ -2779,8 +2785,8 @@ function aoClicar(ev) {
     }
     case 'modo-texto': prefs.texto = prefs.texto === 'completo' ? 'resumo' : 'completo'; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
     case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); break;
-    case 'abrir-livro': livroAberto = true; renderizarTudo(); break;
-    case 'fechar-livro': livroAberto = false; renderizarTudo(); break;
+    case 'abrir-livro': livroAberto = true; renderizarTudo(); focarSeVisivel('.livro-cabeca [data-a="fechar-livro"]'); break;
+    case 'fechar-livro': livroAberto = false; renderizarTudo(); focarSeVisivel('[data-a="abrir-livro"]'); break;
     case 'idioma-menu': menuIdioma = !menuIdioma; renderizarTudo(); if (menuIdioma) { const b = $('.idioma-menu [aria-checked="true"]'); if (b) b.focus(); } break;
     case 'idioma': menuIdioma = false; trocarIdioma(id); break;
     case 'save-criar': criarVersao(); break;
@@ -3311,6 +3317,12 @@ function aoTeclar(ev) {
     alvo.value = '';
     renderizarTudo();
     alvo.focus();
+  } else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && menuIdioma && alvo.closest && alvo.closest('.idioma-menu')) {
+    ev.preventDefault();
+    const itens = [...doc.querySelectorAll('.idioma-menu [role="menuitemradio"]')];
+    const k = itens.indexOf(alvo);
+    const prox = itens[(k + (ev.key === 'ArrowDown' ? 1 : itens.length - 1)) % itens.length];
+    if (prox) prox.focus();
   } else if (ev.key === 'Escape' && menuIdioma) {
     menuIdioma = false;
     renderizarTudo();
