@@ -79,13 +79,16 @@ Linhas `Rótulo: valor`, nesta ordem. O que a build não tem fica de fora (só `
 |---|---|
 | `Contractor` | Nome do contractor (texto livre, opcional). |
 | `Mundo inicial` | Nome do mundo e, entre colchetes, a condição, se houver (`Mundo Exemplo [Canon]`). |
-| `DR` | Danger Rating do mundo, de 1 a 10. É dado de entrada: o Builder não adivinha o DR de um mundo. |
+| `DR` | Danger Rating do mundo, de 1 a 10. É dado de entrada: o Builder não adivinha o DR de um mundo. `X` quando a build começa em Danger Rating X (Basic Rules > Danger Rating X): aí o budget vem das verbas fixas e não da tabela. |
+| `DR do mundo` | Só com `DR: X`. O DR do mundo onde a build começa, de 1 a 10, guardado como informação. |
 | `Intensity` | O número final da Intensity (de 0 a 10; a conta pode passar de 10, mas vale 10 para budget e pagamentos). |
 | `Budget inicial` | O valor da tabela de budget para essa Intensity e esse DR. |
 | `Empréstimo na criação` | Quanto foi tomado de empréstimo na criação (0 se nenhum). |
 | `Limite de empréstimo` | O limite da build inicial para essa Intensity. |
 | `Arquétipos da origem` | Opcional. Os arquétipos de heritage com que a origem combina (`Dragon`, `Lunarian`, `Machina`, `Theos`), separados por vírgula, para o desconto por arquétipo. |
 | `Tier do contractor` | Opcional. O tier do contractor no passo 1a, quando a origem não traz um (Extra, ou Drop-In e Walk-In com Power Swap). |
+| `Verbas do DR X` | Só com `DR: X`. Cada verba com o quanto foi gasto: `origem 50 (gasto 0), bindings e lures 275 (gasto 25), …`. Recalculada na importação. |
+| `Verbas perdidas` | Só com `DR: X` e quando uma Intensity tira uma verba (Heritages Banned, No Bindings, Nomad, Lawless). |
 | `Chargen` | Opcional. `encerrado` quando o usuário marcou o fim do chargen no Caderno; daí em diante, missões, empréstimos e mudanças no séquito são vida de contractor, não criação. |
 
 Se um número do `Resumo` não bater com o recalculado a partir dos blocos, a importação avisa e usa o recalculado.
@@ -145,7 +148,7 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 |---|---|
 | `obra` | Obra de origem (texto livre). Para um companion que não é de obra, `obra -`. |
 | `tier` | `1` a `10`, ou `X`, `Y`, `Z` (tiers imaginários, pagos em IMG, campo `custo-img`). É o tier efetivo no passo 1a, informado pelo usuário. |
-| `entrada` | Como entrou no séquito: `compra`, `captura`, `gratis` (veio de graça de outra opção; vem com `gratis-de`), `origem` (veio com Possess ou Substitute) ou `yeet` (solto por Yeet, ainda não capturado). |
+| `entrada` | Como entrou no séquito: `compra`, `captura`, `gratis` (veio de graça de outra opção; vem com `gratis-de`), `origem` (veio com Possess ou Substitute), `yeet` (solto por Yeet, ainda não capturado) ou `drx` (a companion de tier X ou Y que fez o contrato do Danger Rating X; custo 0, uma só, e não pode ser vendida). |
 | `papel` | `companion`, `follower`, `familiar` ou `figurante` (sujeito de Capturing Extras: captura pelo valor de figurante e sem valor de venda). |
 | `de` | Só em `familiar` e `follower` de um mestre: `de Nome`, logo depois de `papel`. Comprado de um mestre que está na build, tem o desconto de 50% da regra de Followers e Familiars, lançado em `desconto`. |
 | `perk` | Só em `entrada compra`, logo antes de `estado`: o perk de compra marcado na pessoa, um só. `yeet` (desconto de 40% do preço do tier), `slightly-used` (desconto de 30%), `yoink` (acréscimo de 20%, no mínimo 1) ou `yoink-gratis` (Yoink de quem começa no mundo natal da pessoa, sem acréscimo). O desconto vai em `desconto N (Yeet, 40%)` e o acréscimo em `acrescimo N (Yoink, +20%)`. Em tier imaginário o perk não é aplicado e o bloco `Avisos` diz isso. |

@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, trocaDeImg } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, trocaDeImg } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -150,6 +150,7 @@ function normalizarEstado(e) {
   for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'mundosVisitados']) if (!Array.isArray(out[k])) out[k] = [];
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
+  out.drx = out.drx === true;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   return out;
 }
@@ -768,12 +769,32 @@ function intensityQueSaem(op) {
   }).filter((id) => ops.some((o) => o.id === id));
 }
 
+function renderVerbasDrx() {
+  if (!E.drx) return '';
+  const d = R.resumo.drx;
+  let lista = '';
+  if (d) {
+    lista = '<ul class="lista-verbas">' + Object.entries(d.verbas).map(([k, v]) => {
+      const perdida = (d.perdidas || []).find((p) => p.chave === k);
+      return '<li><b>' + esc(t('drx.verba.' + k)) + ':</b> ' + esc(t('drx.gasto', fmt(v.gasto), fmt(v.verba), fmt(v.sobra))) +
+        (perdida ? ' <span class="dica">(' + esc(t('drx.perdida', perdida.por)) + ')</span>' : '') + '</li>';
+    }).join('') + '</ul>' +
+      '<p class="dica">' + esc(t('contrato.drxSobra', d.esperaHoras)) + '</p>';
+  }
+  return '<div class="painel-bloco"><h2>' + esc(t('contrato.drxVerbas')) + '</h2><p class="dica">' + esc(t('contrato.drxDica')) + '</p>' + lista + '</div>';
+}
+
 function previaBudget(op) {
   const sai = intensityQueSaem(op);
   let soma = R.intensity.soma + valorIntensity(op);
   for (const id of sai) soma -= valorIntensity(IX.porId.get(id));
-  const it = intensityDaConta(soma, D.economia);
-  const b = budgetInicial(D.economia, it.efetiva, R.resumo.dr);
+  const cfgDrx = E.drx ? D.economia.dangerRatingX : null;
+  const it = intensityDaConta(soma, cfgDrx ? { ...D.economia, intensity: { ...(D.economia.intensity || {}), base: cfgDrx.intensityBase } } : D.economia);
+  let b;
+  if (cfgDrx) {
+    const ids = E.intensity.filter((x) => !sai.includes(x)).concat(E.intensity.includes(op.id) ? [] : [op.id]);
+    b = verbasDoDrx(cfgDrx, ids).total + (R.conferencia.budgetInicial - verbasDoDrx(cfgDrx, E.intensity).total);
+  } else b = budgetInicial(D.economia, it.efetiva, R.resumo.dr);
   return { intensity: it.conta, budget: b, sai };
 }
 
@@ -826,7 +847,7 @@ function renderIntensity() {
     '<p class="conta-intensity numero">' + esc(t('intensity.conta', it.base, it.soma >= 0 ? '+' : '−', Math.abs(it.soma), it.conta)) +
     (it.conta > 10 ? ' <span class="dica">' + esc(t('intensity.vale10')) + '</span>' : '') +
     (!it.valida ? ' <span class="marca ni">' + esc(t('intensity.abaixoDeZero')) + '</span>' : '') + '</p>' +
-    '<p class="numero">' + esc(t('intensity.budgetAgora', fmt(R.conferencia.budgetInicial), R.resumo.dr)) + '</p></div>' +
+    '<p class="numero">' + esc(t('intensity.budgetAgora', fmt(R.conferencia.budgetInicial), E.drx ? 'X' : R.resumo.dr)) + '</p></div>' +
     lista
   );
 }
@@ -1017,10 +1038,14 @@ function renderContrato() {
     '<label class="campo">' + esc(t('contrato.mundo')) + '<input type="text" data-a="campo" data-k="mundo" value="' + esc(E.mundo) + '"></label>' +
     '<label class="campo">' + esc(t('contrato.condicao')) + '<input type="text" data-a="campo" data-k="condicao" value="' + esc(E.condicao) + '"></label>' +
     '<label class="campo">' + esc(t('contrato.dr')) + '<select data-a="campo-num" data-k="dr">' +
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (!E.drx && E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') +
+    '<option value="X"' + (E.drx ? ' selected' : '') + '>' + esc(t('contrato.drx')) + '</option></select></label>' +
+    (E.drx ? '<label class="campo">' + esc(t('contrato.drMundo')) + '<select data-a="campo-num" data-k="dr-mundo">' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' : '') +
     '<label class="campo">' + esc(t('contrato.emprestimo')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="emprestimo" value="' + esc(E.emprestimo) + '"></label>' +
     '</div>' +
     '<p class="dica">' + esc(t('contrato.limite', emprestimoMax == null ? '?' : emprestimoMax)) + '</p></div>' +
+    renderVerbasDrx() +
     renderMundos() +
     '<div class="painel-bloco"><h2>' + esc(t('contrato.proximos')) + '</h2><p class="dica">' + esc(t('contrato.proximosDica')) + '</p></div>'
   );
@@ -1094,7 +1119,7 @@ function renderCompanions() {
     '</fieldset>' +
     '<fieldset class="grupo-campos"><legend>' + esc(t('cp.secaoComo')) + '</legend>' +
     '<label class="campo">' + esc(t('cp.entrada')) + '<select id="cp-entrada">' +
-    ['compra', 'captura', 'gratis', 'origem', 'yeet'].map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>' +
+    ['compra', 'captura', 'gratis', 'origem', 'yeet'].concat(E.drx || v.entrada === 'drx' ? ['drx'] : []).map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.papel')) + '<select id="cp-papel">' +
     ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(v.de || '') + '"></label>' +
@@ -1932,7 +1957,7 @@ function cartaoDeSaldo() {
     item(t('topo.gastos'), (c.gastos > 0 ? '−' : '') + fmt(c.gastos), c.gastos > 0 ? 'ruim' : '') +
     item(t('topo.ganhos'), (c.ganhos > 0 ? '+' : '') + fmt(c.ganhos), c.ganhos > 0 ? 'bom' : '') +
     item(t('topo.intensity'), R.resumo.intensity) +
-    item(t('topo.dr'), R.resumo.dr) +
+    item(t('topo.dr'), R.resumo.drx ? 'X' : R.resumo.dr) +
     (c.img.gastos > 0 || c.img.ganhos > 0 ? item(t('topo.img'), comSinal(c.img.saldo)) : '') +
     (devedor > 0 ? item(t('saldo.divida'), fmt(devedor), 'ruim') : '') +
     '</dl>' +
@@ -2833,7 +2858,16 @@ function aoMudar(ev) {
   const v = el.value;
   switch (a) {
     case 'campo': aplicar((e) => { e[el.getAttribute('data-k')] = v.trim(); }); break;
-    case 'campo-num': aplicar((e) => { e[el.getAttribute('data-k')] = Math.max(0, parseInt(v, 10) || 0) || (el.getAttribute('data-k') === 'dr' ? 1 : 0); }); break;
+    case 'campo-num': {
+      const k = el.getAttribute('data-k');
+      if (k === 'dr' && /^x$/i.test(v)) { aplicar((e) => { e.drx = true; }); break; }
+      if (k === 'dr-mundo') { aplicar((e) => { e.dr = Math.max(1, parseInt(v, 10) || 1); }); break; }
+      aplicar((e) => {
+        e[k] = Math.max(0, parseInt(v, 10) || 0) || (k === 'dr' ? 1 : 0);
+        if (k === 'dr') e.drx = false;
+      });
+      break;
+    }
     case 'intensity': {
       const op = IX.porId.get(id);
       const sai = el.checked && op ? intensityQueSaem(op) : [];

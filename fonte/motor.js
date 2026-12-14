@@ -136,6 +136,20 @@ export function budgetInicial(economia, intensityEfetiva, dr) {
   return typeof v === 'number' ? v : null;
 }
 
+// Verbas fixas do Danger Rating X depois das Intensity que fazem perder uma delas (Heritages Banned, No Bindings,
+// Nomad, Lawless). total = soma das verbas que sobram.
+export function verbasDoDrx(cfg, idsIntensity) {
+  const verbas = { ...((cfg && cfg.verbas) || {}) };
+  const perdidas = [];
+  for (const [id, chave] of Object.entries((cfg && cfg.perdeVerba) || {})) {
+    if (idsIntensity.includes(id) && verbas[chave]) {
+      perdidas.push({ chave, verba: verbas[chave], id });
+      verbas[chave] = 0;
+    }
+  }
+  return { verbas, perdidas, total: Object.values(verbas).reduce((a, v) => a + v, 0) };
+}
+
 export function limiteEmprestimoInicial(economia, intensityEfetiva) {
   const e = economia.emprestimo;
   if (!e) return null;
@@ -396,6 +410,7 @@ export function estadoVazio() {
     mundo: '',
     condicao: '',
     dr: 1,
+    drx: false, // Danger Rating X: o modo de criação em que a companion de tier X ou Y faz o contrato (Basic Rules)
     emprestimo: 0,
     intensity: [],
     origem: null, // { id, escolha }
@@ -453,6 +468,11 @@ const MOTIVO_SEM_REBATE = {
 
 export const ARQUETIPOS = ['Dragon', 'Lunarian', 'Machina', 'Theos'];
 const ARQUETIPO_DO_GRUPO = { 'heritages-dragon': 'Dragon', 'heritages-lunarian': 'Lunarian', 'heritages-machina': 'Machina', 'heritages-theos': 'Theos' };
+
+function nomeDe(ix, id) {
+  const o = ix.porId.get(id);
+  return o ? o.nome : id;
+}
 
 function lista(x) {
   if (x == null || x === '') return [];
@@ -531,7 +551,22 @@ export function calcular(estadoBruto, dados) {
     intensityLinhas.push({ id, nome: op.nome, valor, op });
   }
   intensityLinhas.sort((a, b) => ix.ordem.get(a.id) - ix.ordem.get(b.id));
-  const it = intensityDaConta(soma, eco);
+  // Danger Rating X: Intensity base 6 (antes da Couple's Account, que é obrigatória), sem Cash Still Rules nem
+  // With A Little Help From My Friends.
+  const cfgDrx = eco.dangerRatingX || null;
+  const drx = estado.drx === true;
+  if (drx && !cfgDrx) aviso('ERRO', 'Danger Rating X sem dados em economia.json.');
+  const modoDrx = drx && !!cfgDrx;
+  const ecoIntensity = modoDrx ? { ...eco, intensity: { ...(eco.intensity || {}), base: cfgDrx.intensityBase } } : eco;
+  if (modoDrx) {
+    for (const id of cfgDrx.obrigatorias || []) {
+      if (!idsIntensity.includes(id)) aviso('ERRO', 'Danger Rating X exige ' + nomeDe(ix, id) + ' (a companion de tier imaginário é a outra metade da conta).');
+    }
+    for (const id of cfgDrx.proibidas || []) {
+      if (idsIntensity.includes(id)) aviso('ERRO', 'Danger Rating X não permite ' + nomeDe(ix, id) + '.');
+    }
+  }
+  const it = intensityDaConta(soma, ecoIntensity);
   if (!it.valida) {
     aviso(
       'ERRO',
@@ -544,7 +579,14 @@ export function calcular(estadoBruto, dados) {
   // --- Budget e empréstimo
   const dr = Number.isInteger(estado.dr) ? estado.dr : parseInt(estado.dr, 10);
   let budget = null;
-  if (!(dr >= 1 && dr <= 10)) aviso('ERRO', 'DR fora da faixa de 1 a 10.');
+  let verbasDrx = null; // { chave: valor } das verbas do Danger Rating X
+  const verbasPerdidas = [];
+  if (modoDrx) {
+    const v = verbasDoDrx(cfgDrx, idsIntensity);
+    verbasDrx = v.verbas;
+    for (const p of v.perdidas) verbasPerdidas.push({ chave: p.chave, verba: p.verba, por: nomeDe(ix, p.id) });
+    budget = v.total;
+  } else if (!(dr >= 1 && dr <= 10)) aviso('ERRO', 'DR fora da faixa de 1 a 10.');
   else {
     budget = budgetInicial(eco, intensity, dr);
     if (budget == null) aviso('ERRO', 'Sem valor de budget para Intensity ' + intensity + ' e DR ' + dr + ' nos dados.');
@@ -636,6 +678,30 @@ export function calcular(estadoBruto, dados) {
           cont(alvo.id, 1);
         }
       }
+    }
+  }
+
+  // --- Brindes do Danger Rating X: todos os Sensory Lures, todos os Talents, as duas compras de todas as Defenses,
+  // Body Tune-Up e Everlasting Tune-Up. Entram depois dos brindes das compras e só completam o que falta, então não
+  // geram desconto de brinde duplicado (nada disso foi comprado).
+  const brindesDrx = new Set();
+  if (modoDrx) {
+    const b = cfgDrx.brindes || {};
+    const alvos = [];
+    for (const [cat, n] of Object.entries(b.categorias || {})) for (const op of ix.porCategoria.get(cat) || []) alvos.push([op, n]);
+    for (const [grupo, n] of Object.entries(b.grupos || {})) for (const op of ix.porId.values()) if (op.grupo === grupo) alvos.push([op, n]);
+    for (const [id, n] of Object.entries(b.ids || {})) { const op = ix.porId.get(id); if (op) alvos.push([op, n]); }
+    for (const [op, n] of alvos) {
+      brindesDrx.add(op.id);
+      const falta = n - (posse.get(op.id) || 0);
+      if (falta > 0) {
+        gifts.push({ op, de: { nome: 'Danger Rating X' }, q: falta });
+        posse.set(op.id, (posse.get(op.id) || 0) + falta);
+        cont(op.id, falta);
+      }
+    }
+    for (const id of explicitas.keys()) {
+      if (brindesDrx.has(id)) aviso('AVISO', nomeDe(ix, id) + ' já vem de graça no Danger Rating X; a compra é desnecessária.');
     }
   }
 
@@ -848,6 +914,7 @@ export function calcular(estadoBruto, dados) {
     for (const [k, v] of pessoasDeRebate) if (v.valor != null) saldoDeRebate.set(k, v.valor);
   }
   const semDireitoArquetipo = !origemOp || motivoSemArquetipo.includes('sem Power Swap');
+  let bindingDrxUsado = false;
   const heritagesSemArquetipo = [];
 
   // Intensity: linhas próprias
@@ -884,6 +951,17 @@ export function calcular(estadoBruto, dados) {
       linha.manual = true;
       linha.lista = Math.trunc(Number(c.custoManual) || 0);
       usaRegra(op.regraEspecial || 'custo-textual', op.nome);
+    }
+    // Danger Rating X: um binding-type control de graça (o primeiro da build).
+    if (modoDrx && !bindingDrxUsado && op.grupoExclusivo && op.grupoExclusivo === (cfgDrx.brindes || {}).bindingGratis) {
+      bindingDrxUsado = true;
+      const lista1 = linha.lista;
+      linha.custo = 0;
+      linha.desconto = lista1;
+      linha.descontos = lista1 > 0 ? [{ valor: lista1, motivo: 'Danger Rating X: binding de graça' }] : [];
+      linha.gratisDrx = true;
+      empurra(op.categoria, linha);
+      continue;
     }
     // descontos de condição declarada
     const decl = new Set(lista(c.declaracoes));
@@ -974,7 +1052,7 @@ export function calcular(estadoBruto, dados) {
       tipo: 'opcao',
       nome: g.op.nome,
       escolha: g.escolha || [],
-      quantidade: 1,
+      quantidade: g.q || 1,
       op: g.op,
       categoria: g.op.categoria,
       lista: 0,
@@ -1077,6 +1155,11 @@ export function calcular(estadoBruto, dados) {
       }
     } else if (['gratis', 'origem', 'yeet'].includes(linha.entrada)) {
       /* custo 0 */
+    } else if (linha.entrada === 'drx') {
+      // A companion de tier imaginário que fez o contrato do Danger Rating X: entra de graça, como Walk-in da Couple's Account.
+      if (!modoDrx) aviso('ERRO', 'Companion ' + cp.nome + ': entrada do Danger Rating X numa build que não é Danger Rating X.');
+      else if (!(cfgDrx.tiersParceira || []).includes(String(t))) aviso('ERRO', 'Companion ' + cp.nome + ': no Danger Rating X a companion do contrato é de tier ' + (cfgDrx.tiersParceira || []).join(' ou ') + ' (tier ' + t + ' não vale).');
+      if (linha.estado === 'vendida') aviso('ERRO', 'Companion ' + cp.nome + ': a outra metade da Couple\'s Account não pode ser vendida.');
     } else {
       aviso('ERRO', 'Companion ' + cp.nome + ': entrada desconhecida (' + linha.entrada + ').');
     }
@@ -1101,6 +1184,53 @@ export function calcular(estadoBruto, dados) {
       }
     }
     companions.push(linha);
+  }
+
+  // --- Danger Rating X: verbas por seção, a companion do contrato e o teto de tier da origem
+  let resumoDrx = null;
+  if (modoDrx) {
+    const parceiras = companions.filter((l) => l.entrada === 'drx');
+    if (!parceiras.length) aviso('ERRO', 'Danger Rating X: falta a companion de tier ' + (cfgDrx.tiersParceira || []).join(' ou ') + ' que fez o contrato (em Companions, entrada "Contrato do DR X").');
+    else if (parceiras.length > 1) aviso('ERRO', 'Danger Rating X: só uma companion entra pelo contrato (' + parceiras.map((l) => l.nome).join(', ') + ').');
+    if (!estado.chargenEncerrado) {
+      const compradas = companions.filter((l) => l.entrada === 'compra');
+      if (compradas.length) aviso('ERRO', 'Danger Rating X: a verba da criação não compra companions (' + compradas.map((l) => l.nome).join(', ') + ').');
+    }
+    // Teto da origem: até Tier 8, contando o Power Swap.
+    const tetoTier = cfgDrx.tierMaximoOrigem || 8;
+    const passa = (tt) => tt != null && (ehTierImaginario(tt) || tt > tetoTier);
+    const lo = (linhasPorCat.get('origens') || [])[0];
+    if (lo && lo.companion && passa(lo.companion.tier)) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (' + lo.op.nome + ' é tier ' + lo.companion.tier + ').');
+    for (const l of linhasPorCat.get('outros-perks') || []) {
+      if (l.swap && passa(normalizarTier(l.swap.para))) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (Power Swap para tier ' + l.swap.para + ').');
+    }
+    // Gasto por verba. A verba dedicada que acaba é completada pela verba livre.
+    const daOrigem = new Set(cfgDrx.verbaDaOrigem || []);
+    const verbaDaLinha = (l) => {
+      if (l.categoria === 'origens' || daOrigem.has(l.op.id)) return 'origem';
+      if (l.categoria === 'bindings' || l.categoria === 'lures') return 'bindingsELures';
+      if (l.categoria === 'heritages') return 'heritages';
+      if (l.categoria === 'sanctuaries-e-strongholds') return 'sanctuaries';
+      return 'livre';
+    };
+    const gasto = {};
+    for (const k of Object.keys(verbasDrx)) gasto[k] = 0;
+    for (const [, ls] of linhasPorCat) for (const l of ls) { const k = verbaDaLinha(l); gasto[k] = (gasto[k] || 0) + l.custo; }
+    gasto.livre = (gasto.livre || 0) + companions.reduce((a, l) => a + l.custo, 0);
+    const verbas = {};
+    let estouro = 0;
+    for (const k of Object.keys(verbasDrx)) {
+      if (k === 'livre') continue;
+      const v = verbasDrx[k];
+      const g = gasto[k] || 0;
+      verbas[k] = { verba: v, gasto: g, sobra: Math.max(0, v - g), daLivre: Math.max(0, g - v) };
+      estouro += verbas[k].daLivre;
+    }
+    const livreTotal = (verbasDrx.livre || 0) + emprestimo;
+    const livreRestante = livreTotal - (gasto.livre || 0) - estouro;
+    verbas.livre = { verba: verbasDrx.livre || 0, gasto: gasto.livre || 0, sobra: Math.max(0, livreRestante), daLivre: 0, recebe: estouro };
+    if (livreRestante < 0) aviso('ERRO', 'Danger Rating X: a verba livre (' + livreTotal + ') não cobre o que passou das outras verbas e as compras dela; faltam ' + -livreRestante + '.');
+    resumoDrx = { verbas, perdidas: verbasPerdidas, livreRestante, esperaHoras: cfgDrx.esperaDaSobraHoras || 168 };
   }
 
   // --- Saldo corrente
@@ -1304,6 +1434,7 @@ export function calcular(estadoBruto, dados) {
       mundo: estado.mundo || '',
       condicao: estado.condicao || '',
       dr,
+      drx: resumoDrx,
       intensity,
       intensityConta: it.conta,
       budgetInicial: budget,
