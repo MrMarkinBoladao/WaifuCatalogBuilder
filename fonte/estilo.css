@@ -371,7 +371,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .grupos-acoes .btn { font-size: .82rem; }
 .intro-grupo { color: var(--text-2); margin: 0 0 10px; font-size: .9rem; }
 
-.opcoes { display: grid; gap: 10px; }
+.opcoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .opcoes:empty { display: none; }
 .opcao {
   position: relative;
@@ -733,6 +733,12 @@ button.chip-alerta:hover { text-decoration: underline; }
   .livro.aberto { transform: none; visibility: visible; transition: transform .26s ease; }
   .livro-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; position: relative; }
   .livro-cabeca h2 { font-size: 1.05rem; }
+  /* No celular a folha rola inteira: o cartão do saldo sobe e o conteúdo da aba ganha a altura toda.
+     Cabeçalho (Fechar) e abas ficam presos no alto enquanto rola. */
+  .livro { overflow-y: auto; overscroll-behavior: contain; }
+  .livro-cabeca { position: sticky; top: 0; z-index: 3; height: 56px; padding-top: 12px; padding-bottom: 8px; background: var(--surface); }
+  .livro-abas { position: sticky; top: 56px; z-index: 2; background: var(--surface); }
+  .livro-corpo { flex: 0 0 auto; overflow: visible; min-height: calc(88vh - 56px - 51px); }
   .puxador { position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--border-strong); }
   .cartao-saldo { padding-top: 6px; }
   .fundo-livro { display: block; position: fixed; inset: 0; background: rgb(8 10 20 / 50%); z-index: 45; animation: aparecer .2s ease; }
@@ -827,7 +833,7 @@ button.chip-alerta:hover { text-decoration: underline; }
   .opcao h3 { font-size: 1rem; }
   .opcao-cabeca { flex-wrap: wrap; gap: 8px; }
   .opcao-titulo { flex-basis: 100%; }
-  .opcao-lado { width: 100%; justify-content: space-between; }
+  .opcao-lado { width: 100%; justify-content: space-between; flex-wrap: wrap; }
   .opcao-lado .btn.adicionar { min-height: 38px; padding: 5px 14px 5px 10px; }
   .alternavel .opcao-cabeca { flex-wrap: nowrap; }
   .alternavel .opcao-titulo, .alternavel .opcao-lado { flex-basis: auto; width: auto; }

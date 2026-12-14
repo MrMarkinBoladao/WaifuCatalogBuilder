@@ -261,9 +261,8 @@ function precoTexto(op) {
       return c.valor + moeda;
     case 'sequencia':
     case 'porCompra': {
-      const vs = (c.valores || []).join(' + ');
       const dep = c.depois ? ' +' + c.depois.incremento + '…' : '';
-      return vs + dep + moeda;
+      return textoDaSequencia(c.valores || [], c.valoresImg) + dep + moeda;
     }
     case 'porEscolha':
       return t('preco.porEscolha');
@@ -272,6 +271,27 @@ function precoTexto(op) {
     default:
       return t('preco.varia');
   }
+}
+
+// Preço de cada compra em sequência. Sequências longas juntam os valores repetidos ("200 + 11×100") para o preço caber no
+// cartão; uma compra que também custa IMG vai entre parênteses com o crédito que ela cobra ou devolve ("(1 IMG − 900)").
+export function textoDaSequencia(valores, valoresImg) {
+  const imgs = valoresImg || [];
+  const rotulo = (k) => {
+    const v = valores[k];
+    const img = imgs[k] || 0;
+    if (!img) return String(v);
+    return '(' + img + ' IMG' + (v ? (v < 0 ? ' − ' + -v : ' + ' + v) : '') + ')';
+  };
+  if (valores.length <= 4) return valores.map((v, k) => rotulo(k)).join(' + ');
+  const grupos = [];
+  valores.forEach((v, k) => {
+    const r = rotulo(k);
+    const g = grupos[grupos.length - 1];
+    if (g && g.r === r) g.n++;
+    else grupos.push({ r, n: 1 });
+  });
+  return grupos.map((g) => (g.n > 1 ? g.n + '×' + g.r : g.r)).join(' + ');
 }
 
 function custoEhManual(op) {
@@ -2416,6 +2436,17 @@ function renderAvisos() {
 // ---------------------------------------------------------------------------
 // Renderização geral
 
+// No celular a folha do livro-caixa rola inteira. Ao trocar de aba com a folha já rolada para baixo,
+// a aba nova começa do topo do conteúdo, logo abaixo das abas presas.
+function voltarAoComecoDaAba() {
+  const folha = $('#livro');
+  const corpo = $('.livro-corpo');
+  if (!folha || !corpo || folha.scrollHeight <= folha.clientHeight) return;
+  const presos = ($('.livro-cabeca') ? $('.livro-cabeca').offsetHeight : 0) + ($('.livro-abas') ? $('.livro-abas').offsetHeight : 0);
+  const inicio = Math.max(0, corpo.offsetTop - presos);
+  if (folha.scrollTop > inicio) folha.scrollTop = inicio;
+}
+
 function renderizarTudo() {
   const foco = doc.activeElement && doc.activeElement.getAttribute ? doc.activeElement.getAttribute('data-foco') : null;
   const topo = $('#topo');
@@ -2423,12 +2454,14 @@ function renderizarTudo() {
   const livro = $('#livro');
   const y = window.scrollY;
   const rolagemLivro = $('.livro-corpo') ? $('.livro-corpo').scrollTop : 0;
+  const rolagemFolha = livro ? livro.scrollTop : 0; // no celular quem rola é a folha inteira
   topo.innerHTML = renderTopo();
   desenharNavegacao();
   principal.innerHTML = renderPrincipal();
   livro.innerHTML = renderLivro();
   const corpoLivro = $('.livro-corpo');
   if (corpoLivro) corpoLivro.scrollTop = rolagemLivro;
+  livro.scrollTop = rolagemFolha;
   const modo = $('#modo-texto');
   if (modo) {
     modo.hidden = !temTextosCompletos();
@@ -2778,7 +2811,7 @@ function aoClicar(ev) {
       break;
     }
     case 'modo-texto': prefs.texto = prefs.texto === 'completo' ? 'resumo' : 'completo'; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
-    case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); break;
+    case 'sub-livro': subLivro = id; if (el.closest('.passos')) livroAberto = true; renderizarTudo(); voltarAoComecoDaAba(); break;
     case 'abrir-livro': livroAberto = true; renderizarTudo(); break;
     case 'fechar-livro': livroAberto = false; renderizarTudo(); break;
     case 'idioma-menu': menuIdioma = !menuIdioma; renderizarTudo(); if (menuIdioma) { const b = $('.idioma-menu [aria-checked="true"]'); if (b) b.focus(); } break;
