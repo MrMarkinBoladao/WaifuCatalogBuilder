@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { calcular, estadoVazio, verbasDoDrx } from '../fonte/motor.js';
 import { exportarTexto, importarTexto } from '../fonte/texto.js';
 import { gerarBuildColar } from '../fonte/build-colar.js';
-import { definirIdioma, tm, definirTraducaoDeDados } from '../fonte/idiomas.js';
+import { definirIdioma, tm, definirTraducaoDeDados, TEXTOS } from '../fonte/idiomas.js';
+import { readFileSync } from 'node:fs';
 import { carregarDados } from '../ferramentas/montar.mjs';
 
 const D = carregarDados();
@@ -175,4 +176,44 @@ test('builds antigas sem drx continuam iguais', () => {
   delete velho.drx;
   const R = calcular(velho, D);
   assert.equal(R.resumo.drx, null);
+});
+
+// ---------------------------------------------------------------------------
+// Tela do Contrato: o DR X é um modo de build à parte, não um valor de DR.
+
+const fonteInterface = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+const MODO = ['contrato.modo', 'contrato.modoNormal', 'contrato.modoNormalDica', 'contrato.modoDrx', 'contrato.modoDrxDica'];
+
+test('Contrato: o modo da build (início normal ou DR X) tem textos em PT e EN, e o EN sai sem português', () => {
+  for (const k of MODO) {
+    assert.ok(TEXTOS.pt[k], 'falta ' + k + ' em PT');
+    assert.ok(TEXTOS.en[k], 'falta ' + k + ' em EN');
+    assert.ok(!PT.test(TEXTOS.en[k]), TEXTOS.en[k]);
+  }
+  assert.equal(TEXTOS.pt['contrato.drx'], undefined, 'o "X" saiu da lista de DR');
+});
+
+test('Contrato: a lista do DR vai só de 1 a 10, e o DR X é escolhido à parte', () => {
+  const contrato = fonteInterface.slice(fonteInterface.indexOf('function renderContrato'), fonteInterface.indexOf('function listaDeMundos'));
+  assert.ok(!/value="X"/.test(contrato), 'a lista do DR não tem mais a opção X');
+  assert.match(contrato, /type="radio" name="modo-build" data-a="modo-build" value="normal"/);
+  assert.match(contrato, /type="radio" name="modo-build" data-a="modo-build" value="drx"/);
+  assert.match(fonteInterface, /case 'modo-build': aplicar\(\(e\) => \{ e\.drx = v === 'drx'; \}\)/);
+  const campoNum = fonteInterface.slice(fonteInterface.indexOf("case 'campo-num'"), fonteInterface.indexOf("case 'modo-build'"));
+  assert.ok(!/drx/.test(campoNum), 'mudar o DR do mundo não liga nem desliga o DR X');
+});
+
+test('saves antigos com DR X continuam abrindo em DR X, com o DR do mundo guardado', () => {
+  // O formato do texto não mudou: um save antigo tem "DR: X" e "DR do mundo: N".
+  const e = estadoDrx();
+  e.dr = 7;
+  const antigo = exportarTexto(e, D);
+  assert.match(antigo, /^DR: X$/m);
+  const { estado } = importarTexto(antigo, D);
+  assert.equal(estado.drx, true);
+  assert.equal(estado.dr, 7);
+  assert.ok(calcular(estado, D).resumo.drx, 'o resumo do DR X aparece');
+  const normal = importarTexto(antigo.replace(/^DR: X$/m, 'DR: 7').replace(/^DR do mundo: 7\n/m, ''), D).estado;
+  assert.equal(normal.drx, false);
+  assert.equal(normal.dr, 7);
 });

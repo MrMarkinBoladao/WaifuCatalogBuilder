@@ -1037,15 +1037,17 @@ function renderContrato() {
   const emprestimoMax = R.resumo.limiteEmprestimo;
   return (
     '<div class="painel-bloco"><h2>' + esc(t('contrato.titulo')) + '</h2><p class="dica">' + esc(t('contrato.dica')) + '</p>' +
+    '<fieldset class="modo-build"><legend>' + esc(t('contrato.modo')) + '</legend>' +
+    '<label class="check grande"><input type="radio" name="modo-build" data-a="modo-build" value="normal" data-foco="modo-build:normal"' + (E.drx ? '' : ' checked') + '> ' + esc(t('contrato.modoNormal')) + '</label>' +
+    '<p class="dica">' + esc(t('contrato.modoNormalDica')) + '</p>' +
+    '<label class="check grande"><input type="radio" name="modo-build" data-a="modo-build" value="drx" data-foco="modo-build:drx"' + (E.drx ? ' checked' : '') + '> ' + esc(t('contrato.modoDrx')) + '</label>' +
+    '<p class="dica">' + esc(t('contrato.modoDrxDica')) + '</p></fieldset>' +
     '<div class="formulario">' +
     '<label class="campo">' + esc(t('contrato.contractor')) + '<input type="text" data-a="campo" data-k="contractor" value="' + esc(E.contractor) + '"></label>' +
     '<label class="campo">' + esc(t('contrato.mundo')) + '<input type="text" data-a="campo" data-k="mundo" value="' + esc(E.mundo) + '"></label>' +
     '<label class="campo">' + esc(t('contrato.condicao')) + '<input type="text" data-a="campo" data-k="condicao" value="' + esc(E.condicao) + '"></label>' +
-    '<label class="campo">' + esc(t('contrato.dr')) + '<select data-a="campo-num" data-k="dr">' +
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (!E.drx && E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') +
-    '<option value="X"' + (E.drx ? ' selected' : '') + '>' + esc(t('contrato.drx')) + '</option></select></label>' +
-    (E.drx ? '<label class="campo">' + esc(t('contrato.drMundo')) + '<select data-a="campo-num" data-k="dr-mundo">' +
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' : '') +
+    '<label class="campo">' + esc(t(E.drx ? 'contrato.drMundo' : 'contrato.dr')) + '<select data-a="campo-num" data-k="dr">' +
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('contrato.emprestimo')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="emprestimo" value="' + esc(E.emprestimo) + '"></label>' +
     '</div>' +
     '<p class="dica">' + esc(t('contrato.limite', emprestimoMax == null ? '?' : emprestimoMax)) + '</p></div>' +
@@ -2894,14 +2896,12 @@ function aoMudar(ev) {
     case 'campo': aplicar((e) => { e[el.getAttribute('data-k')] = v.trim(); }); break;
     case 'campo-num': {
       const k = el.getAttribute('data-k');
-      if (k === 'dr' && /^x$/i.test(v)) { aplicar((e) => { e.drx = true; }); break; }
-      if (k === 'dr-mundo') { aplicar((e) => { e.dr = Math.max(1, parseInt(v, 10) || 1); }); break; }
       aplicar((e) => {
         e[k] = Math.max(0, parseInt(v, 10) || 0) || (k === 'dr' ? 1 : 0);
-        if (k === 'dr') e.drx = false;
       });
       break;
     }
+    case 'modo-build': aplicar((e) => { e.drx = v === 'drx'; }); break;
     case 'intensity': {
       const op = IX.porId.get(id);
       const sai = el.checked && op ? intensityQueSaem(op) : [];

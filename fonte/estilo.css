@@ -868,3 +868,8 @@ button.chip-alerta:hover { text-decoration: underline; }
   .app { display: block; }
   .livro { position: static; max-height: none; box-shadow: none; transform: none; visibility: visible; }
 }
+
+/* Modo da build (início normal ou Danger Rating X) */
+.modo-build { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; display: grid; gap: 4px; }
+.modo-build legend { font-weight: 600; padding: 0 4px; }
+.modo-build .dica { margin: 0 0 6px 28px; }
