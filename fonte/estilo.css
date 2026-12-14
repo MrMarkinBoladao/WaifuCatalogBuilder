@@ -113,6 +113,7 @@ a { color: var(--accent); }
 mark { background: color-mix(in srgb, var(--warning) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+[hidden] { display: none !important; }
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .numero { font-variant-numeric: tabular-nums; }
 .ico { flex: 0 0 auto; width: 1.15em; height: 1.15em; vertical-align: -.2em; }
@@ -165,10 +166,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 
 /* Topo */
 .topo-linha { display: flex; align-items: center; gap: 12px 20px; width: 100%; }
-.marca-app { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
+.marca-app { display: flex; align-items: center; gap: 10px; min-width: 34px; margin-right: auto; }
 .marca-app .logo { flex: 0 0 auto; }
-.marca-textos { display: flex; flex-direction: column; min-width: 0; }
-.marca-app h1 { font-size: 1.05rem; white-space: nowrap; }
+.marca-textos { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.marca-app h1 { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .marca-app span { color: var(--text-2); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acoes-topo { display: flex; align-items: center; gap: 8px; position: relative; }
 .grupo-historico { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
@@ -325,7 +326,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .busca-campo input::-webkit-search-cancel-button { display: none; }
 .busca-limpar { width: 30px; min-width: 30px; min-height: 30px; border: 0; box-shadow: none; background: var(--surface-3); border-radius: 50%; }
 .busca-limpar .ico { width: 15px; height: 15px; }
-#modo-texto { flex: 0 0 auto; white-space: nowrap; }
+#modo-texto { flex: 0 0 auto; white-space: nowrap; min-height: 42px; }
+#modo-texto .ico { color: var(--text-3); }
+#modo-texto[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+#modo-texto[aria-pressed="true"] .ico { color: var(--accent); }
 
 /* Filtros */
 .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: .88rem; }
@@ -705,7 +709,7 @@ button.chip-alerta:hover { text-decoration: underline; }
   .topo { position: relative; }
   .coluna-trilha { position: sticky; top: 0; z-index: 20; margin: 0 -14px; padding: 8px 14px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
   .so-movel { display: inline-flex; }
-  .btn .rot { display: none; }
+  .acoes-topo .btn .rot { display: none; }
   .acoes-topo .btn:not(.icone) { width: 38px; min-width: 38px; padding: 0; }
   .grupo-historico .btn { width: 34px; min-width: 34px; }
   .marca-app h1 { font-size: .98rem; }
@@ -763,35 +767,85 @@ button.chip-alerta:hover { text-decoration: underline; }
 
 /* Celular */
 @media (max-width: 640px) {
+  :root { --topo-h: 52px; }
+  body { font-size: 14.5px; }
   .app { padding-left: 12px; padding-right: 12px; }
-  .coluna-trilha { margin: 0 -12px; padding: 8px 12px; }
+
+  /* Topo: tudo numa linha, botões de 36px, idioma só com a bandeira */
+  .topo-linha { gap: 6px; }
+  .marca-app { flex: 0 0 auto; margin-right: auto; }
+  .marca-app .logo { width: 30px; height: 30px; }
   .marca-textos { display: none; }
-  .acoes-topo { gap: 6px; }
-  .trilha .aba { padding: 6px 10px 6px 7px; min-height: 40px; font-size: .86rem; }
+  .acoes-topo { gap: 4px; }
+  .acoes-topo .btn:not(.icone), .acoes-topo .btn.icone { width: 36px; min-width: 36px; min-height: 36px; height: 36px; border-radius: 9px; }
+  .grupo-historico { padding: 1px; gap: 0; }
+  .grupo-historico .btn.icone { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+  .btn.icone .ico, .acoes-topo .btn .ico { width: 17px; height: 17px; }
+  .idioma-botao { min-height: 36px; padding: 0 8px; gap: 0; }
+  .idioma-curto, .idioma-botao::after { display: none; }
+
+  /* Trilha: pílulas menores, encaixe na rolagem e fade mais claro na borda */
+  .coluna-trilha { margin: 0 -12px; padding: 6px 12px; }
+  .trilha { scroll-snap-type: x proximity; scroll-padding-left: 12px; -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent); mask-image: linear-gradient(90deg, #000 80%, transparent); padding-right: 32px; }
+  .trilha .abas { gap: 4px; }
+  .trilha .aba { scroll-snap-align: start; padding: 4px 10px 4px 5px; min-height: 34px; gap: 6px; font-size: .84rem; }
+  .num-passo { width: 20px; height: 20px; font-size: .68rem; }
+  .num-passo .ico { width: 12px; height: 12px; }
+  .conta { font-size: .7rem; min-width: 1.5em; padding: 0 5px; }
+  .divisor-abas { height: 22px; margin: 0 2px; }
+
+  /* Cabeçalho da etapa vira um título simples, sem cartão */
+  .principal { padding-top: 10px; }
+  .cabeca-etapa { background: none; border: 0; box-shadow: none; padding: 2px 2px 0; gap: 8px; }
   .cabeca-icone { display: none; }
-  .cabeca-numeros { font-size: .8rem; }
-  .busca { flex-wrap: wrap; }
-  .busca-campo { flex-basis: 100%; }
-  #modo-texto { font-size: .84rem; min-height: 34px; }
-  .filtros-dica { display: none; }
-  .opcao { padding: 12px 13px; }
-  .opcao-cabeca { flex-wrap: wrap; }
+  .cabeca-sobre { font-size: .68rem; letter-spacing: .04em; }
+  .cabeca-etapa h2 { font-size: 1.2rem; }
+  .cabeca-numeros { font-size: .78rem; gap: 2px 10px; margin-top: 2px; }
+  .cabeca-numeros span + span::before { margin-right: 10px; }
+  .busca-ativa .cabeca-nav .btn { min-height: 34px; padding: 4px 10px; }
+
+  /* Busca e modo de texto na mesma linha */
+  .busca { margin: 10px 0 12px; gap: 6px; }
+  .busca-campo { min-height: 42px; padding-left: 10px; }
+  #modo-texto { width: 42px; min-width: 42px; padding: 0; }
+  #modo-texto .rot { display: none; }
+  #modo-texto .ico { width: 19px; height: 19px; }
+  .filtros { gap: 6px; margin-bottom: 10px; }
+  .filtros-rotulo, .filtros-dica { display: none; }
+  .chip-filtro { min-height: 32px; font-size: .84rem; padding: 3px 5px 3px 10px; }
+
+  /* Cartões e painéis mais justos */
+  .opcao { padding: 12px; }
+  .opcao h3 { font-size: 1rem; }
+  .opcao-cabeca { flex-wrap: wrap; gap: 8px; }
   .opcao-titulo { flex-basis: 100%; }
   .opcao-lado { width: 100%; justify-content: space-between; }
-  .opcao-lado .btn.adicionar { min-height: 40px; padding: 6px 16px 6px 12px; }
+  .opcao-lado .btn.adicionar { min-height: 38px; padding: 5px 14px 5px 10px; }
   .alternavel .opcao-cabeca { flex-wrap: nowrap; }
   .alternavel .opcao-titulo, .alternavel .opcao-lado { flex-basis: auto; width: auto; }
-  .painel-bloco { padding: 14px; }
-  .formulario { grid-template-columns: minmax(0, 1fr); }
-  .grupo-campos { grid-template-columns: minmax(0, 1fr); }
+  .resumo { font-size: .9rem; }
+  .painel-bloco { padding: 14px 12px; border-radius: var(--raio); margin-bottom: 12px; }
+  .painel-bloco h2 { font-size: 1.05rem; }
+  .painel-bloco .dica, .dica { font-size: .85rem; }
+  .formulario { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 12px 0; }
+  .grupo-campos { grid-template-columns: minmax(0, 1fr); padding: 10px 12px 12px; }
+  .campo { font-size: .8rem; }
   .campo input, .campo select, .campo textarea { min-height: 42px; font-size: 16px; }
   .busca-campo input, .campo-busca input { font-size: 16px; }
+  .grupo { margin-top: 14px; }
+  .grupo .grupo-botao { padding: 8px 10px; font-size: .98rem; }
   .sequito-grade { grid-template-columns: minmax(0, 1fr); }
-  .passos { flex-direction: column-reverse; }
+  .passos { flex-direction: column-reverse; margin-top: 20px; }
   .passos .btn { width: 100%; min-height: 44px; }
-  .btn.mini { min-height: 36px; }
+  .btn.mini { min-height: 34px; }
   .idioma-menu { right: 0; left: auto; min-width: 0; width: max-content; max-width: calc(100vw - 24px); }
   .texto-build { min-height: 16rem; }
+
+  /* Barra de baixo um pouco mais baixa */
+  .barra-movel { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); gap: 6px; }
+  .barra-nav { width: 42px; min-width: 42px; height: 42px; }
+  .barra-saldo { min-height: 42px; padding: 5px 12px; }
+  .barra-saldo strong { font-size: 1.05rem; }
 }
 
 /* Movimento reduzido */
