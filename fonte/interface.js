@@ -39,10 +39,78 @@ let companionEmEdicao = null; // índice ou null
 let meus = []; // Meus personagens (fonte/personagens.js)
 let meuEmEdicao = null; // registro em edição (cópia) ou null
 let mensagemMeus = null; // { erro, texto }
-let prefs = { texto: 'completo', esconderBloqueadas: false }; // texto: 'completo' (documento + resumo) ou 'resumo'
+// texto: 'completo' (documento + resumo) ou 'resumo'; filtro: 'todas', 'disponiveis' ou 'compradas'.
+// esconderBloqueadas é o nome antigo do filtro 'disponiveis' e continua gravado para quem volta a uma versão anterior.
+let prefs = { texto: 'completo', esconderBloqueadas: false, filtro: 'todas' };
 const textosAbertos = new Set(); // ids de opção com o texto longo aberto
 const TAMANHO_DO_TRECHO = 900; // caracteres do texto do documento mostrados antes de "Ler tudo"
 const hist = { passado: [], futuro: [] };
+let destaqueOpcao = null; // id da opção que acabou de mudar (o cartão pisca uma vez)
+let saldoMostrado = null; // último saldo desenhado, para animar a diferença
+let abaDesenhada = null; // aba do último desenho, para a transição de etapa
+
+// ---------------------------------------------------------------------------
+// Ícones (SVG em linha, traço na cor do texto). Um por etapa e alguns da interface.
+
+const ICONES_SVG = {
+  contrato: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  intensity: '<path d="M12 3c1 3 5 5.2 5 10a5 5 0 0 1-10 0c0-2 .9-3.5 2-4.6.1 2 1 3.1 2 3.1 0-3-1.2-5.2 1-8.5z"/>',
+  origens: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  heritages: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  bindings: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  lures: '<path d="M6 4h4v7a2 2 0 0 0 4 0V4h4v7a6 6 0 0 1-12 0z"/><path d="M6 8h4M14 8h4"/>',
+  'outros-controles': '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  'sanctuaries-e-strongholds': '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  talents: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',
+  defenses: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  'outros-perks': '<path d="M11 3l1.8 4.7 4.7 1.8-4.7 1.8L11 16l-1.8-4.7L4.5 9.5l4.7-1.8z"/><path d="M18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+  'servicos-e-missoes': '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  companions: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3A6.5 6.5 0 0 1 21.5 20"/>',
+  missoes: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+  caderno: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/>',
+  pessoas: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/>',
+  pvp: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/>',
+  meus: '<circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/>',
+  busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  fechar: '<path d="M6 6l12 12M18 6L6 18"/>',
+  ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  cadeado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  moedas: '<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+  presente: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 4 8 4a2 2 0 0 0 0 4M12 8s1.5-4 4-4a2 2 0 0 1 0 4"/>',
+  repetir: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  esquerda: '<path d="M15 6l-6 6 6 6"/>',
+  direita: '<path d="M9 6l6 6-6 6"/>',
+  desfazer: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  refazer: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  salvar: '<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/>',
+  copiar: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  lixeira: '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
+  alerta: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.3"/>',
+  editar: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  carteira: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/>',
+  desconto: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+};
+
+function svgIcone(nome, classe) {
+  const p = ICONES_SVG[nome] || ICONES_SVG.talents;
+  return '<svg class="ico' + (classe ? ' ' + classe : '') + '" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+}
+
+// Marca do app: um caderno estilizado sobre um quadrado na cor de destaque.
+const LOGO_SVG = '<svg class="logo" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="9" fill="var(--accent)"/>' +
+  '<path d="M9 8.5h11.5a2.5 2.5 0 0 1 2.5 2.5v12.5H11.5A2.5 2.5 0 0 1 9 21z" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linejoin="round"/>' +
+  '<path d="M13 13h6M13 17h4" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round"/></svg>';
+
+// Nome com o termo da busca marcado (sem diferenciar maiúsculas).
+function destacarBusca(texto) {
+  const s = String(texto == null ? '' : texto);
+  if (!busca) return esc(s);
+  const k = s.toLowerCase().indexOf(busca.toLowerCase());
+  if (k < 0) return esc(s);
+  return esc(s.slice(0, k)) + '<mark>' + esc(s.slice(k, k + busca.length)) + '</mark>' + esc(s.slice(k + busca.length));
+}
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -240,50 +308,28 @@ function contagemDaAba(id) {
 // Renderização: topo
 
 function renderTopo() {
-  const c = R.conferencia;
-  const negativo = c.saldoFinal < 0;
-  const total = c.budgetInicial + c.emprestimo;
-  const gastoLiquido = Math.max(0, c.gastos - c.ganhos);
-  const pct = total > 0 ? Math.min(100, Math.round((gastoLiquido / total) * 100)) : 0;
-  const erros = R.avisos.filter((a) => a.etiqueta === 'ERRO').length;
-  const nc = R.avisos.filter((a) => a.etiqueta === 'NÃO CONFIRMADO').length;
-  const img = c.img.gastos > 0 || c.img.ganhos > 0;
+  const btnIcone = (acao, icone, rotulo, extra) =>
+    '<button class="btn icone" data-a="' + acao + '" data-foco="' + acao + '" title="' + esc(rotulo) + '" aria-label="' + esc(rotulo) + '"' + (extra || '') + '>' + svgIcone(icone) + '</button>';
   return (
     '<div class="topo-linha">' +
-    '<div class="marca-app"><h1>' + esc(t('app.titulo')) + '</h1><span>' + esc(t('app.sub')) + '</span></div>' +
-    '<div class="saldo' + (negativo ? ' negativo' : '') + '" role="status">' +
-    '<span class="saldo-rotulo">' + esc(t('topo.saldo')) + '</span>' +
-    '<strong class="saldo-valor" id="saldo-valor">' + esc(fmt(c.saldoFinal)) + '</strong>' +
-    (negativo ? '<span class="selo-divida">' + esc(t('topo.divida')) + '</span>' : '') +
-    '</div>' +
+    '<div class="marca-app">' + LOGO_SVG + '<div class="marca-textos"><h1>' + esc(t('app.titulo')) + '</h1><span>' + esc(t('app.sub')) + '</span></div></div>' +
     '<div class="acoes-topo">' +
-    '<button class="btn primario' + (temMudancaNaoSalva() ? ' pendente' : '') + '" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + '">' + esc(t('topo.salvar')) + '</button>' +
-    '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '">' + esc(t('topo.copiar')) + '</button>' +
-    '<span class="msg-topo" id="msg-topo" role="status"></span>' +
-    '<button class="btn perigo" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '" aria-expanded="' + (confirmarLimpar ? 'true' : 'false') + '">' + esc(t('topo.limpar')) + '</button>' +
+    '<div class="grupo-historico">' +
+    btnIcone('desfazer', 'desfazer', t('topo.desfazer') + ' (Ctrl+Z)', hist.passado.length ? '' : ' disabled') +
+    btnIcone('refazer', 'refazer', t('topo.refazer') + ' (Ctrl+Y)', hist.futuro.length ? '' : ' disabled') +
+    '</div>' +
+    '<button class="btn primario' + (temMudancaNaoSalva() ? ' pendente' : '') + '" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + ' (Ctrl+S)">' + svgIcone('salvar') + '<span class="rot">' + esc(t('topo.salvar')) + '</span></button>' +
+    '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '">' + svgIcone('copiar') + '<span class="rot">' + esc(t('topo.copiar')) + '</span></button>' +
+    '<div class="limpar-ancora">' +
+    '<button class="btn perigo-suave" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '" aria-label="' + esc(t('topo.limpar')) + '" aria-expanded="' + (confirmarLimpar ? 'true' : 'false') + '">' + svgIcone('lixeira') + '<span class="rot">' + esc(t('topo.limpar')) + '</span></button>' +
     (confirmarLimpar
-      ? '<div class="confirmar-limpar" role="alertdialog" aria-label="' + esc(t('topo.limpar')) + '"><p>' + esc(t('topo.limparPergunta')) + '</p><p class="dica">' + esc(t('topo.limparDica')) + '</p><div class="linha-botoes"><button class="btn perigo" data-a="limpar-sim" data-foco="limpar-sim">' + esc(t('topo.limparSim')) + '</button><button class="btn" data-a="limpar-nao" data-foco="limpar-nao">' + esc(t('cp.cancelar')) + '</button></div></div>'
+      ? '<div class="confirmar-limpar" role="alertdialog" aria-label="' + esc(t('topo.limpar')) + '"><p><b>' + esc(t('topo.limparPergunta')) + '</b></p><p class="dica">' + esc(t('topo.limparDica')) + '</p><div class="linha-botoes"><button class="btn perigo" data-a="limpar-sim" data-foco="limpar-sim">' + esc(t('topo.limparSim')) + '</button><button class="btn" data-a="limpar-nao" data-foco="limpar-nao">' + esc(t('cp.cancelar')) + '</button></div></div>'
       : '') +
-    '<button class="btn icone" data-a="desfazer" data-foco="desfazer" title="' + esc(t('topo.desfazer')) + ' (Ctrl+Z)" aria-label="' + esc(t('topo.desfazer')) + '"' + (hist.passado.length ? '' : ' disabled') + '><span aria-hidden="true">↶</span><span class="rot">' + esc(t('topo.desfazer')) + '</span></button>' +
-    '<button class="btn icone" data-a="refazer" data-foco="refazer" title="' + esc(t('topo.refazer')) + ' (Ctrl+Y)" aria-label="' + esc(t('topo.refazer')) + '"' + (hist.futuro.length ? '' : ' disabled') + '><span aria-hidden="true">↷</span><span class="rot">' + esc(t('topo.refazer')) + '</span></button>' +
-    '</div>' +
-    '<div class="acoes-fixas">' +
-    seletorDeIdioma() +
-    '<button class="btn primario so-movel" data-a="abrir-livro" data-foco="abrir-livro">' + esc(t('topo.livro')) + (erros ? ' <span class="selo-erros">' + erros + '</span>' : '') + '</button>' +
     '</div>' +
     '</div>' +
-    '<div class="fatos numero">' +
-    '<span>' + esc(t('topo.intensity')) + ' <b>' + esc(R.resumo.intensity) + '</b></span>' +
-    '<span>' + esc(t('topo.dr')) + ' <b>' + esc(R.resumo.dr) + '</b></span>' +
-    '<span>' + esc(t('topo.budget')) + ' <b>' + esc(fmt(c.budgetInicial)) + '</b></span>' +
-    '<span>' + esc(t('topo.emprestimo')) + ' <b>' + esc(fmt(c.emprestimo)) + '</b></span>' +
-    '<span>' + esc(t('topo.gastos')) + ' <b>' + esc(fmt(c.gastos)) + '</b></span>' +
-    '<span>' + esc(t('topo.ganhos')) + ' <b>' + esc(fmt(c.ganhos)) + '</b></span>' +
-    (img ? '<span>' + esc(t('topo.img')) + ' <b>' + esc(comSinal(c.img.saldo)) + '</b></span>' : '') +
-    (erros ? '<span style="color:var(--selo)">' + esc(t('topo.erros', erros)) + '</span>' : '') +
-    (nc ? '<span>' + esc(t('topo.naoConfirmados', nc)) + '</span>' : '') +
+    '<div class="acoes-fixas">' + seletorDeIdioma() + '</div>' +
     '</div>' +
-    '<div class="medidor' + (negativo ? ' estourado' : '') + '" aria-hidden="true"><span style="width:' + pct + '%"></span></div>'
+    '<p class="msg-topo" id="msg-topo" role="status" aria-live="polite"></p>'
   );
 }
 
@@ -309,24 +355,39 @@ function abasDoCaderno() {
 }
 
 function renderAbas() {
+  const etapas = listaDeAbas();
+  const feitas = etapas.filter((a) => etapaTemEscolha(a.id)).length;
+  const pct = Math.round((feitas / etapas.length) * 100);
+  const botao = (a, marcador, n, caderno) => {
+    const ativa = aba === a.id && !busca;
+    return '<button class="aba' + (caderno ? ' caderno' : '') + (marcador === 'ok' ? ' feita' : '') + '" role="tab" data-a="aba" data-id="' + esc(a.id) + '" data-foco="aba:' + esc(a.id) +
+      '" aria-selected="' + (ativa ? 'true' : 'false') + '"' + (ativa ? ' aria-current="step"' : '') + '>' +
+      (marcador != null ? '<span class="num-passo" aria-hidden="true">' + (marcador === 'ok' ? svgIcone('ok') : marcador) + '</span>' : '') +
+      '<span class="aba-icone">' + svgIcone(a.id) + '</span>' +
+      '<span class="aba-rotulo">' + esc(a.rotulo) + '</span>' +
+      (n ? '<span class="conta">' + n + '</span>' : '') + '</button>';
+  };
   return (
+    '<nav class="trilha" aria-label="' + esc(t('trilha.rotulo')) + '">' +
+    '<div class="trilha-progresso"><div class="trilha-progresso-texto"><span>' + esc(t('trilha.progresso')) + '</span><b class="numero">' + feitas + '/' + etapas.length + '</b></div>' +
+    '<div class="barra-progresso" role="progressbar" aria-valuemin="0" aria-valuemax="' + etapas.length + '" aria-valuenow="' + feitas + '" aria-label="' + esc(t('trilha.progressoTexto', feitas, etapas.length)) + '"><span style="width:' + pct + '%"></span></div></div>' +
+    '<p class="trilha-titulo" aria-hidden="true">' + esc(t('trilha.criacao')) + '</p>' +
     '<div class="abas" role="tablist" aria-label="' + esc(t('aba.categorias')) + '">' +
-    listaDeAbas()
-      .map((a, k) => {
-        const n = contagemDaAba(a.id);
-        return (
-          '<button class="aba" role="tab" data-a="aba" data-id="' + esc(a.id) + '" data-foco="aba:' + esc(a.id) +
-          '" aria-selected="' + (aba === a.id && !busca ? 'true' : 'false') + '">' +
-          '<span class="num-passo">' + (k + 1) + '</span>' + esc(a.rotulo) + (n ? '<span class="conta">' + n + '</span>' : '') + '</button>'
-        );
-      })
-      .join('') +
+    etapas.map((a, k) => botao(a, etapaTemEscolha(a.id) ? 'ok' : k + 1, contagemDaAba(a.id), false)).join('') +
+    '</div>' +
     '<span class="divisor-abas" aria-hidden="true"></span>' +
-    abasDoCaderno().map((a) =>
-      '<button class="aba caderno" role="tab" data-a="aba" data-id="' + a.id + '" data-foco="aba:' + a.id + '" aria-selected="' + (aba === a.id && !busca ? 'true' : 'false') + '">' +
-      esc(a.rotulo) + (a.n ? '<span class="conta">' + a.n + '</span>' : '') + '</button>').join('') +
-    '</div>'
+    '<p class="trilha-titulo" aria-hidden="true">' + esc(t('trilha.caderno')) + '</p>' +
+    '<div class="abas" role="tablist" aria-label="' + esc(t('aba.caderno')) + '">' +
+    abasDoCaderno().map((a) => botao(a, null, a.n, true)).join('') +
+    '</div>' +
+    '</nav>'
   );
+}
+
+// Uma etapa "tem escolha" quando a build já tem algo nela. O contrato conta quando o mundo ou o contractor foi preenchido.
+function etapaTemEscolha(id) {
+  if (id === 'contrato') return Boolean((E.mundo || '').trim() || (E.contractor || '').trim());
+  return contagemDaAba(id) > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -336,12 +397,47 @@ function marcasDe(op, brinde, falta) {
   const m = [];
   for (const tp of op.tipo || []) m.push('<span class="marca">' + esc(tp) + '</span>');
   if (op.soNaCriacao) m.push('<span class="marca">' + esc(t('marca.soCriacao')) + '</span>');
+  if (op.repeticao) {
+    const max = maxCompras(op);
+    if (max === null) m.push('<span class="marca rep">' + svgIcone('repetir') + esc(t('marca.repetivel')) + '</span>');
+    else if (max > 1) m.push('<span class="marca rep">' + svgIcone('repetir') + esc(t('marca.ateVezes', max)) + '</span>');
+  }
+  const descontos = (op.descontos || []).map((d) => (d.tipo === 'porArquetipo' ? t('marca.descontoArquetipo') : d.percentual ? d.percentual + '%' + (d.condicao ? ': ' + tm(d.condicao) : '') : tm(d.condicao || d.motivo || ''))).filter(Boolean);
+  if (descontos.length) m.push('<span class="marca desc" title="' + esc(t('marca.descontoDica', descontos.join('; '))) + '">' + svgIcone('desconto') + esc(t('marca.desconto')) + '</span>');
   if (op.verificado === false) m.push('<span class="marca nc" title="' + esc(t('marca.ncDica')) + '">' + esc(t('marca.naoConfirmado')) + '</span>');
   if (op.regraEspecial && !regraImpl(op.regraEspecial)) m.push('<span class="marca ni">' + esc(t('marca.naoImplementada')) + '</span>');
-  if (brinde) m.push('<span class="marca grat">' + esc(t('marca.gratisDe', brinde)) + '</span>');
+  if (brinde) m.push('<span class="marca grat">' + svgIcone('presente') + esc(t('marca.gratisDe', brinde)) + '</span>');
   if (falta && !falta.ok) m.push('<span class="marca falta">' + esc(t('marca.falta', tm(falta.falta))) + '</span>');
   if (falta && falta.declarado) m.push('<span class="marca nc">' + esc(t('marca.declarado', falta.declarado.map(tm).join('; '))) + '</span>');
   return m.length ? '<div class="marcas">' + m.join('') + '</div>' : '';
+}
+
+// Em que pé a opção está para esta build: comprada, grátis (dada por outra compra), bloqueada por requisito,
+// sem créditos para a primeira compra, ou disponível.
+function estadoDaOpcao(op, compras, brinde, falta) {
+  if (compras.length) return 'comprada';
+  if (brinde) return 'gratis';
+  if (falta && !falta.ok) return 'bloqueada';
+  if (!cabeNoSaldo(op)) return 'sem-saldo';
+  return 'disponivel';
+}
+
+const ROTULO_DO_ESTADO = { comprada: 'estado.comprada', gratis: 'estado.gratis', bloqueada: 'estado.bloqueada', 'sem-saldo': 'estado.semSaldo', disponivel: 'estado.disponivel' };
+const ICONE_DO_ESTADO = { comprada: 'ok', gratis: 'presente', bloqueada: 'cadeado', 'sem-saldo': 'moedas', disponivel: 'mais' };
+
+function seloDeEstado(estado) {
+  return '<span class="selo-estado ' + estado + '">' + svgIcone(ICONE_DO_ESTADO[estado]) + esc(t(ROTULO_DO_ESTADO[estado])) + '</span>';
+}
+
+// Quanto falta para pagar a primeira compra agora, ou null quando o preço depende de escolha ou desconto.
+function faltaParaComprar(op) {
+  let p;
+  try { p = precoDaCompra(op, 1, []); } catch (e) { return null; }
+  if (!p || !p.ok) return null;
+  const c = R.conferencia || {};
+  if ((p.creditos || 0) > (c.saldoFinal || 0)) return { creditos: p.creditos - (c.saldoFinal || 0) };
+  if ((p.img || 0) > ((c.img || {}).saldo || 0)) return { img: true };
+  return null;
 }
 
 function regraImpl(id) {
@@ -613,23 +709,43 @@ function renderOpcao(op, brindes, mostrarCategoria) {
   const compras = comprasDe(op.id);
   const brinde = brindes.get(op.id);
   const falta = compras.length ? null : requisitoAtendido(op, R, D);
-  const classe = 'opcao' + (compras.length ? ' sel' : brinde ? ' gratis' : '') + (falta && !falta.ok ? ' falta' : '');
+  const estado = estadoDaOpcao(op, compras, brinde, falta);
+  const classe = 'opcao estado-' + estado + (compras.length ? ' sel' : brinde ? ' gratis' : '') + (falta && !falta.ok ? ' falta' : '') + (destaqueOpcao === op.id ? ' mudou' : '');
+  const perkDeCompanion = Object.values(PERKS_DE_COMPRA).some((p) => p.id === op.id);
+  const precoGratis = (op.custo || {}).tipo === 'gratis';
+  let acao = '';
   let corpo = '';
   if (compras.length) {
-    corpo = compras.map(({ c, idx }) => '<div class="linha-compra">' + controlesDaCompra(op, c, idx) + '</div>').join('');
+    corpo = '<div class="painel-compra">' + compras.map(({ c, idx }) => '<div class="linha-compra">' + controlesDaCompra(op, c, idx) + '</div>').join('');
     if (op.escolha && !op.escolha.multipla && (maxCompras(op) === null || maxCompras(op) > compras.length)) {
-      corpo += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + esc(t('op.adicionarOutra')) + '</button></div>';
+      corpo += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + svgIcone('mais') + esc(t('op.adicionarOutra')) + '</button></div>';
     }
-  } else if (Object.values(PERKS_DE_COMPRA).some((p) => p.id === op.id)) {
+    corpo += '</div>';
+  } else if (perkDeCompanion) {
     corpo = '<div class="controles"><span class="dica">' + esc(t('op.perkNaCompanion')) + '</span> <button class="btn mini" data-a="aba" data-id="companions" data-topo="1">' + esc(t('aba.companions')) + ' →</button></div>';
   } else {
-    corpo = '<div class="controles"><button class="btn primario mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + esc(t('op.adicionar')) + '</button></div>';
+    const fraco = estado === 'bloqueada' || estado === 'sem-saldo';
+    acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome) + '">' + svgIcone('mais') + '<span>' + esc(t('op.adicionar')) + '</span></button>';
   }
+  let faixa = '';
+  if (falta && !falta.ok) {
+    faixa = '<p class="faixa bloqueio">' + svgIcone('cadeado') + '<span>' + esc(t('aviso.paraLiberar', tm(falta.falta))) + '</span></p>';
+  } else if (estado === 'sem-saldo') {
+    const f = faltaParaComprar(op);
+    if (f) faixa = '<p class="faixa saldo">' + svgIcone('moedas') + '<span>' + esc(f.img ? t('aviso.semImg') : t('aviso.semSaldo', fmt(f.creditos))) + '</span></p>';
+  }
+  if (falta && falta.declarado) faixa += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('marca.declarado', falta.declarado.map(tm).join('; '))) + '</span></p>';
+  const vezes = compras.length > 1 ? '<span class="vezes">×' + compras.length + '</span>' : '';
   return (
     '<article class="' + classe + '" id="op-' + esc(op.id) + '">' +
-    '<div class="opcao-cabeca"><h3>' + esc(op.nome) + '</h3><span class="preco">' + esc(precoTexto(op)) + '</span></div>' +
-    (mostrarCategoria ? '<div class="dica">' + esc(IX.titulos.get(op.categoria) || op.categoria) + (op.grupo ? ' · ' + esc(tituloGrupo(op.grupo)) : '') + '</div>' : '') +
-    marcasDe(op, brinde, falta) +
+    '<div class="opcao-cabeca">' +
+    '<div class="opcao-titulo"><h3>' + destacarBusca(op.nome) + vezes + '</h3>' +
+    (mostrarCategoria ? '<p class="opcao-local">' + svgIcone(op.categoria) + esc(IX.titulos.get(op.categoria) || op.categoria) + (op.grupo ? ' · ' + esc(tituloGrupo(op.grupo)) : '') + '</p>' : '') +
+    '</div>' +
+    '<div class="opcao-lado"><span class="preco' + (precoGratis || brinde ? ' preco-gratis' : '') + '">' + esc(brinde ? t('preco.gratis') : precoTexto(op)) + '</span>' + acao + '</div>' +
+    '</div>' +
+    '<div class="marcas-linha">' + seloDeEstado(estado) + marcasDe(op, brinde, null) + '</div>' +
+    faixa +
     corpo +
     blocoDescricao(op, fichaExclusoes(op)) +
     '</article>'
@@ -676,10 +792,10 @@ function cartaoIntensity(op, mostrarCategoria) {
     if (p.sai.length) fichas.push('<span class="ficha"><b>' + esc(t('ficha.troca')) + '</b> ' + esc(nomesDeIds(p.sai).join(', ')) + '</span>');
   }
   return (
-    '<article class="opcao' + (sel ? ' sel' : '') + '" id="op-' + esc(op.id) + '">' +
-    '<div class="opcao-cabeca"><label class="check"><input type="checkbox" data-a="intensity" data-id="' + esc(op.id) + '" data-foco="intensity:' + esc(op.id) + '"' + (sel ? ' checked' : '') + '> <h3>' + esc(op.nome) + '</h3></label>' +
-    '<span class="preco">' + esc(comSinal(v)) + '</span></div>' +
-    (mostrarCategoria ? '<div class="dica">Intensity · ' + esc(tituloGrupo(op.grupo)) + '</div>' : '') +
+    '<article class="opcao alternavel' + (sel ? ' sel estado-comprada' : ' estado-disponivel') + (destaqueOpcao === op.id ? ' mudou' : '') + '" id="op-' + esc(op.id) + '">' +
+    '<div class="opcao-cabeca"><label class="check grande"><input type="checkbox" data-a="intensity" data-id="' + esc(op.id) + '" data-foco="intensity:' + esc(op.id) + '"' + (sel ? ' checked' : '') + '> <h3>' + destacarBusca(op.nome) + '</h3></label>' +
+    '<span class="preco valor-intensity ' + (v >= 0 ? 'mais' : 'menos') + '">' + esc(comSinal(v)) + '</span></div>' +
+    (mostrarCategoria ? '<p class="opcao-local">' + svgIcone('intensity') + 'Intensity · ' + esc(tituloGrupo(op.grupo)) + '</p>' : '') +
     (outros.length ? '<div class="marcas"><span class="marca ni">' + esc(t('marca.efeitoExtra')) + '</span></div>' : '') +
     blocoDescricao(op, fichas.concat(fichaExclusoes(op))) +
     '</article>'
@@ -706,8 +822,7 @@ function renderIntensity() {
   }
   if (grupoAtual !== null) lista += '</div>';
   return (
-    '<div class="painel-bloco"><h2>' + esc(t('intensity.titulo')) + '</h2>' +
-    '<p class="dica">' + esc(t('intensity.dica')) + '</p>' +
+    '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('intensity.dica')) + '</p>' +
     '<p class="conta-intensity numero">' + esc(t('intensity.conta', it.base, it.soma >= 0 ? '+' : '−', Math.abs(it.soma), it.conta)) +
     (it.conta > 10 ? ' <span class="dica">' + esc(t('intensity.vale10')) + '</span>' : '') +
     (!it.valida ? ' <span class="marca ni">' + esc(t('intensity.abaixoDeZero')) + '</span>' : '') + '</p>' +
@@ -749,7 +864,7 @@ function renderOrigem() {
   const atual = E.origem && E.origem.id;
   const brindes = brindesPorId();
   return (
-    '<div class="painel-bloco"><h2>' + esc(t('origem.titulo')) + '</h2><p class="dica">' + esc(t('origem.dica')) + '</p></div>' +
+    '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('origem.dica')) + '</p></div>' +
     painelArquetipo() +
     '<div class="opcoes">' +
     ops
@@ -780,9 +895,9 @@ function renderOrigem() {
           extra = '<div class="controles"><label class="campo">' + esc(t('op.custoManual')) + '<input type="number" inputmode="numeric" data-a="origem-custo" value="' + esc((E.origem && E.origem.custoManual) || 0) + '"></label></div>';
         }
         return (
-          '<article class="opcao' + (sel ? ' sel' : '') + '">' +
-          '<div class="opcao-cabeca"><label class="check"><input type="radio" name="origem" data-a="origem" data-id="' + esc(op.id) + '" data-foco="origem:' + esc(op.id) + '"' + (sel ? ' checked' : '') + '> <h3>' + esc(op.nome) + '</h3></label><span class="preco">' + esc(precoTexto(op)) + '</span></div>' +
-          marcasDe(op, brindes.get(op.id), null) + blocoDescricao(op) + extra + '</article>'
+          '<article class="opcao alternavel' + (sel ? ' sel estado-comprada' : ' estado-disponivel') + (destaqueOpcao === op.id ? ' mudou' : '') + '" id="op-' + esc(op.id) + '">' +
+          '<div class="opcao-cabeca"><label class="check grande"><input type="radio" name="origem" data-a="origem" data-id="' + esc(op.id) + '" data-foco="origem:' + esc(op.id) + '"' + (sel ? ' checked' : '') + '> <h3>' + destacarBusca(op.nome) + '</h3></label><span class="preco' + ((op.custo || {}).tipo === 'gratis' ? ' preco-gratis' : '') + '">' + esc(precoTexto(op)) + '</span></div>' +
+          marcasDe(op, brindes.get(op.id), null) + (extra ? '<div class="painel-compra">' + extra + '</div>' : '') + blocoDescricao(op) + '</article>'
         );
       })
       .join('') +
@@ -804,13 +919,17 @@ function textoDeBusca(op) {
 function renderCategoria(cat) {
   const ops = D.categorias[cat] ? D.categorias[cat].opcoes : [];
   const brindes = brindesPorId();
-  let visiveis = ops.filter(filtraBusca);
-  const total = visiveis.length;
-  if (prefs.esconderBloqueadas) {
-    visiveis = visiveis.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || (requisitoAtendido(op, R, D).ok && cabeNoSaldo(op)));
+  const doFiltro = ops.filter(filtraBusca);
+  const filtro = filtroAtual();
+  const compradas = doFiltro.filter((op) => comprasDe(op.id).length || brindes.has(op.id));
+  const disponiveis = doFiltro.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || (requisitoAtendido(op, R, D).ok && cabeNoSaldo(op)));
+  const visiveis = filtro === 'compradas' ? compradas : filtro === 'disponiveis' ? disponiveis : doFiltro;
+  let html = barraDeFiltros({ todas: doFiltro.length, disponiveis: disponiveis.length, compradas: compradas.length });
+  if (!visiveis.length) {
+    if (busca && !doFiltro.length) return html + vazioDaBusca();
+    const txt = filtro === 'compradas' ? t('filtro.vazioCompradas') : filtro === 'disponiveis' ? t('filtro.vazioDisponiveis') : t('lista.vazia');
+    return html + '<div class="vazio"><p>' + esc(txt) + '</p>' + (filtro !== 'todas' ? '<button class="btn" data-a="filtro" data-id="todas">' + esc(t('filtro.verTodas')) + '</button>' : '') + '</div>';
   }
-  let html = filtroBloqueadas(total - visiveis.length);
-  if (!visiveis.length) return html + '<p class="vazio">' + esc(t('lista.vazia')) + '</p>';
   let grupoAtual = null;
   html += botoesDeGrupos([...new Set(visiveis.map((o) => o.grupo || '').filter(Boolean))]);
   html += '<div class="opcoes">';
@@ -826,6 +945,27 @@ function renderCategoria(cat) {
   return html;
 }
 
+// Filtro das listas. Quem tinha "esconder bloqueadas" ligado numa versão anterior entra em "Disponíveis agora".
+function filtroAtual() {
+  if (['todas', 'disponiveis', 'compradas'].includes(prefs.filtro)) return prefs.filtro;
+  return prefs.esconderBloqueadas ? 'disponiveis' : 'todas';
+}
+
+function barraDeFiltros(contas) {
+  const atual = filtroAtual();
+  const chip = (id, rotulo) => '<button class="chip-filtro" data-a="filtro" data-id="' + id + '" data-foco="filtro:' + id + '" aria-pressed="' + (atual === id ? 'true' : 'false') + '">' +
+    esc(rotulo) + '<span class="conta">' + contas[id] + '</span></button>';
+  return '<div class="filtros" role="group" aria-label="' + esc(t('filtro.rotulo')) + '">' +
+    '<span class="filtros-rotulo">' + esc(t('filtro.rotulo')) + '</span>' +
+    chip('todas', t('filtro.todas')) + chip('disponiveis', t('filtro.disponiveis')) + chip('compradas', t('filtro.compradas')) +
+    '<span class="dica filtros-dica">' + esc(t('filtro.dica')) + '</span></div>';
+}
+
+function vazioDaBusca() {
+  return '<div class="vazio vazio-busca">' + svgIcone('busca', 'ico-grande') + '<p><b>' + esc(t('busca.nada', busca)) + '</b></p><p class="dica">' + esc(t('busca.nadaDica')) + '</p>' +
+    '<button class="btn" data-a="limpar-busca" data-foco="limpar-busca-vazio">' + esc(t('busca.limpar')) + '</button></div>';
+}
+
 // Dá para pagar a primeira compra com o saldo atual? Opção com desconto possível (arquétipo, Defense Rebate)
 // ou com preço que depende da escolha fica visível: o preço de lista não diz quanto ela vai custar.
 function cabeNoSaldo(op) {
@@ -839,25 +979,30 @@ function cabeNoSaldo(op) {
   return true;
 }
 
-function filtroBloqueadas(escondidas) {
-  return '<div class="filtros"><label class="check"><input type="checkbox" data-a="pref-bloqueadas" data-foco="pref-bloqueadas"' + (prefs.esconderBloqueadas ? ' checked' : '') + '> ' +
-    esc(t('filtro.esconderBloqueadas')) + '</label>' + (prefs.esconderBloqueadas && escondidas ? ' <span class="dica">' + esc(t('filtro.escondidas', escondidas)) + '</span>' : '') + '</div>';
-}
-
 function renderBusca() {
-  const q = semAcento(busca);
   const brindes = brindesPorId();
-  const achados = [];
-  for (const [cat, info] of Object.entries(D.categorias)) {
-    for (const op of info.opcoes) if (textoDeBusca(op).includes(q)) achados.push(op);
-  }
-  if (!achados.length) return '<p class="vazio">' + esc(t('lista.vazia')) + '</p>';
-  achados.sort((a, b) => (semAcento(a.nome).includes(q) ? 0 : 1) - (semAcento(b.nome).includes(q) ? 0 : 1));
+  const achados = achadosDaBusca();
+  if (!achados.length) return vazioDaBusca();
   return (
-    '<p class="dica">' + esc(t('busca.resultados', achados.length)) + '</p><div class="opcoes">' +
+    '<div class="opcoes">' +
     achados.slice(0, 80).map((op) => (op.categoria === 'intensity' ? renderOpcaoIntensityBusca(op) : renderOpcao(op, brindes, true))).join('') + '</div>' +
     (achados.length > 80 ? '<p class="dica">' + esc(t('busca.refine')) + '</p>' : '')
   );
+}
+
+// Opções de todas as etapas que batem com a busca; as que têm o termo no nome vêm primeiro.
+let memoBusca = { chave: null, achados: [] };
+function achadosDaBusca() {
+  const q = semAcento(busca);
+  const chave = idiomaAtual() + '|' + prefs.texto + '|' + q;
+  if (memoBusca.chave === chave) return memoBusca.achados;
+  const achados = [];
+  for (const info of Object.values(D.categorias)) {
+    for (const op of info.opcoes) if (textoDeBusca(op).includes(q)) achados.push(op);
+  }
+  achados.sort((a, b) => (semAcento(a.nome).includes(q) ? 0 : 1) - (semAcento(b.nome).includes(q) ? 0 : 1));
+  memoBusca = { chave, achados };
+  return achados;
 }
 function renderOpcaoIntensityBusca(op) {
   return cartaoIntensity(op, true);
@@ -934,15 +1079,20 @@ function renderCompanions() {
   };
   const sel = (valor, atual) => (String(valor) === String(atual) ? ' selected' : '');
   const linhas = R.blocos.find((b) => b.categoria === 'companions');
+  const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
   return (
-    '<div class="painel-bloco"><h2>' + esc(ed ? t('cp.editar') : t('cp.adicionar')) + '</h2><p class="dica">' + esc(t('cp.dica')) + '</p>' +
-    (banco() ? '<label class="campo largo busca-banco">' + esc(t('banco.rotulo', fmt(banco().personagens.length))) +
-      '<input type="search" id="cp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label>' +
-      '<div id="cp-resultados"></div><p class="dica">' + esc(t('banco.aviso')) + '</p>' : '') +
+    '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(t('cp.dica')) + '</p>' +
+    (banco() ? '<div class="busca-banco"><label class="campo largo">' + esc(t('banco.rotulo', fmt(banco().personagens.length))) +
+      '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="cp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="cp-busca-dica"></span></label>' +
+      '<p class="dica" id="cp-busca-dica">' + esc(t('cp.buscaEnter')) + ' ' + esc(t('banco.aviso')) + '</p>' +
+      '<div id="cp-resultados" aria-live="polite"></div></div>' : '') +
     '<div class="formulario" id="form-cp">' +
+    '<fieldset class="grupo-campos"><legend>' + esc(t('cp.secaoQuem')) + '</legend>' +
     '<label class="campo">' + esc(t('cp.nome')) + '<input type="text" id="cp-nome" value="' + esc(v.nome) + '"></label>' +
     '<label class="campo">' + esc(t('cp.obra')) + '<input type="text" id="cp-obra" value="' + esc(v.obra) + '"></label>' +
     '<label class="campo">' + esc(t('cp.tier')) + '<select id="cp-tier">' + TIERS.map((x) => '<option value="' + x + '"' + sel(x, v.tier) + '>' + x + ' · ' + esc(precoTier(x)) + '</option>').join('') + '</select></label>' +
+    '</fieldset>' +
+    '<fieldset class="grupo-campos"><legend>' + esc(t('cp.secaoComo')) + '</legend>' +
     '<label class="campo">' + esc(t('cp.entrada')) + '<select id="cp-entrada">' +
     ['compra', 'captura', 'gratis', 'origem', 'yeet'].map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.papel')) + '<select id="cp-papel">' +
@@ -952,26 +1102,36 @@ function renderCompanions() {
     [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.estado')) + '<select id="cp-estado">' +
     ESTADOS_COMPANION.map((x) => '<option value="' + x + '"' + sel(x, v.estado) + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select></label>' +
-    '</div><div class="linha-botoes"><button class="btn primario" data-a="cp-salvar" data-foco="cp-salvar">' + esc(ed ? t('cp.salvar') : t('cp.adicionarBtn')) + '</button>' +
+    '</fieldset>' +
+    '</div><div class="linha-botoes"><button class="btn primario" data-a="cp-salvar" data-foco="cp-salvar">' + svgIcone(ed ? 'ok' : 'mais') + esc(ed ? t('cp.salvar') : t('cp.adicionarBtn')) + '</button>' +
     (ed ? '<button class="btn" data-a="cp-cancelar">' + esc(t('cp.cancelar')) + '</button>' : '') + '</div>' +
     '<p class="dica">' + esc(t('cp.perkDica')) + '</p>' +
-    (mensagemCompanion ? '<p class="mensagem erro">' + esc(mensagemCompanion) + '</p>' : '') +
-    guiaDeTier() + '</div>' +
+    (mensagemCompanion ? '<p class="mensagem erro" role="alert">' + esc(mensagemCompanion) + '</p>' : '') +
+    guiaDeTier() + '</section>' +
+    '<h2 class="titulo-secao">' + svgIcone('companions') + esc(t('cp.sequitoTitulo')) + (E.companions.length ? '<span class="conta">' + E.companions.length + '</span>' : '') + '</h2>' +
     (E.companions.length
-      ? '<div class="opcoes">' +
+      ? '<div class="sequito-grade">' +
         E.companions
           .map((c, i) => {
             const l = linhas ? linhas.linhas[i] : null;
             const valores = l ? valorDaLinhaCompanion(l) : '';
+            const fora = c.estado && c.estado !== 'no séquito';
             return (
-              '<article class="opcao sel"><div class="opcao-cabeca"><h3>' + esc(c.nome) + '</h3><span class="preco">' + esc(valores) + '</span></div>' +
+              '<article class="cartao-cp' + (fora ? ' fora' : '') + (companionEmEdicao === i ? ' editando' : '') + '">' +
+              '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
+              '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
+              '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span></div>' +
+              '<div class="marcas"><span class="marca">' + esc(t('cp.entrada.' + c.entrada)) + '</span><span class="marca">' + esc(t('cp.papel.' + c.papel)) + '</span>' +
+              (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') +
+              (c.perk ? '<span class="marca grat">' + esc(t('cp.perk.' + c.perk)) + '</span>' : '') + '</div>' +
               '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), t('cp.papel.' + c.papel))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.perk ? ' ' + esc(t('cp.comPerk', t('cp.perk.' + c.perk))) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
-              '<div class="controles"><button class="btn mini" data-a="cp-editar" data-i="' + i + '" data-foco="cp-editar:' + i + '">' + esc(t('cp.editar')) + '</button>' +
-              '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '">' + esc(t('op.remover')) + '</button></div></article>'
+              '<div class="cp-rodape"><span class="preco numero">' + esc(valores) + '</span><div class="controles">' +
+              '<button class="btn mini" data-a="cp-editar" data-i="' + i + '" data-foco="cp-editar:' + i + '">' + svgIcone('editar') + esc(t('cp.editar')) + '</button>' +
+              '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '" aria-label="' + esc(t('op.remover') + ': ' + c.nome) + '">' + svgIcone('lixeira') + esc(t('op.remover')) + '</button></div></div></article>'
             );
           })
           .join('') + '</div>'
-      : '<p class="vazio">' + esc(t('cp.vazio')) + '</p>') +
+      : '<div class="vazio">' + svgIcone('companions', 'ico-grande') + '<p>' + esc(t('cp.vazio')) + '</p></div>') +
     '<p class="dica">' + esc(t('meus.atalho', meus.length)) + ' <button class="btn mini link" data-a="aba" data-id="meus" data-topo="1">' + esc(t('aba.meus')) + ' →</button></p>'
   );
 }
@@ -1664,8 +1824,8 @@ function resultadosDoBanco(q, acao) {
     const defs = [...new Set(p.tags.map((tg) => TAG_DEFENSE[tg]).filter(Boolean))].map((id) => (IX.porId.get(id) || { nome: id }).nome.replace(/ Defense$/, ''));
     const arqs = p.tags.map((tg) => TAG_ARQUETIPO[tg]).filter(Boolean);
     return '<li><button class="btn resultado" data-a="' + (acao || 'cp-escolher') + '" data-id="' + p.i + '">' +
-      '<b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span>' +
-      ' <span class="ficha">T' + esc(p.tier) + '</span>' +
+      '<span class="selo-tier tier-' + esc(String(p.tier).toLowerCase()) + '">T' + esc(p.tier) + '</span>' +
+      '<span class="resultado-nome"><b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span></span>' +
       (p.meu ? ' <span class="ficha bom" title="' + esc(t('meus.fichaDica')) + '">' + esc(t('meus.ficha')) + '</span>' : p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
         : ' <span class="ficha" title="' + esc(t('banco.interactiveDica')) + '">' + esc(t('banco.interactive')) + '</span>') +
       (p.tierInteractive !== undefined ? ' <span class="dica">' + esc(t('banco.tierDiferente', p.tierInteractive)) + '</span>' : '') +
@@ -1692,6 +1852,105 @@ function valorDaLinhaCompanion(l) {
   if (l.ganho || l.ganhoImg) p.push('+' + (l.ganho || 0) + (l.ganhoImg ? ' + ' + l.ganhoImg + ' IMG' : ''));
   if (l.venda || l.vendaImg) p.push('+' + (l.venda || 0) + (l.vendaImg ? ' + ' + l.vendaImg + ' IMG' : ''));
   return p.join('  ') || '0';
+}
+
+// ---------------------------------------------------------------------------
+// Cabeçalho da etapa, cartão de saldo e barra do celular
+
+function numerosDoSaldo() {
+  const c = R.conferencia;
+  const total = c.budgetInicial + c.emprestimo;
+  const gastoLiquido = Math.max(0, c.gastos - c.ganhos);
+  const pctReal = total > 0 ? Math.round((gastoLiquido / total) * 100) : gastoLiquido > 0 ? 100 : 0;
+  return {
+    c,
+    total,
+    gastoLiquido,
+    pctReal,
+    pct: Math.min(100, pctReal),
+    negativo: c.saldoFinal < 0,
+    erros: R.avisos.filter((a) => a.etiqueta === 'ERRO').length,
+    nc: R.avisos.filter((a) => a.etiqueta === 'NÃO CONFIRMADO').length,
+  };
+}
+
+function botaoDeEtapa(alvo, icone, chave, classe) {
+  if (!alvo) return '<button class="btn icone ' + (classe || '') + '" disabled aria-label="' + esc(t(chave)) + '">' + svgIcone(icone) + '</button>';
+  return '<button class="btn icone ' + (classe || '') + '" data-a="aba" data-id="' + esc(alvo.id) + '" data-topo="1" title="' + esc(t(chave) + ': ' + alvo.rotulo) + '" aria-label="' + esc(t(chave) + ': ' + alvo.rotulo) + '">' + svgIcone(icone) + '</button>';
+}
+
+function renderCabeca() {
+  if (busca) {
+    return '<div class="cabeca-etapa busca-ativa"><span class="cabeca-icone">' + svgIcone('busca') + '</span>' +
+      '<div class="cabeca-textos"><p class="cabeca-sobre">' + esc(t('cabeca.busca')) + '</p><h2>' + esc(t('cabeca.buscaPor', busca)) + '</h2>' +
+      '<p class="cabeca-numeros"><span>' + esc(t('busca.resultados', achadosDaBusca().length)) + '</span></p></div>' +
+      '<div class="cabeca-nav"><button class="btn" data-a="limpar-busca" data-foco="limpar-busca-cabeca">' + svgIcone('fechar') + '<span>' + esc(t('busca.limpar')) + '</span></button></div></div>';
+  }
+  const etapas = listaDeAbas();
+  const k = etapas.findIndex((a) => a.id === aba);
+  if (k < 0) return ''; // as abas do Caderno já trazem o próprio título
+  const nums = [];
+  if (aba === 'contrato') nums.push(t('cabeca.contrato'));
+  else if (aba === 'intensity') nums.push(t('cabeca.intensity', R.resumo.intensity));
+  else if (aba === 'origens') {
+    const op = E.origem && E.origem.id ? IX.porId.get(E.origem.id) : null;
+    nums.push(op ? t('cabeca.escolhida', op.nome) : t('cabeca.semOrigem'));
+  } else if (aba === 'companions') nums.push(t('cabeca.sequito', E.companions.length));
+  else if (D.categorias[aba]) {
+    nums.push(t('cabeca.opcoes', D.categorias[aba].opcoes.length));
+    const n = contagemDaAba(aba);
+    if (n) nums.push(t('cabeca.compradas', n));
+  }
+  const bloco = R.blocos.find((b) => b.categoria === aba);
+  if (bloco && bloco.subtotal && bloco.subtotal.gastos) nums.push(t('cabeca.gasto', fmt(bloco.subtotal.gastos)));
+  return '<div class="cabeca-etapa"><span class="cabeca-icone">' + svgIcone(aba) + '</span>' +
+    '<div class="cabeca-textos"><p class="cabeca-sobre">' + esc(t('ui.etapa', k + 1, etapas.length)) + ' · ' + esc(t('trilha.criacao')) + '</p>' +
+    '<h2>' + esc(etapas[k].rotulo) + '</h2>' +
+    '<p class="cabeca-numeros">' + nums.map((x) => '<span>' + esc(x) + '</span>').join('') + '</p></div>' +
+    '<div class="cabeca-nav">' + botaoDeEtapa(etapas[k - 1], 'esquerda', 'cabeca.anterior') + botaoDeEtapa(etapas[k + 1], 'direita', 'cabeca.proxima') + '</div></div>';
+}
+
+function cartaoDeSaldo() {
+  const s = numerosDoSaldo();
+  const c = s.c;
+  const item = (rotulo, valor, classe) => '<div class="cs-item' + (classe ? ' ' + classe : '') + '"><dt>' + esc(rotulo) + '</dt><dd class="numero">' + esc(valor) + '</dd></div>';
+  const devedor = R.resumo.saldoDevedor || 0;
+  const alertas = [];
+  if (s.erros) alertas.push('<button class="chip-alerta erro" data-a="sub-livro" data-id="avisos" data-foco="chip-erros">' + svgIcone('alerta') + esc(t('topo.erros', s.erros)) + '</button>');
+  if (s.nc) alertas.push('<button class="chip-alerta nc" data-a="sub-livro" data-id="avisos" data-foco="chip-nc">' + svgIcone('info') + esc(t('topo.naoConfirmados', s.nc)) + '</button>');
+  if (!alertas.length) alertas.push('<span class="chip-alerta ok">' + svgIcone('ok') + esc(t('saldo.semAvisos')) + '</span>');
+  return '<section class="cartao-saldo' + (s.negativo ? ' negativo' : '') + '" aria-label="' + esc(t('topo.saldo')) + '">' +
+    '<div class="cs-topo"><span class="saldo-rotulo">' + svgIcone('carteira') + esc(t('topo.saldo')) + '</span>' +
+    (s.negativo ? '<span class="selo-divida">' + esc(t('topo.divida')) + '</span>' : '') + '</div>' +
+    '<div class="cs-valor"><strong class="saldo-valor numero" id="saldo-valor" role="status" aria-live="polite" aria-atomic="true">' + esc(fmt(c.saldoFinal)) + '</strong>' +
+    '<span class="cs-delta" id="saldo-delta" aria-hidden="true"></span></div>' +
+    '<div class="medidor' + (s.negativo ? ' estourado' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + s.pct + '" aria-label="' + esc(t('saldo.barra')) + '"><span style="width:' + s.pct + '%"></span></div>' +
+    '<p class="cs-legenda"><span>' + esc(s.negativo ? t('saldo.estourado', fmt(-c.saldoFinal)) : t('saldo.legenda', fmt(s.gastoLiquido), fmt(s.total))) + '</span><span class="numero">' + s.pctReal + '%</span></p>' +
+    '<dl class="cs-grade">' +
+    item(t('topo.budget'), fmt(c.budgetInicial)) +
+    item(t('topo.emprestimo'), fmt(c.emprestimo)) +
+    item(t('topo.gastos'), (c.gastos > 0 ? '−' : '') + fmt(c.gastos), c.gastos > 0 ? 'ruim' : '') +
+    item(t('topo.ganhos'), (c.ganhos > 0 ? '+' : '') + fmt(c.ganhos), c.ganhos > 0 ? 'bom' : '') +
+    item(t('topo.intensity'), R.resumo.intensity) +
+    item(t('topo.dr'), R.resumo.dr) +
+    (c.img.gastos > 0 || c.img.ganhos > 0 ? item(t('topo.img'), comSinal(c.img.saldo)) : '') +
+    (devedor > 0 ? item(t('saldo.divida'), fmt(devedor), 'ruim') : '') +
+    '</dl>' +
+    '<div class="cs-alertas">' + alertas.join('') + '</div>' +
+    '</section>';
+}
+
+function renderBarraMovel() {
+  const s = numerosDoSaldo();
+  const etapas = listaDeAbas();
+  const k = busca ? -1 : etapas.findIndex((a) => a.id === aba);
+  return botaoDeEtapa(k > 0 ? etapas[k - 1] : null, 'esquerda', 'cabeca.anterior', 'barra-nav') +
+    '<button class="barra-saldo' + (s.negativo ? ' negativo' : '') + '" data-a="abrir-livro" data-foco="abrir-livro" aria-label="' + esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal)) + '">' +
+    '<span class="barra-saldo-textos"><span class="barra-saldo-rotulo">' + esc(t('topo.saldo')) + '</span><strong class="numero">' + esc(fmt(s.c.saldoFinal)) + '</strong></span>' +
+    '<span class="mini-medidor' + (s.negativo ? ' estourado' : '') + '" aria-hidden="true"><span style="width:' + s.pct + '%"></span></span>' +
+    (s.erros ? '<span class="selo-erros" aria-hidden="true">' + s.erros + '</span>' : '') +
+    '<span class="barra-saldo-acao" aria-hidden="true">' + esc(t('topo.livro')) + '</span></button>' +
+    botaoDeEtapa(k >= 0 ? etapas[k + 1] : null, 'direita', 'cabeca.proxima', 'barra-nav');
 }
 
 function navegacaoDePassos() {
@@ -1794,8 +2053,9 @@ function renderLivro() {
   }
   const nAv = R.avisos.length;
   return (
-    '<div class="livro-cabeca"><h2>' + esc(t('topo.livro')) + '</h2><button class="btn mini so-movel" data-a="fechar-livro">' + esc(t('livro.fechar')) + '</button></div>' +
-    '<div class="livro-abas" role="tablist">' +
+    '<div class="livro-cabeca"><span class="puxador" aria-hidden="true"></span><h2>' + esc(t('topo.livro')) + '</h2><button class="btn mini" data-a="fechar-livro" data-foco="fechar-livro">' + svgIcone('fechar') + esc(t('livro.fechar')) + '</button></div>' +
+    cartaoDeSaldo() +
+    '<div class="livro-abas" role="tablist" aria-label="' + esc(t('topo.livro')) + '">' +
     [['livro', t('livro.aba.livro')], ['avisos', t('livro.aba.avisos') + (nAv ? ' (' + nAv + ')' : '')], ['prompt', t('livro.aba.prompt')], ['texto', t('livro.aba.texto')], ['saves', t('livro.aba.saves') + (salvamentos.length ? ' (' + salvamentos.length + ')' : '')]]
       .map(([id, rot]) => '<button class="aba" role="tab" data-a="sub-livro" data-id="' + id + '" data-foco="sub:' + id + '" aria-selected="' + (subLivro === id) + '">' + esc(rot) + '</button>')
       .join('') +
@@ -1918,9 +2178,10 @@ function renderSalvamentos() {
 }
 
 function renderAvisos() {
-  if (!R.avisos.length) return '<p class="vazio">' + esc(t('avisos.nenhum')) + '</p>';
+  if (!R.avisos.length) return '<div class="vazio">' + svgIcone('ok', 'ico-grande') + '<p>' + esc(t('avisos.nenhum')) + '</p></div>';
   const cls = { ERRO: 'ERRO', 'NÃO CONFIRMADO': 'NC', 'NÃO IMPLEMENTADA': 'NI', AVISO: '' };
-  return '<ul class="avisos">' + R.avisos.map((a) => '<li class="' + cls[a.etiqueta] + '"><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(tm(a.texto)) + '</li>').join('') + '</ul>';
+  const ico = { ERRO: 'alerta', 'NÃO CONFIRMADO': 'info', 'NÃO IMPLEMENTADA': 'info', AVISO: 'info' };
+  return '<ul class="avisos">' + R.avisos.map((a) => '<li class="' + cls[a.etiqueta] + '">' + svgIcone(ico[a.etiqueta] || 'info') + '<div><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(tm(a.texto)) + '</div></li>').join('') + '</ul>';
 }
 
 // ---------------------------------------------------------------------------
@@ -1929,27 +2190,65 @@ function renderAvisos() {
 function renderizarTudo() {
   const foco = doc.activeElement && doc.activeElement.getAttribute ? doc.activeElement.getAttribute('data-foco') : null;
   const topo = $('#topo');
-  const abas = $('#abas');
   const principal = $('#conteudo');
   const livro = $('#livro');
   const y = window.scrollY;
+  const rolagemLivro = $('.livro-corpo') ? $('.livro-corpo').scrollTop : 0;
   topo.innerHTML = renderTopo();
-  abas.innerHTML = renderAbas();
+  desenharNavegacao();
   principal.innerHTML = renderPrincipal();
   livro.innerHTML = renderLivro();
+  const corpoLivro = $('.livro-corpo');
+  if (corpoLivro) corpoLivro.scrollTop = rolagemLivro;
   const modo = $('#modo-texto');
   if (modo) {
     modo.hidden = !temTextosCompletos();
     modo.textContent = prefs.texto === 'completo' ? t('texto.soResumos') : t('texto.textoCompleto');
+    modo.setAttribute('aria-pressed', prefs.texto === 'completo' ? 'false' : 'true');
   }
   livro.classList.toggle('aberto', livroAberto);
+  doc.body.classList.toggle('livro-aberto', livroAberto);
   const fundo = $('#fundo-livro');
   if (fundo) fundo.hidden = !livroAberto;
+  // Transição curta ao trocar de etapa, diferença do saldo e destaque do cartão que mudou.
+  const chaveAba = busca ? 'busca' : aba;
+  if (abaDesenhada !== null && abaDesenhada !== chaveAba) {
+    principal.classList.remove('entrando');
+    void principal.offsetWidth;
+    principal.classList.add('entrando');
+  }
+  abaDesenhada = chaveAba;
+  const saldo = R.conferencia.saldoFinal;
+  if (saldoMostrado !== null && saldo !== saldoMostrado) {
+    const d = $('#saldo-delta');
+    if (d) {
+      d.textContent = comSinal(saldo - saldoMostrado);
+      d.className = 'cs-delta mostrar ' + (saldo > saldoMostrado ? 'sobe' : 'desce');
+    }
+  }
+  saldoMostrado = saldo;
+  destaqueOpcao = null;
   if (foco) {
     const el = doc.querySelector('[data-foco="' + foco.replace(/"/g, '\\"') + '"]');
     if (el && !el.disabled) el.focus({ preventScroll: true });
   }
   window.scrollTo(0, y);
+}
+
+// Trilha de etapas, cabeçalho da etapa e barra do celular: mudam juntos com a aba e com a busca.
+function desenharNavegacao() {
+  $('#abas').innerHTML = renderAbas();
+  $('#cabeca').innerHTML = renderCabeca();
+  const barra = $('#barra-movel');
+  if (barra) barra.innerHTML = renderBarraMovel();
+  const limpar = $('#busca-limpar');
+  if (limpar) limpar.hidden = !busca;
+  // Quando a trilha vira faixa horizontal, a etapa atual fica à vista.
+  const trilha = $('.trilha');
+  const ativa = trilha && trilha.querySelector('[aria-selected="true"]');
+  if (trilha && ativa && trilha.scrollWidth > trilha.clientWidth + 1) {
+    trilha.scrollLeft = Math.max(0, ativa.offsetLeft - (trilha.clientWidth - ativa.offsetWidth) / 2);
+  }
 }
 
 function rodapeHtml() {
@@ -1967,16 +2266,22 @@ function rodapeHtml() {
 function montarEstrutura() {
   const app = $('#app');
   app.innerHTML =
+    '<a class="pular" href="#conteudo">' + esc(t('ui.pular')) + '</a>' +
     '<header class="topo" id="topo"></header>' +
-    '<main class="principal">' +
-    '<div id="abas"></div>' +
-    '<div class="busca"><input type="search" id="busca" placeholder="' + esc(t('busca.placeholder')) + '" aria-label="' + esc(t('busca.rotulo')) + '">' +
+    '<div id="abas" class="coluna-trilha"></div>' +
+    '<main class="principal" id="principal">' +
+    '<div id="cabeca"></div>' +
+    '<div class="busca" role="search">' +
+    '<div class="busca-campo">' + svgIcone('busca') +
+    '<input type="search" id="busca" placeholder="' + esc(t('busca.placeholder')) + '" aria-label="' + esc(t('busca.rotulo')) + '" autocomplete="off">' +
+    '<button class="btn icone busca-limpar" id="busca-limpar" data-a="limpar-busca" data-foco="limpar-busca" hidden aria-label="' + esc(t('busca.limpar')) + '" title="' + esc(t('busca.limpar')) + ' (Esc)">' + svgIcone('fechar') + '</button></div>' +
     '<button class="btn" id="modo-texto" data-a="modo-texto"></button></div>' +
-    '<div id="conteudo"></div>' +
+    '<div id="conteudo" tabindex="-1"></div>' +
     rodapeHtml() +
     '</main>' +
     '<div class="fundo-livro" id="fundo-livro" hidden data-a="fechar-livro"></div>' +
-    '<aside class="livro" id="livro" aria-label="' + esc(t('topo.livro')) + '"></aside>';
+    '<aside class="livro" id="livro" aria-label="' + esc(t('topo.livro')) + '"></aside>' +
+    '<nav class="barra-movel" id="barra-movel" aria-label="' + esc(t('passos.rotulo')) + '"></nav>';
 }
 
 // ---------------------------------------------------------------------------
@@ -1985,11 +2290,13 @@ function montarEstrutura() {
 function adicionarCompra(id) {
   const op = IX.porId.get(id);
   if (!op) return;
+  destaqueOpcao = id;
   aplicar((e) => {
     const c = { id };
     if (op.escolha && op.escolha.tipo === 'lista' && !op.escolha.multipla) c.escolha = '';
     e.compras.push(c);
   });
+  avisarNoTopo(t('toast.adicionado', op.nome));
 }
 
 function copiar() {
@@ -2271,7 +2578,32 @@ function aoClicar(ev) {
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
     case 'adicionar': adicionarCompra(id); break;
-    case 'remover': aplicar((e) => e.compras.splice(i, 1)); break;
+    case 'remover': {
+      const c = E.compras[i];
+      const op = c && IX.porId.get(c.id);
+      destaqueOpcao = op ? op.id : null;
+      aplicar((e) => e.compras.splice(i, 1));
+      if (op) {
+        avisarNoTopo(t('toast.removido', op.nome));
+        const b = $('[data-foco="adicionar:' + op.id.replace(/"/g, '\\"') + '"]');
+        if (b && (!doc.activeElement || doc.activeElement === doc.body)) b.focus({ preventScroll: true });
+      }
+      break;
+    }
+    case 'filtro':
+      prefs.filtro = ['todas', 'disponiveis', 'compradas'].includes(id) ? id : 'todas';
+      prefs.esconderBloqueadas = prefs.filtro === 'disponiveis';
+      gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+      renderizarTudo();
+      break;
+    case 'limpar-busca': {
+      busca = '';
+      const campo = $('#busca');
+      if (campo) campo.value = '';
+      renderizarTudo();
+      if (campo) campo.focus();
+      break;
+    }
     case 'mais': aplicar((e) => { e.compras[i].quantidade = (e.compras[i].quantidade || 1) + 1; }); break;
     case 'menos': aplicar((e) => { const q = (e.compras[i].quantidade || 1) - 1; if (q <= 1) delete e.compras[i].quantidade; else e.compras[i].quantidade = q; }); break;
     case 'copiar': copiar(); break;
@@ -2466,7 +2798,7 @@ function trocarIdioma(codigo) {
 function ligarBusca() {
   $('#busca').addEventListener('input', (ev) => {
     busca = ev.target.value.trim();
-    $('#abas').innerHTML = renderAbas();
+    desenharNavegacao();
     $('#conteudo').innerHTML = renderPrincipal();
   });
 }
@@ -2505,6 +2837,7 @@ function aoMudar(ev) {
     case 'intensity': {
       const op = IX.porId.get(id);
       const sai = el.checked && op ? intensityQueSaem(op) : [];
+      destaqueOpcao = id;
       aplicar((e) => {
         if (sai.length) e.intensity = e.intensity.filter((x) => !sai.includes(x));
         const k = e.intensity.indexOf(id);
@@ -2536,8 +2869,7 @@ function aoMudar(ev) {
     }); break;
     case 'arquetipo': aplicar((e) => { const l = (e.arquetipos || []).filter((x) => x !== id); if (el.checked) l.push(id); e.arquetipos = ARQUETIPOS.filter((a) => l.includes(a)); }); break;
     case 'tier-contractor': aplicar((e) => { e.tierContractor = v; }); break;
-    case 'pref-bloqueadas': prefs.esconderBloqueadas = el.checked; gravarLocal(CHAVE_PREFS, JSON.stringify(prefs)); renderizarTudo(); break;
-    case 'origem': aplicar((e) => { e.origem = { id, escolha: '' }; }); break;
+    case 'origem': destaqueOpcao = id; aplicar((e) => { e.origem = { id, escolha: '' }; }); break;
     case 'origem-nome': case 'origem-tier': {
       const nome = a === 'origem-nome' ? v.trim() : (($('[data-a="origem-nome"]') || {}).value || '').trim();
       const tier = a === 'origem-tier' ? v : (($('[data-a="origem-tier"]') || {}).value || '');
@@ -2620,6 +2952,7 @@ function aoMudar(ev) {
 
 function aoTeclar(ev) {
   const mod = ev.ctrlKey || ev.metaKey;
+  const alvo = ev.target || {};
   if (mod && (ev.key === 'z' || ev.key === 'Z') && !ev.target.matches('input[type="text"], input[type="search"], textarea')) {
     ev.preventDefault();
     if (ev.shiftKey) refazer();
@@ -2630,14 +2963,35 @@ function aoTeclar(ev) {
   } else if (mod && (ev.key === 's' || ev.key === 'S')) {
     ev.preventDefault();
     salvarDoTopo();
+  } else if (ev.key === 'Enter' && ['cp-busca', 'origem-busca', 'mi-cp-busca'].includes(alvo.id)) {
+    // Enter escolhe o primeiro resultado da busca de personagens.
+    const lista = $('#' + alvo.id.replace(/-busca$/, '-resultados'));
+    const primeiro = lista && lista.querySelector('.resultado');
+    if (primeiro) {
+      ev.preventDefault();
+      primeiro.click();
+    }
+  } else if (ev.key === 'Escape' && alvo.id === 'busca' && busca) {
+    ev.preventDefault();
+    busca = '';
+    alvo.value = '';
+    renderizarTudo();
+    alvo.focus();
   } else if (ev.key === 'Escape' && menuIdioma) {
     menuIdioma = false;
     renderizarTudo();
     const b = $('[data-a="idioma-menu"]');
     if (b) b.focus();
+  } else if (ev.key === 'Escape' && confirmarLimpar) {
+    confirmarLimpar = false;
+    renderizarTudo();
+    const b = $('[data-a="limpar"]');
+    if (b) b.focus();
   } else if (ev.key === 'Escape' && livroAberto) {
     livroAberto = false;
     renderizarTudo();
+    const b = $('[data-a="abrir-livro"]');
+    if (b) b.focus();
   }
 }
 
