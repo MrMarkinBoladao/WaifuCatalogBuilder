@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -17,6 +17,7 @@ const CHAVE_IDIOMA = 'wcb:idioma';
 const CHAVE_SALVAMENTOS = 'wcb:saves';
 const CHAVE_PREFS = 'wcb:prefs';
 const CHAVE_MEUS = 'wcb:meus';
+const CHAVE_RECENTES = 'wcb:recentes'; // personagens escolhidos por último nas buscas: [{ nome, obra }]
 const CHAVE_SAVE_EM_USO = 'wcb:saveEmUso';
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
@@ -28,6 +29,8 @@ let E = estadoVazio(); // estado da build
 let R = null; // resultado do cálculo
 let aba = 'contrato';
 let busca = '';
+let recentesPersonagem = [];
+let filtroPersonagem = { tier: '', obra: '' }; // filtros da busca de personagens, os mesmos em todas as buscas
 let subLivro = 'livro';
 let livroAberto = false;
 let mensagemImportacao = null; // { erro, textos }
@@ -149,7 +152,9 @@ function gravarLocal(chave, valor) {
 function normalizarEstado(e) {
   const base = estadoVazio();
   const out = Object.assign(base, e || {});
-  for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'recompras', 'mundosVisitados']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'recompras', 'mundosVisitados', 'equipe']) if (!Array.isArray(out[k])) out[k] = [];
+  if (!out.origemParceiro || typeof out.origemParceiro !== 'object' || Array.isArray(out.origemParceiro)) out.origemParceiro = null;
+  out.equipe = out.equipe.filter((m) => m && typeof m === 'object');
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
@@ -889,7 +894,7 @@ function renderOrigem() {
   const atual = E.origem && E.origem.id;
   const brindes = brindesPorId();
   return (
-    '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('origem.dica')) + '</p></div>' +
+    '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('origem.dica')) + '</p>' + conviteEquipe() + '</div>' +
     painelArquetipo() +
     '<div class="opcoes">' +
     ops
@@ -898,16 +903,7 @@ function renderOrigem() {
         const sel = atual === op.id;
         let extra = '';
         if (sel && op.custo && op.custo.tipo === 'precoDoTier') {
-          const m = /^(.*?),\s*tier\s+([0-9]+|[XYZxyz])\s*$/.exec((E.origem && E.origem.escolha) || '');
-          const nome = m ? m[1] : (E.origem && E.origem.escolha) || '';
-          const tier = m ? m[2].toUpperCase() : '';
-          extra =
-            '<div class="busca-banco"><label class="campo largo" style="display:flex">' + esc(t('origem.buscar')) +
-            '<input type="search" id="origem-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label><div id="origem-resultados"></div></div>' +
-            '<div class="controles"><label class="campo largo">' + esc(t('origem.nome')) + '<input type="text" data-a="origem-nome" value="' + esc(nome) + '"></label>' +
-            '<label class="campo largo">' + esc(t('cp.obra')) + '<input type="text" data-a="origem-obra" value="' + esc((E.origem && E.origem.obra) || '') + '"></label>' +
-            '<label class="campo">' + esc(t('origem.tier')) + '<select data-a="origem-tier"><option value="">' + esc(t('op.escolher')) + '</option>' +
-            TIERS.map((x) => '<option value="' + x + '"' + (tier === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>';
+          extra = camposDePersonagem('origem', null, E.origem);
         } else if (sel && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
           const valorAtual = (E.origem && E.origem.escolha) || '';
           extra =
@@ -927,8 +923,91 @@ function renderOrigem() {
         );
       })
       .join('') +
-    '</div>'
+    '</div>' +
+    painelParceiro() +
+    painelEquipe()
   );
+}
+
+// Campos do personagem de uma origem que custa o preço do tier (Possess, Substitute): busca, nome, obra e tier.
+// alvo null é a origem do contractor; 'par' é a do parceiro; 'eq:N' é a do membro N da equipe.
+function camposDePersonagem(chave, alvo, o) {
+  const m = /^(.*?),\s*tier\s+([0-9]+|[XYZxyz])\s*$/.exec((o && o.escolha) || '');
+  const nome = m ? m[1] : (o && o.escolha) || '';
+  const tier = m ? m[2].toUpperCase() : '';
+  const da = alvo ? ' data-alvo="' + esc(alvo) + '"' : '';
+  const ac = (x) => (alvo ? 'ox-' + x : 'origem-' + (x === 'pnome' ? 'nome' : x));
+  const preco = tier ? precoDoTier(D.economia, tier) : null;
+  const custa = preco ? (preco.img > 0 ? t('origem.custaImg', fmt(preco.img)) : t('origem.custaCreditos', fmt(preco.creditos))) : '';
+  return buscaDePersonagemHtml(chave, alvo ? 'ox-personagem' : 'origem-personagem', alvo, t('origem.buscar')) +
+    '<div class="controles"><label class="campo largo">' + esc(t('origem.nome')) + '<input type="text" data-a="' + ac('pnome') + '"' + da + ' value="' + esc(nome) + '"></label>' +
+    '<label class="campo largo">' + esc(t('cp.obra')) + '<input type="text" data-a="' + ac('obra') + '"' + da + ' value="' + esc((o && o.obra) || '') + '"></label>' +
+    '<label class="campo">' + esc(t('origem.tier')) + '<select data-a="' + ac('tier') + '"' + da + '><option value="">' + esc(t('op.escolher')) + '</option>' +
+    TIERS.map((x) => '<option value="' + x + '"' + (tier === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
+    (custa ? '<span class="preco-tier">' + esc(custa) + '</span>' : '') + '</div>';
+}
+
+// Busca de personagens: a mesma em todo lugar (origem, parceiro, equipe, companions, missões).
+function buscaDePersonagemHtml(chave, acao, alvo, rotulo) {
+  return '<div class="busca-banco"><label class="campo largo">' + esc(rotulo) +
+    '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="' + esc(chave) + '-busca" class="busca-personagem" data-acao="' + esc(acao) + '"' + (alvo ? ' data-alvo="' + esc(alvo) + '"' : '') +
+    ' autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="' + esc(chave) + '-busca-dica"></span></label>' +
+    '<p class="dica" id="' + esc(chave) + '-busca-dica">' + esc(t('banco.teclas')) + '</p>' +
+    '<div id="' + esc(chave) + '-resultados" class="resultados-personagem" aria-live="polite"></div></div>';
+}
+
+// Origem de quem não é o contractor (parceiro, membros da equipe): nome, origem e, se for o caso, o personagem.
+function editorDeOrigemExtra(alvo, o, rotuloNome) {
+  const ops = D.categorias.origens ? D.categorias.origens.opcoes : [];
+  const op = o && o.id ? IX.porId.get(o.id) : null;
+  const chave = alvo === 'par' ? 'par' : 'eq-' + alvo.split(':')[1];
+  const da = ' data-alvo="' + esc(alvo) + '"';
+  let html = '<div class="controles"><label class="campo largo">' + esc(rotuloNome) + '<input type="text" data-a="ox-nome"' + da + ' value="' + esc((o && o.nome) || '') + '"></label>' +
+    '<label class="campo largo">' + esc(t('equipe.origem')) + '<select data-a="ox-origem"' + da + ' data-foco="ox-origem:' + esc(alvo) + '"><option value="">' + esc(t('op.escolher')) + '</option>' +
+    ops.map((x) => '<option value="' + esc(x.id) + '"' + (op && op.id === x.id ? ' selected' : '') + '>' + esc(x.nome) + ' (' + esc(precoTexto(x)) + ')</option>').join('') + '</select></label></div>';
+  if (op && op.custo && op.custo.tipo === 'precoDoTier') html += camposDePersonagem(chave, alvo, o);
+  else if (op && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
+    html += '<div class="controles"><label class="campo largo">' + esc(tm(op.escolha.rotulo) || t('op.escolher')) +
+      '<select data-a="ox-escolha"' + da + '><option value="">' + esc(t('op.escolher')) + '</option>' +
+      (op.escolha.opcoes || []).map((a) => '<option value="' + esc(a.valor) + '"' + ((o && o.escolha) === a.valor ? ' selected' : '') + '>' + esc(tm(a.valor)) + ' (' + esc(String(a.custo)) + ')</option>').join('') +
+      '</select></label></div>';
+  }
+  return html;
+}
+
+const temIntensity = (id) => (E.intensity || []).includes(id);
+
+function conviteEquipe() {
+  if (temIntensity(ID_COUPLES_ACCOUNT) || temIntensity(ID_MY_FRIENDS)) return '';
+  return '<p class="dica convite-equipe">' + esc(t('equipe.convite')) + ' <button class="btn mini link" data-a="aba" data-id="intensity" data-topo>' + esc(t('equipe.irIntensity')) + '</button></p>';
+}
+
+// Couple's Account: o 2º membro é o parceiro, que escolhe uma origem; só a mais cara das duas é paga.
+function painelParceiro() {
+  if (E.drx || !temIntensity(ID_COUPLES_ACCOUNT)) return '';
+  const o = E.origemParceiro || { nome: '', id: '', escolha: '' };
+  const linhas = R.blocos.filter((b) => b.categoria === 'origens' || b.categoria === 'origens-parceiro').flatMap((b) => b.linhas);
+  const paga = linhas.length === 2 ? linhas.find((l) => !l.naoPaga) : null;
+  const rotulo = (l) => l.nome + (l.escolha && l.escolha.length ? ' (' + l.escolha.join(', ') + ')' : '');
+  return '<section class="painel-bloco painel-equipe" id="painel-parceiro"><h2>' + esc(t('equipe.parceiroTitulo')) + '</h2><p class="dica">' + esc(t('equipe.parceiroDica')) + '</p>' +
+    editorDeOrigemExtra('par', o, t('equipe.nomeParceiro')) +
+    (paga ? '<p class="mensagem">' + esc(t('equipe.paga', rotulo(paga))) + '</p>' : '') + '</section>';
+}
+
+// With A Little Help From My Friends: os outros contractors da equipe, numerados depois do contractor e do parceiro.
+function painelEquipe() {
+  if (!temIntensity(ID_MY_FRIENDS)) return '';
+  const base = temIntensity(ID_COUPLES_ACCOUNT) ? 3 : 2;
+  const eq = E.equipe || [];
+  return '<section class="painel-bloco painel-equipe" id="painel-equipe"><h2>' + esc(t('equipe.titulo')) + '</h2><p class="dica">' + esc(t('equipe.dica')) + '</p>' +
+    (eq.length ? '' : '<p class="dica">' + esc(t('equipe.vazia')) + '</p>') +
+    eq.map((m, k) => {
+      const rot = t('equipe.membro', base + k);
+      return '<fieldset class="grupo-campos membro-equipe"><legend>' + esc(rot + (m.nome ? ': ' + m.nome : '')) + '</legend>' +
+        editorDeOrigemExtra('eq:' + k, m, t('equipe.nome')) +
+        '<button class="btn mini" data-a="eq-rem" data-i="' + k + '">' + esc(t('equipe.remover', m.nome || rot)) + '</button></fieldset>';
+    }).join('') +
+    '<button class="btn" data-a="eq-add" data-foco="eq-add">' + svgIcone('mais') + '<span>' + esc(t('equipe.adicionar')) + '</span></button></section>';
 }
 
 function filtraBusca(op) {
@@ -1115,9 +1194,9 @@ function renderCompanions() {
   return (
     '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(t('cp.dica')) + '</p>' +
     (banco() ? '<div class="busca-banco"><label class="campo largo">' + esc(t('banco.rotulo', fmt(banco().personagens.length))) +
-      '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="cp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="cp-busca-dica"></span></label>' +
+      '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="cp-busca" class="busca-personagem" data-acao="cp-escolher" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="cp-busca-dica"></span></label>' +
       '<p class="dica" id="cp-busca-dica">' + esc(t('cp.buscaEnter')) + ' ' + esc(t('banco.aviso')) + '</p>' +
-      '<div id="cp-resultados" aria-live="polite"></div></div>' : '') +
+      '<div id="cp-resultados" class="resultados-personagem" aria-live="polite"></div></div>' : '') +
     '<div class="formulario" id="form-cp">' +
     '<fieldset class="grupo-campos"><legend>' + esc(t('cp.secaoQuem')) + '</legend>' +
     '<label class="campo">' + esc(t('cp.nome')) + '<input type="text" id="cp-nome" value="' + esc(v.nome) + '"></label>' +
@@ -1243,7 +1322,7 @@ function editorDeItensDaMissao() {
     '</div><div class="linha-botoes"><button class="btn" data-a="mi-item-perk">' + esc(t('missoes.addPerk')) + '</button></div>' +
     (mensagemItemMissao ? '<p class="mensagem erro" role="status">' + esc(mensagemItemMissao) + '</p>' : '') +
     '<div class="formulario">' +
-    (banco() ? '<label class="campo largo busca-banco">' + esc(t('missoes.cpBuscar')) + '<input type="search" id="mi-cp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label><div id="mi-cp-resultados" class="largo"></div>' : '') +
+    (banco() ? '<label class="campo largo busca-banco">' + esc(t('missoes.cpBuscar')) + '<input type="search" id="mi-cp-busca" class="busca-personagem" data-acao="mi-cp-escolher" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label><div id="mi-cp-resultados" class="largo resultados-personagem"></div>' : '') +
     campoTexto('mi-cp-nome', t('cp.nome'), '') + campoTexto('mi-cp-obra', t('cp.obra'), '') +
     campoLista('mi-cp-tier', t('cp.tier'), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'].map((x) => [x, x]), '5') +
     campoLista('mi-cp-papel', t('cp.papel'), ['companion', 'follower', 'familiar'].map((x) => [x, t('cp.papel.' + x)]), 'companion') +
@@ -1826,6 +1905,50 @@ function personagemDoBanco(i) {
   return { i, nome: p[0], obra: b.obras[p[1]] || '', sub: p[2] || '', tier: p[3], tags: p[4] ? p[4].split(' ') : [], oficial: p[5] === 'o', tierInteractive: p[6] };
 }
 
+// Lembra quem foi escolhido numa busca, para aparecer primeiro da próxima vez (só neste navegador).
+function lembrarPersonagem(p) {
+  if (!p || !p.nome) return;
+  const k = { nome: String(p.nome), obra: String(p.obra || '') };
+  const igual = (r) => normalizarNome(r.nome) === normalizarNome(k.nome) && semAcento(r.obra) === semAcento(k.obra);
+  recentesPersonagem = [k].concat(recentesPersonagem.filter((r) => !igual(r))).slice(0, 8);
+  gravarLocal(CHAVE_RECENTES, JSON.stringify(recentesPersonagem));
+}
+
+function lerRecentes() {
+  try {
+    const v = JSON.parse(lerLocal(CHAVE_RECENTES) || '[]');
+    return Array.isArray(v) ? v.filter((r) => r && typeof r.nome === 'string').map((r) => ({ nome: r.nome, obra: typeof r.obra === 'string' ? r.obra : '' })).slice(0, 8) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function personagemDoId(id) {
+  const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
+  return m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
+}
+
+// A origem que um campo edita: 'par' é a do parceiro, 'eq:N' a do membro N da equipe.
+function origemDoAlvo(e, alvo) {
+  if (alvo === 'par') {
+    if (!e.origemParceiro) e.origemParceiro = { nome: '', id: '', escolha: '' };
+    return e.origemParceiro;
+  }
+  const m = /^eq:(\d+)$/.exec(String(alvo || ''));
+  return m && Array.isArray(e.equipe) ? e.equipe[parseInt(m[1], 10)] || null : null;
+}
+
+function atualizarResultados(input) {
+  if (!input) return;
+  const r = $('#' + input.id.replace(/-busca$/, '-resultados'));
+  if (r) r.innerHTML = resultadosDoBanco(input.value, input.getAttribute('data-acao'), input.getAttribute('data-alvo'));
+}
+
+function buscaDosResultados(el) {
+  const c = el && el.closest('.resultados-personagem');
+  return c ? $('#' + c.id.replace(/-resultados$/, '-busca')) : null;
+}
+
 function buscarNoBanco(q, limite = 12) {
   const b = banco();
   if (!b) return [];
@@ -1867,14 +1990,50 @@ function sugereRebate(nome, obra, idDefense) {
   return sugereRebatePessoa({ nome, obra, personagem: nome }, idDefense);
 }
 
-function resultadosDoBanco(q, acao) {
-  const lista = buscarNosMeus(meus, q).slice(0, 6).map(personagemMeu).concat(buscarNoBanco(q));
-  if (!q.trim()) return '';
-  if (!lista.length) return '<p class="dica">' + esc(t('banco.nada')) + '</p>';
-  return '<ul class="resultados-banco">' + lista.map((p) => {
+// Busca nos Meus personagens e no banco, com os filtros de tier e de obra. Devolve a lista e as obras mais comuns.
+function buscaDePersonagens(q) {
+  const f = filtroPersonagem;
+  const okTier = (p) => !f.tier || String(p.tier).toUpperCase() === f.tier;
+  const okObra = (p) => !f.obra || semAcento(p.obra || '') === semAcento(f.obra);
+  const dosMeus = buscarNosMeus(meus, q).map(personagemMeu);
+  const doBanco = buscarNoBanco(q, 400);
+  const contagem = new Map();
+  for (const p of dosMeus.concat(doBanco)) if (p.obra && okTier(p)) contagem.set(p.obra, (contagem.get(p.obra) || 0) + 1);
+  const obras = [...contagem].sort((a, z) => z[1] - a[1]).slice(0, 6);
+  if (f.obra && !obras.some(([o]) => semAcento(o) === semAcento(f.obra))) obras.unshift([f.obra, contagem.get(f.obra) || 0]);
+  const lista = dosMeus.filter(okTier).filter(okObra).slice(0, 6).concat(doBanco.filter(okTier).filter(okObra)).slice(0, 14);
+  return { lista, obras };
+}
+
+function filtrosDePersonagem(obras) {
+  const f = filtroPersonagem;
+  const chip = (id, rotulo, n) => '<button class="chip-filtro" data-a="filtro-obra-personagem" data-id="' + esc(id) + '" aria-pressed="' + (semAcento(f.obra) === semAcento(id) ? 'true' : 'false') + '">' +
+    esc(rotulo) + (n ? ' <span class="conta">' + fmt(n) + '</span>' : '') + '</button>';
+  return '<div class="filtros-personagem"><label class="campo">' + esc(t('banco.filtroTier')) + '<select data-a="filtro-tier-personagem">' +
+    '<option value="">' + esc(t('banco.qualquerTier')) + '</option>' + TIERS.map((x) => '<option value="' + x + '"' + (f.tier === x ? ' selected' : '') + '>T' + x + '</option>').join('') + '</select></label>' +
+    (obras.length > 1 || f.obra ? '<div class="chips-obra" role="group" aria-label="' + esc(t('banco.obras')) + '"><span class="dica">' + esc(t('banco.obras')) + '</span>' +
+      chip('', t('banco.todasObras'), 0) + obras.map(([o, n]) => chip(o, o, n)).join('') + '</div>' : '') + '</div>';
+}
+
+function resultadosDoBanco(q, acao, alvo) {
+  const vazio = !String(q || '').trim();
+  let lista;
+  let topo = '';
+  if (vazio) {
+    lista = recentesPersonagem.map((r) => acharNoBanco(r.nome, r.obra)).filter(Boolean);
+    if (!lista.length) return '';
+    topo = '<p class="dica rotulo-recentes">' + esc(t('banco.recentes')) + '</p>';
+  } else {
+    const achados = buscaDePersonagens(q);
+    lista = achados.lista;
+    topo = filtrosDePersonagem(achados.obras);
+    if (!lista.length) return topo + '<p class="dica">' + esc(t('banco.nada')) + '</p>';
+  }
+  const da = alvo ? ' data-alvo="' + esc(alvo) + '"' : '';
+  return topo + '<ul class="resultados-banco">' + lista.map((p) => {
     const defs = [...new Set(p.tags.map((tg) => TAG_DEFENSE[tg]).filter(Boolean))].map((id) => (IX.porId.get(id) || { nome: id }).nome.replace(/ Defense$/, ''));
     const arqs = p.tags.map((tg) => TAG_ARQUETIPO[tg]).filter(Boolean);
-    return '<li><button class="btn resultado" data-a="' + (acao || 'cp-escolher') + '" data-id="' + p.i + '">' +
+    return '<li><button class="btn resultado" data-a="' + (acao || 'cp-escolher') + '" data-id="' + esc(p.i) + '"' + da + '>' +
       '<span class="selo-tier tier-' + esc(String(p.tier).toLowerCase()) + '">T' + esc(p.tier) + '</span>' +
       '<span class="resultado-nome"><b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span></span>' +
       (p.meu ? ' <span class="ficha bom" title="' + esc(t('meus.fichaDica')) + '">' + esc(t('meus.ficha')) + '</span>' : p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
@@ -2043,7 +2202,7 @@ function renderPrincipal() {
 
 function celulaLinha(l) {
   let nome = esc(l.nome);
-  if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']' + (l.categoria === 'origens' && l.obra ? ' · ' + esc(l.obra) : '') + '</span>';
+  if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']' + ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra ? ' · ' + esc(l.obra) : '') + (l.parceiro ? ' · ' + esc(l.parceiro) : '') + '</span>';
   if (l.quantidade > 1) nome += ' ×' + l.quantidade;
   if (l.tipo === 'recompra') nome += ' <span class="nota">(' + esc(t('caderno.recompraPontos', l.pontos)) + ')</span>';
   if (l.gratisDe) nome += '<span class="nota">' + esc(t('marca.gratisDe', l.gratisDe)) + '</span>';
@@ -2471,7 +2630,7 @@ function definirSaveEmUso(id) {
 function temMudancaNaoSalva() {
   const s = saveEmUso ? acharSalvamento(salvamentos, saveEmUso) : null;
   if (s) return s.texto !== renderizar(R, D);
-  return !!(E.compras.length || E.intensity.length || E.companions.length || E.origem || E.missoes.length);
+  return !!(E.compras.length || E.intensity.length || E.companions.length || E.origem || E.origemParceiro || (E.equipe || []).length || E.missoes.length);
 }
 
 function avisarNoTopo(txt) {
@@ -2697,6 +2856,7 @@ function aoClicar(ev) {
       const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
       const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
       if (!p) break;
+      lembrarPersonagem(p);
       const arqs = p.tags.map((tg) => TAG_ARQUETIPO[tg]).filter(Boolean);
       aplicar((e) => {
         if (!e.origem) return;
@@ -2707,14 +2867,39 @@ function aoClicar(ev) {
       });
       break;
     }
+    case 'ox-personagem': {
+      const p = personagemDoId(id);
+      if (!p) break;
+      lembrarPersonagem(p);
+      const alvo = el.getAttribute('data-alvo');
+      aplicar((e) => {
+        const o = origemDoAlvo(e, alvo);
+        if (!o) return;
+        o.escolha = p.nome + (p.tier ? ', tier ' + p.tier : '');
+        if (p.obra) o.obra = p.obra;
+        else delete o.obra;
+      });
+      break;
+    }
+    case 'eq-add': aplicar((e) => { e.equipe = (e.equipe || []).concat([{ nome: '', id: '', escolha: '' }]); }); break;
+    case 'eq-rem': aplicar((e) => { if (Array.isArray(e.equipe) && i != null) e.equipe.splice(i, 1); }); break;
+    case 'filtro-obra-personagem': {
+      const inp = buscaDosResultados(el);
+      filtroPersonagem.obra = id || '';
+      atualizarResultados(inp);
+      const b = inp && $('#' + inp.id.replace(/-busca$/, '-resultados') + ' [data-a="filtro-obra-personagem"][aria-pressed="true"]');
+      if (b) b.focus();
+      break;
+    }
     case 'arq-sugeridos': {
       const sug = arquetiposDaOrigem();
       aplicar((e) => { e.arquetipos = ARQUETIPOS.filter((a) => (e.arquetipos || []).includes(a) || sug.includes(a)); });
       break;
     }
     case 'cp-escolher': {
-      const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
-      const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
+      const p = personagemDoId(id);
+      if (!p) break;
+      lembrarPersonagem(p);
       const pos = (sel, v) => { const x = $(sel); if (x) x.value = v; };
       pos('#cp-nome', p.nome);
       pos('#cp-obra', p.obra);
@@ -2771,9 +2956,9 @@ function aoClicar(ev) {
       break;
     }
     case 'mi-cp-escolher': {
-      const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
-      const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
+      const p = personagemDoId(id);
       if (!p) break;
+      lembrarPersonagem(p);
       const pr = (x, val) => { const el = $('#' + x); if (el) el.value = val; };
       pr('mi-cp-nome', p.nome); pr('mi-cp-obra', p.obra || ''); if (p.tier) pr('mi-cp-tier', String(p.tier));
       const r = $('#mi-cp-resultados'); if (r) r.innerHTML = '';
@@ -2962,6 +3147,38 @@ function aoMudar(ev) {
       if (o) e.origem.obra = o;
       else delete e.origem.obra;
     }); break;
+    case 'filtro-tier-personagem': {
+      const inp = buscaDosResultados(el);
+      filtroPersonagem.tier = v;
+      atualizarResultados(inp);
+      const s2 = inp && $('#' + inp.id.replace(/-busca$/, '-resultados') + ' [data-a="filtro-tier-personagem"]');
+      if (s2) s2.focus();
+      break;
+    }
+    case 'ox-nome': case 'ox-origem': case 'ox-pnome': case 'ox-tier': case 'ox-obra': case 'ox-escolha': {
+      const alvo = el.getAttribute('data-alvo');
+      const irmao = (x) => (($('[data-a="ox-' + x + '"][data-alvo="' + alvo + '"]') || {}).value || '').trim();
+      aplicar((e) => {
+        const o = origemDoAlvo(e, alvo);
+        if (!o) return;
+        if (a === 'ox-nome') o.nome = v.trim();
+        else if (a === 'ox-origem') {
+          o.id = v;
+          o.escolha = '';
+          delete o.obra;
+          delete o.custoManual;
+        } else if (a === 'ox-obra') {
+          if (v.trim()) o.obra = v.trim();
+          else delete o.obra;
+        } else if (a === 'ox-escolha') o.escolha = v;
+        else {
+          const nome = a === 'ox-pnome' ? v.trim() : irmao('pnome');
+          const tier = a === 'ox-tier' ? v : irmao('tier');
+          o.escolha = tier ? nome + ', tier ' + tier : nome;
+        }
+      });
+      break;
+    }
     case 'origem-escolha': aplicar((e) => { if (e.origem) e.origem.escolha = v; }); break;
     case 'origem-custo': aplicar((e) => { if (e.origem) e.origem.custoManual = parseInt(v, 10) || 0; }); break;
     case 'escolha': aplicar((e) => { e.compras[i].escolha = v; if (!v) delete e.compras[i].escolha; }); break;
@@ -3049,7 +3266,26 @@ function aoTeclar(ev) {
   } else if (mod && (ev.key === 's' || ev.key === 'S')) {
     ev.preventDefault();
     salvarDoTopo();
-  } else if (ev.key === 'Enter' && ['cp-busca', 'origem-busca', 'mi-cp-busca'].includes(alvo.id)) {
+  } else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Escape') && alvo.classList && alvo.classList.contains('resultado') && alvo.closest('.resultados-personagem')) {
+    // Setas andam pela lista de personagens; Escape volta para a busca.
+    const itens = [...alvo.closest('.resultados-personagem').querySelectorAll('.resultado')];
+    const k = itens.indexOf(alvo);
+    ev.preventDefault();
+    if (ev.key === 'Escape' || (ev.key === 'ArrowUp' && k <= 0)) {
+      const inp = buscaDosResultados(alvo);
+      if (inp) inp.focus();
+    } else {
+      const prox = itens[ev.key === 'ArrowDown' ? Math.min(k + 1, itens.length - 1) : k - 1];
+      if (prox) prox.focus();
+    }
+  } else if (ev.key === 'ArrowDown' && alvo.classList && alvo.classList.contains('busca-personagem')) {
+    const lista = $('#' + alvo.id.replace(/-busca$/, '-resultados'));
+    const primeiro = lista && lista.querySelector('.resultado');
+    if (primeiro) {
+      ev.preventDefault();
+      primeiro.focus();
+    }
+  } else if (ev.key === 'Enter' && alvo.classList && alvo.classList.contains('busca-personagem')) {
     // Enter escolhe o primeiro resultado da busca de personagens.
     const lista = $('#' + alvo.id.replace(/-busca$/, '-resultados'));
     const primeiro = lista && lista.querySelector('.resultado');
@@ -3103,6 +3339,7 @@ export function iniciar(documento) {
   saveEmUso = lerLocal(CHAVE_SAVE_EM_USO) || null;
   if (saveEmUso && !acharSalvamento(salvamentos, saveEmUso)) saveEmUso = null;
   meus = lerMeusGuardados(lerLocal(CHAVE_MEUS));
+  recentesPersonagem = lerRecentes();
   const rasc = lerLocal(CHAVE_RASCUNHO);
   if (rasc) {
     try {
@@ -3127,22 +3364,16 @@ export function iniciar(documento) {
       const r = $('#mundo-resultados');
       if (r) r.innerHTML = resultadosDeMundos();
     }
-    if (ev.target && ev.target.id === 'origem-busca') {
-      const r = $('#origem-resultados');
-      if (r) r.innerHTML = resultadosDoBanco(ev.target.value, 'origem-personagem');
-    }
+    if (ev.target && ev.target.classList && ev.target.classList.contains('busca-personagem')) atualizarResultados(ev.target);
     if (ev.target && ev.target.id === 'mi-categoria') {
       const d = $('#mi-categoria-dica');
       if (d) d.textContent = ev.target.value ? t('missoes.cat.' + chaveCategoria(ev.target.value)) : t('missoes.categoriaDica');
     }
-    if (ev.target && ev.target.id === 'mi-cp-busca') {
-      const r = $('#mi-cp-resultados');
-      if (r) r.innerHTML = resultadosDoBanco(ev.target.value, 'mi-cp-escolher');
-    }
-    if (ev.target && ev.target.id === 'cp-busca') {
-      const r = $('#cp-resultados');
-      if (r) r.innerHTML = resultadosDoBanco(ev.target.value);
-    }
+  });
+  // Com a busca vazia, o foco mostra quem foi escolhido por último.
+  app.addEventListener('focusin', (ev) => {
+    const alvo = ev.target;
+    if (alvo && alvo.classList && alvo.classList.contains('busca-personagem') && !alvo.value.trim()) atualizarResultados(alvo);
   });
   doc.addEventListener('keydown', aoTeclar);
   // Botão de voltar ao topo, para as listas longas.

@@ -873,3 +873,19 @@ button.chip-alerta:hover { text-decoration: underline; }
 .modo-build { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; display: grid; gap: 4px; }
 .modo-build legend { font-weight: 600; padding: 0 4px; }
 .modo-build .dica { margin: 0 0 6px 28px; }
+
+/* Busca de personagens: filtros, recentes e preço do tier */
+.filtros-personagem { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin: 8px 0; }
+.filtros-personagem .campo { min-width: 0; }
+.chips-obra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chips-obra > .dica { margin: 0 2px 0 0; }
+.rotulo-recentes { margin: 8px 0 4px; font-weight: 600; }
+.resultados-banco .resultado:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.preco-tier { align-self: flex-end; padding: 8px 0; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+
+/* Parceiro (Couple's Account) e equipe (With A Little Help From My Friends) na etapa Origem */
+.painel-equipe { margin-top: 18px; }
+.painel-equipe h2 { margin-top: 0; }
+.membro-equipe { margin: 12px 0; }
+.membro-equipe > .btn.mini { margin-top: 8px; }
+.convite-equipe { margin-top: 8px; }

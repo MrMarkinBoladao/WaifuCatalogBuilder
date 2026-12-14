@@ -8,7 +8,7 @@ export const FORMATO = 'wcb/1';
 const TITULOS_BLOCO = [
   'Resumo', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Sanctuaries & Strongholds', 'Talents', 'Defenses', 'Other Perks', 'Company Services',
-  'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
+  'Partner Origin', 'Team', 'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
 ];
 
 function sinalTxt(n) {
@@ -31,7 +31,8 @@ export function linhaDeOpcao(l) {
   if (l.escolha && l.escolha.length) s += ' [' + l.escolha.map(limparEscolha).join(', ') + ']';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   const campos = [];
-  if (l.categoria === 'origens' && l.obra) campos.push('obra ' + limparTexto(l.obra));
+  if (l.parceiro) campos.push('parceiro ' + limparTexto(l.parceiro));
+  if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) campos.push('obra ' + limparTexto(l.obra));
   if (l.swap) campos.push('swap ' + l.swap.de + '>' + l.swap.para + ' ' + l.swap.situacao);
   const soImg = (l.custoImg || 0) > 0 && !(l.custo > 0) && !l.gratisDe && !(l.lista > 0);
   if (!soImg) campos.push('custo ' + l.custo);
@@ -193,12 +194,22 @@ export function renderizar(r, dados) {
       out.push('Saldo devedor: ' + r.resumo.saldoDevedor);
     } else if (b.categoria === 'missoes') {
       out.push('Subtotal: ganhos ' + b.subtotal.ganhos);
-    } else if (b.categoria !== 'origens') {
+    } else if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') {
       if ((b.categoria === 'companions' || b.categoria === 'ajustes') && b.subtotal.ganhos > 0) {
         out.push('Subtotal: gastos ' + b.subtotal.gastos + ', ganhos ' + b.subtotal.ganhos);
       } else {
         out.push('Subtotal: ' + b.subtotal.gastos);
       }
+    }
+    out.push('');
+  }
+  if (rs.equipe && rs.equipe.length) {
+    out.push('## Team');
+    for (const m of rs.equipe) {
+      const campos = ['- ' + (limparTexto(m.nome) || '-')];
+      if (m.origem) campos.push('origem ' + limparTexto(m.origem) + (m.escolha ? ' [' + limparEscolha(m.escolha) + ']' : ''));
+      if (m.obra) campos.push('obra ' + limparTexto(m.obra));
+      out.push(campos.join(' | '));
     }
     out.push('');
   }
@@ -346,6 +357,47 @@ export function importarTexto(texto, dados) {
     const op = buscar('intensity', partes[0]);
     if (!op) estado.desconhecidas.push({ bloco: 'Intensity', texto: partes[0] });
     else estado.intensity.push(op.id);
+  }
+
+  // Origem do parceiro (Couple's Account) e equipe (With A Little Help From My Friends)
+  const camposDaLinha = (partes) => {
+    const campos = {};
+    for (const p of partes) {
+      const mc = /^(\S+)\s*(.*)$/.exec(p);
+      if (mc && mc[1] !== 'desconto') campos[mc[1]] = mc[2];
+    }
+    return campos;
+  };
+  for (const l of blocos.get('Partner Origin') || []) {
+    if (!l.startsWith('- ')) continue;
+    const partes = partirCampos(l.slice(2));
+    const cab = lerCabecaDaLinha(partes[0]);
+    const campos = camposDaLinha(partes.slice(1));
+    const op = buscar('origens', cab.nome);
+    if (!op) {
+      estado.desconhecidas.push({ bloco: 'Partner Origin', texto: cab.nome });
+      continue;
+    }
+    estado.origemParceiro = { nome: (campos.parceiro || '').trim(), id: op.id, escolha: cab.escolha.join(', ') };
+    if (campos.obra && campos.obra.trim() && op.custo && op.custo.tipo === 'precoDoTier') estado.origemParceiro.obra = campos.obra.trim();
+    if (campos.custo !== undefined && op.custo && op.custo.tipo === 'formula') estado.origemParceiro.custoManual = numero(campos.custo) || 0;
+  }
+  for (const l of blocos.get('Team') || []) {
+    if (!l.startsWith('- ')) continue;
+    const partes = partirCampos(l.slice(2));
+    const campos = camposDaLinha(partes.slice(1));
+    const membro = { nome: partes[0] === '-' ? '' : partes[0], id: '', escolha: '' };
+    if (campos.origem) {
+      const cab = lerCabecaDaLinha(campos.origem);
+      const op = buscar('origens', cab.nome);
+      if (!op) estado.desconhecidas.push({ bloco: 'Team', texto: cab.nome });
+      else {
+        membro.id = op.id;
+        membro.escolha = cab.escolha.join(', ');
+      }
+    }
+    if (campos.obra && campos.obra.trim()) membro.obra = campos.obra.trim();
+    estado.equipe.push(membro);
   }
 
   // Blocos de opção
