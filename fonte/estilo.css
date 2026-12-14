@@ -12,20 +12,20 @@
   --surface-3: #eef0f6;
   --text: #171a26;
   --text-2: #565e77;
-  --text-3: #858ca3;
+  --text-3: #646a80;
   --border: #e2e5ee;
   --border-strong: #cdd2e0;
   --accent: #6a3fd1;
   --accent-hover: #5a31bd;
   --accent-soft: #efe9fd;
   --accent-text: #ffffff;
-  --success: #15803d;
+  --success: #147a3a;
   --success-soft: #e5f5eb;
   --warning: #b45309;
   --warning-soft: #fdf1df;
   --danger: #c52b2b;
   --danger-soft: #fdeceb;
-  --info: #2563eb;
+  --info: #1d4ed8;
   --info-soft: #e7eefd;
 
   /* Apelidos da paleta anterior */
@@ -72,7 +72,7 @@
     --surface-3: #242938;
     --text: #e8eaf2;
     --text-2: #a4aabd;
-    --text-3: #707890;
+    --text-3: #8e95ab;
     --border: #2a2f3d;
     --border-strong: #3b4254;
     --accent: #a48bff;
@@ -467,7 +467,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .texto-doc li.sub { margin-left: 18px; list-style-type: circle; }
 .texto-doc b { font-weight: 650; }
 .sub-doc { font: 650 .95rem/1.3 var(--sans); margin: 12px 0 4px; }
-.tabela-rolavel { overflow-x: auto; margin: 6px 0 10px; }
+.tabela-rolavel { position: relative; overflow-x: auto; margin: 6px 0 10px; }
 .tabela-doc { border-collapse: collapse; font-size: .85rem; }
 .tabela-doc th, .tabela-doc td { border: 1px solid var(--border); padding: 4px 9px; text-align: left; vertical-align: top; }
 .tabela-doc th { background: var(--surface-3); font-weight: 650; }
