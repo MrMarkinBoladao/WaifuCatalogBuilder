@@ -83,6 +83,7 @@ export const TEXTOS = {
 
     'origem.titulo': 'Origem',
     'origem.dica': 'Escolha uma. Possess e Substitute pedem o personagem e o tier dele.',
+    'origem.walkInDica': 'No Walk-In você é esse personagem. Nome e obra servem só para anotar: não há tier nem preço.',
     'origem.drxLimite': 'Danger Rating X: limite de até Tier {0} para a origem. Ela tem verba própria de {1} créditos, e o que passar sai da verba livre.',
     'origem.nome': 'Personagem',
     'origem.tier': 'Tier',
@@ -731,6 +732,7 @@ export const TEXTOS = {
 
     'origem.titulo': 'Origin',
     'origem.dica': 'Pick one. Possess and Substitute need the character and their tier.',
+    'origem.walkInDica': 'With Walk-In you are this character. Name and work are only a note: there is no tier and no price.',
     'origem.drxLimite': 'Danger Rating X: the origin is limited to Tier {0}. It has its own {1}-credit budget, and anything over that comes out of the discretionary budget.',
     'origem.nome': 'Character',
     'origem.tier': 'Tier',

@@ -379,7 +379,7 @@ export function importarTexto(texto, dados) {
       continue;
     }
     estado.origemParceiro = { nome: (campos.parceiro || '').trim(), id: op.id, escolha: cab.escolha.join(', ') };
-    if (campos.obra && campos.obra.trim() && op.custo && op.custo.tipo === 'precoDoTier') estado.origemParceiro.obra = campos.obra.trim();
+    if (campos.obra && campos.obra.trim() && ((op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semTier')) estado.origemParceiro.obra = campos.obra.trim();
     if (campos.custo !== undefined && op.custo && op.custo.tipo === 'formula') estado.origemParceiro.custoManual = numero(campos.custo) || 0;
   }
   for (const l of blocos.get('Team') || []) {
@@ -425,7 +425,7 @@ export function importarTexto(texto, dados) {
       }
       if (b.categoria === 'origens') {
         estado.origem = { id: op.id, escolha: cab.escolha.join(', ') };
-        if (campos.obra && campos.obra.trim() && op.custo && op.custo.tipo === 'precoDoTier') estado.origem.obra = campos.obra.trim();
+        if (campos.obra && campos.obra.trim() && ((op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semTier')) estado.origem.obra = campos.obra.trim();
         if (campos.custo !== undefined && op.custo && op.custo.tipo === 'formula') estado.origem.custoManual = numero(campos.custo) || 0;
         continue;
       }

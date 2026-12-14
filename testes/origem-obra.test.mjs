@@ -64,3 +64,39 @@ test('Interactive: o "from" do Possess vira a obra da origem', () => {
   const r = importarDoInteractive(txt, dados);
   assert.deepEqual(r.estado.origem, { id: 'origens/possess', escolha: 'Kaname Madoka, tier 6', obra: 'Puella Magi Madoka Magica' });
 });
+
+// Walk-In: o contractor é um personagem canônico. Nome e obra ficam anotados, sem tier e sem preço.
+test('Walk-In com nome e obra: custo 0, linha com a obra e build para colar com "from"', () => {
+  const r = calcular(base({ id: 'origens/walk-in', escolha: 'Reimu Hakurei', obra: 'Touhou Project' }), dados);
+  const l = linhaOrigem(r);
+  assert.equal(l.custo, 0);
+  assert.equal(l.obra, 'Touhou Project');
+  assert.deepEqual(l.escolha, ['Reimu Hakurei']);
+  assert.equal(l.companion, undefined);
+  assert.match(gerarBuildColar(r), /\nWalk-In: Reimu Hakurei from Touhou Project free \[\d+\]\n/);
+  const semNada = calcular(base({ id: 'origens/walk-in', escolha: '' }), dados);
+  assert.equal(linhaOrigem(semNada).custo, 0);
+  assert.equal(linhaOrigem(semNada).obra, undefined);
+});
+
+test('Walk-In: texto do Builder leva nome e obra e volta igual; save antigo sem nada continua abrindo', () => {
+  const e = base({ id: 'origens/walk-in', escolha: 'Reimu Hakurei', obra: 'Touhou Project' });
+  const tx = exportarTexto(e, dados);
+  assert.match(tx, /\n- Walk-In \[Reimu Hakurei\] \| obra Touhou Project \| custo 0 \|/);
+  assert.deepEqual(importarTexto(tx, dados).estado.origem, { id: 'origens/walk-in', escolha: 'Reimu Hakurei', obra: 'Touhou Project' });
+  const antigo = exportarTexto(base({ id: 'origens/walk-in', escolha: '' }), dados);
+  assert.deepEqual(importarTexto(antigo, dados).estado.origem, { id: 'origens/walk-in', escolha: '' });
+});
+
+test('Walk-In: obra é ignorada em origem sem personagem (Drop-In continua sem obra)', () => {
+  const e = base({ id: 'origens/drop-in', escolha: '' });
+  const tx = exportarTexto(e, dados).replace(/(\n- Drop-In[^\n]*?)( \| custo)/, '$1 | obra Qualquer$2');
+  assert.equal(importarTexto(tx, dados).estado.origem.obra, undefined);
+});
+
+test('Walk-In: a tela da origem usa a busca de personagem sem tier', async () => {
+  const { readFileSync } = await import('node:fs');
+  const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  assert.match(fonte, /op\.personagem === 'semTier'\) \{\s*extra = camposDePersonagem\('origem', null, E\.origem, true\);/);
+  assert.match(fonte, /else if \(op && op\.personagem === 'semTier'\) html \+= camposDePersonagem\(chave, alvo, o, true\);/);
+});
