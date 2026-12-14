@@ -156,7 +156,7 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
   const { erro, ids, regrasDocumentadas, pendenciasTxt, categoriasConhecidas, gruposExclusivos } = ctx;
   if (!objeto(op)) return ctx.erros.push(arquivoCategoria + ': opção que não é objeto');
   for (const c of Object.keys(op)) if (!CAMPOS_OPCAO.has(c)) erro(op, 'campo desconhecido: ' + c);
-  if ('personagem' in op && op.personagem !== 'semTier') erro(op, 'personagem deve ser "semTier"');
+  if ('personagem' in op && op.personagem !== 'semPreco') erro(op, 'personagem deve ser "semPreco"');
   for (const c of OBRIGATORIOS) if (op[c] === undefined) erro(op, 'falta o campo ' + c);
   if (typeof op.id !== 'string' || !/^[a-z0-9-]+\/[a-z0-9]+(-[a-z0-9]+)*$/.test(op.id)) erro(op, 'id fora do formato categoria/slug');
   else if (op.id.split('/')[0] !== arquivoCategoria) erro(op, 'o prefixo do id não é a categoria do arquivo (' + arquivoCategoria + ')');

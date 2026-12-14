@@ -911,7 +911,7 @@ function renderOrigem() {
         let extra = '';
         if (sel && op.custo && op.custo.tipo === 'precoDoTier') {
           extra = camposDePersonagem('origem', null, E.origem);
-        } else if (sel && op.personagem === 'semTier') {
+        } else if (sel && op.personagem === 'semPreco') {
           extra = camposDePersonagem('origem', null, E.origem, true);
         } else if (sel && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
           const valorAtual = (E.origem && E.origem.escolha) || '';
@@ -940,7 +940,7 @@ function renderOrigem() {
 
 // Campos do personagem de uma origem que custa o preço do tier (Possess, Substitute): busca, nome, obra e tier.
 // alvo null é a origem do contractor; 'par' é a do parceiro; 'eq:N' é a do membro N da equipe.
-function camposDePersonagem(chave, alvo, o, semTier) {
+function camposDePersonagem(chave, alvo, o, semPreco) {
   const m = /^(.*?),\s*tier\s+([0-9]+|[XYZxyz])\s*$/.exec((o && o.escolha) || '');
   const nome = m ? m[1] : (o && o.escolha) || '';
   const tier = m ? m[2].toUpperCase() : '';
@@ -951,10 +951,10 @@ function camposDePersonagem(chave, alvo, o, semTier) {
   return buscaDePersonagemHtml(chave, alvo ? 'ox-personagem' : 'origem-personagem', alvo, t('origem.buscar')) +
     '<div class="controles"><label class="campo largo">' + esc(t('origem.nome')) + '<input type="text" data-a="' + ac('pnome') + '"' + da + ' value="' + esc(nome) + '"></label>' +
     '<label class="campo largo">' + esc(t('cp.obra')) + '<input type="text" data-a="' + ac('obra') + '"' + da + ' value="' + esc((o && o.obra) || '') + '"></label>' +
-    (semTier ? '' : '<label class="campo">' + esc(t('origem.tier')) + '<select data-a="' + ac('tier') + '"' + da + '><option value="">' + esc(t('op.escolher')) + '</option>' +
+    '<label class="campo">' + esc(t('origem.tier')) + '<select data-a="' + ac('tier') + '"' + da + '><option value="">' + esc(t('op.escolher')) + '</option>' +
     TIERS.map((x) => '<option value="' + x + '"' + (tier === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
-    (custa ? '<span class="preco-tier">' + esc(custa) + '</span>' : '')) + '</div>' +
-    (semTier ? '<p class="dica">' + esc(t('origem.walkInDica')) + '</p>' : '');
+    (custa && !semPreco ? '<span class="preco-tier">' + esc(custa) + '</span>' : '') + '</div>' +
+    (semPreco ? '<p class="dica">' + esc(t('origem.walkInDica')) + '</p>' : '');
 }
 
 // Busca de personagens: a mesma em todo lugar (origem, parceiro, equipe, companions, missões).
@@ -976,7 +976,7 @@ function editorDeOrigemExtra(alvo, o, rotuloNome) {
     '<label class="campo largo">' + esc(t('equipe.origem')) + '<select data-a="ox-origem"' + da + ' data-foco="ox-origem:' + esc(alvo) + '"><option value="">' + esc(t('op.escolher')) + '</option>' +
     ops.map((x) => '<option value="' + esc(x.id) + '"' + (op && op.id === x.id ? ' selected' : '') + '>' + esc(x.nome) + ' (' + esc(precoTexto(x)) + ')</option>').join('') + '</select></label></div>';
   if (op && op.custo && op.custo.tipo === 'precoDoTier') html += camposDePersonagem(chave, alvo, o);
-  else if (op && op.personagem === 'semTier') html += camposDePersonagem(chave, alvo, o, true);
+  else if (op && op.personagem === 'semPreco') html += camposDePersonagem(chave, alvo, o, true);
   else if (op && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
     html += '<div class="controles"><label class="campo largo">' + esc(tm(op.escolha.rotulo) || t('op.escolher')) +
       '<select data-a="ox-escolha"' + da + '><option value="">' + esc(t('op.escolher')) + '</option>' +
@@ -1592,7 +1592,7 @@ function resultadosDeVisita() {
 function pessoasDaBuild() {
   const corigem = /^(.*?),\s*tier/.exec((E.origem && E.origem.escolha) || '');
   const opOrigem = E.origem && E.origem.id && IX ? IX.porId.get(E.origem.id) : null;
-  const nomeC = corigem ? corigem[1].trim() : (opOrigem && opOrigem.personagem === 'semTier' ? String(E.origem.escolha || '').trim() : '');
+  const nomeC = corigem ? corigem[1].trim() : (opOrigem && opOrigem.personagem === 'semPreco' ? String(E.origem.escolha || '').trim() : '');
   const lista = [{ rebate: 'contractor', nome: nomeC || E.contractor || 'Contractor', obra: (nomeC && E.origem && E.origem.obra) || '', personagem: nomeC, papel: t('rebate.contractor'), ativo: true, tier: E.tierContractor || '' }];
   for (const cp of companionsDaBuild()) {
     if (!cp || !String(cp.nome || '').trim()) continue;
@@ -2117,7 +2117,7 @@ function renderCabeca() {
   else if (aba === 'origens') {
     const op = E.origem && E.origem.id ? IX.porId.get(E.origem.id) : null;
     let rotulo = op ? op.nome : '';
-    if (op && ((op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semTier')) {
+    if (op && ((op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semPreco')) {
       const mo = /^(.*?),\s*tier\b/i.exec(E.origem.escolha || '');
       const quem = (mo ? mo[1] : E.origem.escolha || '').trim();
       if (quem) rotulo += ': ' + quem + (E.origem.obra ? ' (' + E.origem.obra + ')' : '');
@@ -2872,8 +2872,7 @@ function aoClicar(ev) {
       const arqs = p.tags.map((tg) => TAG_ARQUETIPO[tg]).filter(Boolean);
       aplicar((e) => {
         if (!e.origem) return;
-        const opAtual = IX.porId.get(e.origem.id);
-        e.origem.escolha = p.nome + (p.tier && !(opAtual && opAtual.personagem === 'semTier') ? ', tier ' + p.tier : '');
+        e.origem.escolha = p.nome + (p.tier ? ', tier ' + p.tier : '');
         if (p.obra) e.origem.obra = p.obra;
         else delete e.origem.obra;
         if (arqs.length) e.arquetipos = ARQUETIPOS.filter((a) => (e.arquetipos || []).includes(a) || arqs.includes(a));
@@ -2888,8 +2887,7 @@ function aoClicar(ev) {
       aplicar((e) => {
         const o = origemDoAlvo(e, alvo);
         if (!o) return;
-        const opO = IX.porId.get(o.id);
-        o.escolha = p.nome + (p.tier && !(opO && opO.personagem === 'semTier') ? ', tier ' + p.tier : '');
+        o.escolha = p.nome + (p.tier ? ', tier ' + p.tier : '');
         if (p.obra) o.obra = p.obra;
         else delete o.obra;
       });

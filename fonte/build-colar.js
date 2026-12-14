@@ -53,7 +53,16 @@ function itensDeMissaoColar(l) {
   });
 }
 
+// Walk-In com personagem: "Walked-In as Gawr Gura (from Hololive) of T6 -0 [2045]".
+function linhaWalkInColar(l) {
+  const p = l.personagem;
+  let s = 'Walked-In as ' + p.nome + (p.obra ? ' (from ' + p.obra + ')' : '');
+  if (p.tier != null) s += ' of T' + p.tier;
+  return s + ' -' + (l.custo || 0) + ' [' + l.saldo + ']';
+}
+
 function linhaOpcaoColar(l) {
+  if (l.personagem && (l.categoria === 'origens' || l.categoria === 'origens-parceiro')) return linhaWalkInColar(l);
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
