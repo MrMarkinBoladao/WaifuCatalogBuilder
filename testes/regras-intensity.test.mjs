@@ -55,6 +55,22 @@ test('No Skill Framework: Template Stacking I e II começam em 10', () => {
   assert.equal(ls.find((x) => x.id === 'outros-perks/template-stacking-ii').custo, 10);
 });
 
+test('One Each: Template Stacking I só na 1ª cópia de cada pessoa', () => {
+  const e = base(['intensity/one-each']);
+  e.compras = [{ id: 'outros-perks/template-stacking-i', escolha: ['1ª cópia na pessoa', '2ª cópia na pessoa'] }];
+  assert.ok(erros(calcular(e, D)).some((x) => /One Each: Template Stacking I só uma cópia por pessoa \(2ª cópia na pessoa\)/.test(x)));
+  definirTraducaoDeDados(D.documento.traducaoEn);
+  definirIdioma('en');
+  try {
+    const a = calcular(e, D).avisos.find((x) => /One Each/.test(x.texto));
+    assert.ok(!PT.test(tm(a.texto)), tm(a.texto));
+  } finally {
+    definirIdioma('pt');
+  }
+  e.compras = [{ id: 'outros-perks/template-stacking-i', escolha: ['1ª cópia na pessoa'] }];
+  assert.ok(!erros(calcular(e, D)).some((x) => /One Each/.test(x)));
+});
+
 test('Submissive and Yeetable: compra só por Yeet; Drop-In ainda usa Yoink com aviso', () => {
   const e = base(['intensity/submissive-and-yeetable']);
   e.companions = [cp('Comum'), cp('Solta', { perk: 'yeet' }), cp('Natal', { perk: 'yoink' }), cp('Capturada', { entrada: 'captura' })];

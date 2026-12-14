@@ -1365,6 +1365,7 @@ const REGRAS_EN = [
   [/^Intensity Buybacks só existem depois do chargen \(marque "Chargen encerrado" no Caderno\)\.$/, 'Intensity Buybacks only exist after chargen (tick "Chargen finished" in the Notebook).'],
   [/^Intensity Buybacks: só depois de (\d+) dias como contractor; o Builder não confere o tempo\.$/, 'Intensity Buybacks: only after $1 days as a contractor; the Builder does not check the time.'],
   [/^(.+?): o preço "(.+?)" exige (.+?) na build\.$/, '$1: the price "$2" requires $3 in the build.'],
+  [/^(.+?): (.+?) só uma cópia por pessoa \((.+)\)\.$/, '$1: $2 only one copy per person ($3).'],
   [/^Bloco desconhecido ignorado: /, 'Unknown block ignored: '],
   [/^Linha diferente do recalculado: "(.*)" passou a "(.*)"\. O Builder usa o recalculado\.$/, 'Line differs from the recalculation: "$1" became "$2". The Builder uses the recalculated one.'],
   // Motivos (descontos, Power Swap, arquétipo, Defense Rebates).

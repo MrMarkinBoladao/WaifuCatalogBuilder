@@ -1333,6 +1333,15 @@ export function calcular(estadoBruto, dados) {
         aviso('ERRO', nomeI(cfgRI.raizPorHeritageCompleta) + ': ' + raizes.length + ' raízes de Heritage, mas só ' + completas + ' Heritage completa (sem o capstone de IMG); cada Heritage completa libera uma raiz a mais.');
       }
     }
+    // One Each: no máximo uma cópia comprada de Template Stacking I por pessoa (recompensa de missão não conta).
+    const umaCopia = cfgRI.umaCopiaPorPessoa;
+    if (umaCopia && temI(umaCopia.intensity)) {
+      for (const { c, op } of comprasValidas) {
+        if (op.id !== umaCopia.id) continue;
+        const extras = lista(c.escolha).filter((e) => normalizarNome(e) !== normalizarNome(umaCopia.escolhaPermitida));
+        if (extras.length) aviso('ERRO', nomeI(umaCopia.intensity) + ': ' + op.nome + ' só uma cópia por pessoa (' + extras.join(', ') + ').');
+      }
+    }
     // À la carte e Expiring Warranty: uma cópia de Warranty Plan por pessoa do séquito.
     for (const op of ix.porId.values()) {
       if (!op.porPessoa) continue;

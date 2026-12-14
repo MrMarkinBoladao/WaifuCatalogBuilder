@@ -1147,7 +1147,12 @@
   "umaHeritage": "intensity/only-one-heritage",
   "raizPorHeritageCompleta": "intensity/ancestral-diversity",
   "bonusViraEmprestimo": "intensity/cash-still-rules",
-  "jurosBonusViraEmprestimo": 20
+  "jurosBonusViraEmprestimo": 20,
+  "umaCopiaPorPessoa": {
+   "intensity": "intensity/one-each",
+   "id": "outros-perks/template-stacking-i",
+   "escolhaPermitida": "1ª cópia na pessoa"
+  }
  },
  "recompraIntensity": {
   "verificado": true,
