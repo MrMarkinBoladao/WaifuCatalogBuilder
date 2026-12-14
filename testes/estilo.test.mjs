@@ -35,3 +35,16 @@ test('o aviso e a confirmação de limpar continuam visíveis', () => {
   assert.ok(blocos('.msg-topo').some((b) => /position:\s*fixed/.test(b)));
   assert.ok(blocos('.confirmar-limpar').every((b) => !/display:\s*none|visibility:\s*hidden/.test(b)));
 });
+
+test('celular: os botões da confirmação de limpar não ficam presos na largura dos ícones do topo', () => {
+  // As regras do topo no celular põem largura fixa em todo .btn dentro de .acoes-topo; a confirmação fica lá
+  // dentro, e "Sim, limpar" quebrava e vazava do botão. A regra da confirmação tem a mesma força e vem depois.
+  const pos = (s) => css.lastIndexOf(s);
+  const regra = '.acoes-topo .confirmar-limpar .btn';
+  assert.ok(pos(regra) > pos('.acoes-topo .btn:not(.icone)'), 'a regra da confirmação vem depois das do topo');
+  const corpo = blocos(regra).join('\n');
+  assert.match(corpo, /width:\s*auto/);
+  assert.match(corpo, /min-width:\s*0/);
+  assert.match(corpo, /height:\s*auto/);
+  assert.match(corpo, /white-space:\s*nowrap/);
+});
