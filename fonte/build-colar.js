@@ -56,7 +56,7 @@ function itensDeMissaoColar(l) {
 function linhaOpcaoColar(l) {
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
-  if (l.categoria === 'origens' && l.obra) s += ' from ' + l.obra;
+  if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
   if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
@@ -103,12 +103,30 @@ export function gerarBuildColar(r) {
   out.push('Intensity [' + rs.intensity + ']');
   for (const l of r.intensity.linhas) out.push(l.nome + ' ' + comSinalColar(l.valor));
   out.push('');
+  const equipe = rs.equipe || [];
+  let equipeFeita = !equipe.length;
+  const empurraEquipe = () => {
+    if (equipeFeita) return;
+    equipeFeita = true;
+    out.push('Team (With A Little Help From My Friends)');
+    equipe.forEach((m, k) => {
+      const origem = m.origem ? m.origem + (m.escolha ? ': ' + m.escolha : '') + (m.obra ? ' from ' + m.obra : '') : 'origin not set';
+      out.push((m.nome || 'Member ' + (k + 2)) + ': ' + origem);
+    });
+    out.push('');
+  };
   for (const b of r.blocos) {
     if (!b.linhas.length) continue;
+    if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') empurraEquipe();
     out.push(SECAO[b.categoria] || b.titulo);
     if (b.categoria === 'origens') {
       if (rs.tierContractor) out.push('Contractor tier: T' + rs.tierContractor);
       if (rs.arquetipos && rs.arquetipos.length) out.push('Archetypes: ' + rs.arquetipos.join(', '));
+    }
+    if (b.categoria === 'origens-parceiro') {
+      const nome = b.linhas[0] && b.linhas[0].parceiro;
+      if (nome) out.push('Partner: ' + nome);
+      out.push('Only the more expensive of the two Origins is paid (Couple’s Account).');
     }
     for (const l of b.linhas) {
       if (l.tipo === 'missao') {
@@ -125,6 +143,7 @@ export function gerarBuildColar(r) {
     }
     out.push('');
   }
+  empurraEquipe();
   out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
   const avisos = r.avisos.filter((a) => a.etiqueta !== 'INFO');
   if (avisos.length) {

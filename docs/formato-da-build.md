@@ -48,6 +48,7 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | 1 | `Resumo` | Mundo, DR, Intensity, budget inicial e empréstimo, em linhas `Rótulo: valor`. |
 | 2 | `Intensity` | As opções de Negotiations escolhidas, cada uma com o valor. |
 | 3 | `Origin` | A origem (Drop-In, Walk-In, Extra, Substitute, Possess) e seus ajustes. |
+| 3a | `Partner Origin` | Com Couple’s Account: a origem do parceiro. Só a mais cara das duas origens é paga; a outra sai com `custo 0` e `desconto N (Couple’s Account)`. |
 | 4 | `Heritage` | A raiz e os perks da heritage. |
 | 5 | `Bindings` | A binding (uma só) e seus perks. |
 | 6 | `Lures` | Sensory Lures, Other Lures e expansões, inclusive Space Truckin’. |
@@ -62,6 +63,7 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | 15 | `Loans` | Caderno: empréstimos tomados e pagos depois do chargen. |
 | 16 | `Specific credit modifiers` | Caderno: créditos ganhos ou gastos fora do catálogo (juros, subornos, prêmios). |
 | 17 | `Intensity Buybacks` | Caderno: pontos de Intensity pagos depois de 180 dias de contrato. |
+| 17a | `Team` | Com With A Little Help From My Friends: os outros contractors da equipe e a origem de cada um. Não entra no saldo. |
 | 18 | `Mundos visitados` | Caderno: mundos novos depois do inicial; o último é o mundo atual. |
 | 19 | `Pessoas e tags` | Caderno: tags de pessoas marcadas ou tiradas à mão. |
 | 20 | `PvP` | Caderno: quem fica fora da luta, tier efetivo no passo 4 e Scanned Rides. |
@@ -132,7 +134,24 @@ Regras:
 
 ### Subtotal
 
-Depois das linhas de cada bloco de 3 a 11 e 12, a linha `Subtotal: N` traz a soma dos `custo` do bloco. No bloco `Companions`, a linha de subtotal é `Subtotal: gastos N, ganhos M` quando há captura ou venda, e `Subtotal: N` quando só há compra. O bloco `Origin` não tem subtotal (uma linha só).
+Depois das linhas de cada bloco de 3 a 11 e 12, a linha `Subtotal: N` traz a soma dos `custo` do bloco. No bloco `Companions`, a linha de subtotal é `Subtotal: gastos N, ganhos M` quando há captura ou venda, e `Subtotal: N` quando só há compra. Os blocos `Origin` e `Partner Origin` não têm subtotal (uma linha só cada).
+
+---
+
+### Origem do parceiro e equipe
+
+Em `Origin` e `Partner Origin`, Possess e Substitute podem trazer `obra Obra` (a obra do personagem, só rótulo). A linha de `Partner Origin` pode trazer `parceiro Nome`.
+
+```
+## Partner Origin
+- Substitute [Akemi Homura, tier 7] | parceiro Ana | obra Madoka Magica | custo 100 | saldo 320
+
+## Team
+- Bruno | origem Drop-In
+- Carla | origem Possess [Reimu Hakurei, tier 5] | obra Touhou Project
+```
+
+Cada linha de `Team` é `- Nome` (ou `- -` sem nome), com `origem` no mesmo jeito da linha de `Origin` e `obra` opcional. Sem a opção de Intensity correspondente, a origem do parceiro e a equipe são ignoradas, com `[AVISO]`.
 
 ---
 

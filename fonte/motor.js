@@ -5,6 +5,10 @@
 
 export const VERSAO_BUILDER = '1.1.0';
 
+// Opções de Team Play que trazem outras pessoas para a criação da build.
+export const ID_COUPLES_ACCOUNT = 'intensity/couples-account-cooperative';
+export const ID_MY_FRIENDS = 'intensity/with-a-little-help-from-my-friends-cooperative';
+
 // Ordem fixa dos blocos de opção no texto (blocos 2 a 13 do formato).
 export const BLOCOS = [
   { categoria: 'intensity', titulo: 'Intensity' },
@@ -474,6 +478,8 @@ export function estadoVazio() {
     emprestimo: 0,
     intensity: [],
     origem: null, // { id, escolha, obra? }
+    origemParceiro: null, // Couple's Account: { nome, id, escolha, obra?, custoManual? } — só a mais cara das duas origens é paga
+    equipe: [], // With A Little Help From My Friends: [{ nome, id, escolha, obra }] — outros contractors, fora do saldo
     compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes, rebates: [nomes] }
     companions: [],
     arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
@@ -895,25 +901,24 @@ export function calcular(estadoBruto, dados) {
   }
   const precosAnteriores = new Map();
 
-  // Origem
-  if (origemOp) {
-    const c = { id: origemOp.id, escolha: estado.origem.escolha, quantidade: 1 };
+  // Origem. Possess e Substitute pedem "Nome, tier N" e cobram o preço do tier; a obra é só rótulo.
+  const linhaDeOrigem = (op, origem, cat) => {
+    const rotuloEscolha = lista(origem.escolha);
+    const linha = { tipo: 'opcao', nome: op.nome, escolha: rotuloEscolha, quantidade: 1, op, categoria: cat };
     let custoCred = 0;
     let custoImg = 0;
-    let rotuloEscolha = lista(estado.origem.escolha);
-    const linha = { tipo: 'opcao', nome: origemOp.nome, escolha: rotuloEscolha, quantidade: 1, op: origemOp, categoria: 'origens' };
-    if (origemOp.custo && origemOp.custo.tipo === 'precoDoTier') {
+    if (op.custo && op.custo.tipo === 'precoDoTier') {
       const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(rotuloEscolha[0] || '');
       if (!m) {
-        aviso('ERRO', origemOp.nome + ': informe o nome e o tier da companion, no formato "Nome, tier N".');
+        aviso('ERRO', op.nome + (cat === 'origens' ? '' : ' (' + rotuloOrigem(cat, origem) + ')') + ': informe o nome e o tier da companion, no formato "Nome, tier N".');
       } else {
         const p = precoDoTier(eco, m[2]);
-        if (!p) aviso('ERRO', origemOp.nome + ': tier inválido (' + m[2] + ').');
+        if (!p) aviso('ERRO', op.nome + ': tier inválido (' + m[2] + ').');
         else {
           custoCred = p.creditos;
           custoImg = p.img;
           linha.companion = { nome: m[1].trim(), tier: normalizarTier(m[2]) };
-          const obra = typeof estado.origem.obra === 'string' ? estado.origem.obra.trim() : '';
+          const obra = typeof origem.obra === 'string' ? origem.obra.trim() : '';
           if (obra) {
             linha.companion.obra = obra;
             linha.obra = obra;
@@ -922,22 +927,85 @@ export function calcular(estadoBruto, dados) {
         }
       }
     } else {
-      const p = precoDaCompra(origemOp, 1, rotuloEscolha);
+      const p = precoDaCompra(op, 1, rotuloEscolha);
       if (p.ok) {
         custoCred = p.creditos;
         custoImg = p.img;
       } else if (p.manual) {
-        custoCred = Math.trunc(Number(estado.origem.custoManual) || 0);
+        custoCred = Math.trunc(Number(origem.custoManual) || 0);
         linha.manual = true;
-        usaRegra(origemOp.regraEspecial || 'custo-textual', origemOp.nome);
+        usaRegra(op.regraEspecial || 'custo-textual', op.nome);
       }
     }
     linha.lista = custoCred;
     linha.custo = custoCred;
     linha.custoImg = custoImg;
-    if (origemOp.regraEspecial && !regraImplementada(origemOp.regraEspecial)) usaRegra(origemOp.regraEspecial, origemOp.nome);
-    if (origemOp.verificado === false) naoConfirmadas.set(origemOp.nome, true);
-    empurra('origens', linha);
+    if (op.regraEspecial && !regraImplementada(op.regraEspecial)) usaRegra(op.regraEspecial, op.nome);
+    if (op.verificado === false) naoConfirmadas.set(op.nome, true);
+    return linha;
+  };
+  const rotuloOrigem = (cat, origem) => (cat === 'origens-parceiro' ? 'origem do parceiro' : 'origem') + (origem && origem.nome ? ' de ' + String(origem.nome).trim() : '');
+  let linhaOrigem = null;
+  if (origemOp) {
+    linhaOrigem = linhaDeOrigem(origemOp, estado.origem, 'origens');
+    empurra('origens', linhaOrigem);
+  }
+
+  // Couple's Account: o parceiro também escolhe uma origem, e só a mais cara das duas é paga.
+  // No Danger Rating X a outra metade da conta é a companion do contrato, então não há origem do parceiro.
+  const temCouple = idsIntensity.includes(ID_COUPLES_ACCOUNT);
+  const op2 = estado.origemParceiro && estado.origemParceiro.id ? ix.porId.get(estado.origemParceiro.id) : null;
+  if (estado.origemParceiro && estado.origemParceiro.id) {
+    if (!op2 || op2.categoria !== 'origens') aviso('ERRO', 'Origem do parceiro desconhecida: ' + estado.origemParceiro.id + '.');
+    else if (modoDrx) aviso('AVISO', 'Origem do parceiro ignorada: no Danger Rating X a outra metade da conta é a companion do contrato.');
+    else if (!temCouple) aviso('AVISO', 'Origem do parceiro ignorada: ela só vale com Couple’s Account marcada em Intensity.');
+    else {
+      const linhaP = linhaDeOrigem(op2, estado.origemParceiro, 'origens-parceiro');
+      const nomeP = String(estado.origemParceiro.nome || '').trim();
+      if (nomeP) linhaP.parceiro = nomeP;
+      if (linhaOrigem) {
+        // A mais cara em créditos; empate, a de mais IMG; empate total, paga a do contractor.
+        const maisCara = linhaP.custo > linhaOrigem.custo || (linhaP.custo === linhaOrigem.custo && (linhaP.custoImg || 0) > (linhaOrigem.custoImg || 0)) ? linhaP : linhaOrigem;
+        const outra = maisCara === linhaP ? linhaOrigem : linhaP;
+        if ((outra.custoImg || 0) > 0 && maisCara.custo > 0 && !(maisCara.custoImg > 0)) {
+          aviso('AVISO', 'Couple’s Account: uma origem custa IMG e a outra créditos; o Builder cobrou a de mais créditos (' + maisCara.nome + '). Confira qual é a mais cara.');
+        }
+        if (outra.custo > 0 || (outra.custoImg || 0) > 0) {
+          if (outra.custo > 0) {
+            outra.descontos = (outra.descontos || []).concat([{ valor: outra.custo, motivo: 'Couple’s Account' }]);
+            outra.desconto = (outra.desconto || 0) + outra.custo;
+          }
+          outra.custo = 0;
+          outra.custoImg = 0;
+          outra.naoPaga = 'couples-account';
+        }
+      }
+      empurra('origens-parceiro', linhaP);
+    }
+  }
+
+  // With A Little Help From My Friends: os outros contractors da equipe. Cada um tem o próprio jogo,
+  // então a origem deles fica registrada aqui, mas não sai do saldo desta build.
+  const temFriends = idsIntensity.includes(ID_MY_FRIENDS);
+  const equipe = [];
+  const listaEquipe = Array.isArray(estado.equipe) ? estado.equipe : [];
+  if (listaEquipe.length && !temFriends && !modoDrx) aviso('AVISO', 'Equipe ignorada: ela só vale com With A Little Help From My Friends marcada em Intensity.');
+  if (temFriends) {
+    listaEquipe.forEach((mb, k) => {
+      if (!mb || typeof mb !== 'object') return;
+      const nome = String(mb.nome || '').trim();
+      const opM = mb.id ? ix.porId.get(mb.id) : null;
+      if (mb.id && (!opM || opM.categoria !== 'origens')) aviso('AVISO', 'Equipe: origem desconhecida para ' + (nome || 'o membro ' + (k + 2)) + ': ' + mb.id + '.');
+      const escolha = String(mb.escolha || '').trim();
+      const obra = String(mb.obra || '').trim();
+      if (!nome && !opM) return;
+      const item = { nome, id: opM ? opM.id : '', origem: opM ? opM.nome : '', escolha, obra };
+      if (opM && opM.custo && opM.custo.tipo === 'precoDoTier') {
+        const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(escolha);
+        if (m) item.companion = { nome: m[1].trim(), tier: normalizarTier(m[2]) };
+      }
+      equipe.push(item);
+    });
   }
 
   // Desconto por arquétipo: o preço do tier do contractor no passo 1a abate as heritages do arquétipo da origem,
@@ -1386,9 +1454,27 @@ export function calcular(estadoBruto, dados) {
   let imgGastos = 0;
   let imgGanhos = 0;
   const blocos = [];
+  let parceiroFeito = false;
+  // O bloco da origem do parceiro vem logo depois do da origem (antes de Heritage).
+  const empurraParceiro = () => {
+    if (parceiroFeito) return;
+    parceiroFeito = true;
+    const lp = linhasPorCat.get('origens-parceiro') || [];
+    if (!lp.length) return;
+    let sub = 0;
+    for (const l of lp) {
+      saldo -= l.custo;
+      gastos += l.custo;
+      sub += l.custo;
+      imgGastos += l.custoImg || 0;
+      l.saldo = saldo;
+    }
+    blocos.push({ categoria: 'origens-parceiro', titulo: 'Partner Origin', linhas: lp, subtotal: { gastos: sub, ganhos: 0 } });
+  };
   for (const b of BLOCOS) {
     if (b.categoria === 'intensity') continue;
     const ls = linhasPorCat.get(b.categoria) || [];
+    if (b.categoria === 'heritages') empurraParceiro();
     if (ls.length === 0) continue;
     let sub = 0;
     for (const l of ls) {
@@ -1400,6 +1486,7 @@ export function calcular(estadoBruto, dados) {
     }
     blocos.push({ categoria: b.categoria, titulo: b.titulo, linhas: ls, subtotal: { gastos: sub, ganhos: 0 } });
   }
+  empurraParceiro();
   if (companions.length) {
     let sg = 0;
     let sn = 0;
@@ -1645,6 +1732,7 @@ export function calcular(estadoBruto, dados) {
       bonusEmprestado,
       jurosPor30Dias: bonusEmprestado || (cfgRI.bonusViraEmprestimo && idsIntensity.includes(cfgRI.bonusViraEmprestimo)) ? cfgRI.jurosBonusViraEmprestimo || 20 : (eco.emprestimo && eco.emprestimo.jurosPor30Dias) || null,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
+      equipe,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
     },
