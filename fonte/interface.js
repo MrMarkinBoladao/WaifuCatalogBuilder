@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -161,6 +161,7 @@ function normalizarEstado(e) {
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
+  out.compras = migrarTemplateStacking(out.compras);
   return out;
 }
 
@@ -268,6 +269,8 @@ function precoTexto(op) {
     }
     case 'porEscolha':
       return t('preco.porEscolha');
+    case 'dobraPorPessoa':
+      return t('preco.dobraPorPessoa', c.valor + moeda);
     case 'precoDoTier':
       return t('preco.doTier');
     default:
@@ -800,7 +803,13 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   const precoGratis = (op.custo || {}).tipo === 'gratis';
   let acao = '';
   let corpo = '';
-  if (compras.length) {
+  if (op.id === ID_TEMPLATE_I && compras.length) {
+    // Template Stacking I: um template por linha (pessoa, template e tier 5), com as regras em cima.
+    corpo = painelTemplates(op, compras);
+  } else if (op.id === ID_TEMPLATE_II) {
+    // Template Stacking II se marca em cada template, no cartão do Template Stacking I.
+    corpo = painelTemplateII(compras);
+  } else if (compras.length) {
     corpo = '<div class="painel-compra">' + compras.map(({ c, idx }) => '<div class="linha-compra">' + controlesDaCompra(op, c, idx) + '</div>').join('');
     if (op.escolha && !op.escolha.multipla && (maxCompras(op) === null || maxCompras(op) > compras.length)) {
       corpo += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + svgIcone('mais') + esc(t('op.adicionarOutra')) + '</button></div>';
@@ -811,6 +820,7 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   } else {
     const fraco = estado === 'bloqueada' || estado === 'sem-saldo';
     acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome) + '">' + svgIcone('mais') + '<span>' + esc(t('op.adicionar')) + '</span></button>';
+    if (op.id === ID_TEMPLATE_I) corpo = painelTemplates(op, compras);
   }
   let faixa = '';
   if (falta && !falta.ok) {
@@ -835,6 +845,146 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     blocoDescricao(op, fichaExclusoes(op)) +
     '</article>'
   );
+}
+
+// ---------------------------------------------------------------------------
+// Template Stacking: um cartão só, com as regras do documento e um template por linha.
+
+// Quem pode receber um template: o contractor, o parceiro da Couple's Account e as companions da build.
+function pessoasParaTemplate() {
+  const nomeC = pessoasDaBuild()[0].nome;
+  const semNome = normalizarNome(nomeC) === normalizarNome(t('ts.contractor')) || normalizarNome(nomeC) === 'contractor';
+  const out = [{ chave: 'contractor', rotulo: semNome ? nomeC : nomeC + ' (' + t('ts.contractor') + ')' }];
+  if (E.origemParceiro) {
+    const par = E.origemParceiro;
+    const personagem = String(par.escolha || '').replace(/,\s*tier\s+\S+\s*$/i, '').trim();
+    out.push({ chave: 'parceiro', rotulo: (String(par.nome || '').trim() || personagem || t('ts.parceiro')) + ' (' + t('ts.parceiro') + ')' });
+  }
+  for (const cp of companionsDaBuild()) {
+    const nome = cp && String(cp.nome || '').trim();
+    if (!nome || out.some((p) => normalizarNome(p.chave) === normalizarNome(nome))) continue;
+    out.push({ chave: nome, rotulo: nome + (cp.tier != null && cp.tier !== '' ? ' (T' + cp.tier + ')' : '') });
+  }
+  return out;
+}
+
+function nomeDaPessoaTemplate(chave) {
+  const p = pessoasParaTemplate().find((x) => normalizarNome(x.chave) === normalizarNome(chave));
+  if (!p) return chave;
+  return chave === 'contractor' ? pessoasDaBuild()[0].nome : p.rotulo.replace(/\s*\([^)]*\)$/, '');
+}
+
+// Linhas do livro-caixa dos templates comprados, na mesma ordem das compras (a ordem do documento é estável).
+function linhasDeTemplate(id) {
+  const out = [];
+  for (const b of R.blocos) for (const l of b.linhas) if (l.op && l.op.id === id && !l.gratisDe) out.push(l);
+  return out;
+}
+
+function regrasDeTemplate() {
+  const opI = (IXP && IXP.porId.get(ID_TEMPLATE_I)) || IX.porId.get(ID_TEMPLATE_I);
+  const opII = (IXP && IXP.porId.get(ID_TEMPLATE_II)) || IX.porId.get(ID_TEMPLATE_II);
+  const v = (opI.custo && opI.custo.valor) || 20;
+  const v2 = (opII && opII.custo && opII.custo.valor) || 20;
+  const itens = [t('ts.regra1'), t('ts.regra2', v, v * 2, v * 4), t('ts.regra3', v2), t('ts.naoVale')];
+  const notas = [];
+  const nomeI = (id) => (IX.porId.get(id) || {}).nome || id;
+  if (E.intensity.includes('intensity/one-each')) notas.push(t('ts.oneEach', nomeI('intensity/one-each')));
+  if (E.intensity.includes('intensity/no-templates')) notas.push(t('ts.noTemplates', nomeI('intensity/no-templates')));
+  if (E.intensity.includes('intensity/no-skill-framework')) notas.push(t('ts.noSkill', nomeI('intensity/no-skill-framework')));
+  return '<div class="ts-regras"><p class="ts-regras-titulo">' + svgIcone('info') + '<b>' + esc(t('ts.comoFunciona')) + '</b></p>' +
+    '<ul>' + itens.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+    notas.map((x) => '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(x) + '</span></p>').join('') + '</div>';
+}
+
+function painelTemplates(op, compras) {
+  let h = regrasDeTemplate();
+  if (!compras.length) return h;
+  const pessoas = pessoasParaTemplate();
+  const linhas = linhasDeTemplate(ID_TEMPLATE_I);
+  const opII = (IXP && IXP.porId.get(ID_TEMPLATE_II)) || IX.porId.get(ID_TEMPLATE_II);
+  const v2 = (opII && opII.custo && opII.custo.valor) || 20;
+  let total = 0;
+  h += '<div class="ts-lista"><p class="ts-lista-titulo"><b>' + esc(t('ts.titulo')) + '</b></p>';
+  compras.forEach(({ c, idx }, k) => {
+    const l = linhas[k];
+    const quem = pessoaDaCompra(c);
+    const tier5 = E.compras.some((x) => x.id === ID_TEMPLATE_II && mesmoTemplate(x, c));
+    const base = l ? l.custo || 0 : 0;
+    const custo = base + (tier5 ? v2 : 0);
+    total += custo;
+    const conhecida = pessoas.some((p) => normalizarNome(p.chave) === normalizarNome(quem));
+    const opcoes = (conhecida ? pessoas : pessoas.concat([{ chave: quem, rotulo: t('ts.foraDaBuild', quem) }]))
+      .map((p) => '<option value="' + esc(p.chave) + '"' + (normalizarNome(p.chave) === normalizarNome(quem) ? ' selected' : '') + '>' + esc(p.rotulo) + '</option>').join('');
+    const ordem = l && l.ordemNaPessoa ? t('ts.ordem', l.ordemNaPessoa, nomeDaPessoaTemplate(quem)) : '';
+    h += '<div class="ts-item">' +
+      '<div class="ts-item-cabeca"><b>' + esc(t('ts.item', k + 1)) + '</b>' + (ordem ? '<span class="ficha">' + esc(ordem) + '</span>' : '') +
+      '<span class="ts-item-preco numero">' + esc(tier5 ? fmt(base) + ' + ' + fmt(v2) + ' = ' + fmt(custo) : fmt(custo)) + '</span></div>' +
+      '<div class="ts-item-campos">' +
+      '<label class="campo">' + esc(t('ts.pessoa')) + '<select data-a="ts-pessoa" data-i="' + idx + '" data-foco="ts-pessoa:' + idx + '">' + opcoes + '</select></label>' +
+      '<label class="campo largo">' + esc(t('ts.template')) + '<input type="text" data-a="ts-template" data-i="' + idx + '" data-foco="ts-template:' + idx + '" value="' + esc(templateDaCompra(c)) + '" placeholder="' + esc(t('ts.exemplo')) + '"></label>' +
+      '</div>' +
+      '<div class="ts-item-acoes">' +
+      '<label class="check"><input type="checkbox" data-a="ts-tier5" data-i="' + idx + '" data-foco="ts-tier5:' + idx + '"' + (tier5 ? ' checked' : '') + '> ' + esc(t('ts.tier5', v2)) + '</label>' +
+      '<button class="btn mini perigo" data-a="ts-remover" data-i="' + idx + '" data-foco="ts-remover:' + idx + '">' + esc(t('op.remover')) + '</button>' +
+      '</div></div>';
+  });
+  h += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(ID_TEMPLATE_I) + '" data-foco="adicionar:' + esc(ID_TEMPLATE_I) + '">' + svgIcone('mais') + esc(t('ts.adicionar')) + '</button>' +
+    '<span class="dica numero">' + esc(t('ts.total', compras.length, fmt(total))) + '</span></div></div>';
+  return h;
+}
+
+// Cartão do Template Stacking II: aponta para o cartão do Template Stacking I e lista os templates que sobem.
+function painelTemplateII(compras) {
+  const tsI = E.compras.filter((x) => x.id === ID_TEMPLATE_I);
+  let h = '<div class="controles"><span class="dica">' + esc(t('ts.ii.dica')) + '</span> <a href="#op-' + esc(ID_TEMPLATE_I) + '" class="btn mini" data-a="ir-requisito" data-id="' + esc(ID_TEMPLATE_I) + '">' + esc(t('ts.ii.ir')) + ' →</a></div>';
+  if (compras.length) {
+    h += '<ul class="ts-ii-lista">' + compras.map(({ c, idx }) => {
+      const par = tsI.some((x) => mesmoTemplate(x, c));
+      return '<li><span>' + esc((templateDaCompra(c) || '?') + ' · ' + nomeDaPessoaTemplate(pessoaDaCompra(c))) + '</span>' +
+        (par ? '' : ' <span class="marca falta">' + esc(t('ts.ii.semPar')) + '</span> <button class="btn mini perigo" data-a="remover" data-i="' + idx + '" data-foco="remover:' + idx + '">' + esc(t('op.remover')) + '</button>') + '</li>';
+    }).join('') + '</ul>';
+  }
+  return h;
+}
+
+// Muda pessoa ou template de um Template Stacking I e leva junto o Template Stacking II que sobe esse template,
+// quando nenhum outro Template Stacking I ficou com o par antigo.
+function mudarTemplate(e, i, campo, valor) {
+  const c = e.compras[i];
+  if (!c || c.id !== ID_TEMPLATE_I) return;
+  const antes = { pessoa: pessoaDaCompra(c), escolha: templateDaCompra(c) };
+  if (campo === 'pessoa') c.pessoa = valor || 'contractor';
+  else if (valor) c.escolha = valor;
+  else delete c.escolha;
+  const sobra = e.compras.some((x, k) => k !== i && x.id === ID_TEMPLATE_I && mesmoTemplate(x, antes));
+  if (sobra) return;
+  for (const x of e.compras) {
+    if (x.id !== ID_TEMPLATE_II || !mesmoTemplate(x, antes)) continue;
+    x.pessoa = pessoaDaCompra(c);
+    if (templateDaCompra(c)) x.escolha = templateDaCompra(c);
+    else delete x.escolha;
+  }
+}
+
+function alternarTier5(e, i, ligar) {
+  const c = e.compras[i];
+  if (!c || c.id !== ID_TEMPLATE_I) return;
+  const tem = e.compras.some((x) => x.id === ID_TEMPLATE_II && mesmoTemplate(x, c));
+  if (ligar && !tem) {
+    const novo = { id: ID_TEMPLATE_II, pessoa: pessoaDaCompra(c) };
+    if (templateDaCompra(c)) novo.escolha = templateDaCompra(c);
+    e.compras.push(novo);
+  } else if (!ligar && tem) {
+    e.compras = e.compras.filter((x) => !(x.id === ID_TEMPLATE_II && mesmoTemplate(x, c)));
+  }
+}
+
+function removerTemplate(e, i) {
+  const c = e.compras[i];
+  if (!c || c.id !== ID_TEMPLATE_I) return;
+  const outro = e.compras.some((x, k) => k !== i && x.id === ID_TEMPLATE_I && mesmoTemplate(x, c));
+  e.compras = e.compras.filter((x, k) => k !== i && (outro || !(x.id === ID_TEMPLATE_II && mesmoTemplate(x, c))));
 }
 
 function valorIntensity(op) {
@@ -2688,6 +2838,7 @@ function adicionarCompra(id) {
   destaqueOpcao = id;
   aplicar((e) => {
     const c = { id };
+    if (op.compraPorPessoa) c.pessoa = 'contractor';
     if (op.escolha && op.escolha.tipo === 'lista' && !op.escolha.multipla) c.escolha = '';
     e.compras.push(c);
   });
@@ -2974,6 +3125,17 @@ function aoClicar(ev) {
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
     case 'adicionar': adicionarCompra(id); break;
+    case 'ts-remover': {
+      destaqueOpcao = ID_TEMPLATE_I;
+      aplicar((e) => removerTemplate(e, i));
+      avisarNoTopo(t('toast.removido', 'Template Stacking I'));
+      if (!doc.activeElement || doc.activeElement === doc.body) {
+        const outros = [...doc.querySelectorAll('[data-a="ts-remover"]')];
+        const b = outros[Math.min(i, outros.length - 1)] || $('[data-foco="adicionar:' + ID_TEMPLATE_I + '"]');
+        if (b) b.focus({ preventScroll: true });
+      }
+      break;
+    }
     case 'remover': {
       const c = E.compras[i];
       const op = c && IX.porId.get(c.id);
@@ -3370,6 +3532,9 @@ function aoMudar(ev) {
     case 'origem-escolha': aplicar((e) => { if (e.origem) e.origem.escolha = v; }); break;
     case 'origem-custo': aplicar((e) => { if (e.origem) e.origem.custoManual = parseInt(v, 10) || 0; }); break;
     case 'escolha': aplicar((e) => { e.compras[i].escolha = v; if (!v) delete e.compras[i].escolha; }); break;
+    case 'ts-pessoa': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'pessoa', v)); break;
+    case 'ts-template': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'escolha', v.trim())); break;
+    case 'ts-tier5': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => alternarTier5(e, i, el.checked)); break;
     case 'escolha-multi': aplicar((e) => {
       const c = e.compras[i];
       let l = Array.isArray(c.escolha) ? c.escolha.slice() : c.escolha ? [c.escolha] : [];

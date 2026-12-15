@@ -10,10 +10,10 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const CAMPOS_OPCAO = new Set([
   'id', 'nome', 'categoria', 'grupo', 'custo', 'repeticao', 'requisitos', 'gratis', 'exclusoes', 'grupoExclusivo',
-  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem',
+  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem', 'compraPorPessoa',
 ]);
 const OBRIGATORIOS = ['id', 'nome', 'categoria', 'custo', 'resumo', 'verificado'];
-const TIPOS_CUSTO = new Set(['fixo', 'gratis', 'sequencia', 'porCompra', 'percentualDoTier', 'diferencaDeTier', 'precoDoTier', 'porEscolha', 'formula']);
+const TIPOS_CUSTO = new Set(['fixo', 'gratis', 'sequencia', 'porCompra', 'percentualDoTier', 'diferencaDeTier', 'precoDoTier', 'porEscolha', 'formula', 'dobraPorPessoa']);
 const TIPOS_DESCONTO = new Set(['condicao', 'porQuantidade', 'porArquetipo', 'porMembro']);
 const TIPOS_EFEITO = new Set(['intensity', 'budget', 'limiteEmprestimo', 'regra']);
 const ORIGENS = new Set(['drop-in', 'walk-in', 'extra', 'substitute', 'possess']);
@@ -88,6 +88,10 @@ function conferirCusto(op, ctx) {
       if (!Array.isArray(c.valores) || !c.valores.length || !c.valores.every(inteiro)) erro(op, 'custo ' + c.tipo + ' precisa de "valores" com inteiros');
       if (c.depois !== undefined && (!objeto(c.depois) || !inteiro(c.depois.incremento))) erro(op, 'custo.depois precisa de "incremento" inteiro');
       if (c.tipo === 'porCompra' && c.depois !== undefined) erro(op, 'custo porCompra não tem "depois"; use sequencia');
+      break;
+    case 'dobraPorPessoa':
+      if (!inteiro(c.valor) || c.valor <= 0) erro(op, 'custo dobraPorPessoa precisa de "valor" inteiro positivo');
+      if (!op.compraPorPessoa) erro(op, 'custo dobraPorPessoa exige compraPorPessoa');
       break;
     case 'percentualDoTier':
       if (!inteiro(c.percentual)) erro(op, 'custo percentualDoTier precisa de "percentual" inteiro');
@@ -180,6 +184,7 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
 
   conferirCusto(op, ctx);
 
+  if (op.compraPorPessoa !== undefined && op.compraPorPessoa !== true) erro(op, 'compraPorPessoa só pode ser true');
   if (op.repeticao !== undefined) {
     const r = op.repeticao;
     if (!objeto(r)) erro(op, 'repeticao precisa ser objeto');

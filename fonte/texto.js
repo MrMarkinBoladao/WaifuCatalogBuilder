@@ -31,6 +31,8 @@ export function linhaDeOpcao(l) {
   if (l.escolha && l.escolha.length) s += ' [' + l.escolha.map(limparEscolha).join(', ') + ']';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   const campos = [];
+  // Template Stacking: para quem é o template ('contractor', 'parceiro' ou o nome da companion).
+  if (l.pessoa) campos.push('pessoa ' + limparTexto(l.pessoa));
   if (l.parceiro) campos.push('parceiro ' + limparTexto(l.parceiro));
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) campos.push('obra ' + limparTexto(l.obra));
   if (l.swap) campos.push('swap ' + l.swap.de + '>' + l.swap.para + ' ' + l.swap.situacao);
@@ -465,6 +467,16 @@ export function importarTexto(texto, dados) {
         }
       }
       if (campos['sem-rebate']) compra.rebatesTirados = campos['sem-rebate'].split(';').map((x) => x.trim()).filter(Boolean);
+      if (op.compraPorPessoa) {
+        // Cada linha de Template Stacking é um template de uma pessoa: não junta com outra linha igual.
+        compra.pessoa = campos.pessoa && campos.pessoa.trim() ? campos.pessoa.trim() : 'contractor';
+        // O template pode ter vírgula ("Goku, Super Saiyan"); o texto antigo, com as cópias marcadas, fica em lista
+        // para o motor converter (migrarTemplateStacking).
+        if (Array.isArray(compra.escolha) && !(campos.pessoa === undefined && compra.escolha.every((x) => /^\d+\s*ª\s*cópia\s+na\s+pessoa$/i.test(x)))) compra.escolha = compra.escolha.join(', ');
+        if (campos.pessoa === undefined && Array.isArray(compra.escolha)) delete compra.pessoa;
+        estado.compras.push(compra);
+        continue;
+      }
       const chave = JSON.stringify([compra.id, compra.escolha || null, compra.custoManual || 0, compra.swap || null]);
       if (comprasPorChave.has(chave)) {
         const ex = comprasPorChave.get(chave);

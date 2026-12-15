@@ -52,6 +52,31 @@ export const TEXTOS = {
 
     'preco.gratis': 'grátis',
     'preco.porEscolha': 'depende da escolha',
+    'preco.dobraPorPessoa': '{0}, dobra na mesma pessoa',
+    'ts.comoFunciona': 'Como funciona',
+    'ts.regra1': 'Cada template copia, para uma pessoa da build, os poderes de um personagem ou de uma raça (tier 4 a 10 no original), reduzidos ao tier 4.',
+    'ts.regra2': 'O preço conta por pessoa: o 1º template de uma pessoa custa {0}, o 2º da mesma pessoa {1}, o 3º {2}, e assim por diante. Outra pessoa começa de novo em {0}.',
+    'ts.regra3': 'Template Stacking II: mais {0} para subir um template ao tier 5. Só vale se o original for de tier 5 ou mais.',
+    'ts.naoVale': 'Não valem poderes de tier imaginário, de outros CYOAs ou deste catálogo.',
+    'ts.oneEach': '{0} está ativa: no máximo um template comprado por pessoa.',
+    'ts.noTemplates': '{0} está ativa: templates não podem ser comprados, só ganhos em missão.',
+    'ts.noSkill': '{0} está ativa: preços pela metade, e os templates vêm sem base de habilidades.',
+    'ts.titulo': 'Templates comprados',
+    'ts.vazio': 'Nenhum template ainda. Adicione um e diga para quem ele é.',
+    'ts.item': 'Template {0}',
+    'ts.ordem': '{0}º template de {1}',
+    'ts.pessoa': 'Para quem',
+    'ts.template': 'Template (personagem, poder ou raça)',
+    'ts.exemplo': 'Ex.: Saiyan, Rias Gremory',
+    'ts.tier5': 'Subir para tier 5 com Template Stacking II (+{0})',
+    'ts.adicionar': 'Adicionar template',
+    'ts.total': '{0} template, {1} créditos no total.|{0} templates, {1} créditos no total.',
+    'ts.contractor': 'contractor',
+    'ts.parceiro': 'parceiro',
+    'ts.foraDaBuild': '{0} (não está na build)',
+    'ts.ii.dica': 'O Template Stacking II se marca em cada template, no cartão do Template Stacking I ("Subir para tier 5").',
+    'ts.ii.ir': 'Ir para Template Stacking I',
+    'ts.ii.semPar': 'sem Template Stacking I igual',
     'preco.doTier': 'preço do tier',
     'preco.varia': 'varia',
 
@@ -717,6 +742,31 @@ export const TEXTOS = {
 
     'preco.gratis': 'free',
     'preco.porEscolha': 'depends on the choice',
+    'preco.dobraPorPessoa': '{0}, doubles on the same person',
+    'ts.comoFunciona': 'How it works',
+    'ts.regra1': 'Each template copies, for one person in the build, the powers of a character or a race (tier 4 to 10 in the original), scaled down to tier 4.',
+    'ts.regra2': 'The price counts per person: a person\'s 1st template costs {0}, the 2nd on the same person {1}, the 3rd {2}, and so on. Another person starts again at {0}.',
+    'ts.regra3': 'Template Stacking II: {0} more to raise one template to tier 5. Only for an original of tier 5 or higher.',
+    'ts.naoVale': 'Imaginary Tier powers, powers from other CYOAs and powers from this catalog are not allowed.',
+    'ts.oneEach': '{0} is on: at most one purchased template per person.',
+    'ts.noTemplates': '{0} is on: templates cannot be bought, only earned from missions.',
+    'ts.noSkill': '{0} is on: half price, and templates come without a skill framework.',
+    'ts.titulo': 'Templates bought',
+    'ts.vazio': 'No templates yet. Add one and say who it is for.',
+    'ts.item': 'Template {0}',
+    'ts.ordem': '{1}\'s template #{0}',
+    'ts.pessoa': 'For whom',
+    'ts.template': 'Template (character, power or race)',
+    'ts.exemplo': 'E.g. Saiyan, Rias Gremory',
+    'ts.tier5': 'Raise to tier 5 with Template Stacking II (+{0})',
+    'ts.adicionar': 'Add template',
+    'ts.total': '{0} template, {1} credits in total.|{0} templates, {1} credits in total.',
+    'ts.contractor': 'contractor',
+    'ts.parceiro': 'partner',
+    'ts.foraDaBuild': '{0} (not in the build)',
+    'ts.ii.dica': 'Template Stacking II is ticked on each template, in the Template Stacking I card ("Raise to tier 5").',
+    'ts.ii.ir': 'Go to Template Stacking I',
+    'ts.ii.semPar': 'no matching Template Stacking I',
     'preco.doTier': 'tier price',
     'preco.varia': 'varies',
 
@@ -1383,6 +1433,11 @@ export function definirTraducaoDeDados(mapa) {
   frasesDeDados = Object.entries(traducaoDeDados).sort((a, b) => b[0].length - a[0].length);
 }
 
+// Pessoa de uma compra por pessoa (Template Stacking) em inglês: 'parceiro' é o parceiro da Couple's Account.
+function pessoaEn(p) {
+  return p === 'parceiro' ? 'partner' : p;
+}
+
 const REGRAS_EN = [
   [/^Opção desconhecida em (.+?): (.+)\. O Builder não adivinha o nome mais parecido\.$/, 'Unknown option in $1: $2. The Builder does not guess the closest name.'],
   [/^Opção de Intensity desconhecida: /, 'Unknown Intensity option: '],
@@ -1463,7 +1518,12 @@ const REGRAS_EN = [
   [/^Intensity Buybacks só existem depois do chargen \(marque "Chargen encerrado" no Caderno\)\.$/, 'Intensity Buybacks only exist after chargen (tick "Chargen finished" in the Notebook).'],
   [/^Intensity Buybacks: só depois de (\d+) dias como contractor; o Builder não confere o tempo\.$/, 'Intensity Buybacks: only after $1 days as a contractor; the Builder does not check the time.'],
   [/^(.+?): o preço "(.+?)" exige (.+?) na build\.$/, '$1: the price "$2" requires $3 in the build.'],
+  [/^(.+?): (.+?) só uma cópia por pessoa \((.+?) tem (\d+)\)\.$/, (m, a, b, p, n) => a + ': ' + b + ' only one copy per person (' + pessoaEn(p) + ' has ' + n + ').'],
   [/^(.+?): (.+?) só uma cópia por pessoa \((.+)\)\.$/, '$1: $2 only one copy per person ($3).'],
+  [/^(Template Stacking I+): a pessoa (.+?) não está na build \((.+)\)\.$/, (m, a, p, x) => a + ': ' + pessoaEn(p) + ' is not in the build (' + x + ').'],
+  [/^(Template Stacking I+): falta dizer qual é o template \(pessoa: (.+)\)\.$/, (m, a, p) => a + ': say which template it is (person: ' + pessoaEn(p) + ').'],
+  [/^(Template Stacking II) \((.+?), ([^,]+)\): falta o (.+?) desse template nessa pessoa\.$/, (m, a, x, p, b) => a + ' (' + x + ', ' + pessoaEn(p) + '): missing the ' + b + ' of that template on that person.'],
+  [/^(Template Stacking II) \((.+?), ([^,]+)\): esse template já sobe para tier 5 em outra compra\.$/, (m, a, x, p) => a + ' (' + x + ', ' + pessoaEn(p) + '): that template already goes to tier 5 in another purchase.'],
   [/^Bloco desconhecido ignorado: /, 'Unknown block ignored: '],
   [/^Linha diferente do recalculado: "(.*)" passou a "(.*)"\. O Builder usa o recalculado\.$/, 'Line differs from the recalculation: "$1" became "$2". The Builder uses the recalculated one.'],
   // Motivos (descontos, Power Swap, arquétipo, Defense Rebates).

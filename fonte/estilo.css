@@ -933,3 +933,21 @@ button.chip-alerta:hover { text-decoration: underline; }
   float: left; width: 100%; padding: 0; margin: 0 0 4px; grid-column: 1 / -1; line-height: 1.35;
 }
 .rebates > legend + *, .grupo-campos > legend + *, .painel-itens > legend + *, .modo-build > legend + * { clear: both; }
+
+/* Template Stacking: regras em lista e um bloco por template. */
+.ts-regras { margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: .88rem; }
+.ts-regras-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-weight: 600; color: var(--text); }
+.ts-regras ul { margin: 0 0 4px; padding-left: 1.2em; display: grid; gap: 3px; color: var(--text-2); }
+.ts-regras li b { color: var(--text); }
+.ts-lista { margin-top: 10px; display: grid; gap: 8px; }
+.ts-lista-titulo { margin: 0; }
+.ts-item { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 10px 12px; display: grid; gap: 8px; }
+.ts-item-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ts-item-preco { margin-left: auto; font-weight: 650; }
+.ts-item-campos { display: grid; grid-template-columns: minmax(9em, 14em) 1fr; gap: 8px; }
+.ts-item-campos .campo select, .ts-item-campos .campo input { width: 100%; }
+.ts-item-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ts-ii-lista { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: .9rem; }
+@media (max-width: 640px) {
+  .ts-item-campos { grid-template-columns: 1fr; }
+}
