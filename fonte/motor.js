@@ -665,6 +665,70 @@ export function migrarTemplateStacking(compras) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Talent Sharing: cada compra compartilha UM Talent do contractor com todo o séquito ({ id, escolha: 'Athletic Talent' }).
+// Sticky Fingers também pode ser compartilhado, como "Tantric Talent". Controls e Heritages que já compartilham um
+// Talent (Mother, Mighty, Sacrificed Sheep, Grand Tapestry) dão a cópia de graça, com o nome do Talent, e a compra paga
+// do mesmo Talent volta com reembolso total ("may be refunded completely").
+
+export const ID_TALENT_SHARING = 'outros-perks/talent-sharing';
+export const ID_STICKY_FINGERS = 'lures/sticky-fingers';
+export const NOME_TANTRIC = 'Tantric Talent';
+
+// Nome reduzido de um Talent, para comparar: "Talent Sharing (Athletic Talent)", "Athletic Talent" e "athletic" dão "athletic".
+function chaveDeTalent(nome) {
+  return normalizarNome(nome)
+    .replace(/^talent sharing\s*/, '')
+    .replace(/^\((.*)\)$/, '$1')
+    .replace(/\s+talents?$/, '')
+    .trim();
+}
+
+// Talent de um nome escrito: { id, nome } da opção (Sticky Fingers sai como Tantric Talent), ou null.
+export function talentDoNome(nome, ix) {
+  const k = chaveDeTalent(nome);
+  if (!k) return null;
+  if (k === 'tantric' || k === 'sticky fingers') return { id: ID_STICKY_FINGERS, nome: NOME_TANTRIC };
+  for (const op of (ix && ix.porCategoria && ix.porCategoria.get('talents')) || []) {
+    if (chaveDeTalent(op.nome) === k) return { id: op.id, nome: op.nome };
+  }
+  return null;
+}
+
+// Chave de comparação do Talent compartilhado: o id do Talent, ou o nome reduzido quando não é um Talent do documento.
+export function chaveDoTalentCompartilhado(nome, ix) {
+  const t = talentDoNome(nome, ix);
+  return t ? t.id : 'nome:' + chaveDeTalent(nome);
+}
+
+export function talentDaCompra(c) {
+  const e = c && c.escolha;
+  return String(Array.isArray(e) ? e[0] || '' : e || '').trim();
+}
+
+// Saves e textos de antes guardavam várias cópias de Talent Sharing numa compra só (quantidade 3, ou uma lista de
+// Talents). Aqui cada cópia vira uma compra com o seu Talent; cópia sem nome fica sem escolha.
+// Devolve a mesma lista quando não há nada a mudar.
+export function migrarTalentSharing(compras) {
+  if (!Array.isArray(compras)) return compras;
+  const antiga = (c) => c && c.id === ID_TALENT_SHARING && (Math.trunc(Number(c.quantidade) || 1) > 1 || (Array.isArray(c.escolha) && c.escolha.length !== 1));
+  if (!compras.some(antiga)) return compras;
+  const out = [];
+  for (const c of compras) {
+    if (!antiga(c)) { out.push(c); continue; }
+    const nomes = lista(c.escolha).map((x) => x.trim()).filter(Boolean);
+    const n = Math.max(1, Math.trunc(Number(c.quantidade) || 1), nomes.length);
+    for (let i = 0; i < n; i++) {
+      const novo = i === 0 ? { ...c } : { id: c.id };
+      delete novo.quantidade;
+      delete novo.escolha;
+      if (nomes[i]) novo.escolha = nomes[i];
+      out.push(novo);
+    }
+  }
+  return out;
+}
+
 export function estadoVazio() {
   return {
     contractor: '',
@@ -783,7 +847,7 @@ export function trocaDeImg(dados, quantidade, descricao = 'Troca de IMG por cré
 
 export function calcular(estadoEntrada, dados) {
   let ix = indexarDados(dados);
-  const comprasMigradas = migrarTemplateStacking(estadoEntrada && estadoEntrada.compras);
+  const comprasMigradas = migrarTalentSharing(migrarTemplateStacking(estadoEntrada && estadoEntrada.compras));
   const estadoBruto = comprasMigradas === (estadoEntrada && estadoEntrada.compras) ? estadoEntrada : { ...estadoEntrada, compras: comprasMigradas };
   const deMissoes = recompensasDeMissoes(estadoBruto);
   const estado = deMissoes.companions.length ? { ...estadoBruto, companions: (estadoBruto.companions || []).concat(deMissoes.companions) } : estadoBruto;
@@ -912,6 +976,20 @@ export function calcular(estadoEntrada, dados) {
   const posse = new Map(explicitas); // contagem explícita + brindes aceitos
   for (const [id, n] of explicitas) cont(id, n);
 
+  // Talents compartilhados de graça: chave do Talent -> { nome, de }. A mesma partilha vinda de duas fontes conta uma vez.
+  const partilhaGratis = new Map();
+  const partilharDeGraca = (nomeTalent, de, gift) => {
+    const t = talentDoNome(nomeTalent, ix);
+    const chave = t ? t.id : chaveDoTalentCompartilhado(nomeTalent, ix);
+    if (partilhaGratis.has(chave)) return false;
+    const nome = t ? t.nome : String(nomeTalent).trim();
+    partilhaGratis.set(chave, { nome, de });
+    gifts.push({ ...gift, escolha: [nome] });
+    posse.set(ID_TALENT_SHARING, (posse.get(ID_TALENT_SHARING) || 0) + 1);
+    cont(ID_TALENT_SHARING, 1);
+    return true;
+  };
+
   const ordenadas = comprasValidas.slice().sort((a, b) => ix.ordem.get(a.op.id) - ix.ordem.get(b.op.id));
   for (const { c, op, q } of ordenadas) {
     const lista_ = [];
@@ -927,6 +1005,11 @@ export function calcular(estadoEntrada, dados) {
       const alvo = ix.porId.get(g.id);
       if (!alvo) {
         aviso('ERRO', 'Brinde de ' + op.nome + ' aponta para opção desconhecida: ' + g.id + '.');
+        continue;
+      }
+      // Talent Sharing de graça é de um Talent com nome: não entra na conta de brinde duplicado por opção.
+      if (alvo.id === ID_TALENT_SHARING && g.escolha) {
+        partilharDeGraca(g.escolha, op.nome, { op: alvo, de: op, c });
         continue;
       }
       const copias = (g.quantidade || 1) * (op.escolha && op.escolha.multipla ? 1 : q);
@@ -983,10 +1066,23 @@ export function calcular(estadoEntrada, dados) {
   for (const pm of deMissoes.perks) {
     const alvo = ix.porId.get(pm.id);
     if (!alvo) { aviso('ERRO', 'Recompensa da missão ' + pm.missao + ' aponta para opção desconhecida: ' + pm.id + '.'); continue; }
+    if (alvo.id === ID_TALENT_SHARING && pm.escolha) {
+      if (partilharDeGraca(pm.escolha, PREFIXO_MISSAO + pm.missao, { op: alvo, de: { nome: PREFIXO_MISSAO + pm.missao } })) perksDeMissao.push({ op: alvo, missao: pm.missao });
+      continue;
+    }
     gifts.push({ op: alvo, de: { nome: PREFIXO_MISSAO + pm.missao }, escolha: pm.escolha ? [pm.escolha] : [] });
     posse.set(alvo.id, (posse.get(alvo.id) || 0) + 1);
     cont(alvo.id, 1);
     perksDeMissao.push({ op: alvo, missao: pm.missao });
+  }
+
+  // --- Controls que compartilham todos os Talents do contractor (Grand Tapestry: "Take a free copy of Talent Sharing
+  // for all Talents you own"). Entram depois de todos os brindes, para contar os Talents que vieram de graça.
+  for (const fonte of ix.porId.values()) {
+    if (!fonte.compartilhaTalents || !(contagem.get(fonte.id) > 0)) continue;
+    for (const t of ix.porCategoria.get('talents') || []) {
+      if (contagem.get(t.id) > 0) partilharDeGraca(t.nome, fonte.nome, { op: ix.porId.get(ID_TALENT_SHARING), de: fonte });
+    }
   }
 
   // --- Requisitos, exclusões e limites das compras explícitas
@@ -1046,6 +1142,30 @@ export function calcular(estadoEntrada, dados) {
       if (!tsI.some((x) => mesmoTemplate(x, c))) aviso('ERRO', op.nome + ' (' + rotulo + '): falta o ' + nomeDe(ix, ID_TEMPLATE_I) + ' desse template nessa pessoa.');
       else if (jaSubidos.some((x) => mesmoTemplate(x, c))) aviso('AVISO', op.nome + ' (' + rotulo + '): esse template já sobe para tier 5 em outra compra.');
       jaSubidos.push(c);
+    }
+  }
+  // Talent Sharing pago: um Talent por compra, um Talent que o contractor tem, e nada de pagar pelo que já vem de graça.
+  const reembolsoTS = new Map(); // compra -> quem já compartilha de graça
+  {
+    const vistos = new Set();
+    for (const { c, op } of comprasValidas) {
+      if (op.id !== ID_TALENT_SHARING) continue;
+      const nome = talentDaCompra(c);
+      if (!nome) { aviso('AVISO', op.nome + ': falta dizer qual Talent é compartilhado.'); continue; }
+      const t = talentDoNome(nome, ix);
+      const rotulo = op.nome + ' (' + (t ? t.nome : nome) + ')';
+      const chave = t ? t.id : chaveDoTalentCompartilhado(nome, ix);
+      if (!t || !(contagem.get(t.id) > 0)) {
+        aviso('AVISO', rotulo + ': esse Talent não está na build; Talent Sharing só compartilha um Talent que você tem.');
+      }
+      if (partilhaGratis.has(chave)) {
+        const de = partilhaGratis.get(chave).de;
+        reembolsoTS.set(c, de);
+        aviso('AVISO', rotulo + ': ' + de + ' já compartilha esse Talent de graça; a compra volta com reembolso total e pode ser tirada.');
+      } else if (vistos.has(chave)) {
+        aviso('AVISO', rotulo + ': esse Talent já é compartilhado em outra compra.');
+      }
+      vistos.add(chave);
     }
   }
   // Escolha de preço que só vale com outra opção (moeda mista: Sanctuary ou Stronghold por 1 IMG para quem já tem o outro).
@@ -1338,6 +1458,21 @@ export function calcular(estadoEntrada, dados) {
       linha.manual = true;
       linha.lista = Math.trunc(Number(c.custoManual) || 0);
       usaRegra(op.regraEspecial || 'custo-textual', op.nome);
+    }
+    // Talent Sharing: a linha leva o nome do Talent como o documento escreve ("Athletic" vira "Athletic Talent").
+    if (op.id === ID_TALENT_SHARING && linha.escolha.length) {
+      const tal = talentDoNome(linha.escolha[0], ix);
+      if (tal) linha.escolha = [tal.nome];
+    }
+    // Talent Sharing de um Talent que já é compartilhado de graça: reembolso total, fora do teto de 80%.
+    if (reembolsoTS.has(c)) {
+      const de = reembolsoTS.get(c);
+      linha.custo = 0;
+      linha.desconto = linha.lista;
+      linha.descontos = linha.lista > 0 ? [{ valor: linha.lista, motivo: 'reembolso total: ' + de + ' já compartilha esse Talent' }] : [];
+      linha.reembolsoTotal = de;
+      empurra(op.categoria, linha);
+      continue;
     }
     // Danger Rating X: um binding-type control de graça (o primeiro da build).
     if (modoDrx && !bindingDrxUsado && op.grupoExclusivo && op.grupoExclusivo === (cfgDrx.brindes || {}).bindingGratis) {
@@ -2025,8 +2160,17 @@ export function calcular(estadoEntrada, dados) {
 
   const posseObj = {};
   for (const [id, n] of contagem) if (n > 0) posseObj[id] = n;
+  // Para o cartão do Talent Sharing: os Talents que o contractor tem (e Sticky Fingers, como Tantric Talent) e os que
+  // já são compartilhados de graça.
+  const talentsDoContractor = (ix.porCategoria.get('talents') || []).filter((o) => contagem.get(o.id) > 0).map((o) => ({ id: o.id, nome: o.nome }));
+  if (contagem.get(ID_STICKY_FINGERS) > 0) talentsDoContractor.push({ id: ID_STICKY_FINGERS, nome: NOME_TANTRIC });
+  const talentSharing = {
+    talents: talentsDoContractor,
+    gratis: [...partilhaGratis].map(([chave, v]) => ({ chave, nome: v.nome, de: v.de })),
+  };
   return {
     posse: posseObj,
+    talentSharing,
     origemSlug,
     resumo: {
       contractor: estado.contractor || '',

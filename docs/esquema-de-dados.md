@@ -72,6 +72,7 @@ Cada arquivo de categoria tem a forma:
 | `exclusoes` | lista | não | Ids que não podem coexistir com esta. Ver [Exclusões](#exclusões). |
 | `descontos` | lista | não | Descontos que valem para esta opção. Ver [Descontos](#descontos). |
 | `compraPorPessoa` | booleano | não | `true` quando cada compra é de uma pessoa da build (Template Stacking I e II). A compra guarda `pessoa` (`contractor`, `parceiro` ou o nome da companion) e o nome do template em `escolha`; cada template é uma compra própria. |
+| `compartilhaTalents` | booleano | não | `true` quando a opção dá de graça um Talent Sharing de cada Talent que o contractor tem (Grand Tapestry: "a free copy of Talent Sharing for all Talents you own"). O motor conta os Talents depois de todos os brindes. |
 | `escolha` | objeto | não | Decisão feita dentro da opção. Ver [Escolha dentro da opção](#escolha-dentro-da-opção). |
 | `efeitos` | lista | não | Mudanças em Intensity, budget, empréstimo ou regras gerais. Ver [Efeitos](#efeitos). |
 | `resumo` | texto | sim | Uma ou duas frases em português, escritas pelo autor, que dizem o que a opção faz. Sem copiar o documento. |
@@ -164,6 +165,7 @@ Requisito que aponta para um id inexistente é erro do conferidor. Um requisito 
 - Cada item é uma opção que a compra dá de graça, `quantidade` cópias (padrão 1). Brinde **ignora pré-requisito**.
 - A linha do brinde no texto exportado é `custo 0 | gratis-de <opção>`.
 - Se o contractor já tinha **comprado** o perk antes do brinde, o brinde vira desconto na compra que o deu, pelo valor do perk. Essa regra é geral (vale para toda opção com `gratis`) e está no motor, não é regra especial. Um perk repetível que só veio de brindes (estágios de uma Defense, por exemplo) recebe a cópia grátis normalmente, até o limite de `repeticao`. `quantidade` em `gratis` é o número de cópias.
+- Talent Sharing de graça leva o nome do Talent em `escolha` (`{ "id": "outros-perks/talent-sharing", "escolha": "Blessed Talent" }`), uma entrada por Talent. Ele não segue a regra do brinde duplicado: a mesma partilha vinda de duas fontes conta uma vez, e uma compra paga do mesmo Talent volta com reembolso total (o documento diz que o Talent Sharing comprado fica obsoleto e "may be refunded completely").
 - Uma gratuidade condicional (ex.: "o elemento escolhido dá estes Talents") usa `escolha.opcoes[].gratis` com a lista própria de cada alternativa.
 
 ---

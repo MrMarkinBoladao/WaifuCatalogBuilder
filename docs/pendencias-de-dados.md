@@ -60,15 +60,15 @@ O app pergunta se a pessoa cumpre, e o texto exportado leva um `[AVISO]` com a f
 Cada uma pode ser desfeita mudando um campo do JSON da opção.
 
 - **Raízes de heritage.** O documento diz que as quatro raízes são exclusivas e que só Ancestral Diversity libera mais de uma; o texto de Ancestral Diversity diz "como em Open Heritages" sobre outras fontes de Heritage, e não deixa claro se Open Heritages também libera. Nos dados as raízes estão no grupo exclusivo `heritages-raiz`, e só Ancestral Diversity o libera. Para Open Heritages liberar também, acrescente o mesmo efeito `libera-grupo-exclusivo` a ele.
-- **Mother, Mighty** (Talent Sharing de todos os Talents da heritage): pode ser a Lunarian inteira (11 Talents) ou os 3 do perk. Os dados usam 11, a leitura literal do texto. Para a outra leitura, troque a `quantidade` do brinde para 3.
-- **Sacrificed Sheep**: Talent Sharing (Blessed) entrou como 1 cópia, sem escolha.
+- **Mother, Mighty** (Talent Sharing de todos os Talents da heritage): pode ser a Lunarian inteira (11 Talents) ou os 3 do perk. Os dados usam os 11 Talents da Lunarian, cada um com o nome em `escolha`, a leitura literal do texto. Para a outra leitura, deixe só Athletic, Aesthetic e Administrative Talent.
+- **Sacrificed Sheep**: Talent Sharing (Blessed) entrou como 1 cópia, de Blessed Talent.
 - **Need Faith, Will Travel**: o texto do documento está cortado; foi lido como Sacrificed Sheep, Please Respond.
 - **Desconto por arquétipo em capstone de IMG**: não aplicado, o documento não diz.
 - **Space Truckin'**: "In Another World Once Again…" foi lido como alternativa ao requisito inteiro; o documento não diz se substitui uma ou as duas exigências.
 - **Dirty Minds**: a pessoa precisa escolher 20 ou 30; sem a escolha o motor cobra 0.
 - **Empty Hand** ficou no grupo exclusivo das bindings ativas, porque o documento a define como ausência de binding.
 - **Elemental Inkarnation**: máximo de 12 (um elemento a mais por compra) e **Prismatic Shroud** máximo de 11 ("até ter todos"). Ambos são dedução.
-- **Grand Tapestry**: "Talent Sharing para cada Talent, mais Psychic Talent" é ambíguo (Psychic Talent de graça, ou só o Sharing dele). Nenhum brinde foi escrito.
+- **Grand Tapestry**: "Talent Sharing para cada Talent, mais Psychic Talent" é ambíguo (Psychic Talent de graça, ou só o Sharing dele). A build dá o Talent Sharing de cada Talent que o contractor tem e o de Psychic Talent, que valem nas duas leituras; o próprio Psychic Talent não entra de graça.
 - **Canvas** foi lido como exigindo Empty Hand, Shroud, Toolbox ou Tempest (a árvore Mystic Tattoo conta como Seal). Só Mystic Tattoo exige Seal; as outras raízes não têm requisito.
 - **Stronghold Themes**: "Basic Talents or Defenses" deu toda a lista do elemento, inclusive Everlasting Tune-Up no Burial. **Additional Themes** só dá os brindes do elemento, sem os 3 fixos, e não tem limite de compras.
 - **Template Stacking I** não tem limite de cópias na mesma pessoa; o preço só dobra. O Template Stacking II é conferido pelo par: mesmo template na mesma pessoa. **Bifurcation** e **Paper Trail** têm `max` sem limite; o total de dez compras do documento é só conferência.

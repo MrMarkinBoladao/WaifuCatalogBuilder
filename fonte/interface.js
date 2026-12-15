@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -161,7 +161,7 @@ function normalizarEstado(e) {
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
-  out.compras = migrarTemplateStacking(out.compras);
+  out.compras = migrarTalentSharing(migrarTemplateStacking(out.compras));
   return out;
 }
 
@@ -803,7 +803,10 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   const precoGratis = (op.custo || {}).tipo === 'gratis';
   let acao = '';
   let corpo = '';
-  if (op.id === ID_TEMPLATE_I && compras.length) {
+  if (op.id === ID_TALENT_SHARING) {
+    // Talent Sharing: os Talents do contractor, cada um com a sua caixa "Compartilhar", e as regras em cima.
+    corpo = painelTalentSharing(op, compras);
+  } else if (op.id === ID_TEMPLATE_I && compras.length) {
     // Template Stacking I: um template por linha (pessoa, template e tier 5), com as regras em cima.
     corpo = painelTemplates(op, compras);
   } else if (op.id === ID_TEMPLATE_II) {
@@ -837,14 +840,101 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     '<div class="opcao-titulo"><h3>' + destacarBusca(op.nome) + vezes + '</h3>' +
     (mostrarCategoria ? '<p class="opcao-local">' + svgIcone(op.categoria) + esc(IX.titulos.get(op.categoria) || op.categoria) + (op.grupo ? ' · ' + esc(tituloGrupo(op.grupo)) : '') + '</p>' : '') +
     '</div>' +
-    '<div class="opcao-lado"><span class="preco' + (precoGratis || brinde ? ' preco-gratis' : '') + '">' + esc(brinde ? t('preco.gratis') : precoTexto(op)) + '</span>' + acao + '</div>' +
+    '<div class="opcao-lado">' + (op.id === ID_TALENT_SHARING
+      ? '<span class="preco">' + esc(t('tsh.preco', precoTexto(op))) + '</span>'
+      : '<span class="preco' + (precoGratis || brinde ? ' preco-gratis' : '') + '">' + esc(brinde ? t('preco.gratis') : precoTexto(op)) + '</span>' + acao) + '</div>' +
     '</div>' +
-    '<div class="marcas-linha">' + seloDeEstado(estado) + marcasDe(op, brinde, null) + '</div>' +
+    '<div class="marcas-linha">' + seloDeEstado(estado) + marcasDe(op, op.id === ID_TALENT_SHARING ? null : brinde, null) + '</div>' +
     faixa +
     corpo +
     blocoDescricao(op, fichaExclusoes(op)) +
     '</article>'
   );
+}
+
+// ---------------------------------------------------------------------------
+// Talent Sharing: um cartão com as regras do documento e a lista dos Talents do contractor. Cada Talent tem a sua
+// caixa "Compartilhar com o séquito" (uma compra por Talent); o que uma Binding ou Heritage já compartilha aparece
+// como grátis, e uma compra paga desse Talent aparece com o reembolso total.
+
+function painelTalentSharing(op, compras) {
+  const v = (op.custo && op.custo.valor) || 5;
+  const info = R.talentSharing || { talents: [], gratis: [] };
+  const chave = (nome) => chaveDoTalentCompartilhado(nome, IX);
+  const gratis = new Map(info.gratis.map((g) => [g.chave, g]));
+  const meus = new Set(info.talents.map((x) => x.id));
+  const itens = [t('tsh.regra1', v), t('tsh.regra2'), t('tsh.regra3')];
+  let h = '<div class="ts-regras"><p class="ts-regras-titulo">' + svgIcone('info') + '<b>' + esc(t('ts.comoFunciona')) + '</b></p>' +
+    '<ul>' + itens.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+  // compras pagas de cada Talent (pela chave), na ordem da build
+  const porTalent = new Map();
+  const soltas = []; // sem Talent, ou de Talent que não está na build
+  for (const { c, idx } of compras) {
+    const nome = talentDaCompra(c);
+    const tal = nome ? talentDoNome(nome, IX) : null;
+    if (!nome || !tal || !meus.has(tal.id)) { soltas.push({ c, idx, nome, tal }); continue; }
+    if (!porTalent.has(tal.id)) porTalent.set(tal.id, []);
+    porTalent.get(tal.id).push({ c, idx });
+  }
+  h += '<div class="ts-lista"><p class="ts-lista-titulo"><b>' + esc(t('tsh.titulo')) + '</b></p>';
+  if (!info.talents.length) {
+    h += '<p class="dica">' + esc(t('tsh.vazio')) + '</p>' +
+      '<div class="controles"><button class="btn mini" data-a="aba" data-id="talents" data-topo="1">' + esc(t('tsh.irTalents')) + ' →</button></div>';
+  } else {
+    h += '<ul class="tsh-lista">';
+    for (const tal of info.talents) {
+      const g = gratis.get(tal.id);
+      const pagas = porTalent.get(tal.id) || [];
+      const foco = 'tsh:' + normalizarNome(tal.nome);
+      let estado;
+      if (g) {
+        estado = '<span class="ficha bom">' + svgIcone('presente') + esc(t('tsh.gratisDe', tm(g.de))) + '</span>';
+        for (const { idx } of pagas) {
+          estado += '<span class="tsh-reembolso"><span class="marca falta">' + esc(t('tsh.reembolso', tm(g.de))) + '</span> ' +
+            '<button class="btn mini perigo" data-a="remover" data-i="' + idx + '" data-foco="remover:' + idx + '">' + esc(t('op.remover')) + '</button></span>';
+        }
+      } else {
+        estado = '<label class="check"><input type="checkbox" data-a="tsh-compartilhar" data-v="' + esc(tal.nome) + '" data-foco="' + esc(foco) + '"' + (pagas.length ? ' checked' : '') + '> ' +
+          esc(t('tsh.compartilhar', v)) + '</label>';
+      }
+      h += '<li class="tsh-item' + (g || pagas.length ? ' sel' : '') + '"><span class="tsh-nome">' + esc(tal.nome) + '</span><span class="tsh-estado">' + estado + '</span></li>';
+    }
+    h += '</ul>';
+  }
+  if (soltas.length) {
+    const livres = info.talents.filter((x) => !gratis.has(x.id) && !porTalent.has(x.id));
+    h += '<ul class="tsh-lista tsh-soltas">';
+    for (const { idx, nome, tal } of soltas) {
+      let corpo;
+      if (!nome) {
+        corpo = '<span class="tsh-nome">' + esc(t('tsh.semNome')) + '</span>' +
+          (livres.length ? '<label class="campo">' + esc(t('tsh.qual')) + '<select data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '"><option value="">' + esc(t('op.escolher')) + '</option>' +
+            livres.map((x) => '<option value="' + esc(x.nome) + '">' + esc(x.nome) + '</option>').join('') + '</select></label>' : '');
+      } else {
+        corpo = '<span class="tsh-nome">' + esc(tal ? tal.nome : nome) + '</span><span class="marca falta">' + esc(t('tsh.foraDaBuild')) + '</span>';
+      }
+      h += '<li class="tsh-item falta">' + corpo + '<button class="btn mini perigo" data-a="remover" data-i="' + idx + '" data-foco="remover:' + idx + '">' + esc(t('op.remover')) + '</button></li>';
+    }
+    h += '</ul>';
+  }
+  const semTalent = info.gratis.filter((g) => !meus.has(g.chave)).map((g) => g.nome);
+  if (semTalent.length) h += '<p class="dica">' + esc(t('tsh.gratisSemTalent', semTalent.join(', '))) + '</p>';
+  const pagas = linhasDeTemplate(ID_TALENT_SHARING);
+  const total = pagas.reduce((a, l) => a + (l.custo || 0), 0);
+  const nGratis = info.gratis.filter((g) => meus.has(g.chave)).length;
+  if (pagas.length || nGratis) {
+    h += '<p class="dica numero">' + esc([pagas.length ? t('tsh.total', pagas.length, fmt(total)) : '', nGratis ? t('tsh.totalGratis', nGratis) : ''].filter(Boolean).join(' ')) + '</p>';
+  }
+  h += '</div>';
+  return h;
+}
+
+// Liga ou desliga o Talent Sharing de um Talent: ligar põe uma compra com o nome do Talent, desligar tira todas.
+function alternarTalentSharing(e, nome, ligar) {
+  const k = chaveDoTalentCompartilhado(nome, IX);
+  const doTalent = (c) => c.id === ID_TALENT_SHARING && talentDaCompra(c) && chaveDoTalentCompartilhado(talentDaCompra(c), IX) === k;
+  if (ligar && !e.compras.some(doTalent)) e.compras.push({ id: ID_TALENT_SHARING, escolha: nome });
+  else if (!ligar) e.compras = e.compras.filter((c) => !doTalent(c));
 }
 
 // ---------------------------------------------------------------------------
@@ -3535,6 +3625,7 @@ function aoMudar(ev) {
     case 'ts-pessoa': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'pessoa', v)); break;
     case 'ts-template': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'escolha', v.trim())); break;
     case 'ts-tier5': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => alternarTier5(e, i, el.checked)); break;
+    case 'tsh-compartilhar': destaqueOpcao = ID_TALENT_SHARING; aplicar((e) => alternarTalentSharing(e, el.getAttribute('data-v'), el.checked)); break;
     case 'escolha-multi': aplicar((e) => {
       const c = e.compras[i];
       let l = Array.isArray(c.escolha) ? c.escolha.slice() : c.escolha ? [c.escolha] : [];
