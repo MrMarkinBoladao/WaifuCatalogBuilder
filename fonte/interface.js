@@ -1410,7 +1410,10 @@ function renderMissoes() {
     h += '<div class="opcoes">' + E.missoes.map((m, i) => {
       const l = linhas[i];
       const sit = m.situacao || 'concluida';
-      return '<article class="opcao cartao-missao ' + sit + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3><span class="preco">' +
+      const setas = E.missoes.length > 1 ? '<span class="ordem-missao">' +
+        '<button class="btn seta" data-a="missao-subir" data-i="' + i + '" data-foco="missao-subir:' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + esc(t('missoes.subir')) + '" aria-label="' + esc(t('missoes.subir') + ': ' + m.nome) + '">↑</button>' +
+        '<button class="btn seta" data-a="missao-descer" data-i="' + i + '" data-foco="missao-descer:' + i + '"' + (i === E.missoes.length - 1 ? ' disabled' : '') + ' title="' + esc(t('missoes.descer')) + '" aria-label="' + esc(t('missoes.descer') + ': ' + m.nome) + '">↓</button></span>' : '';
+      return '<article class="opcao cartao-missao ' + sit + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3>' + setas + '<span class="preco">' +
         esc(sit === 'concluida' ? '+' + (l ? l.ganho : m.creditos) + (m.img ? ' + ' + m.img + ' IMG' : '') : t('missoes.vale', m.creditos || 0)) + '</span></div>' +
         '<p class="resumo">' + esc([m.local, m.escopo ? t('missoes.escopo.' + m.escopo) : '', m.categoria, m.outras].filter(Boolean).join(' · ')) + '</p>' +
         (l && l.itens && l.itens.length ? '<p class="itens-recompensa">' + l.itens.map((it) => '<span class="ficha' + (it.recusado ? '' : ' bom') + '">' + esc(it.tipo === 'companion' ? it.nome + ' (T' + it.tier + ')' : it.nome + (it.escolha ? ' [' + it.escolha + ']' : '')) + (it.recusado ? ' · ' + esc(t('missoes.recusadoPor', it.valor + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : ''))) : '') + '</span>').join(' ') + '</p>' : '') +
@@ -3014,6 +3017,7 @@ function aoClicar(ev) {
     }
     case 'missao-salvar': salvarMissao(); break;
     case 'missao-remover': missaoEmEdicao = null; aplicar((e) => e.missoes.splice(i, 1)); break;
+    case 'missao-subir': case 'missao-descer': moverMissao(i, a === 'missao-subir' ? -1 : 1); break;
     case 'refazer-foto': aplicar((e) => { e.foto = fotoDoEstado(e); }); break;
     case 'visita-escolher': {
       const m = listaDeMundos()[parseInt(id, 10)];
@@ -3302,6 +3306,19 @@ function aoMudar(ev) {
 }
 
 // Foca um botão só se ele aparece na tela (no desktop o livro-caixa é um painel fixo e não tem Fechar).
+// Troca a missão i de lugar com a vizinha (passo -1 sobe, +1 desce). A ordem da lista é a ordem do texto da build.
+// O foco acompanha a missão movida, para dar para subir várias casas seguidas pelo teclado.
+function moverMissao(i, passo) {
+  const j = i + passo;
+  if (!(i >= 0 && j >= 0 && j < E.missoes.length)) return;
+  if (missaoEmEdicao === i) missaoEmEdicao = j;
+  else if (missaoEmEdicao === j) missaoEmEdicao = i;
+  aplicar((e) => { const [m] = e.missoes.splice(i, 1); e.missoes.splice(j, 0, m); });
+  const alvo = $('[data-foco="missao-' + (passo < 0 ? 'subir' : 'descer') + ':' + j + '"]');
+  const outro = $('[data-foco="missao-' + (passo < 0 ? 'descer' : 'subir') + ':' + j + '"]');
+  if (alvo && !alvo.disabled) alvo.focus(); else if (outro) outro.focus();
+}
+
 function focarSeVisivel(seletor) {
   const el = $(seletor);
   if (el && el.getClientRects().length && window.getComputedStyle(el).visibility !== 'hidden') el.focus();
