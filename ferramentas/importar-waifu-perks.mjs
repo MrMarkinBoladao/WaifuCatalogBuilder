@@ -51,9 +51,11 @@ export function lerCusto(txt) {
   const seta = t.match(/(?:→|->|=>)\s*T\s*([0-9]+|[XYZ])\b/i);
   if (seta) {
     r.para = normTier(seta[1]);
+    // "(T6 → T10)", "(T6 or T7 → TX)", "(T6 and T7 → TY)", "(T8+ → TX)": com mais de um tier de partida, `de` é uma lista
     const antes = t.slice(0, seta.index).match(/\(([^()]*)$/);
-    const de = antes && antes[1].match(/T\s*([0-9]+|[XYZ])\b/i);
-    if (de) r.de = normTier(de[1]);
+    const de = antes ? [...antes[1].matchAll(/T\s*([0-9]+|[XYZ])\b/gi)].map((x) => normTier(x[1])) : [];
+    if (de.length) r.de = de.length > 1 ? de : de[0];
+    if (antes && /\+\s*(?:→|->|=>|$)/.test(antes[1])) r.deOuMais = true;
   }
   // tira o parêntese dos tiers (o último que tem a seta)
   const semTiers = seta ? t.replace(/\([^()]*(?:→|->|=>)[^()]*\)\s*$/, ' ').trim() : t;
@@ -127,8 +129,10 @@ export function ligarPerks(perks) {
       const outro = porTitulo.get(chave(nome));
       if (outro && outro !== p) { requer.add(outro.titulo); waifu.push(...outro.waifu); continue; }
       const q = nome.match(/^(.*?)\s*\(([^()]+)\)$/);
-      if (q && porTitulo.has(chave(q[2])) && porTitulo.get(chave(q[2])) !== p) {
-        const o = porTitulo.get(chave(q[2]));
+      // "Fu Hua (Wings of Origin)" é o perk "HUA: Wings of Origin"
+      const peloFim = (x) => porTitulo.get(chave(x)) || perks.find((o) => chave(o.titulo).endsWith(chave(x)) && chave(x).length > 6);
+      if (q && peloFim(q[2]) && peloFim(q[2]) !== p) {
+        const o = peloFim(q[2]);
         requer.add(o.titulo);
         waifu.push(...(o.waifu.length ? o.waifu : [q[1]]));
         continue;
