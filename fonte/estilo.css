@@ -948,6 +948,19 @@ button.chip-alerta:hover { text-decoration: underline; }
 .ts-item-campos .campo select, .ts-item-campos .campo input { width: 100%; }
 .ts-item-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .ts-ii-lista { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: .9rem; }
+/* Talent Sharing: uma linha por Talent do contractor, com a caixa "Compartilhar" ou a marca de grátis. */
+.tsh-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tsh-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 8px 12px; }
+.tsh-item.sel { border-color: var(--accent); }
+.tsh-item.falta { border-color: var(--danger); }
+.tsh-nome { font-weight: 600; min-width: 11em; }
+.tsh-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-left: auto; }
+.tsh-estado .ficha { display: inline-flex; align-items: center; gap: 4px; }
+.tsh-estado .ficha svg { width: 14px; height: 14px; }
+.tsh-reembolso { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tsh-item.falta .btn { margin-left: auto; }
 @media (max-width: 640px) {
   .ts-item-campos { grid-template-columns: 1fr; }
+  .tsh-nome { min-width: 0; flex: 1 1 100%; }
+  .tsh-estado { margin-left: 0; }
 }

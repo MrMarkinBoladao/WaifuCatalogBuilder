@@ -392,9 +392,10 @@
       "grupo": "bindings-shroud-of-power",
       "custo": {"tipo": "fixo", "valor": 100},
       "requisitos": {"todos": [{"id": "bindings/complementary-colors"}, {"id": "outros-controles/conjunction"}]},
-      "resumo": "Ele e as subjects com Shroud elemental acessam os elementos uns dos outros, limitados pela intimidade da relação, e ele pode sobrepor por um tempo o elemento delas ao seu. Traz brindes de Talent Sharing e de Psychic Talent que a build não calcula.",
+      "gratis": [{"id": "outros-perks/talent-sharing", "escolha": "Psychic Talent"}],
+      "compartilhaTalents": true,
+      "resumo": "Ele e as subjects com Shroud elemental acessam os elementos uns dos outros, limitados pela intimidade da relação, e ele pode sobrepor por um tempo o elemento delas ao seu. Dá Talent Sharing de graça de cada Talent que ele tem, e de Psychic Talent. Se o próprio Psychic Talent também vem de graça, o documento não deixa claro, e a build não o dá.",
       "verificado": true,
-      "regraEspecial": "custo-textual",
       "referencia": "bindings/shroud-of-power.md"
     },
     {

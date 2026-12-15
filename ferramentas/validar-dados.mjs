@@ -10,7 +10,7 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const CAMPOS_OPCAO = new Set([
   'id', 'nome', 'categoria', 'grupo', 'custo', 'repeticao', 'requisitos', 'gratis', 'exclusoes', 'grupoExclusivo',
-  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem', 'compraPorPessoa',
+  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem', 'compraPorPessoa', 'compartilhaTalents',
 ]);
 const OBRIGATORIOS = ['id', 'nome', 'categoria', 'custo', 'resumo', 'verificado'];
 const TIPOS_CUSTO = new Set(['fixo', 'gratis', 'sequencia', 'porCompra', 'percentualDoTier', 'diferencaDeTier', 'precoDoTier', 'porEscolha', 'formula', 'dobraPorPessoa']);
@@ -185,6 +185,7 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
   conferirCusto(op, ctx);
 
   if (op.compraPorPessoa !== undefined && op.compraPorPessoa !== true) erro(op, 'compraPorPessoa só pode ser true');
+  if (op.compartilhaTalents !== undefined && op.compartilhaTalents !== true) erro(op, 'compartilhaTalents só pode ser true');
   if (op.repeticao !== undefined) {
     const r = op.repeticao;
     if (!objeto(r)) erro(op, 'repeticao precisa ser objeto');
@@ -204,7 +205,9 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
       for (const g of op.gratis) {
         if (!objeto(g) || !ids.has(g.id)) erro(op, 'gratis aponta para id inexistente ' + (objeto(g) ? g.id : g));
         else if (g.quantidade !== undefined && !(inteiro(g.quantidade) && g.quantidade >= 1)) erro(op, 'gratis.quantidade precisa ser inteiro a partir de 1');
-        if (objeto(g)) for (const k of Object.keys(g)) if (!['id', 'quantidade'].includes(k)) erro(op, 'gratis.' + k + ' desconhecido');
+        if (objeto(g) && g.escolha !== undefined && (typeof g.escolha !== 'string' || !g.escolha.trim())) erro(op, 'gratis.escolha precisa de texto');
+        if (objeto(g) && g.escolha !== undefined && g.quantidade !== undefined && g.quantidade !== 1) erro(op, 'gratis com escolha é uma cópia só');
+        if (objeto(g)) for (const k of Object.keys(g)) if (!['id', 'quantidade', 'escolha'].includes(k)) erro(op, 'gratis.' + k + ' desconhecido');
       }
     }
   }

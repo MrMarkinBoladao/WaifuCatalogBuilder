@@ -294,7 +294,17 @@
         {"id": "talents/administrative-talent", "quantidade": 1},
         {"id": "lures/sticky-fingers", "quantidade": 1},
         {"id": "lures/alluring-whisper", "quantidade": 1},
-        {"id": "outros-perks/talent-sharing", "quantidade": 11}
+        {"id": "outros-perks/talent-sharing", "escolha": "Athletic Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Martial Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Exploration Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Aesthetic Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Communication Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Performance Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Covert Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Algorithm Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Soul Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Land Talent"},
+        {"id": "outros-perks/talent-sharing", "escolha": "Administrative Talent"}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
       "resumo": "Ele tece Glamour na própria perícia e a leva a usos mágicos. Forma um Coven: ensina novatas a produzir Glamour, e as que completam o treino viram Lunarians do séquito. Dá Talent Sharing de todos os Talents que a Heritage Lunarian concede (11, na leitura literal do texto). Origem do arquétipo Lunarian abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
@@ -778,7 +788,7 @@
       "requisitos": {"id": "heritages/god-of-many-things"},
       "gratis": [
         {"id": "talents/blessed-talent", "quantidade": 1},
-        {"id": "outros-perks/talent-sharing", "quantidade": 1}
+        {"id": "outros-perks/talent-sharing", "escolha": "Blessed Talent"}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
       "resumo": "Ajudar mortais gera adoração: a fé dos fiéis redobra, e orações ao Pantheon são sempre ouvidas por quem melhor puder responder. Se o fiel sacrifica uma pessoa, é capturado quando o pedido é atendido. Fiéis recebem Talent Sharing (Blessed), só com o Domain e as bênçãos dele. Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",

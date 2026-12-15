@@ -99,6 +99,8 @@ function linhaOpcaoColar(l, rs) {
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
   if (l.gratisDe) return s + ' free (from ' + deColar(l.gratisDe) + ') [' + l.saldo + ']';
+  // Talent Sharing de um Talent que outra compra já compartilha de graça: reembolso total.
+  if (l.reembolsoTotal) return s + ' refunded in full (already shared for free by ' + deColar(l.reembolsoTotal) + ') [' + l.saldo + ']';
   return s + ' ' + custoColar(l) + descontosColar(l) + ' [' + l.saldo + ']';
 }
 
