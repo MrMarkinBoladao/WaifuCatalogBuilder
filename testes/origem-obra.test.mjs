@@ -128,6 +128,6 @@ test('Walk-In: obra é ignorada em origem sem personagem (Drop-In continua sem o
 test('Walk-In: a tela da origem usa a busca de personagem, com tier e sem preço', async () => {
   const { readFileSync } = await import('node:fs');
   const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
-  assert.match(fonte, /op\.personagem === 'semPreco'\) \{\s*extra = camposDePersonagem\('origem', null, E\.origem, true\);/);
-  assert.match(fonte, /else if \(op && op\.personagem === 'semPreco'\) html \+= camposDePersonagem\(chave, alvo, o, true\);/);
+  assert.match(fonte, /op\.personagem === 'semPreco'\) \{\s*extra = camposDePersonagem\('origem', null, E\.origem, true\)( \+ perksDaOrigem\('origem'\))?;/);
+  assert.match(fonte, /else if \(op && op\.personagem === 'semPreco'\) html \+= camposDePersonagem\(chave, alvo, o, true\)( \+ \(alvo === 'par' \? perksDaOrigem\('par'\) : ''\))?;/);
 });

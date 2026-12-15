@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -985,9 +985,9 @@ function renderOrigem() {
         const sel = atual === op.id;
         let extra = '';
         if (sel && op.custo && op.custo.tipo === 'precoDoTier') {
-          extra = camposDePersonagem('origem', null, E.origem);
+          extra = camposDePersonagem('origem', null, E.origem) + perksDaOrigem('origem');
         } else if (sel && op.personagem === 'semPreco') {
-          extra = camposDePersonagem('origem', null, E.origem, true);
+          extra = camposDePersonagem('origem', null, E.origem, true) + perksDaOrigem('origem');
         } else if (sel && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
           const valorAtual = (E.origem && E.origem.escolha) || '';
           extra =
@@ -1050,8 +1050,8 @@ function editorDeOrigemExtra(alvo, o, rotuloNome) {
   let html = '<div class="controles"><label class="campo largo">' + esc(rotuloNome) + '<input type="text" data-a="ox-nome"' + da + ' value="' + esc((o && o.nome) || '') + '"></label>' +
     '<label class="campo largo">' + esc(t('equipe.origem')) + '<select data-a="ox-origem"' + da + ' data-foco="ox-origem:' + esc(alvo) + '"><option value="">' + esc(t('op.escolher')) + '</option>' +
     ops.map((x) => '<option value="' + esc(x.id) + '"' + (op && op.id === x.id ? ' selected' : '') + '>' + esc(x.nome) + ' (' + esc(precoTexto(x)) + ')</option>').join('') + '</select></label></div>';
-  if (op && op.custo && op.custo.tipo === 'precoDoTier') html += camposDePersonagem(chave, alvo, o);
-  else if (op && op.personagem === 'semPreco') html += camposDePersonagem(chave, alvo, o, true);
+  if (op && op.custo && op.custo.tipo === 'precoDoTier') html += camposDePersonagem(chave, alvo, o) + (alvo === 'par' ? perksDaOrigem('par') : '');
+  else if (op && op.personagem === 'semPreco') html += camposDePersonagem(chave, alvo, o, true) + (alvo === 'par' ? perksDaOrigem('par') : '');
   else if (op && op.custo && op.custo.tipo === 'porEscolha' && op.escolha && op.escolha.tipo === 'lista') {
     html += '<div class="controles"><label class="campo largo">' + esc(tm(op.escolha.rotulo) || t('op.escolher')) +
       '<select data-a="ox-escolha"' + da + '><option value="">' + esc(t('op.escolher')) + '</option>' +
@@ -1072,7 +1072,7 @@ function conviteEquipe() {
 function painelParceiro() {
   if (E.drx || !temIntensity(ID_COUPLES_ACCOUNT)) return '';
   const o = E.origemParceiro || { nome: '', id: '', escolha: '' };
-  const linhas = R.blocos.filter((b) => b.categoria === 'origens' || b.categoria === 'origens-parceiro').flatMap((b) => b.linhas);
+  const linhas = R.blocos.filter((b) => b.categoria === 'origens' || b.categoria === 'origens-parceiro').flatMap((b) => b.linhas).filter((l) => l.tipo !== 'waifuPerk');
   const paga = linhas.length === 2 ? linhas.find((l) => !l.naoPaga) : null;
   const rotulo = (l) => l.nome + (l.escolha && l.escolha.length ? ' (' + l.escolha.join(', ') + ')' : '');
   return '<section class="painel-bloco painel-equipe" id="painel-parceiro"><h2>' + esc(t('equipe.parceiroTitulo')) + '</h2><p class="dica">' + esc(t('equipe.parceiroDica')) + '</p>' +
@@ -2021,6 +2021,23 @@ function personagemDoId(id) {
   return m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
 }
 
+// De quem são os Waifu Perks de um controle: a origem do contractor, a do parceiro ou a companion i.
+function donoDosPerks(e, el, i) {
+  const w = el.getAttribute('data-wp');
+  if (w === 'origem') return e.origem || null;
+  if (w === 'par') return e.origemParceiro || null;
+  return i == null ? null : e.companions[i] || null;
+}
+
+// A área de Waifu Perks da origem, quando ela é um personagem (Possess, Substitute, Walk-In).
+function perksDaOrigem(alvo) {
+  const o = alvo === 'par' ? E.origemParceiro : E.origem;
+  const op = o && o.id ? IX.porId.get(o.id) : null;
+  const pessoa = pessoaDaOrigem(o, op, alvo === 'par' ? null : E.tierContractor);
+  if (!pessoa) return '';
+  return perksNoCartao({ ...pessoa, waifuPerks: o.waifuPerks }, null, alvo);
+}
+
 // A origem que um campo edita: 'par' é a do parceiro, 'eq:N' a do membro N da equipe.
 function origemDoAlvo(e, alvo) {
   if (alvo === 'par') {
@@ -2157,13 +2174,19 @@ function valorDaLinhaWaifuPerk(l) {
 }
 
 // Waifu Perks no cartão da companion: os comprados (com botão de tirar) e um seletor com os perks dela primeiro.
-function perksNoCartao(c, i) {
+// Os Waifu Perks de uma pessoa: companion (i, o índice) ou a pessoa da origem (alvo 'origem' ou 'par'), cujos números
+// vêm do motor, que sabe se a origem foi paga (a devolução só vale para quem foi comprado com créditos).
+function perksNoCartao(c, i, alvo) {
   const todos = listaDeWaifuPerks(D);
   if (!todos.length) return '';
-  const r = aplicarWaifuPerks(c, D);
+  const r = alvo
+    ? { linhas: (R.blocos.find((b) => b.categoria === (alvo === 'par' ? 'origens-parceiro' : 'origens')) || { linhas: [] }).linhas.filter((l) => l.tipo === 'waifuPerk') }
+    : aplicarWaifuPerks(c, D);
+  const da = alvo ? ' data-wp="' + esc(alvo) + '"' : ' data-i="' + i + '"';
+  const chaveLista = alvo || i;
   const temK = new Set((c.waifuPerks || []).map(chaveWaifuPerk));
   const dela = waifuPerksDaPessoa(D, c.nome).filter((p) => !temK.has(chaveWaifuPerk(p.titulo)));
-  const aberta = wpListaToda === i;
+  const aberta = wpListaToda === chaveLista;
   const outros = aberta ? todos.filter((p) => !temK.has(chaveWaifuPerk(p.titulo)) && !dela.includes(p)) : [];
   const custoTxt = (p) => {
     const pr = custoDoWaifuPerk(p, c.nome);
@@ -2175,19 +2198,19 @@ function perksNoCartao(c, i) {
   };
   const rotulo = (p) => p.titulo + ' · ' + (p.para != null ? (p.de != null ? 'T' + [].concat(p.de).join('/') + ' → ' : '→ ') + 'T' + p.para + ' · ' : '') + custoTxt(p) + (p.obra && !dela.includes(p) ? ' · ' + p.obra : '');
   const opcao = (p) => '<option value="' + esc(p.titulo) + '">' + esc(rotulo(p)) + '</option>';
-  const fichas = r.linhas.map((l, k) =>
+  const fichas = r.linhas.map((l) =>
     '<li class="wp-ficha"><span><b>' + esc(l.nome) + '</b> <span class="dica">T' + esc(l.de == null ? '?' : l.de) + ' → T' + esc(l.para == null ? '?' : l.para) + ' · ' + esc(valorDaLinhaWaifuPerk(l)) + (l.semDevolucao ? ' · ' + esc(t('wp.semDevolucao')) : '') + '</span></span>' +
-    '<button class="btn mini perigo" data-a="wp-remover" data-i="' + i + '" data-id="' + k + '" aria-label="' + esc(t('op.remover') + ': ' + l.nome) + '">' + svgIcone('lixeira') + '</button></li>').join('');
+    '<button class="btn mini perigo" data-a="wp-remover"' + da + ' data-id="' + esc(l.nome) + '" aria-label="' + esc(t('op.remover') + ': ' + l.nome) + '">' + svgIcone('lixeira') + '</button></li>').join('');
   const req = (c.waifuPerks || []).map((x) => acharWaifuPerk(D, x)).filter((p) => p && p.especial).map((p) => '<p class="dica">' + esc(p.titulo + ': ' + p.especial) + '</p>').join('');
   return '<div class="cp-perks"><p class="cp-perks-titulo">' + esc(t('wp.titulo')) + (dela.length && !r.linhas.length ? ' <span class="marca grat">' + esc(t('wp.disponiveis', dela.length)) + '</span>' : '') + '</p>' +
     (fichas ? '<ul class="wp-lista">' + fichas + '</ul>' : '') + req +
     (dela.length || aberta
-      ? '<label class="campo largo"><select data-a="wp-adicionar" data-i="' + i + '" aria-label="' + esc(t('wp.adicionar') + ': ' + c.nome) + '">' +
+      ? '<label class="campo largo"><select data-a="wp-adicionar"' + da + ' aria-label="' + esc(t('wp.adicionar') + ': ' + c.nome) + '">' +
         '<option value="">' + esc(t('wp.adicionar')) + '</option>' +
         (dela.length ? '<optgroup label="' + esc(t('wp.dela')) + '">' + dela.map(opcao).join('') + '</optgroup>' : '') +
         (outros.length ? '<optgroup label="' + esc(t('wp.outros')) + '">' + outros.map(opcao).join('') + '</optgroup>' : '') + '</select></label>'
       : '') +
-    (aberta ? '' : '<button class="btn mini" data-a="wp-todos" data-i="' + i + '">' + esc(t('wp.todos')) + '</button>') + '</div>';
+    (aberta ? '' : '<button class="btn mini" data-a="wp-todos"' + da + '>' + esc(t('wp.todos')) + '</button>') + '</div>';
 }
 
 function valorDaLinhaCompanion(l) {
@@ -3186,11 +3209,12 @@ function aoClicar(ev) {
     case 'cp-cancelar': companionEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
     case 'cp-editar': companionEmEdicao = i; renderizarTudo(); break;
     case 'cp-remover': wpListaToda = -1; aplicar((e) => e.companions.splice(i, 1)); break;
-    case 'wp-todos': wpListaToda = i; renderizarTudo(); break;
+    case 'wp-todos': wpListaToda = el.getAttribute('data-wp') || i; renderizarTudo(); break;
     case 'wp-remover': aplicar((e) => {
-      const cp = e.companions[i];
+      const cp = donoDosPerks(e, el, i);
       if (!cp || !Array.isArray(cp.waifuPerks)) return;
-      cp.waifuPerks.splice(parseInt(id, 10), 1);
+      const k = cp.waifuPerks.findIndex((x) => chaveWaifuPerk(x) === chaveWaifuPerk(id));
+      if (k >= 0) cp.waifuPerks.splice(k, 1);
       if (!cp.waifuPerks.length) delete cp.waifuPerks;
     }); break;
     default: break;
@@ -3329,6 +3353,7 @@ function aoMudar(ev) {
           o.id = v;
           o.escolha = '';
           delete o.obra;
+          delete o.waifuPerks;
           delete o.custoManual;
         } else if (a === 'ox-obra') {
           if (v.trim()) o.obra = v.trim();
@@ -3389,7 +3414,7 @@ function aoMudar(ev) {
       if (!perk) break;
       wpListaToda = -1;
       aplicar((e) => {
-        const cp = e.companions[i];
+        const cp = donoDosPerks(e, el, i);
         if (!cp) return;
         const atuais = Array.isArray(cp.waifuPerks) ? cp.waifuPerks : [];
         if (atuais.some((x) => chaveWaifuPerk(x) === chaveWaifuPerk(perk.titulo))) return;

@@ -307,7 +307,7 @@ export function aplicarWaifuPerks(cp, dados, todosOsPerksDaBuild) {
   const linhas = [];
   const avisos = [];
   const feitos = new Set();
-  const quem = 'Companion ' + (cp && cp.nome);
+  const quem = (cp && cp.quem) || 'Companion ' + (cp && cp.nome);
   for (const titulo of titulos) {
     const perk = acharWaifuPerk(dados, titulo);
     if (!perk) { avisos.push(['ERRO', quem + ': Waifu Perk desconhecido (' + titulo + ').']); continue; }
@@ -329,13 +329,27 @@ export function aplicarWaifuPerks(cp, dados, todosOsPerksDaBuild) {
     if (custo < 0 && (cp.entrada || 'compra') !== 'compra') { custo = 0; semDevolucao = true; }
     const para = perk.para == null ? tier : normalizarTier(perk.para);
     linhas.push({
-      tipo: 'waifuPerk', nome: perk.titulo, companion: cp.nome, obra: perk.obra || '', de: tier, para,
+      tipo: 'waifuPerk', nome: perk.titulo, companion: cp.nome, obra: perk.obra || '', de: tier, para, ...(cp.dono ? { dono: cp.dono } : {}),
       custo, custoImg: preco.img || 0, rotulo: preco.rotulo || '', semDevolucao, devolucao: preco.custo < 0 ? -preco.custo : 0,
     });
     feitos.add(k);
     tier = para;
   }
   return { tierFinal: tier, linhas, avisos };
+}
+
+// A pessoa de uma origem que é um personagem: Possess e Substitute ("Nome, tier N", pagos pelo preço do tier) e Walk-In
+// (nome, e o tier pode vir só no tier do contractor). Drop-In e Extra não são um personagem: devolve null.
+export function pessoaDaOrigem(origem, op, tierContractor) {
+  if (!origem || !op) return null;
+  const ehPersonagem = (op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semPreco';
+  if (!ehPersonagem) return null;
+  const txt = String(Array.isArray(origem.escolha) ? origem.escolha[0] || '' : origem.escolha || '').trim();
+  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(txt);
+  const nome = (m ? m[1] : txt).trim();
+  if (!nome) return null;
+  const tier = m ? normalizarTier(m[2]) : tierContractor != null && tierContractor !== '' ? normalizarTier(tierContractor) : null;
+  return { nome, tier, obra: typeof origem.obra === 'string' ? origem.obra.trim() : '' };
 }
 
 // Tier da pessoa depois dos Waifu Perks (o passo 1a do PvP).
@@ -1127,6 +1141,14 @@ export function calcular(estadoBruto, dados) {
     });
   }
 
+  // O passo 1a do contractor conta os Waifu Perks da origem (Darkness leva uma Yami de Possess de T6 a T10).
+  const comPerksDaOrigem = (tierBase) => {
+    const o = estado.origem;
+    if (tierBase == null || !o || !Array.isArray(o.waifuPerks) || !o.waifuPerks.length || !origemOp) return tierBase;
+    const pessoa = pessoaDaOrigem(o, origemOp, tierBase);
+    return pessoa ? aplicarWaifuPerks({ ...pessoa, tier: tierBase, waifuPerks: o.waifuPerks }, dados).tierFinal : tierBase;
+  };
+
   // Desconto por arquétipo: o preço do tier do contractor no passo 1a abate as heritages do arquétipo da origem,
   // na ordem do documento, com teto de 80% por perk, até acabar. Drop-In e Walk-In só com Power Swap.
   const arquetipos = lista(estado.arquetipos).filter((a) => ARQUETIPOS.includes(a));
@@ -1135,7 +1157,7 @@ export function calcular(estadoBruto, dados) {
   {
     const linhaOrigem = (linhasPorCat.get('origens') || [])[0];
     const tierInformado = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
-    const tierC = tierInformado != null ? tierInformado : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null;
+    const tierC = comPerksDaOrigem(tierInformado != null ? tierInformado : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null);
     const temPowerSwap = (contagem.get('outros-perks/power-swap') || 0) > 0;
     if (!origemOp) motivoSemArquetipo = 'sem origem';
     else if (['drop-in', 'walk-in'].includes(origemSlug) && !temPowerSwap) motivoSemArquetipo = origemOp.nome + ' sem Power Swap não tem desconto por arquétipo';
@@ -1160,7 +1182,7 @@ export function calcular(estadoBruto, dados) {
   {
     const linhaOrigem = (linhasPorCat.get('origens') || [])[0];
     const tierInf = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
-    const tierC = tierInf != null ? tierInf : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null;
+    const tierC = comPerksDaOrigem(tierInf != null ? tierInf : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null);
     const pc = tierC != null ? precoDoTier(eco, tierC) : null;
     if (origemSlug === 'walk-in') pessoasDeRebate.set('contractor', { nome: 'contractor', motivo: 'Walk-In não dá desconto de Defense' });
     else if (!pc || ehTierImaginario(tierC)) pessoasDeRebate.set('contractor', { nome: 'contractor', motivo: 'informe o tier do contractor na aba Origin' });
@@ -1453,11 +1475,33 @@ export function calcular(estadoBruto, dados) {
     companions.push(linha);
   }
 
-  // --- Specific Waifu Perks das pessoas do séquito
+  // --- Specific Waifu Perks das pessoas do séquito. A origem também: "If your Origin choice is compatible with a Waifu
+  // Perk of any kind, you can buy it for yourself" (suplemento). Na Couple's Account cada um compra os seus.
   const waifuPerkLinhas = [];
+  const perksDaOrigem = { origens: [], 'origens-parceiro': [] }; // saem logo depois da linha da origem, como no Interactive
   {
     const todos = new Set();
+    const origensComPerk = [];
+    for (const [cat, o, dono] of [['origens', estado.origem, 'contractor'], ['origens-parceiro', estado.origemParceiro, 'parceiro']]) {
+      if (!o || !Array.isArray(o.waifuPerks) || !o.waifuPerks.length) continue;
+      const linhaO = (linhasPorCat.get(cat) || [])[0];
+      if (!linhaO) continue; // origem ausente ou ignorada: o aviso já saiu
+      const pessoa = pessoaDaOrigem(o, linhaO.op, dono === 'contractor' ? estado.tierContractor : null);
+      const rot = dono === 'contractor' ? 'Contractor' : 'Parceiro';
+      if (!pessoa) { aviso('ERRO', rot + ': Waifu Perks só valem para uma origem que é um personagem (Possess, Substitute ou Walk-In); ' + linhaO.nome + ' não é.'); continue; }
+      const pago = (linhaO.custo || 0) > 0 || (linhaO.custoImg || 0) > 0;
+      const cp = { ...pessoa, entrada: pago ? 'compra' : 'origem', waifuPerks: o.waifuPerks, quem: rot + ' ' + pessoa.nome, dono };
+      origensComPerk.push([cp, linhaO, cat]);
+    }
+    for (const [cp] of origensComPerk) for (const x of cp.waifuPerks) { const p = acharWaifuPerk(dados, x); if (p) todos.add(chaveWaifuPerk(p.titulo)); }
     for (const cp of estado.companions || []) for (const x of cp.waifuPerks || []) { const p = acharWaifuPerk(dados, x); if (p) todos.add(chaveWaifuPerk(p.titulo)); }
+    for (const [cp, linhaO, cat] of origensComPerk) {
+      const r = aplicarWaifuPerks(cp, dados, todos);
+      for (const [etq, txt] of r.avisos) aviso(etq, txt);
+      linhaO.waifuPerks = r.linhas.map((l) => l.nome);
+      if (r.tierFinal != null && r.tierFinal !== cp.tier) linhaO.tierFinal = r.tierFinal;
+      perksDaOrigem[cat].push(...r.linhas);
+    }
     (estado.companions || []).forEach((cp, i) => {
       if (!Array.isArray(cp.waifuPerks) || !cp.waifuPerks.length) return;
       const r = aplicarWaifuPerks(cp, dados, todos);
@@ -1502,7 +1546,7 @@ export function calcular(estadoBruto, dados) {
     const gasto = {};
     for (const k of Object.keys(verbasDrx)) gasto[k] = 0;
     for (const [, ls] of linhasPorCat) for (const l of ls) { const k = verbaDaLinha(l); gasto[k] = (gasto[k] || 0) + l.custo; }
-    gasto.livre = (gasto.livre || 0) + companions.reduce((a, l) => a + l.custo, 0) + waifuPerkLinhas.reduce((a, l) => a + l.custo, 0);
+    gasto.livre = (gasto.livre || 0) + companions.reduce((a, l) => a + l.custo, 0) + waifuPerkLinhas.concat(perksDaOrigem.origens, perksDaOrigem['origens-parceiro']).reduce((a, l) => a + l.custo, 0);
     const verbas = {};
     let estouro = 0;
     for (const k of Object.keys(verbasDrx)) {
@@ -1593,6 +1637,18 @@ export function calcular(estadoBruto, dados) {
   let imgGanhos = 0;
   const blocos = [];
   let parceiroFeito = false;
+  // Waifu Perk da origem: custo negativo é devolução (ganho); devolve o subtotal { gastos, ganhos } das linhas.
+  const somarPerks = (ls) => {
+    let sg = 0;
+    let sn = 0;
+    for (const l of ls) {
+      saldo -= l.custo;
+      if (l.custo >= 0) { gastos += l.custo; sg += l.custo; } else { ganhos -= l.custo; sn -= l.custo; }
+      imgGastos += l.custoImg || 0;
+      l.saldo = saldo;
+    }
+    return { gastos: sg, ganhos: sn };
+  };
   // O bloco da origem do parceiro vem logo depois do da origem (antes de Heritage).
   const empurraParceiro = () => {
     if (parceiroFeito) return;
@@ -1607,7 +1663,9 @@ export function calcular(estadoBruto, dados) {
       imgGastos += l.custoImg || 0;
       l.saldo = saldo;
     }
-    blocos.push({ categoria: 'origens-parceiro', titulo: 'Partner Origin', linhas: lp, subtotal: { gastos: sub, ganhos: 0 } });
+    const wp = perksDaOrigem['origens-parceiro'];
+    const sp = somarPerks(wp);
+    blocos.push({ categoria: 'origens-parceiro', titulo: 'Partner Origin', linhas: lp.concat(wp), subtotal: { gastos: sub + sp.gastos, ganhos: sp.ganhos } });
   };
   for (const b of BLOCOS) {
     if (b.categoria === 'intensity') continue;
@@ -1621,6 +1679,11 @@ export function calcular(estadoBruto, dados) {
       sub += l.custo;
       imgGastos += l.custoImg || 0;
       l.saldo = saldo;
+    }
+    if (b.categoria === 'origens' && perksDaOrigem.origens.length) {
+      const sp = somarPerks(perksDaOrigem.origens);
+      blocos.push({ categoria: b.categoria, titulo: b.titulo, linhas: ls.concat(perksDaOrigem.origens), subtotal: { gastos: sub + sp.gastos, ganhos: sp.ganhos } });
+      continue;
     }
     blocos.push({ categoria: b.categoria, titulo: b.titulo, linhas: ls, subtotal: { gastos: sub, ganhos: 0 } });
   }

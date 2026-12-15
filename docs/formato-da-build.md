@@ -59,7 +59,7 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | 11 | `Other Perks` | Carnal, Navigation, Setting, Travel, Miscellaneous e Global Perks. |
 | 12 | `Company Services` | As Eye Orbs compradas. |
 | 13 | `Companions` | Companions, followers e familiars: compra, captura, venda e situação no séquito. |
-| 13a | `Waifu Perks` | Os Specific Waifu Perks comprados para as companions, cada um com a pessoa e o tier antes e depois. |
+| 13a | `Waifu Perks` | Os Specific Waifu Perks comprados para as companions (os do contractor e do parceiro ficam nos blocos Origin e Partner Origin), cada um com a pessoa e o tier antes e depois. |
 | 14 | `Mission Rewards` | Caderno: missões depois do chargen. Só as concluídas pagam. |
 | 15 | `Loans` | Caderno: empréstimos tomados e pagos depois do chargen. |
 | 16 | `Specific credit modifiers` | Caderno: créditos ganhos ou gastos fora do catálogo (juros, subornos, prêmios). |
@@ -177,7 +177,7 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 | `custo` / `custo-img` / `ganho` / `ganho-img` | `custo` (e `custo-img`, em tier imaginário) na compra; `ganho` (e `ganho-img`) na captura. |
 | `venda` / `venda-img` | Quando `estado vendida`: o crédito (e os IMG) pagos pela venda. |
 | `saldo` | Saldo depois de todas as linhas dessa pessoa (compra, ou captura e venda juntas). |
-| `tier-final` | Só quando a pessoa tem Waifu Perk que muda o tier: o tier depois dos perks, que vale no PvP. O `tier` continua sendo o de compra, que dá o preço e a venda. |
+| `tier-final` | Só quando a pessoa (companion, ou a origem do contractor ou do parceiro) tem Waifu Perk que muda o tier: o tier depois dos perks, que vale no PvP. O `tier` continua sendo o de compra, que dá o preço e a venda. |
 
 Uma pessoa capturada e vendida é **uma linha só**, com `ganho` (captura) e `venda`. O `saldo` dela inclui os dois.
 
@@ -193,13 +193,25 @@ Os Specific Waifu Perks do *Setting-Specific Supplement* oficial, comprados para
 
 | Campo | Valores |
 |---|---|
-| `companion` | O nome da companion como está no bloco `Companions`. Na importação, é por ele que o perk volta para a pessoa. |
+| `companion` | O nome da companion como está no bloco `Companions`. Na importação, é por ele que o perk volta para a pessoa. Para os perks da origem, o campo é `contractor` ou `parceiro` (veja abaixo). |
 | `tier` | `de > para`, os tiers antes e depois, como o suplemento diz. Sem mudança de tier, o campo não aparece. |
 | `preco-de` | Quando o suplemento dá um preço para cada pessoa (Rin ou Sakura, por exemplo): de quem é o preço usado. |
 | `custo` / `custo-img` | Os créditos e os IMG pagos. |
 | `devolucao` | Os créditos devolvidos por um perk que leva a pessoa a um tier imaginário (o suplemento chama de *credit refund*). |
 | `sem-devolucao` | A devolução que não foi paga porque a pessoa não foi comprada com créditos (captura, de graça, origem). O motor não paga o que não foi gasto. |
 | `saldo` | Saldo depois da linha. |
+
+### Waifu Perks do contractor e do parceiro
+
+Quando a origem é um personagem (Possess, Substitute ou Walk-In), o contractor também compra o perk desse personagem para si, mesmo numa build inicial (regra da introdução do suplemento). Na Couple's Account, cada um compra os seus (o Main Sourcebook diz que Template Stacking e waifu perks são comprados individualmente). Esses perks ficam logo depois da linha da origem, no bloco `Origin` ou `Partner Origin`, como o Interactive e o WaifuCatalogBuildFix fazem; a linha da origem ganha o `tier-final`.
+
+```text
+## Origin
+- Possess [Konjiki no Yami, tier 6] | obra To Love-Ru | custo 50 | saldo N | tier-final 10
+- Darkness | contractor Konjiki no Yami | tier 6 > 10 | custo 950 | saldo N
+```
+
+O campo `contractor` (ou `parceiro`) toma o lugar de `companion`. Na build para colar, a linha sai como `Waifu Perk Darkness(T10) -950 [saldo]`, com o nome do personagem entre colchetes quando é o do parceiro. Um perk de preço negativo só devolve créditos se a origem foi paga com créditos: Walk-In, ou a origem mais barata da Couple's Account, sai com `sem-devolucao`. Drop-In e Extra não são personagens, e um perk neles gera `ERRO`. O tier depois do perk vale para o desconto de arquétipo, as Defenses e o passo 1a do PvP.
 
 Os pré-requisitos vêm do suplemento: um perk que pede outro na mesma pessoa (Herrscher of Thunder depois de Striker Fulminata, por exemplo) ou em alguém do séquito (`Special: Must have …`). Faltando, o bloco `Avisos` traz um `ERRO`. Perk de outra pessoa ou tier de partida diferente geram `AVISO`.
 

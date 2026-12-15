@@ -128,6 +128,15 @@ function linhaWaifuPerkColar(l) {
   return l.nome + '(T' + (l.para == null ? '?' : l.para) + ') [' + l.companion + '] ' + valor + ' [' + l.saldo + ']';
 }
 
+// Waifu Perk da origem, como o Interactive e o WaifuCatalogBuildFix escrevem, logo depois da origem:
+// "Waifu Perk Darkness(T10) -950 [saldo]"; a do parceiro leva o nome: "Waifu Perk Darkness(T10) [Konjiki no Yami] -950".
+function linhaWaifuPerkDaOrigemColar(l, saldo) {
+  let valor;
+  if (l.custo < 0) valor = '+' + -l.custo + ' refund' + (l.custoImg > 0 ? ' -' + l.custoImg + ' IMG' : '');
+  else valor = custoColar(l) + (l.semDevolucao ? ' (no refund: not bought with credits)' : '');
+  return 'Waifu Perk ' + l.nome + '(T' + (l.para == null ? '?' : l.para) + ')' + (l.dono === 'parceiro' ? ' [' + l.companion + ']' : '') + ' ' + valor + ' [' + (saldo == null ? l.saldo : saldo) + ']';
+}
+
 // Couple’s Account no formato do WaifuCatalogBuildFix: as duas origens com o preço cheio, uma depois da outra,
 // e uma linha que devolve a mais barata ("Couple’s Account: only the more expensive origin is paid (...) +100").
 // O motor desconta a mais barata na própria linha; aqui o desconto vira essa linha, e o saldo no fim é o mesmo.
@@ -144,8 +153,8 @@ function origensDoCasalColar(linhasC, linhasP, rs) {
     precos.push(nomePessoa + ' ' + cheia.custo);
     return linhaOpcaoColar(cheia, rs);
   };
-  for (const l of linhasC) out.push(linhaCheia(l, rs.contractor || 'You'));
-  for (const l of linhasP) out.push(linhaCheia(l, l.parceiro || 'Your SO'));
+  for (const l of linhasC) out.push(l.tipo === 'waifuPerk' ? linhaWaifuPerkDaOrigemColar(l, l.saldo - devolvido) : linhaCheia(l, rs.contractor || 'You'));
+  for (const l of linhasP) out.push(l.tipo === 'waifuPerk' ? linhaWaifuPerkDaOrigemColar(l, l.saldo - devolvido) : linhaCheia(l, l.parceiro || 'Your SO'));
   const ultima = linhasP.length ? linhasP[linhasP.length - 1] : linhasC[linhasC.length - 1];
   if (devolvido > 0 && ultima) out.push('Couple’s Account: only the more expensive origin is paid (' + precos.join(', ') + ') +' + devolvido + ' [' + ultima.saldo + ']');
   return out;
@@ -268,7 +277,7 @@ export function gerarBuildColar(r) {
         out.push(l.nome + ' (' + l.pontos + ' point' + (l.pontos === 1 ? '' : 's') + ') -' + l.custo + ' [' + l.saldo + ']');
       } else if (l.tipo === 'ajuste') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
-      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : l.tipo === 'waifuPerk' ? linhaWaifuPerkColar(l) : linhaOpcaoColar(l, rs));
+      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : l.tipo === 'waifuPerk' ? (l.dono ? linhaWaifuPerkDaOrigemColar(l) : linhaWaifuPerkColar(l)) : linhaOpcaoColar(l, rs));
     }
     out.push('');
   }

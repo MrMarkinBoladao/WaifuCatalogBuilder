@@ -44,6 +44,7 @@ export function linhaDeOpcao(l) {
   if (l.gratisDe) campos.push('gratis-de ' + l.gratisDe);
   if (l.semRebate && l.semRebate.length) campos.push('sem-rebate ' + l.semRebate.map((x) => limparTexto(x).replace(/;/g, ',')).join('; '));
   if (!soImg) campos.push('saldo ' + l.saldo);
+  if (l.tierFinal != null) campos.push('tier-final ' + l.tierFinal);
   return [s].concat(campos).join(' | ');
 }
 
@@ -81,10 +82,11 @@ export function linhaDeCompanion(l) {
   return campos.join(' | ');
 }
 
-// Specific Waifu Perk: "- Darkness | companion Konjiki no Yami | tier 6 > 10 | custo 950 | saldo N".
+// Specific Waifu Perk: "- Darkness | companion Konjiki no Yami | tier 6 > 10 | custo 950 | saldo N". Comprado para a
+// pessoa da origem, o campo é "contractor Nome" (ou "parceiro Nome", na origem do parceiro).
 // Custo negativo sai como "devolucao N"; quem não foi comprado com créditos não recebe a devolução ("sem-devolucao").
 export function linhaDeWaifuPerk(l) {
-  const campos = ['- ' + limparTexto(l.nome), 'companion ' + limparTexto(l.companion), 'tier ' + (l.de == null ? '?' : l.de) + ' > ' + (l.para == null ? '?' : l.para)];
+  const campos = ['- ' + limparTexto(l.nome), (l.dono === 'contractor' ? 'contractor ' : l.dono === 'parceiro' ? 'parceiro ' : 'companion ') + limparTexto(l.companion), 'tier ' + (l.de == null ? '?' : l.de) + ' > ' + (l.para == null ? '?' : l.para)];
   if (l.rotulo) campos.push('preco-de ' + limparTexto(l.rotulo));
   if (l.custo < 0) campos.push('devolucao ' + -l.custo);
   else if (l.custo > 0 || !(l.custoImg > 0)) campos.push('custo ' + l.custo);
@@ -387,6 +389,7 @@ export function importarTexto(texto, dados) {
     const partes = partirCampos(l.slice(2));
     const cab = lerCabecaDaLinha(partes[0]);
     const campos = camposDaLinha(partes.slice(1));
+    if (/^\S+\s*>\s*\S+$/.test(campos.tier || '')) continue; // Waifu Perk da origem do parceiro: lido no fim
     const op = buscar('origens', cab.nome);
     if (!op) {
       estado.desconhecidas.push({ bloco: 'Partner Origin', texto: cab.nome });
@@ -432,6 +435,7 @@ export function importarTexto(texto, dados) {
         else campos[mc[1]] = mc[2];
       }
       if (campos['gratis-de'] !== undefined) continue; // brinde: recalculado
+      if (b.categoria === 'origens' && campos.contractor !== undefined) continue; // Waifu Perk da origem: lido no fim
       const op = buscar(b.categoria, cab.nome);
       if (!op) {
         estado.desconhecidas.push({ bloco: b.titulo, texto: cab.nome });
@@ -497,12 +501,17 @@ export function importarTexto(texto, dados) {
     estado.companions.push(c);
   }
   // Waifu Perks: cada linha volta para a pessoa do campo "companion", na ordem do texto.
-  for (const l of blocos.get('Waifu Perks') || []) {
+  for (const l of [].concat(blocos.get('Origin') || [], blocos.get('Partner Origin') || [], blocos.get('Waifu Perks') || [])) {
     if (!l.startsWith('- ')) continue;
     const partes = partirCampos(l.slice(2));
     const titulo = partes[0].trim();
-    const campo = partes.slice(1).map((p) => /^(\S+)\s*(.*)$/.exec(p)).find((m) => m && m[1] === 'companion');
-    const dona = campo && estado.companions.find((c) => normalizarNome(c.nome) === normalizarNome(campo[2]));
+    const campos = partes.slice(1).map((p) => /^(\S+)\s*(.*)$/.exec(p)).filter(Boolean);
+    if (!campos.some((m) => m[1] === 'tier' && /^\S+\s*>\s*\S+$/.test(m[2])) && !campos.some((m) => m[1] === 'companion' || m[1] === 'contractor')) continue; // não é linha de Waifu Perk
+    const campo = campos.find((m) => ['companion', 'contractor', 'parceiro'].includes(m[1]));
+    const dona = !campo ? null
+      : campo[1] === 'contractor' ? estado.origem || null
+        : campo[1] === 'parceiro' ? estado.origemParceiro || null
+          : estado.companions.find((c) => normalizarNome(c.nome) === normalizarNome(campo[2]));
     if (!titulo || !dona) continue;
     dona.waifuPerks = (dona.waifuPerks || []).concat([titulo]);
   }
