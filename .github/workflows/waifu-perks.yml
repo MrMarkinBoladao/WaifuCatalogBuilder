@@ -1,0 +1,58 @@
+# Waifu Perks: uma vez por semana, refaz dados/banco/waifu-perks.json com os Specific Waifu Perks do suplemento oficial
+# (Waifu Catalog Setting-Specific Supplement) e do Waifu Catalog Interactive. Se nada mudou, não faz nada. Se mudou, roda
+# os testes, faz o commit e publica o site de novo. Também roda à mão: aba Actions → "Waifu Perks" → Run workflow.
+name: Waifu Perks
+
+on:
+  schedule:
+    - cron: '37 9 * * 1' # segunda-feira, 09:37 UTC (06:37 em Brasília)
+  workflow_dispatch:
+  push:
+    branches: [waifu-perks]
+    paths: [ferramentas/importar-waifu-perks.mjs, .github/workflows/waifu-perks.yml]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: banco-waifu-perks
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RAMO: ${{ github.event_name == 'push' && github.ref_name || 'main' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RAMO }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Refazer as listas
+        run: node ferramentas/importar-waifu-perks.mjs || echo "::warning::Uma das fontes de Waifu Perks não foi lida; a lista antiga dela foi mantida."
+
+      - name: Ver se mudou
+        id: mudou
+        run: |
+          if git diff --quiet -- dados/banco && [ -z "$(git status --porcelain -- dados/banco)" ]; then echo "sim=nao" >> "$GITHUB_OUTPUT"; else echo "sim=sim" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Testes
+        if: steps.mudou.outputs.sim == 'sim'
+        run: npm test
+
+      - name: Commit e publicar
+        if: steps.mudou.outputs.sim == 'sim'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados/banco
+          git commit -m "Waifu Perks: atualização a partir do suplemento oficial e do Interactive"
+          git push origin "HEAD:$RAMO"
+          # push feito com o token do Actions não dispara outros workflows: o site é publicado à mão aqui.
+          if [ "$RAMO" = main ]; then gh workflow run site.yml --ref main; fi
