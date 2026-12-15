@@ -438,6 +438,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .faixa { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 2px; padding: 8px 12px; border-radius: 10px; font-size: .88rem; }
 .faixa .ico { margin-top: 2px; }
 .faixa.bloqueio { background: var(--surface-2); border: 1px dashed var(--border-strong); color: var(--text); }
+.faixa .link-requisito { color: var(--accent); font-weight: 600; text-decoration: underline; text-decoration-style: dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 3px; }
+.faixa .link-requisito:hover { text-decoration-style: solid; }
+.opcao.alvo { animation: alvo 1.8s ease; }
+.opcao[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+@keyframes alvo { 0%, 45% { box-shadow: 0 0 0 3px var(--accent), var(--sombra); } 100% { box-shadow: 0 0 0 0 transparent, var(--sombra); } }
 .faixa.saldo { background: var(--warning-soft); color: var(--text); }
 .faixa.saldo .ico { color: var(--warning); }
 .faixa.info { background: var(--info-soft); color: var(--text); }

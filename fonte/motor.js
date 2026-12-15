@@ -375,6 +375,24 @@ export function descreverRequisito(r, indice) {
   return '?';
 }
 
+// O mesmo texto de descreverRequisito, em pedaços: { texto } solto ou { id, texto } para o nome de uma opção.
+// A interface usa os pedaços com id para virar link até o cartão do pré-requisito. Juntando os textos,
+// sai exatamente descreverRequisito.
+export function partesDoRequisito(r, indice) {
+  if (!r) return [];
+  const nomeDe = (id) => {
+    const o = indice.porId.get(id);
+    return o ? { id, texto: o.nome } : { texto: id };
+  };
+  const juntar = (lista, sep) => lista.flatMap((x, k) => (k ? [{ texto: sep }] : []).concat(partesDoRequisito(x, indice)));
+  if (r.id) return [nomeDe(r.id)];
+  if (r.todos) return juntar(r.todos, ' e ');
+  if (r.qualquerDe) return juntar(r.qualquerDe, ' ou ');
+  if (r.compras) return [nomeDe(r.compras.id), { texto: ' comprado ' + r.compras.minimo + ' vezes' }];
+  if (r.nao) return [{ texto: 'não ter (' }, ...partesDoRequisito(r.nao, indice), { texto: ')' }];
+  return [{ texto: descreverRequisito(r, indice) }];
+}
+
 // Avalia a expressão. `ctx` = { contagem: Map id->n, intensity, origemSlug, grupos(opcao)->.., declarados: Set }
 // `declarado` decide o valor das folhas { declarado }.
 function dispensado(ctx, proprio, id) {
