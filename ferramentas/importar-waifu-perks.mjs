@@ -40,36 +40,109 @@ export const SECOES_ESPECIFICAS = [
   'Nasuverse DLC: Grand Order', 'Nasuverse DLC: Other', 'Magical Girls DLC',
 ];
 const limpar = (s) => String(s).replace(/﻿/g, '').replace(/[   ]/g, ' ').replace(/\s+/g, ' ').trim();
-const ROTULO = /^(Waifus?|Waifu\(s\)|Husbando|Required Waifu|Cost|Special|Requires?|Required Perks?|Type)\s*:/i;
+const ROTULO = /^(Waifus?|Waifu\(s\)|Husbando|Required Waifu|Source|Cost|Special|Requires?|Required Perks?|Type)\s*:/i;
 
-// "Cost: 2 IMG, -200 credit refund (T8 → TX)" -> { custo, img, reembolso, de, para }
+// "Cost: 2 IMG, -200 credit refund (T8 → TX)" -> { custo, img, reembolso, de, para }. Custo negativo é devolução.
+// Preços que mudam com a pessoa ("400 (Lancer Alter) or 380 (Saber/Saber Alter)") vêm em `opcoes`, uma por pessoa;
+// o custo de fora é o da primeira.
 export function lerCusto(txt) {
   const t = limpar(txt);
   const r = { custoTexto: t, custo: null, img: 0, reembolso: 0, de: null, para: null };
-  const tiers = t.match(/\(\s*(?:T\s*([0-9]+|[XYZ])\+?)?\s*(?:→|->|=>|to)\s*T\s*([0-9]+|[XYZ])\s*\)/i);
-  if (tiers) { r.de = normTier(tiers[1]); r.para = normTier(tiers[2]); }
-  const semTiers = tiers ? t.replace(tiers[0], ' ') : t;
+  const seta = t.match(/(?:→|->|=>)\s*T\s*([0-9]+|[XYZ])\b/i);
+  if (seta) {
+    r.para = normTier(seta[1]);
+    const antes = t.slice(0, seta.index).match(/\(([^()]*)$/);
+    const de = antes && antes[1].match(/T\s*([0-9]+|[XYZ])\b/i);
+    if (de) r.de = normTier(de[1]);
+  }
+  // tira o parêntese dos tiers (o último que tem a seta)
+  const semTiers = seta ? t.replace(/\([^()]*(?:→|->|=>)[^()]*\)\s*$/, ' ').trim() : t;
   const img = semTiers.match(/(\d+)\s*IMG/i);
   if (img) r.img = Number(img[1]);
-  const reemb = semTiers.match(/-\s*(\d[\d,]*)\s*(?:credits?\s*)?refund/i) || semTiers.match(/refund(?:s|ed)?\s*(?:of\s*)?(\d[\d,]*)/i);
-  if (reemb) r.reembolso = Number(reemb[1].replace(/,/g, ''));
-  if (!img) {
-    const c = semTiers.match(/^(-?\s*\d[\d,]*)\s*(?:credits?|c\b)?/i);
-    if (c) r.custo = Number(c[1].replace(/[\s,]/g, ''));
-  } else r.custo = reemb ? -r.reembolso : 0;
-  if (r.custo != null && r.custo < 0 && !r.reembolso && !img) { r.reembolso = -r.custo; }
+  const corpo = img ? semTiers.slice(img.index + img[0].length).replace(/^\s*,\s*/, '') : semTiers;
+  // valores: "-50 (Leylah) or -100 (Dreamseeker) credit refund", "80 (Sakura) or 50 (Rin)", "950", "-8 refund"
+  const valores = [...corpo.matchAll(/(-?\s*\d[\d,]*)\s*(?:\(([^()]*)\))?/g)]
+    .filter((m) => !/^\s*$/.test(m[1]))
+    .map((m) => ({ v: Number(m[1].replace(/[\s,]/g, '')), rotulo: (m[2] || '').trim() }));
+  const ehReembolso = /refund/i.test(corpo);
+  const comoCusto = (v) => (ehReembolso ? -Math.abs(v) : v);
+  if (valores.length) r.custo = comoCusto(valores[0].v);
+  else if (img) r.custo = 0;
+  if (r.custo != null && r.custo < 0) r.reembolso = -r.custo;
+  if (valores.length > 1 && valores.every((x) => x.rotulo)) {
+    r.opcoes = valores.map((x) => ({ rotulo: x.rotulo, custo: comoCusto(x.v) }));
+  }
   return r;
 }
 
+// Separa nomes por vírgula, "and", "&" e ";", fora de parênteses.
+export function partirNomes(txt) {
+  const out = [];
+  let prof = 0;
+  let atual = '';
+  const s = String(txt);
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '(') prof++;
+    if (c === ')') prof = Math.max(0, prof - 1);
+    if (prof === 0) {
+      const resto = s.slice(i);
+      const sep = resto.match(/^(?:\s*[,;&]\s*|\s+and\s+)/i);
+      if (sep) { out.push(atual); atual = ''; i += sep[0].length - 1; continue; }
+    }
+    atual += c;
+  }
+  out.push(atual);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+// Seções em que o parêntese depois do nome não é a obra, e sim a versão da pessoa ou o perk que ela já tem.
+const OBRA_DA_SECAO = { 'Honkai Impact 3rd': 'Honkai Impact 3rd', 'Nasuverse DLC: Mainline Fate': 'Nasuverse', 'Nasuverse DLC: Grand Order': 'Nasuverse', 'Nasuverse DLC: Other': 'Nasuverse' };
+
 // "Yatogami Tohka (Spiritual Inversion) (Date A Live)" -> { waifu: ['Yatogami Tohka (Spiritual Inversion)'], obra: 'Date A Live' }
-export function lerWaifu(txt) {
+export function lerWaifu(txt, secao = '') {
   const t = limpar(txt);
-  let obra = '';
+  let obra = OBRA_DA_SECAO[secao] || '';
   let nomes = t;
-  const m = t.match(/^(.*\S)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/);
-  if (m) { nomes = m[1]; obra = m[2].trim(); }
-  const waifu = nomes.split(/\s*(?:,|;|\/|&|\band\b|\bor\b)\s*/i).map((s) => s.trim()).filter(Boolean);
-  return { waifuTexto: t, waifu, obra };
+  const requer = [];
+  if (!obra) {
+    const m = t.match(/^(.*\S)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/);
+    if (m) { nomes = m[1]; obra = m[2].trim(); }
+  }
+  // "Artoria Pendragon (Saber/Saber Alter) w/ The Everdistant Utopia": o "w/" diz o perk que ela já tem
+  nomes = nomes.replace(/\s+w\/\s+([^,;&]+)/g, (_, x) => { requer.push(x.trim()); return ''; });
+  return { waifuTexto: t, waifu: partirNomes(nomes), obra, requer };
+}
+
+// Liga os perks entre si: "Raiden Mei (Striker Fulminata)" pede o perk Striker Fulminata antes; "Void Drifter" no
+// lugar da pessoa quer dizer quem tem esse perk (requer: a mesma pessoa); "Must have Starship Ryo-Ohki" pede o perk em
+// alguém do séquito (requerNaBuild).
+export function ligarPerks(perks) {
+  const chave = (x) => String(x).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
+  const porTitulo = new Map(perks.map((p) => [chave(p.titulo), p]));
+  for (const p of perks) {
+    const requer = new Set(p.requer || []);
+    const waifu = [];
+    for (const nome of p.waifu) {
+      const outro = porTitulo.get(chave(nome));
+      if (outro && outro !== p) { requer.add(outro.titulo); waifu.push(...outro.waifu); continue; }
+      const q = nome.match(/^(.*?)\s*\(([^()]+)\)$/);
+      if (q && porTitulo.has(chave(q[2])) && porTitulo.get(chave(q[2])) !== p) {
+        const o = porTitulo.get(chave(q[2]));
+        requer.add(o.titulo);
+        waifu.push(...(o.waifu.length ? o.waifu : [q[1]]));
+        continue;
+      }
+      waifu.push(nome);
+    }
+    const esp = String(p.especial || '').match(/must have (?:the )?(.+?)\.?$/i);
+    // "Must have Starship Ryo-Ohki": o perk de outra pessoa do séquito
+    if (esp && porTitulo.has(chave(esp[1]))) p.requerNaBuild = [porTitulo.get(chave(esp[1])).titulo];
+    p.waifu = [...new Set(waifu)];
+    p.requer = [...requer].map((r) => (porTitulo.get(chave(r)) || { titulo: r }).titulo);
+    if (!p.requer.length) delete p.requer;
+  }
+  return perks;
 }
 
 // Acha o começo da lista de perks específicos: a linha "Anime-Original" que vem depois de "Generic Waifu Perks"
@@ -95,12 +168,14 @@ export function lerSuplemento(texto) {
     const l = linhas[i];
     const sec = SECOES_ESPECIFICAS.find((s) => ehTitulo(l, s));
     if (sec) { secao = sec; continue; }
-    if (!/^(Waifus?|Waifu\(s\)|Husbando)\s*:/i.test(l)) continue;
+    const ehFonte = /^Source\s*:/i.test(l);
+    if (!/^(Waifus?|Waifu\(s\)|Husbando)\s*:/i.test(l) && !ehFonte) continue;
     // o título é a linha não vazia anterior que não é rótulo
     let j = i - 1;
     while (j > inicio && (!linhas[j] || ROTULO.test(linhas[j]))) j--;
     const titulo = linhas[j].replace(/^[*●•]\s*/, '');
-    const w = lerWaifu(l.replace(/^[^:]*:\s*/, ''));
+    // "Source: Nasuverse" + "Requires: Gran Cavallo/Leonardo da Vinci (Rider)": o perk é de quem está no Requires
+    const w = ehFonte ? { waifuTexto: '', waifu: [], obra: limpar(l.replace(/^[^:]*:\s*/, '')), requer: [] } : lerWaifu(l.replace(/^[^:]*:\s*/, ''), secao);
     const p = { titulo, secao, ...w, custoTexto: '', custo: null, img: 0, reembolso: 0, de: null, para: null, especial: '' };
     // rótulos logo abaixo (Cost, Special, Requires), até a primeira linha que não é rótulo
     for (let k = i + 1; k < Math.min(fim, i + 6); k++) {
@@ -112,11 +187,15 @@ export function lerSuplemento(texto) {
         const [rot] = parte.split(':');
         const valor = parte.slice(parte.indexOf(':') + 1).trim();
         if (/^cost$/i.test(rot.trim())) Object.assign(p, lerCusto(valor));
+        else if (ehFonte && /^requires?$/i.test(rot.trim())) { p.waifuTexto = valor; p.waifu = valor.split('/').map((x) => x.trim()).filter(Boolean); }
         else if (/^(special|requires?|required perks?)$/i.test(rot.trim())) p.especial = p.especial ? p.especial + ' ' + valor : valor;
       }
       usados.add(k);
     }
     if (!p.custoTexto) avisos.push(`Sem linha Cost: ${titulo}`);
+    if (!p.waifu.length) avisos.push(`Sem pessoa: ${titulo}`);
+    if (!p.requer.length) delete p.requer;
+    if (!p.especial) delete p.especial;
     perks.push(p);
   }
   for (let i = inicio; i < fim; i++) if (/^Cost\s*:/i.test(linhas[i]) && !usados.has(i)) avisos.push(`Linha Cost sem perk: ${linhas[i]} (antes: ${linhas.slice(Math.max(inicio, i - 6), i).filter(Boolean).map((l) => l.slice(0, 60)).join(' / ')})`);
@@ -126,7 +205,7 @@ export function lerSuplemento(texto) {
     avisos.push('Rótulos: ' + JSON.stringify(rotulos));
     avisos.push('Linhas curtas sem rótulo seguidas de linha com rótulo e sem Waifu: ' + linhas.slice(inicio, fim).filter((l, k, a) => l && l.length < 50 && !ROTULO.test(l) && a[k + 1] && /^[A-Za-z ]{2,20}:/.test(a[k + 1]) && !/^(Waifus?|Waifu\(s\)|Husbando|Cost)\s*:/i.test(a[k + 1])).map((l, k) => l).join(' / '));
   }
-  return { perks, avisos };
+  return { perks: ligarPerks(perks), avisos };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
