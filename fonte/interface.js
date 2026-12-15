@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -735,6 +735,59 @@ function botoesDeGrupos(grupos) {
     '<button class="btn mini" data-a="grupos-abrir" data-id="' + esc(grupos.join('|')) + '">' + esc(t('grupo.abrirTodos')) + '</button></div>';
 }
 
+// Pré-requisito com links: cada opção citada vira um link para o cartão dela, mesmo em outra aba.
+// O que não é uma opção da lista (Intensity mínima, condição declarada, id que não existe) fica como texto.
+function requisitoComLinks(r) {
+  const abas = new Set(listaDeAbas().map((a) => a.id));
+  return partesDoRequisito(r, IX).map((p) => {
+    const destino = p.id && IX.porId.get(p.id);
+    if (!destino || !abas.has(destino.categoria)) return esc(tm(p.texto));
+    const titulo = t('requisito.irPara', tm(p.texto), IX.titulos.get(destino.categoria) || destino.categoria);
+    return '<a class="link-requisito" href="#op-' + esc(p.id) + '" data-a="ir-requisito" data-id="' + esc(p.id) + '" title="' + esc(titulo) + '">' + esc(tm(p.texto)) + '</a>';
+  }).join('');
+}
+
+// Põe um trecho de HTML no lugar do marcador \u0001 de uma frase traduzida (o resto da frase é escapado).
+function textoComLinks(frase, html) {
+  const k = frase.indexOf('\u0001');
+  return k < 0 ? esc(frase) + ' ' + html : esc(frase.slice(0, k)) + html + esc(frase.slice(k + 1));
+}
+
+// Leva até o cartão de uma opção: troca de aba, limpa a busca, abre o grupo recolhido e, se o filtro
+// esconde o cartão, volta o filtro para Todas. O cartão rola para o meio da tela, pisca e recebe o foco.
+function irParaOpcao(id) {
+  const op = IX.porId.get(id);
+  if (!op) return false;
+  aba = op.categoria;
+  busca = '';
+  $('#busca').value = '';
+  companionEmEdicao = null;
+  if (op.grupo && Array.isArray(prefs.recolhidos) && prefs.recolhidos.includes(op.grupo)) {
+    prefs.recolhidos = prefs.recolhidos.filter((g) => g !== op.grupo);
+    gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+  }
+  renderizarTudo();
+  let el = doc.getElementById('op-' + id);
+  if (!el && filtroAtual() !== 'todas') {
+    prefs.filtro = 'todas';
+    prefs.esconderBloqueadas = false;
+    gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+    renderizarTudo();
+    el = doc.getElementById('op-' + id);
+    if (el) avisarNoTopo(t('requisito.filtroTodas', op.nome));
+  }
+  if (!el) return false;
+  const suave = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  el.setAttribute('tabindex', '-1');
+  el.classList.remove('alvo');
+  void el.offsetWidth;
+  el.classList.add('alvo');
+  el.addEventListener('animationend', () => el.classList.remove('alvo'), { once: true });
+  if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
+  el.focus({ preventScroll: true });
+  return true;
+}
+
 function renderOpcao(opDado, brindes, mostrarCategoria) {
   const op = (IXP && IXP.porId.get(opDado.id)) || opDado;
   const compras = comprasDe(op.id);
@@ -760,7 +813,7 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   }
   let faixa = '';
   if (falta && !falta.ok) {
-    faixa = '<p class="faixa bloqueio">' + svgIcone('cadeado') + '<span>' + esc(t('aviso.paraLiberar', tm(falta.falta))) + '</span></p>';
+    faixa = '<p class="faixa bloqueio">' + svgIcone('cadeado') + '<span>' + textoComLinks(t('aviso.paraLiberar', '\u0001'), requisitoComLinks(op.requisitos)) + '</span></p>';
   } else if (estado === 'sem-saldo') {
     const f = faltaParaComprar(op);
     if (f) faixa = '<p class="faixa saldo">' + svgIcone('moedas') + '<span>' + esc(f.img ? t('aviso.semImg') : t('aviso.semSaldo', fmt(f.creditos))) + '</span></p>';
@@ -2797,6 +2850,7 @@ function aoClicar(ev) {
   const id = el.getAttribute('data-id');
   const i = el.hasAttribute('data-i') ? parseInt(el.getAttribute('data-i'), 10) : null;
   switch (a) {
+    case 'ir-requisito': ev.preventDefault(); irParaOpcao(id); break;
     case 'aba': aba = id; busca = ''; $('#busca').value = ''; companionEmEdicao = null; renderizarTudo(); if (el.hasAttribute('data-topo')) window.scrollTo(0, 0); break;
     case 'ler-tudo': if (textosAbertos.has(id)) textosAbertos.delete(id); else textosAbertos.add(id); renderizarTudo(); break;
     case 'grupo-alternar': {
