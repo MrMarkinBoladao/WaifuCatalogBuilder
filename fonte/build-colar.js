@@ -15,6 +15,7 @@ const SECAO = {
   'outros-perks': 'Other Perks',
   'servicos-e-missoes': 'Company Services',
   companions: 'Companions',
+  'waifu-perks': 'Waifu Perks',
   missoes: 'Mission Rewards',
   emprestimos: 'Loans',
   ajustes: 'Specific credit modifiers',
@@ -108,6 +109,8 @@ function linhaCompanionColar(l) {
   else if (SITUACAO[l.estado]) marcas.push(SITUACAO[l.estado]);
   let s = l.nome + '(T' + (l.tier == null ? '?' : l.tier) + ')[' + marcas.join(', ') + ']';
   if (l.obra && l.obra !== '-') s += ' from ' + l.obra;
+  // Com Waifu Perk, como no Interactive e no WaifuCatalogBuildFix: "with Specific Waifu Perk Darkness [T10]".
+  if (l.waifuPerks && l.waifuPerks.length) s += ' with Specific Waifu Perk ' + l.waifuPerks.join(', ') + ' [T' + (l.tierFinal != null ? l.tierFinal : l.tier) + ']';
   const valores = [];
   if (l.entrada === 'compra') valores.push(custoColar(l) + descontosColar(l));
   else if (l.gratisDe) valores.push('free (from ' + deColar(l.gratisDe) + ')');
@@ -115,6 +118,14 @@ function linhaCompanionColar(l) {
   else valores.push('free');
   if (l.estado === 'vendida') valores.push('sold +' + l.venda + (l.vendaImg > 0 ? ' +' + l.vendaImg + ' IMG' : ''));
   return s + ' ' + valores.join(', ') + ' [' + l.saldo + ']';
+}
+
+// Waifu Perk no formato do WaifuCatalogBuildFix: "Darkness(T10) [Konjiki no Yami] -950 [saldo]".
+function linhaWaifuPerkColar(l) {
+  let valor;
+  if (l.custo < 0) valor = '+' + -l.custo + ' refund' + (l.custoImg > 0 ? ' -' + l.custoImg + ' IMG' : '');
+  else valor = custoColar(l) + (l.semDevolucao ? ' (no refund: not bought with credits)' : '');
+  return l.nome + '(T' + (l.para == null ? '?' : l.para) + ') [' + l.companion + '] ' + valor + ' [' + l.saldo + ']';
 }
 
 // Couple’s Account no formato do WaifuCatalogBuildFix: as duas origens com o preço cheio, uma depois da outra,
@@ -257,7 +268,7 @@ export function gerarBuildColar(r) {
         out.push(l.nome + ' (' + l.pontos + ' point' + (l.pontos === 1 ? '' : 's') + ') -' + l.custo + ' [' + l.saldo + ']');
       } else if (l.tipo === 'ajuste') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
-      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : linhaOpcaoColar(l, rs));
+      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : l.tipo === 'waifuPerk' ? linhaWaifuPerkColar(l) : linhaOpcaoColar(l, rs));
     }
     out.push('');
   }

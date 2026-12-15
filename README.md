@@ -10,7 +10,7 @@ The app is a single HTML page. It runs in the browser, works offline once it is 
 
 ## Source of truth
 
-The only rules reference for this project is the Main Sourcebook linked above. Every option, rule and mechanic comes from it: 330 options in 11 categories, each checked against the document. The Waifu Catalog Interactive is used only for character data (Defense tags) and for importing builds made there, never for rules.
+The only rules reference for this project is the Main Sourcebook linked above. Every option, rule and mechanic comes from it: 330 options in 11 categories, each checked against the document. The one exception is the Specific Waifu Perks, which come from the official *Setting-Specific Supplement*. The Waifu Catalog Interactive is used only for character data (Defense tags) and for importing builds made there, never for rules.
 
 ## Languages
 
@@ -30,6 +30,7 @@ The language selector at the top (with flags, like in the BuildFix) switches bet
 - **Search and filter.** A search box, and a button that hides what you cannot buy now (missing requirement or not enough credits).
 - **Honest requirements.** Each card says what is missing when you do not meet a requirement yet.
 - **Companions** from a character search that combines the official *Main Listing* spreadsheet (official tier, about 9,000 characters) with the Waifu Catalog Interactive database (Defense and Dragon tags, about 38,000 characters), or typed in by hand.
+- **Waifu Perks.** On a companion's card, buy the Specific Waifu Perks of the official Setting-Specific Supplement (Darkness turns a tier 6 Konjiki no Yami into tier 10, for example). The cost, the credit refund, the requirements and the final tier are checked, and the perks go to the build text and to the text to paste.
 - **Automatic discounts.** Yeet, Slightly Used and Yoink on the purchased companion, the heritage archetype discount and the **Defense Rebates**, which are ticked automatically from each person's tags. Untick one and it stays unticked.
 - **Undo, redo and Clear build** for every change.
 
@@ -87,6 +88,7 @@ Values that could not be confirmed in the text of the document are listed in [`d
 - **Testes** runs the tests on every push.
 - **Site** publishes the page to GitHub Pages.
 - **Banco de personagens** refreshes the Interactive character bank every week from the BuildFix data.
+- **Waifu Perks** refreshes the Specific Waifu Perks every week from the official supplement and the Interactive.
 - **Vigia** compares the structure of the Main Sourcebook every week and opens an issue when it changes. See [`docs/vigia/LEIA-ME.md`](docs/vigia/LEIA-ME.md).
 
 ## Related projects

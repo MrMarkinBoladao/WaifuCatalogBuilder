@@ -553,6 +553,15 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .cartao-cp .resumo { margin: 0; font-size: .84rem; }
 .cp-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
 .cp-rodape .controles { margin: 0; gap: 6px; }
+.cp-perks { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+.cp-perks-titulo { margin: 0; font-size: .84rem; font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cp-perks .campo { margin: 0; min-width: 0; }
+.cp-perks select { width: 100%; max-width: 100%; min-width: 0; }
+.cp-perks > .btn { align-self: flex-start; }
+.wp-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wp-ficha { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .86rem; overflow-wrap: anywhere; }
+.wp-ficha .btn { flex: none; }
+.selo-tier { white-space: nowrap; }
 
 /* Missões, Pessoas, PvP, Meus personagens */
 .cartao-missao { background: var(--surface); border: 1px solid var(--border); border-radius: var(--raio); padding: 12px 16px; margin: 8px 0; box-shadow: var(--sombra); border-left: 4px solid var(--border-strong); }

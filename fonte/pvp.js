@@ -14,7 +14,7 @@
 //    o multiplicador da força (1 a 9), também arredondado para o múltiplo de 5. Quem vence leva todas as apostas mais
 //    50% (arredondado para baixo). Em dívida não se entra em Arranged PvP.
 
-import { normalizarNome, normalizarTier, ehTierImaginario, precoDoTier } from './motor.js';
+import { normalizarNome, normalizarTier, ehTierImaginario, precoDoTier, tierComWaifuPerks } from './motor.js';
 
 export const ORBS_PVP = {
   'servicos-e-missoes/green-eye-orb': { nome: 'Green Eye Orb', custo: 10 },
@@ -100,7 +100,7 @@ export function calcularValoresPvp(r, estado, dados) {
     if (!cp || !String(cp.nome || '').trim()) continue;
     const chave = chaveMembroPvp(cp.nome, vistas);
     const ativo = (cp.estado || 'no séquito') === 'no séquito' && cp.entrada !== 'yeet';
-    const tier1a = normalizarTier(cp.tier);
+    const tier1a = tierComWaifuPerks(cp, dados); // passo 1a: com os Waifu Perks
     const tier = op.tiers[chave] != null ? op.tiers[chave] : tier1a;
     membros.push({ chave, nome: cp.nome, tipo: cp.papel || 'companion', estado: cp.estado || 'no séquito', tier1a, tier, conta: ativo && tier != null, naForca: ativo && !op.fora[chave], mexido: op.tiers[chave] != null });
   }

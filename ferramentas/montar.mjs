@@ -66,7 +66,20 @@ export function carregarDados(pasta = join(raiz, 'dados'), { manterReferencia = 
   const banco = juntarBancos(lerBanco('oficial.json'), lerBanco('personagens.json'));
   // Mundos com DR (aba World Ratings da planilha oficial): [mundo, condição, DR].
   const mundos = lerBanco('mundos.json');
-  return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento, banco, mundos };
+  const waifuPerks = waifuPerksDaPagina(lerBanco('waifu-perks.json'));
+  return { versaoDocumento: economia.versaoDocumento, economia, categorias, documento, banco, mundos, waifuPerks };
+}
+
+// Specific Waifu Perks da lista oficial (suplemento), só com o que a página usa. A lista do Interactive fica no
+// arquivo, para comparação, e não vai para a página.
+const CAMPOS_WAIFU_PERK = ['titulo', 'secao', 'waifu', 'obra', 'custo', 'img', 'de', 'deOuMais', 'para', 'opcoes', 'requer', 'requerNaBuild', 'especial'];
+export function waifuPerksDaPagina(arquivo) {
+  if (!arquivo || !Array.isArray(arquivo.oficial)) return [];
+  return arquivo.oficial.map((p) => {
+    const o = {};
+    for (const k of CAMPOS_WAIFU_PERK) if (p[k] !== undefined && p[k] !== null && p[k] !== '' && !(k === 'img' && !p[k])) o[k] = p[k];
+    return o;
+  });
 }
 
 function jsonParaScript(obj) {

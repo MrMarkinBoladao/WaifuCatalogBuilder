@@ -7,9 +7,6 @@ on:
   schedule:
     - cron: '37 9 * * 1' # segunda-feira, 09:37 UTC (06:37 em Brasília)
   workflow_dispatch:
-  push:
-    branches: [waifu-perks]
-    paths: [ferramentas/importar-waifu-perks.mjs, .github/workflows/waifu-perks.yml]
 
 permissions:
   contents: write
@@ -25,7 +22,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RAMO: ${{ github.event_name == 'schedule' && 'main' || github.ref_name }}
-      WP_DIAGNOSTICO: ${{ github.ref_name != 'main' && '1' || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
