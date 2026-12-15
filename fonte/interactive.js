@@ -3,12 +3,13 @@
 // O Interactive e o Sourcebook não têm as mesmas opções: o que tem o mesmo nome vira a opção oficial, o resto
 // volta numa lista de "não trazidas", para a pessoa refazer à mão. Preços, descontos e saldos não são copiados:
 // o Builder recalcula tudo pelas regras do Sourcebook.
-import { estadoVazio, normalizarNome } from './motor.js';
+import { estadoVazio, normalizarNome, acharWaifuPerk, waifuPerkCombina, chaveWaifuPerk } from './motor.js';
 
 const CABECALHOS_INTERACTIVE = new Set(['Patron', 'Challenges', 'Orbs', 'Mode', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Rides', 'Home Perks', 'Talents', 'Defenses', 'Misc Perks', 'Generic Waifu Perks', 'Waifu Perks']);
 // Blocos do Interactive que não têm par no Sourcebook.
-const SEM_PAR = new Set(['Patron', 'Challenges', 'Orbs', 'Mode', 'Rides', 'Generic Waifu Perks', 'Waifu Perks']);
+// "Waifu Perks" (os Specific Waifu Perks) vira o perk na companion, quando o perk está na lista oficial.
+const SEM_PAR = new Set(['Patron', 'Challenges', 'Orbs', 'Mode', 'Rides', 'Generic Waifu Perks']);
 // Linhas de desconto que o Interactive escreve: o Builder refaz pelas regras do Sourcebook.
 const DESCONTOS = /^(Discounted because of your archetype|Discounted for duplicate talents|Discounted for duplicate defenses|Defenses discounted for retinue members)\b/;
 // Sufixos que o Sourcebook põe no nome e o Interactive não.
@@ -117,6 +118,7 @@ export function importarDoInteractive(texto, dados) {
   let tierOrigem = null;
   let budgetInteractive = null;
   let missaoAtual = null;
+  const perksDoBloco = []; // { titulo, dona, texto } do bloco "Waifu Perks"
   const compras = new Map();
   const comprar = (op, qtd, escolha, extra) => {
     const k = op.id + '|' + (escolha || '') + '|' + JSON.stringify(extra || null);
@@ -165,12 +167,20 @@ export function importarDoInteractive(texto, dados) {
         const marca = ((comMetodo ? m[4] : m[3]) || '').trim().toLowerCase();
         let cauda = (comMetodo ? m[5] : m[4]) || '';
         const vendida = /--SOLD\s*$/.test(cauda);
+        const mwp = cauda.replace(/\s*--SOLD\s*$/, '').match(/\s*with Specific Waifu Perk (.*?)\s*\[T[^\]]*\]\s*$/);
         cauda = cauda.replace(/\s*--SOLD\s*$/, '').replace(/\s*with Specific Waifu Perk .*$/, '').replace(/\s*Power Swapped to .*$/, '').trim();
         const met = METODO[metodo] || (modo === 'capturados' ? METODO.capture : null);
         if (!met) { fora.push({ secao: 'Companions', texto: t, motivo: 'metodo' }); continue; }
         if (['dead', 'traded away', 'exile'].includes(marca)) { fora.push({ secao: 'Companions', texto: t, motivo: 'situacao' }); continue; }
         const cp = { nome, obra: cauda, tier, entrada: met.entrada, papel: PAPEL[marca] || 'companion', estado: vendida ? 'vendida' : 'no séquito' };
         if (met.perk) cp.perk = met.perk;
+        if (mwp) {
+          for (const titulo of mwp[1].split(/\s*,\s*(?=[A-Z0-9「])/)) {
+            const perk = acharWaifuPerk(dados, titulo);
+            if (perk) { cp.waifuPerks = (cp.waifuPerks || []).concat([perk.titulo]); trazidas.push({ de: 'Specific Waifu Perk ' + titulo, para: 'Waifu Perk ' + perk.titulo + ' (' + nome + ')' }); }
+            else fora.push({ secao: 'Waifu Perks', texto: 'Specific Waifu Perk ' + titulo + ' (' + nome + ')', motivo: 'semPar' });
+          }
+        }
         estado.companions.push(cp);
         trazidas.push({ de: nome, para: nome + ' (T' + tier + ')' });
         continue;
@@ -260,12 +270,29 @@ export function importarDoInteractive(texto, dados) {
       continue;
     }
     if (SEM_PAR.has(secao)) { fora.push({ secao, texto: t, motivo: 'semPar' }); continue; }
+    if (secao === 'Waifu Perks') {
+      // "Darkness(T10) [Konjiki no Yami]" (BuildFix e esta página) ou só "Darkness": liga à companion no fim,
+      // porque as companions vêm depois no texto.
+      const titulo = resto.replace(/\s*(?:\(T[^)]*\)|\[[^\]]*\]|\s[-+]\d.*|\sfree\b.*)[\s\S]*$/, '').trim();
+      const mDona = resto.match(/\[([^\]]*)\]/);
+      perksDoBloco.push({ titulo: titulo || resto, dona: mDona ? mDona[1].trim() : '', texto: t });
+      continue;
+    }
     if (/^Waifu Perk /.test(resto)) { fora.push({ secao: secao || 'Origin', texto: t, motivo: 'semPar' }); continue; }
     const it = partirItem(resto);
     const op = acharOpcao(porNome, it.titulo, CATEGORIAS_DE_COMPRA);
     if (!op) { fora.push({ secao: secao || '-', texto: t, motivo: 'semPar' }); continue; }
     comprar(op, it.qtd, it.detalhe);
     trazidas.push({ de: it.titulo + (it.qtd > 1 ? ' x' + it.qtd : ''), para: op.nome });
+  }
+  for (const w of perksDoBloco) {
+    const perk = acharWaifuPerk(dados, w.titulo);
+    if (!perk) { fora.push({ secao: 'Waifu Perks', texto: w.texto, motivo: 'semPar' }); continue; }
+    const dona = (w.dona && estado.companions.find((c) => normalizarNome(c.nome) === normalizarNome(w.dona))) || estado.companions.find((c) => waifuPerkCombina(perk, c.nome));
+    if (!dona) { fora.push({ secao: 'Waifu Perks', texto: w.texto, motivo: 'semDona' }); continue; }
+    if ((dona.waifuPerks || []).some((x) => chaveWaifuPerk(x) === chaveWaifuPerk(perk.titulo))) continue; // já veio da linha da companion
+    dona.waifuPerks = (dona.waifuPerks || []).concat([perk.titulo]);
+    trazidas.push({ de: w.titulo, para: 'Waifu Perk ' + perk.titulo + ' (' + dona.nome + ')' });
   }
   if (!estado.mundo && !estado.origem && !estado.compras.length && !estado.companions.length) return { erro: 'vazio' };
   return { estado, trazidas, fora, avisos, budgetInteractive };

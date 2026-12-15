@@ -248,6 +248,102 @@ export function custoPowerSwap(economia, swap) {
   return { ok: true, creditos: v, de, para, situacao };
 }
 
+// ---------------------------------------------------------------------------
+// Specific Waifu Perks (Waifu Catalog Setting-Specific Supplement, a lista oficial; dados/banco/waifu-perks.json).
+// Cada perk é de uma ou mais personagens, tem um custo em créditos (negativo é devolução), às vezes IMG, e quase
+// sempre muda o tier da pessoa (de → para). Alguns pedem outro perk antes na mesma pessoa (requer) ou em alguém do
+// séquito (requerNaBuild). Um preço por pessoa ("400 (Lancer Alter) or 380 (Saber/Saber Alter)") vem em `opcoes`.
+
+export function chaveWaifuPerk(s) {
+  return String(s == null ? '' : s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
+}
+
+export function listaDeWaifuPerks(dados) {
+  return (dados && Array.isArray(dados.waifuPerks) && dados.waifuPerks) || [];
+}
+
+export function acharWaifuPerk(dados, titulo) {
+  const k = chaveWaifuPerk(titulo);
+  if (!k) return null;
+  return listaDeWaifuPerks(dados).find((p) => chaveWaifuPerk(p.titulo) === k) || null;
+}
+
+// Palavras do nome, sem o que está entre parênteses; "Entropy I/Leylah" são dois nomes da mesma pessoa.
+function palavrasDoNome(s) {
+  return String(s || '').replace(/\([^()]*\)/g, ' ').normalize('NFKD').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/).filter(Boolean);
+}
+function nomeCombina(a, b) {
+  const pa = palavrasDoNome(a);
+  const pb = palavrasDoNome(b);
+  if (!pa.length || !pb.length) return false;
+  const contem = (x, y) => x.every((w) => y.includes(w));
+  return contem(pa, pb) || contem(pb, pa);
+}
+
+// A pessoa (pelo nome) é uma das personagens do perk?
+export function waifuPerkCombina(perk, nome) {
+  if (!perk || !String(nome || '').trim()) return false;
+  return (perk.waifu || []).some((w) => String(w).split('/').some((alias) => nomeCombina(alias, nome)));
+}
+
+// Perks que combinam com a pessoa, na ordem da lista.
+export function waifuPerksDaPessoa(dados, nome) {
+  return listaDeWaifuPerks(dados).filter((p) => waifuPerkCombina(p, nome));
+}
+
+// Preço do perk para a pessoa: com `opcoes`, a que tem o nome dela; sem nenhuma que combine, a primeira.
+export function custoDoWaifuPerk(perk, nome) {
+  if (!perk.opcoes || !perk.opcoes.length) return { custo: perk.custo || 0, img: perk.img || 0, rotulo: '', achou: true };
+  const op = perk.opcoes.find((o) => String(o.rotulo).split(/\s*(?:,|\/)\s*/).some((r) => nomeCombina(r, nome) || palavrasDoNome(nome).includes(chaveWaifuPerk(r))));
+  const o = op || perk.opcoes[0];
+  return { custo: o.custo, img: perk.img || 0, rotulo: o.rotulo, achou: !!op };
+}
+
+// Aplica os perks de uma pessoa (cp.waifuPerks, títulos na ordem da compra). Devolve o tier final, uma linha por perk
+// e avisos [etiqueta, texto]. Quem não foi comprado com créditos não recebe a devolução de um perk de custo negativo.
+export function aplicarWaifuPerks(cp, dados, todosOsPerksDaBuild) {
+  const titulos = Array.isArray(cp && cp.waifuPerks) ? cp.waifuPerks.filter((x) => String(x || '').trim()) : [];
+  let tier = normalizarTier(cp && cp.tier);
+  const linhas = [];
+  const avisos = [];
+  const feitos = new Set();
+  const quem = 'Companion ' + (cp && cp.nome);
+  for (const titulo of titulos) {
+    const perk = acharWaifuPerk(dados, titulo);
+    if (!perk) { avisos.push(['ERRO', quem + ': Waifu Perk desconhecido (' + titulo + ').']); continue; }
+    const k = chaveWaifuPerk(perk.titulo);
+    if (feitos.has(k)) { avisos.push(['ERRO', quem + ': ' + perk.titulo + ' comprado duas vezes; um Waifu Perk só se compra uma vez por pessoa.']); continue; }
+    if (!waifuPerkCombina(perk, cp.nome)) avisos.push(['AVISO', quem + ': ' + perk.titulo + ' é de ' + (perk.waifu || []).join(', ') + (perk.obra ? ' (' + perk.obra + ')' : '') + '; confira se é a mesma pessoa.']);
+    for (const r of perk.requer || []) if (!feitos.has(chaveWaifuPerk(r))) avisos.push(['ERRO', quem + ': ' + perk.titulo + ' pede ' + r + ' antes, na mesma pessoa.']);
+    for (const r of perk.requerNaBuild || []) if (!(todosOsPerksDaBuild || new Set()).has(chaveWaifuPerk(r))) avisos.push(['ERRO', quem + ': ' + perk.titulo + ' pede ' + r + ' em alguém do séquito.']);
+    const de = perk.de == null ? [] : [].concat(perk.de);
+    if (de.length && tier != null) {
+      const ordem = (t) => (t === 'X' ? 11 : t === 'Y' ? 12 : t === 'Z' ? 13 : t);
+      const ok = de.some((d) => d === tier) || (perk.deOuMais && ordem(tier) >= ordem(de[0]));
+      if (!ok) avisos.push(['AVISO', quem + ': ' + perk.titulo + ' parte do tier ' + de.join(' ou ') + (perk.deOuMais ? ' ou mais' : '') + ', e a pessoa está no tier ' + tier + '.']);
+    }
+    const preco = custoDoWaifuPerk(perk, cp.nome);
+    if (!preco.achou) avisos.push(['AVISO', quem + ': ' + perk.titulo + ' tem preço por pessoa; o Builder usou o de ' + preco.rotulo + '.']);
+    let custo = preco.custo;
+    let semDevolucao = false;
+    if (custo < 0 && (cp.entrada || 'compra') !== 'compra') { custo = 0; semDevolucao = true; }
+    const para = perk.para == null ? tier : normalizarTier(perk.para);
+    linhas.push({
+      tipo: 'waifuPerk', nome: perk.titulo, companion: cp.nome, obra: perk.obra || '', de: tier, para,
+      custo, custoImg: preco.img || 0, rotulo: preco.rotulo || '', semDevolucao, devolucao: preco.custo < 0 ? -preco.custo : 0,
+    });
+    feitos.add(k);
+    tier = para;
+  }
+  return { tierFinal: tier, linhas, avisos };
+}
+
+// Tier da pessoa depois dos Waifu Perks (o passo 1a do PvP).
+export function tierComWaifuPerks(cp, dados) {
+  if (!cp || !Array.isArray(cp.waifuPerks) || !cp.waifuPerks.length) return normalizarTier(cp && cp.tier);
+  return aplicarWaifuPerks(cp, dados).tierFinal;
+}
+
 // Preço de compra de um tier: { creditos, img } (um dos dois é 0).
 export function precoDoTier(economia, tier) {
   const t = normalizarTier(tier);
@@ -1357,6 +1453,25 @@ export function calcular(estadoBruto, dados) {
     companions.push(linha);
   }
 
+  // --- Specific Waifu Perks das pessoas do séquito
+  const waifuPerkLinhas = [];
+  {
+    const todos = new Set();
+    for (const cp of estado.companions || []) for (const x of cp.waifuPerks || []) { const p = acharWaifuPerk(dados, x); if (p) todos.add(chaveWaifuPerk(p.titulo)); }
+    (estado.companions || []).forEach((cp, i) => {
+      if (!Array.isArray(cp.waifuPerks) || !cp.waifuPerks.length) return;
+      const r = aplicarWaifuPerks(cp, dados, todos);
+      for (const [etq, txt] of r.avisos) aviso(etq, txt);
+      const linha = companions[i];
+      if (linha) {
+        linha.waifuPerks = r.linhas.map((l) => l.nome);
+        if (r.tierFinal != null && r.tierFinal !== linha.tier) linha.tierFinal = r.tierFinal;
+        if (linha.estado === 'vendida' && r.linhas.length) aviso('AVISO', 'Companion ' + cp.nome + ': a venda foi calculada pelo tier de compra (' + linha.tier + '), sem os Waifu Perks; confira à mão.');
+      }
+      waifuPerkLinhas.push(...r.linhas);
+    });
+  }
+
   // --- Danger Rating X: verbas por seção, a companion do contrato e o teto de tier da origem
   let resumoDrx = null;
   if (modoDrx) {
@@ -1387,7 +1502,7 @@ export function calcular(estadoBruto, dados) {
     const gasto = {};
     for (const k of Object.keys(verbasDrx)) gasto[k] = 0;
     for (const [, ls] of linhasPorCat) for (const l of ls) { const k = verbaDaLinha(l); gasto[k] = (gasto[k] || 0) + l.custo; }
-    gasto.livre = (gasto.livre || 0) + companions.reduce((a, l) => a + l.custo, 0);
+    gasto.livre = (gasto.livre || 0) + companions.reduce((a, l) => a + l.custo, 0) + waifuPerkLinhas.reduce((a, l) => a + l.custo, 0);
     const verbas = {};
     let estouro = 0;
     for (const k of Object.keys(verbasDrx)) {
@@ -1526,6 +1641,18 @@ export function calcular(estadoBruto, dados) {
       l.saldo = saldo;
     }
     blocos.push({ categoria: 'companions', titulo: 'Companions', linhas: companions, subtotal: { gastos: sg, ganhos: sn } });
+  }
+  // Waifu Perks: custo negativo é devolução (ganho).
+  if (waifuPerkLinhas.length) {
+    let sg = 0;
+    let sn = 0;
+    for (const l of waifuPerkLinhas) {
+      saldo -= l.custo;
+      if (l.custo >= 0) { gastos += l.custo; sg += l.custo; } else { ganhos -= l.custo; sn -= l.custo; }
+      imgGastos += l.custoImg || 0;
+      l.saldo = saldo;
+    }
+    blocos.push({ categoria: 'waifu-perks', titulo: 'Waifu Perks', linhas: waifuPerkLinhas, subtotal: { gastos: sg, ganhos: sn } });
   }
   // Cash Still Rules: o que se gasta do signing bonus (o budget inicial) vira empréstimo, com juros de 20%.
   let bonusEmprestado = 0;

@@ -8,7 +8,7 @@ export const FORMATO = 'wcb/1';
 const TITULOS_BLOCO = [
   'Resumo', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Sanctuaries & Strongholds', 'Talents', 'Defenses', 'Other Perks', 'Company Services',
-  'Partner Origin', 'Team', 'Companions', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
+  'Partner Origin', 'Team', 'Companions', 'Waifu Perks', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
 ];
 
 function sinalTxt(n) {
@@ -76,6 +76,20 @@ export function linhaDeCompanion(l) {
     if (tem(l.vendaImg)) campos.push('venda-img ' + l.vendaImg);
   }
   if (l.gratisDe) campos.push('gratis-de ' + l.gratisDe);
+  if (l.tierFinal != null) campos.push('tier-final ' + l.tierFinal);
+  campos.push('saldo ' + l.saldo);
+  return campos.join(' | ');
+}
+
+// Specific Waifu Perk: "- Darkness | companion Konjiki no Yami | tier 6 > 10 | custo 950 | saldo N".
+// Custo negativo sai como "devolucao N"; quem não foi comprado com créditos não recebe a devolução ("sem-devolucao").
+export function linhaDeWaifuPerk(l) {
+  const campos = ['- ' + limparTexto(l.nome), 'companion ' + limparTexto(l.companion), 'tier ' + (l.de == null ? '?' : l.de) + ' > ' + (l.para == null ? '?' : l.para)];
+  if (l.rotulo) campos.push('preco-de ' + limparTexto(l.rotulo));
+  if (l.custo < 0) campos.push('devolucao ' + -l.custo);
+  else if (l.custo > 0 || !(l.custoImg > 0)) campos.push('custo ' + l.custo);
+  if (l.custoImg > 0) campos.push('custo-img ' + l.custoImg);
+  if (l.semDevolucao) campos.push('sem-devolucao ' + l.devolucao);
   campos.push('saldo ' + l.saldo);
   return campos.join(' | ');
 }
@@ -189,13 +203,13 @@ export function renderizar(r, dados) {
   out.push('');
   for (const b of r.blocos) {
     out.push('## ' + b.titulo);
-    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : l.tipo === 'missao' ? linhaDeMissao(l) : l.tipo === 'ajuste' ? linhaDeAjuste(l) : l.tipo === 'emprestimo' ? linhaDeEmprestimo(l) : l.tipo === 'recompra' ? linhaDeRecompra(l) : linhaDeOpcao(l));
+    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : l.tipo === 'waifuPerk' ? linhaDeWaifuPerk(l) : l.tipo === 'missao' ? linhaDeMissao(l) : l.tipo === 'ajuste' ? linhaDeAjuste(l) : l.tipo === 'emprestimo' ? linhaDeEmprestimo(l) : l.tipo === 'recompra' ? linhaDeRecompra(l) : linhaDeOpcao(l));
     if (b.categoria === 'emprestimos') {
       out.push('Saldo devedor: ' + r.resumo.saldoDevedor);
     } else if (b.categoria === 'missoes') {
       out.push('Subtotal: ganhos ' + b.subtotal.ganhos);
     } else if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') {
-      if ((b.categoria === 'companions' || b.categoria === 'ajustes') && b.subtotal.ganhos > 0) {
+      if ((b.categoria === 'companions' || b.categoria === 'ajustes' || b.categoria === 'waifu-perks') && b.subtotal.ganhos > 0) {
         out.push('Subtotal: gastos ' + b.subtotal.gastos + ', ganhos ' + b.subtotal.ganhos);
       } else {
         out.push('Subtotal: ' + b.subtotal.gastos);
@@ -481,6 +495,16 @@ export function importarTexto(texto, dados) {
     }
     if (c.gratisDe && c.gratisDe.startsWith(PREFIXO_MISSAO)) continue; // vem da linha da missão
     estado.companions.push(c);
+  }
+  // Waifu Perks: cada linha volta para a pessoa do campo "companion", na ordem do texto.
+  for (const l of blocos.get('Waifu Perks') || []) {
+    if (!l.startsWith('- ')) continue;
+    const partes = partirCampos(l.slice(2));
+    const titulo = partes[0].trim();
+    const campo = partes.slice(1).map((p) => /^(\S+)\s*(.*)$/.exec(p)).find((m) => m && m[1] === 'companion');
+    const dona = campo && estado.companions.find((c) => normalizarNome(c.nome) === normalizarNome(campo[2]));
+    if (!titulo || !dona) continue;
+    dona.waifuPerks = (dona.waifuPerks || []).concat([titulo]);
   }
   // Missões e ajustes
   const camposDe = (l) => {

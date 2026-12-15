@@ -59,6 +59,7 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | 11 | `Other Perks` | Carnal, Navigation, Setting, Travel, Miscellaneous e Global Perks. |
 | 12 | `Company Services` | As Eye Orbs compradas. |
 | 13 | `Companions` | Companions, followers e familiars: compra, captura, venda e situação no séquito. |
+| 13a | `Waifu Perks` | Os Specific Waifu Perks comprados para as companions, cada um com a pessoa e o tier antes e depois. |
 | 14 | `Mission Rewards` | Caderno: missões depois do chargen. Só as concluídas pagam. |
 | 15 | `Loans` | Caderno: empréstimos tomados e pagos depois do chargen. |
 | 16 | `Specific credit modifiers` | Caderno: créditos ganhos ou gastos fora do catálogo (juros, subornos, prêmios). |
@@ -134,7 +135,7 @@ Regras:
 
 ### Subtotal
 
-Depois das linhas de cada bloco de 3 a 11 e 12, a linha `Subtotal: N` traz a soma dos `custo` do bloco. No bloco `Companions`, a linha de subtotal é `Subtotal: gastos N, ganhos M` quando há captura ou venda, e `Subtotal: N` quando só há compra. Os blocos `Origin` e `Partner Origin` não têm subtotal (uma linha só cada).
+Depois das linhas de cada bloco de 3 a 11 e 12, a linha `Subtotal: N` traz a soma dos `custo` do bloco. No bloco `Companions`, a linha de subtotal é `Subtotal: gastos N, ganhos M` quando há captura ou venda, e `Subtotal: N` quando só há compra. O bloco `Waifu Perks` segue a mesma regra, com os créditos devolvidos como ganhos. Os blocos `Origin` e `Partner Origin` não têm subtotal (uma linha só cada).
 
 ---
 
@@ -176,8 +177,31 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 | `custo` / `custo-img` / `ganho` / `ganho-img` | `custo` (e `custo-img`, em tier imaginário) na compra; `ganho` (e `ganho-img`) na captura. |
 | `venda` / `venda-img` | Quando `estado vendida`: o crédito (e os IMG) pagos pela venda. |
 | `saldo` | Saldo depois de todas as linhas dessa pessoa (compra, ou captura e venda juntas). |
+| `tier-final` | Só quando a pessoa tem Waifu Perk que muda o tier: o tier depois dos perks, que vale no PvP. O `tier` continua sendo o de compra, que dá o preço e a venda. |
 
 Uma pessoa capturada e vendida é **uma linha só**, com `ganho` (captura) e `venda`. O `saldo` dela inclui os dois.
+
+## Waifu Perks
+
+Os Specific Waifu Perks do *Setting-Specific Supplement* oficial, comprados para uma companion que está na build. O perk vem depois da companion, porque precisa dela.
+
+```text
+- Darkness | companion Konjiki no Yami | tier 6 > 10 | custo 950 | saldo N
+- Dea est Machina | companion Iwakura Lain | tier 4 > X | custo-img 2 | devolucao 10 | saldo N
+- Dea est Machina | companion Iwakura Lain | tier 4 > X | custo-img 2 | sem-devolucao 10 | saldo N
+```
+
+| Campo | Valores |
+|---|---|
+| `companion` | O nome da companion como está no bloco `Companions`. Na importação, é por ele que o perk volta para a pessoa. |
+| `tier` | `de > para`, os tiers antes e depois, como o suplemento diz. Sem mudança de tier, o campo não aparece. |
+| `preco-de` | Quando o suplemento dá um preço para cada pessoa (Rin ou Sakura, por exemplo): de quem é o preço usado. |
+| `custo` / `custo-img` | Os créditos e os IMG pagos. |
+| `devolucao` | Os créditos devolvidos por um perk que leva a pessoa a um tier imaginário (o suplemento chama de *credit refund*). |
+| `sem-devolucao` | A devolução que não foi paga porque a pessoa não foi comprada com créditos (captura, de graça, origem). O motor não paga o que não foi gasto. |
+| `saldo` | Saldo depois da linha. |
+
+Os pré-requisitos vêm do suplemento: um perk que pede outro na mesma pessoa (Herrscher of Thunder depois de Striker Fulminata, por exemplo) ou em alguém do séquito (`Special: Must have …`). Faltando, o bloco `Avisos` traz um `ERRO`. Perk de outra pessoa ou tier de partida diferente geram `AVISO`.
 
 ---
 
