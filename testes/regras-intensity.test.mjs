@@ -47,18 +47,26 @@ test('Expiring Warranty: Warranty Plan custa 20 por cópia; sem a Intensity cont
 test('No Skill Framework: Template Stacking I e II começam em 10', () => {
   const e = base(['intensity/no-skill-framework']);
   e.compras = [
-    { id: 'outros-perks/template-stacking-i', escolha: ['1ª cópia na pessoa', '2ª cópia na pessoa'] },
-    { id: 'outros-perks/template-stacking-ii', escolha: 'X', declaracoes: ['A cópia de Template Stacking I é do mesmo template'] },
+    { id: 'outros-perks/template-stacking-i', pessoa: 'contractor', escolha: 'X' },
+    { id: 'outros-perks/template-stacking-i', pessoa: 'contractor', escolha: 'Y' },
+    { id: 'outros-perks/template-stacking-i', pessoa: 'contractor', escolha: 'Z' },
+    { id: 'outros-perks/template-stacking-ii', pessoa: 'contractor', escolha: 'X' },
   ];
-  const ls = linhas(calcular(e, D));
-  assert.equal(ls.find((x) => x.id === 'outros-perks/template-stacking-i').custo, 10 + 20);
+  const R = calcular(e, D);
+  const ls = linhas(R);
+  assert.deepEqual(ls.filter((x) => x.id === 'outros-perks/template-stacking-i').map((x) => x.custo), [10, 20, 40]);
   assert.equal(ls.find((x) => x.id === 'outros-perks/template-stacking-ii').custo, 10);
+  assert.deepEqual(erros(R), []);
 });
 
-test('One Each: Template Stacking I só na 1ª cópia de cada pessoa', () => {
+test('One Each: Template Stacking I só uma cópia comprada por pessoa', () => {
   const e = base(['intensity/one-each']);
-  e.compras = [{ id: 'outros-perks/template-stacking-i', escolha: ['1ª cópia na pessoa', '2ª cópia na pessoa'] }];
-  assert.ok(erros(calcular(e, D)).some((x) => /One Each: Template Stacking I só uma cópia por pessoa \(2ª cópia na pessoa\)/.test(x)));
+  e.companions = [cp('Ana')];
+  e.compras = [
+    { id: 'outros-perks/template-stacking-i', pessoa: 'contractor', escolha: 'Saiyan' },
+    { id: 'outros-perks/template-stacking-i', pessoa: 'contractor', escolha: 'Elfo' },
+  ];
+  assert.ok(erros(calcular(e, D)).some((x) => /One Each: Template Stacking I só uma cópia por pessoa \(contractor tem 2\)/.test(x)));
   definirTraducaoDeDados(D.documento.traducaoEn);
   definirIdioma('en');
   try {
@@ -67,7 +75,8 @@ test('One Each: Template Stacking I só na 1ª cópia de cada pessoa', () => {
   } finally {
     definirIdioma('pt');
   }
-  e.compras = [{ id: 'outros-perks/template-stacking-i', escolha: ['1ª cópia na pessoa'] }];
+  // Uma para o contractor e uma para a Ana: cada pessoa tem a sua, sem erro.
+  e.compras[1].pessoa = 'Ana';
   assert.ok(!erros(calcular(e, D)).some((x) => /One Each/.test(x)));
 });
 

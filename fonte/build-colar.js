@@ -92,6 +92,8 @@ function linhaOpcaoColar(l, rs) {
   }
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
+  // Template Stacking: para quem é o template ("Template Stacking I: Saiyan (for Ana)").
+  if (l.pessoa) s += ' (for ' + (l.pessoa === 'contractor' ? (rs && rs.contractor) || 'you' : l.pessoa === 'parceiro' ? 'your SO' : l.pessoa) + ')';
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
   if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;

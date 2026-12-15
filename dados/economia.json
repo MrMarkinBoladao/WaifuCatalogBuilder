@@ -1150,8 +1150,7 @@
   "jurosBonusViraEmprestimo": 20,
   "umaCopiaPorPessoa": {
    "intensity": "intensity/one-each",
-   "id": "outros-perks/template-stacking-i",
-   "escolhaPermitida": "1ª cópia na pessoa"
+   "id": "outros-perks/template-stacking-i"
   }
  },
  "recompraIntensity": {

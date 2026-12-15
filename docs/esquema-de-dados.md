@@ -71,6 +71,7 @@ Cada arquivo de categoria tem a forma:
 | `gratis` | lista | não | O que a opção dá de graça. Ver [Gratuidades](#gratuidades). |
 | `exclusoes` | lista | não | Ids que não podem coexistir com esta. Ver [Exclusões](#exclusões). |
 | `descontos` | lista | não | Descontos que valem para esta opção. Ver [Descontos](#descontos). |
+| `compraPorPessoa` | booleano | não | `true` quando cada compra é de uma pessoa da build (Template Stacking I e II). A compra guarda `pessoa` (`contractor`, `parceiro` ou o nome da companion) e o nome do template em `escolha`; cada template é uma compra própria. |
 | `escolha` | objeto | não | Decisão feita dentro da opção. Ver [Escolha dentro da opção](#escolha-dentro-da-opção). |
 | `efeitos` | lista | não | Mudanças em Intensity, budget, empréstimo ou regras gerais. Ver [Efeitos](#efeitos). |
 | `resumo` | texto | sim | Uma ou duas frases em português, escritas pelo autor, que dizem o que a opção faz. Sem copiar o documento. |
@@ -98,10 +99,11 @@ Campo desconhecido é erro do conferidor.
 | `percentualDoTier` | `{ "tipo": "percentualDoTier", "percentual": 40, "base": "passo3", "minimo": 0 }` | Desconto de uma porcentagem do preço normal do tier do subject. O custo é **negativo**: a opção devolve crédito ou desconta de outra compra. |
 | `diferencaDeTier` | `{ "tipo": "diferencaDeTier" }` | Power Swap: preço do tier do dono original do poder menos o do tier da pessoa. Pode ser negativo. Precisa de `regraEspecial`. |
 | `precoDoTier` | `{ "tipo": "precoDoTier" }` | Companion e a compra de um corpo: o preço do tier informado. Usado pela origem Possess e pelo bloco `Companions`. |
+| `dobraPorPessoa` | `{ "tipo": "dobraPorPessoa", "valor": 20 }` | Template Stacking I: cada compra é de uma pessoa (`compraPorPessoa: true`); a 1ª da pessoa custa `valor`, e cada outra da mesma pessoa dobra (20, 40, 80…). Outra pessoa começa de novo em `valor`. |
 | `porEscolha` | `{ "tipo": "porEscolha" }` | O custo vem de `escolha.opcoes[].custo` (ver abaixo). |
 | `formula` | `{ "tipo": "formula", "descricao": "…" }` | O custo depende de algo que o esquema não descreve. Exige `regraEspecial`. |
 
-**O que o motor calcula hoje:** `fixo`, `gratis`, `sequencia`, `porCompra`, `porEscolha` e `precoDoTier` (este só na origem Possess e Substitute e nas companions). `percentualDoTier`, `diferencaDeTier` e `formula` ainda não são calculados: o app pede o custo à mão e avisa `[NÃO IMPLEMENTADA]` (ver `docs/regras-especiais.md`).
+**O que o motor calcula hoje:** `fixo`, `gratis`, `sequencia`, `porCompra`, `dobraPorPessoa`, `porEscolha` e `precoDoTier` (este só na origem Possess e Substitute e nas companions). `percentualDoTier`, `diferencaDeTier` e `formula` ainda não são calculados: o app pede o custo à mão e avisa `[NÃO IMPLEMENTADA]` (ver `docs/regras-especiais.md`).
 
 Preço em IMG: `"moeda": "IMG"` dentro de `custo` (`{ "tipo": "fixo", "valor": 2, "moeda": "IMG" }`). IMG tem saldo separado do saldo de créditos e não entra na `Conferência` de créditos.
 
@@ -311,7 +313,7 @@ Regras gerais do motor (não são do esquema, mas de toda build): arredondamento
 - `emprestimo.limiteBuildInicial[N]` é o limite do empréstimo na build inicial, de Intensity 0 a 10; `acrescimoPorMundo`, `maximo` e `jurosPor30Dias` são do documento. O motor só usa o limite da build inicial.
 - `dangerRatingX` traz as regras do início em Danger Rating X (Basic Rules > Danger Rating X): `intensityBase` (6, no lugar de `intensity.base`), `tiersParceira` (a companion do contrato é `X` ou `Y`), `tierMaximoOrigem` (8), `obrigatorias` e `proibidas` (ids de Intensity), `verbas` (origem 50, bindingsELures 275, heritages 500, sanctuaries 650, livre 1560), `perdeVerba` (id de Intensity → verba que ela tira), `verbaDaOrigem` (ids que gastam da verba da origem, como o Power Swap), `brindes` (a binding de controle grátis pelo `grupoExclusivo`, e quantas cópias de graça por categoria, grupo ou id) e `esperaDaSobraHoras` (168). O que passa de uma verba sai da verba livre; a verba livre não compra companions na criação.
 - `intensityNosPrecos.opcoes` liga um id de Intensity às opções cujo preço ou limite ela muda: `custo` (preço fixo novo), `fator` (multiplica o preço, também em cada escolha de `porEscolha`), `semLimite` (compra sem limite) e `porPessoa` (uma cópia por pessoa do séquito). Usado por À la carte, Expiring Warranty e No Skill Framework.
-- `regrasDeIntensity` dá os ids das Intensity com regra de compra no motor: `soYeet` (Submissive and Yeetable), `yoinkDoMundoNatal` (origens que ainda usam Yoink), `yeetSemDominion` (Snail Mail), `umaHeritage` (Only One Heritage), `raizPorHeritageCompleta` (Ancestral Diversity) e `bonusViraEmprestimo` com `jurosBonusViraEmprestimo` (Cash Still Rules, 20%) e `umaCopiaPorPessoa` (One Each: a única escolha de Template Stacking I que vale).
+- `regrasDeIntensity` dá os ids das Intensity com regra de compra no motor: `soYeet` (Submissive and Yeetable), `yoinkDoMundoNatal` (origens que ainda usam Yoink), `yeetSemDominion` (Snail Mail), `umaHeritage` (Only One Heritage), `raizPorHeritageCompleta` (Ancestral Diversity) e `bonusViraEmprestimo` com `jurosBonusViraEmprestimo` (Cash Still Rules, 20%) e `umaCopiaPorPessoa` (One Each: no máximo um Template Stacking I comprado por pessoa).
 - `recompraIntensity` traz `diasDeContrato` (180) e `precoPorPonto` (500) de Intensity Buybacks.
 - Todos os blocos de economia estão `verificado: true` (a tabela de preço por tier é uma imagem do documento, conferida na versão em PDF).
 

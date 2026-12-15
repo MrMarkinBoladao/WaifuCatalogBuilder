@@ -191,7 +191,7 @@ export function indiceComIntensity(ix, idsIntensity, eco) {
       if (typeof m.fator === 'number' && op.custo) {
         if (op.custo.tipo === 'porEscolha' && op.escolha && Array.isArray(op.escolha.opcoes)) {
           nova.escolha = { ...op.escolha, opcoes: op.escolha.opcoes.map((a) => (typeof a.custo === 'number' ? { ...a, custo: Math.ceil(a.custo * m.fator) } : a)) };
-        } else if (op.custo.tipo === 'fixo') nova.custo = { ...op.custo, valor: Math.ceil(op.custo.valor * m.fator) };
+        } else if (op.custo.tipo === 'fixo' || op.custo.tipo === 'dobraPorPessoa') nova.custo = { ...op.custo, valor: Math.ceil(op.custo.valor * m.fator) };
       }
       if (m.semLimite) nova.repeticao = { ...(op.repeticao || {}), max: null };
       if (m.porPessoa) nova.porPessoa = true;
@@ -442,6 +442,9 @@ export function precoDaCompra(op, k, escolhas) {
       }
       return { ok: false, creditos: 0, img: 0, motivo: 'além da última compra possível' };
     }
+    case 'dobraPorPessoa':
+      // Template Stacking I: k é a ordem da compra na mesma pessoa (20, 40, 80...).
+      return out(c.valor * 2 ** (Math.max(1, k) - 1));
     case 'porEscolha': {
       const lista = (op.escolha && op.escolha.opcoes) || [];
       let soma = 0;
@@ -596,6 +599,72 @@ export function requisitoAtendido(op, resultado, dados) {
 // ---------------------------------------------------------------------------
 // Estado
 
+// ---------------------------------------------------------------------------
+// Template Stacking: cada compra de Template Stacking I é um template para uma pessoa ({ pessoa, escolha }), e o
+// preço dobra a cada template da mesma pessoa. Template Stacking II sobe um desses templates para tier 5 e aponta
+// para ele pela mesma pessoa e pelo mesmo template.
+
+export const ID_TEMPLATE_I = 'outros-perks/template-stacking-i';
+export const ID_TEMPLATE_II = 'outros-perks/template-stacking-ii';
+
+// Chave da pessoa de uma compra por pessoa: 'contractor', 'parceiro' ou o nome de uma companion. Sem pessoa, é o contractor.
+export function pessoaDaCompra(c) {
+  const p = c && typeof c.pessoa === 'string' ? c.pessoa.trim() : '';
+  return p || 'contractor';
+}
+
+export function templateDaCompra(c) {
+  const e = c && c.escolha;
+  return String(Array.isArray(e) ? e[0] || '' : e || '').trim();
+}
+
+// O mesmo template na mesma pessoa (Template Stacking II precisa de um Template Stacking I assim).
+export function mesmoTemplate(a, b) {
+  return normalizarNome(pessoaDaCompra(a)) === normalizarNome(pessoaDaCompra(b)) && normalizarNome(templateDaCompra(a)) === normalizarNome(templateDaCompra(b));
+}
+
+// Nome da pessoa nos avisos: a chave guardada ('contractor', 'parceiro' ou o nome da companion).
+function nomeDaPessoaNoAviso(p) {
+  return pessoaDaCompra({ pessoa: p });
+}
+
+const RX_COPIA_ANTIGA = /^\s*(\d+)\s*ª\s*cópia\s+na\s+pessoa\s*$/i;
+
+// Saves e textos de antes guardavam Template Stacking I como uma compra só, com as cópias marcadas
+// ("1ª cópia na pessoa", "2ª cópia na pessoa"...), sem dizer de quem nem qual template, e Template Stacking II
+// com a declaração "A cópia de Template Stacking I é do mesmo template". Aqui cada cópia marcada vira um template
+// do contractor; quando a build tinha Template Stacking II, os templates dele dão nome às primeiras cópias.
+// Devolve a mesma lista quando não há nada a mudar.
+export function migrarTemplateStacking(compras) {
+  if (!Array.isArray(compras)) return compras;
+  const antigas = (c) => c && c.id === ID_TEMPLATE_I && Array.isArray(c.escolha) && c.escolha.length > 0 && c.escolha.every((x) => RX_COPIA_ANTIGA.test(String(x)));
+  const declarada = (c) => c && c.id === ID_TEMPLATE_II && Array.isArray(c.declaracoes) && c.declaracoes.length;
+  if (!compras.some((c) => antigas(c) || declarada(c))) return compras;
+  const nomesII = [];
+  for (const c of compras) if (c && c.id === ID_TEMPLATE_II) for (let i = 0; i < Math.max(1, Math.trunc(Number(c.quantidade) || 1)); i++) nomesII.push(templateDaCompra(c));
+  const out = [];
+  for (const c of compras) {
+    if (antigas(c)) {
+      const n = c.escolha.length;
+      for (let i = 0; i < n; i++) {
+        const novo = { id: ID_TEMPLATE_I, pessoa: 'contractor' };
+        const nome = nomesII.shift();
+        if (nome) novo.escolha = nome;
+        out.push(novo);
+      }
+    } else if (c && c.id === ID_TEMPLATE_II) {
+      const q = Math.max(1, Math.trunc(Number(c.quantidade) || 1));
+      for (let i = 0; i < q; i++) {
+        const novo = { ...c, pessoa: pessoaDaCompra(c) };
+        delete novo.declaracoes;
+        delete novo.quantidade;
+        out.push(novo);
+      }
+    } else out.push(c);
+  }
+  return out;
+}
+
 export function estadoVazio() {
   return {
     contractor: '',
@@ -712,8 +781,10 @@ export function trocaDeImg(dados, quantidade, descricao = 'Troca de IMG por cré
   return { descricao, valor: n * cambio, img: -n, troca: true };
 }
 
-export function calcular(estadoBruto, dados) {
+export function calcular(estadoEntrada, dados) {
   let ix = indexarDados(dados);
+  const comprasMigradas = migrarTemplateStacking(estadoEntrada && estadoEntrada.compras);
+  const estadoBruto = comprasMigradas === (estadoEntrada && estadoEntrada.compras) ? estadoEntrada : { ...estadoEntrada, compras: comprasMigradas };
   const deMissoes = recompensasDeMissoes(estadoBruto);
   const estado = deMissoes.companions.length ? { ...estadoBruto, companions: (estadoBruto.companions || []).concat(deMissoes.companions) } : estadoBruto;
   const eco = dados.economia;
@@ -957,6 +1028,26 @@ export function calcular(estadoBruto, dados) {
       /* a build é só o estado de criação: nada a avisar */
     }
   }
+  // Template Stacking: cada template é de uma pessoa da build, tem nome, e o Template Stacking II aponta para um
+  // Template Stacking I do mesmo template na mesma pessoa (Requires: Matching copy of Template Stacking I).
+  {
+    const nomesNaBuild = new Set(['contractor'].concat((estado.companions || []).map((cp) => normalizarNome(cp && cp.nome))));
+    if (estado.origemParceiro) nomesNaBuild.add('parceiro');
+    const tsI = comprasValidas.filter(({ op }) => op.id === ID_TEMPLATE_I).map(({ c }) => c);
+    const jaSubidos = [];
+    for (const { c, op } of comprasValidas) {
+      if (!op.compraPorPessoa) continue;
+      const quem = pessoaDaCompra(c);
+      const tpl = templateDaCompra(c);
+      const rotulo = (tpl || '?') + ', ' + quem;
+      if (!nomesNaBuild.has(normalizarNome(quem))) aviso('AVISO', op.nome + ': a pessoa ' + quem + ' não está na build (' + (tpl || '?') + ').');
+      if (op.id === ID_TEMPLATE_I && !tpl) aviso('AVISO', op.nome + ': falta dizer qual é o template (pessoa: ' + quem + ').');
+      if (op.id !== ID_TEMPLATE_II) continue;
+      if (!tsI.some((x) => mesmoTemplate(x, c))) aviso('ERRO', op.nome + ' (' + rotulo + '): falta o ' + nomeDe(ix, ID_TEMPLATE_I) + ' desse template nessa pessoa.');
+      else if (jaSubidos.some((x) => mesmoTemplate(x, c))) aviso('AVISO', op.nome + ' (' + rotulo + '): esse template já sobe para tier 5 em outra compra.');
+      jaSubidos.push(c);
+    }
+  }
   // Escolha de preço que só vale com outra opção (moeda mista: Sanctuary ou Stronghold por 1 IMG para quem já tem o outro).
   for (const { c, op } of comprasValidas) {
     const alts = (op.escolha && op.escolha.opcoes) || [];
@@ -1013,7 +1104,9 @@ export function calcular(estadoBruto, dados) {
     let img = 0;
     let fatal = null;
     let manual = false;
-    const base = precosAnteriores.get(op.id) || 0;
+    // Template Stacking I: a ordem conta por pessoa (o 1º template de cada pessoa custa 20).
+    const chavePreco = op.custo && op.custo.tipo === 'dobraPorPessoa' ? op.id + '|' + normalizarNome(pessoaDaCompra(c)) : op.id;
+    const base = precosAnteriores.get(chavePreco) || 0;
     for (let k = 1; k <= nCompras; k++) {
       const p = precoDaCompra(op, base + k, escolhas);
       if (!p.ok) {
@@ -1024,8 +1117,8 @@ export function calcular(estadoBruto, dados) {
       lista_ += p.creditos;
       img += p.img;
     }
-    precosAnteriores.set(op.id, base + nCompras);
-    return { lista: lista_, img, fatal, manual, escolhas, q: nCompras };
+    precosAnteriores.set(chavePreco, base + nCompras);
+    return { lista: lista_, img, fatal, manual, escolhas, q: nCompras, ordem: base + 1 };
   }
   const precosAnteriores = new Map();
 
@@ -1220,6 +1313,11 @@ export function calcular(estadoBruto, dados) {
       lista: r.lista,
       custoImg: r.img,
     };
+    // Compra feita para uma pessoa (Template Stacking): quem recebe, e de quem é o template (1º, 2º...).
+    if (op.compraPorPessoa) {
+      linha.pessoa = pessoaDaCompra(c);
+      if (op.custo && op.custo.tipo === 'dobraPorPessoa') linha.ordemNaPessoa = r.ordem;
+    }
     // Pessoas que o usuário desmarcou de propósito no Defense Rebate (a interface marca as outras pelas tags).
     if (Array.isArray(c.rebatesTirados) && c.rebatesTirados.length) linha.semRebate = c.rebatesTirados.slice();
     if (r.fatal) aviso('ERRO', op.nome + ': ' + r.fatal + '.');
@@ -1613,10 +1711,15 @@ export function calcular(estadoBruto, dados) {
     // One Each: no máximo uma cópia comprada de Template Stacking I por pessoa (recompensa de missão não conta).
     const umaCopia = cfgRI.umaCopiaPorPessoa;
     if (umaCopia && temI(umaCopia.intensity)) {
-      for (const { c, op } of comprasValidas) {
+      const porPessoa = new Map();
+      for (const { c, op, q } of comprasValidas) {
         if (op.id !== umaCopia.id) continue;
-        const extras = lista(c.escolha).filter((e) => normalizarNome(e) !== normalizarNome(umaCopia.escolhaPermitida));
-        if (extras.length) aviso('ERRO', nomeI(umaCopia.intensity) + ': ' + op.nome + ' só uma cópia por pessoa (' + extras.join(', ') + ').');
+        const k = normalizarNome(pessoaDaCompra(c));
+        if (!porPessoa.has(k)) porPessoa.set(k, { nome: pessoaDaCompra(c), n: 0, nomeOp: op.nome });
+        porPessoa.get(k).n += q;
+      }
+      for (const p of porPessoa.values()) {
+        if (p.n > 1) aviso('ERRO', nomeI(umaCopia.intensity) + ': ' + p.nomeOp + ' só uma cópia por pessoa (' + nomeDaPessoaNoAviso(p.nome) + ' tem ' + p.n + ').');
       }
     }
     // À la carte e Expiring Warranty: uma cópia de Warranty Plan por pessoa do séquito.

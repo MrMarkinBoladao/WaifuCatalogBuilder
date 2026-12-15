@@ -389,26 +389,11 @@
       "nome": "Template Stacking I",
       "categoria": "outros-perks",
       "grupo": "outros-perks-global",
-      "custo": {"tipo": "porEscolha"},
+      "custo": {"tipo": "dobraPorPessoa", "valor": 20},
       "repeticao": {"max": null},
-      "escolha": {
-        "rotulo": "Cópia na mesma pessoa",
-        "tipo": "lista",
-        "multipla": true,
-        "opcoes": [
-          {"valor": "1ª cópia na pessoa", "custo": 20},
-          {"valor": "2ª cópia na pessoa", "custo": 40},
-          {"valor": "3ª cópia na pessoa", "custo": 80},
-          {"valor": "4ª cópia na pessoa", "custo": 160},
-          {"valor": "5ª cópia na pessoa", "custo": 320},
-          {"valor": "6ª cópia na pessoa", "custo": 640},
-          {"valor": "7ª cópia na pessoa", "custo": 1280},
-          {"valor": "8ª cópia na pessoa", "custo": 2560},
-          {"valor": "9ª cópia na pessoa", "custo": 5120},
-          {"valor": "10ª cópia na pessoa", "custo": 10240}
-        ]
-      },
-      "resumo": "Copia um conjunto de poderes (de tier 4 a 10, reduzido a tier 4), com base de habilidades e equipamento icônico. O preço dobra a cada cópia comprada para a mesma pessoa: escolha quais cópias (20, 40, 80...); a lista vai até a 10ª.",
+      "compraPorPessoa": true,
+      "escolha": {"rotulo": "Template", "tipo": "texto"},
+      "resumo": "Copia para uma pessoa os poderes de um personagem ou de uma raça (de tier 4 a 10, reduzidos a tier 4), com base de habilidades e equipamento icônico. Cada template é uma compra para uma pessoa: o 1º dela custa 20, o 2º 40, o 3º 80, e cada pessoa começa de novo em 20.",
       "verificado": true,
       "referencia": "outros-perks.md"
     },
@@ -419,14 +404,10 @@
       "grupo": "outros-perks-global",
       "custo": {"tipo": "fixo", "valor": 20},
       "repeticao": {"max": null},
-      "requisitos": {
-        "todos": [
-          {"id": "outros-perks/template-stacking-i"},
-          {"declarado": "A cópia de Template Stacking I é do mesmo template"}
-        ]
-      },
+      "compraPorPessoa": true,
+      "requisitos": {"id": "outros-perks/template-stacking-i"},
       "escolha": {"rotulo": "Template", "tipo": "texto"},
-      "resumo": "Sobe o template da pessoa para uma versão de tier 5, com aumento fixo de poder, perícia e função do equipamento. Compra-se para cada uso, exige a cópia de Template Stacking I do mesmo template e não vale para tier 4 ou menos.",
+      "resumo": "Sobe um template já comprado com Template Stacking I para uma versão de tier 5, com aumento fixo de poder, perícia e função do equipamento. Custa 20 por template, na mesma pessoa do Template Stacking I, e não vale para habilidade de tier 4 ou menos.",
       "verificado": true,
       "referencia": "outros-perks.md"
     },
