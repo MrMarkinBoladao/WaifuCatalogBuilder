@@ -24,7 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      RAMO: ${{ github.event_name == 'push' && github.ref_name || 'main' }}
+      RAMO: ${{ github.event_name == 'schedule' && 'main' || github.ref_name }}
+      WP_DIAGNOSTICO: ${{ github.ref_name != 'main' && '1' || '' }}
     steps:
       - uses: actions/checkout@v7
         with:

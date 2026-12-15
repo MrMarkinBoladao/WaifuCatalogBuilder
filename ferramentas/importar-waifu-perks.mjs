@@ -119,7 +119,13 @@ export function lerSuplemento(texto) {
     if (!p.custoTexto) avisos.push(`Sem linha Cost: ${titulo}`);
     perks.push(p);
   }
-  for (let i = inicio; i < fim; i++) if (/^Cost\s*:/i.test(linhas[i]) && !usados.has(i)) avisos.push(`Linha Cost sem perk: ${linhas[i]} (antes: ${linhas[i - 1] || linhas[i - 2]})`);
+  for (let i = inicio; i < fim; i++) if (/^Cost\s*:/i.test(linhas[i]) && !usados.has(i)) avisos.push(`Linha Cost sem perk: ${linhas[i]} (antes: ${linhas.slice(Math.max(inicio, i - 6), i).filter(Boolean).map((l) => l.slice(0, 60)).join(' / ')})`);
+  if (process.env.WP_DIAGNOSTICO) {
+    const rotulos = {};
+    for (let i = inicio; i < fim; i++) { const m = linhas[i].match(/^([A-Za-z()' ]{2,24}):/); if (m) rotulos[m[1]] = (rotulos[m[1]] || 0) + 1; }
+    avisos.push('Rótulos: ' + JSON.stringify(rotulos));
+    avisos.push('Linhas curtas sem rótulo seguidas de linha com rótulo e sem Waifu: ' + linhas.slice(inicio, fim).filter((l, k, a) => l && l.length < 50 && !ROTULO.test(l) && a[k + 1] && /^[A-Za-z ]{2,20}:/.test(a[k + 1]) && !/^(Waifus?|Waifu\(s\)|Husbando|Cost)\s*:/i.test(a[k + 1])).map((l, k) => l).join(' / '));
+  }
   return { perks, avisos };
 }
 
