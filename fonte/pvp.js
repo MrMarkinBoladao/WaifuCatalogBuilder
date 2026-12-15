@@ -89,6 +89,7 @@ export function calcularValoresPvp(r, estado, dados) {
   const linhaOrigem = blocoOrigem && blocoOrigem.linhas[0];
   let tierC = normalizarTier(r.resumo.tierContractor);
   if (tierC == null && linhaOrigem && linhaOrigem.companion) tierC = normalizarTier(linhaOrigem.companion.tier);
+  if (linhaOrigem && linhaOrigem.tierFinal != null) tierC = normalizarTier(linhaOrigem.tierFinal); // com os Waifu Perks da origem
   if (tierC == null) tierC = op.tierContractor;
   const tierCEf = op.tiers.contractor != null ? op.tiers.contractor : tierC;
   membros.push({

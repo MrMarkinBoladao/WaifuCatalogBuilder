@@ -278,7 +278,20 @@ export function importarDoInteractive(texto, dados) {
       perksDoBloco.push({ titulo: titulo || resto, dona: mDona ? mDona[1].trim() : '', texto: t });
       continue;
     }
-    if (/^Waifu Perk /.test(resto)) { fora.push({ secao: secao || 'Origin', texto: t, motivo: 'semPar' }); continue; }
+    // Waifu Perk da origem, logo depois dela: "Waifu Perk Darkness(T10) -950" (contractor) ou
+    // "Waifu Perk Darkness(T10) [Konjiki no Yami] -950" (o do parceiro, no WaifuCatalogBuildFix).
+    if ((m = resto.match(/^Waifu Perk (.*?)\s*\(T[^)]*\)(?:\s*\[([^\]]*)\])?/))) {
+      const perk = acharWaifuPerk(dados, m[1].trim());
+      const quem = (m[2] || '').trim();
+      const par = estado.origemParceiro;
+      const nomeDaOrigem = (o) => String((o && o.escolha) || '').replace(/,\s*tier\s+\S+\s*$/i, '').trim();
+      const ehDoParceiro = !!(par && quem && (normalizarNome(quem) === normalizarNome(nomeDaOrigem(par)) || normalizarNome(quem) === normalizarNome(par.nome || '')));
+      const alvo = ehDoParceiro ? par : estado.origem;
+      if (!perk || !alvo) { fora.push({ secao: secao || 'Origin', texto: t, motivo: 'semPar' }); continue; }
+      if (!(alvo.waifuPerks || []).some((x) => chaveWaifuPerk(x) === chaveWaifuPerk(perk.titulo))) alvo.waifuPerks = (alvo.waifuPerks || []).concat([perk.titulo]);
+      trazidas.push({ de: 'Waifu Perk ' + m[1].trim(), para: 'Waifu Perk ' + perk.titulo + ' (' + (ehDoParceiro ? 'Partner Origin' : 'Origin') + ')' });
+      continue;
+    }
     const it = partirItem(resto);
     const op = acharOpcao(porNome, it.titulo, CATEGORIAS_DE_COMPRA);
     if (!op) { fora.push({ secao: secao || '-', texto: t, motivo: 'semPar' }); continue; }
@@ -288,11 +301,17 @@ export function importarDoInteractive(texto, dados) {
   for (const w of perksDoBloco) {
     const perk = acharWaifuPerk(dados, w.titulo);
     if (!perk) { fora.push({ secao: 'Waifu Perks', texto: w.texto, motivo: 'semPar' }); continue; }
-    const dona = (w.dona && estado.companions.find((c) => normalizarNome(c.nome) === normalizarNome(w.dona))) || estado.companions.find((c) => waifuPerkCombina(perk, c.nome));
+    // A dona: a companion do nome entre colchetes, a pessoa de uma origem com esse nome, ou quem o perk cita.
+    const nomeDaOrigem = (o) => (o ? String(o.escolha || '').replace(/,\s*tier\s+\S+\s*$/i, '').trim() : '');
+    const origens = [estado.origem, estado.origemParceiro].filter((o) => o && nomeDaOrigem(o));
+    const dona = (w.dona && estado.companions.find((c) => normalizarNome(c.nome) === normalizarNome(w.dona))) ||
+      (w.dona && origens.find((o) => normalizarNome(nomeDaOrigem(o)) === normalizarNome(w.dona))) ||
+      estado.companions.find((c) => waifuPerkCombina(perk, c.nome)) ||
+      origens.find((o) => waifuPerkCombina(perk, nomeDaOrigem(o)));
     if (!dona) { fora.push({ secao: 'Waifu Perks', texto: w.texto, motivo: 'semDona' }); continue; }
     if ((dona.waifuPerks || []).some((x) => chaveWaifuPerk(x) === chaveWaifuPerk(perk.titulo))) continue; // já veio da linha da companion
     dona.waifuPerks = (dona.waifuPerks || []).concat([perk.titulo]);
-    trazidas.push({ de: w.titulo, para: 'Waifu Perk ' + perk.titulo + ' (' + dona.nome + ')' });
+    trazidas.push({ de: w.titulo, para: 'Waifu Perk ' + perk.titulo + ' (' + (dona === estado.origem ? 'Origin' : dona === estado.origemParceiro ? 'Partner Origin' : dona.nome) + ')' });
   }
   if (!estado.mundo && !estado.origem && !estado.compras.length && !estado.companions.length) return { erro: 'vazio' };
   return { estado, trazidas, fora, avisos, budgetInteractive };
