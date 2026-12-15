@@ -555,6 +555,14 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .cartao-missao.andamento { border-left-color: var(--accent); }
 .cartao-missao.falhou { border-left-color: var(--danger); opacity: .85; }
 .cartao-missao h3 { font-size: 1rem; }
+/* Setinhas para mudar a ordem das missões: discretas, ao lado do valor, longe de Editar e Remover */
+.cartao-missao .opcao-cabeca { flex-wrap: nowrap; align-items: center; }
+.cartao-missao .opcao-cabeca h3 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cartao-missao .preco { flex: 0 0 auto; }
+.ordem-missao { display: inline-flex; gap: 2px; flex: 0 0 auto; }
+.btn.seta { width: 30px; min-width: 30px; min-height: 30px; padding: 0; border-color: transparent; background: transparent; color: var(--text-3); font-size: 1rem; line-height: 1; box-shadow: none; }
+.btn.seta:hover:not(:disabled) { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+.btn.seta:disabled { opacity: .3; cursor: default; }
 .painel-itens { border: 1px solid var(--border); border-radius: var(--raio); padding: 10px 12px; margin: 10px 0; }
 .painel-itens legend { font-weight: 700; padding: 0 6px; }
 .itens-missao { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
