@@ -93,7 +93,7 @@ function linhaOpcaoColar(l, rs) {
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
   // Template Stacking: para quem é o template ("Template Stacking I: Saiyan (for Ana)").
-  if (l.pessoa) s += ' (for ' + (l.pessoa === 'contractor' ? (rs && rs.contractor) || 'you' : l.pessoa === 'parceiro' ? 'your SO' : l.pessoa) + ')';
+  if (l.pessoa) s += ' (for ' + (l.pessoa === 'contractor' ? (rs && (rs.contractorQuem || rs.contractor)) || 'you' : l.pessoa === 'parceiro' ? 'your SO' : l.pessoa) + ')';
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
   if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swapDaParceiraDrx ? ', the DRX start companion, free' : l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
@@ -157,7 +157,7 @@ function origensDoCasalColar(linhasC, linhasP, rs) {
     precos.push(nomePessoa + ' ' + cheia.custo);
     return linhaOpcaoColar(cheia, rs);
   };
-  for (const l of linhasC) out.push(l.tipo === 'waifuPerk' ? linhaWaifuPerkDaOrigemColar(l, l.saldo - devolvido) : linhaCheia(l, rs.contractor || 'You'));
+  for (const l of linhasC) out.push(l.tipo === 'waifuPerk' ? linhaWaifuPerkDaOrigemColar(l, l.saldo - devolvido) : linhaCheia(l, rs.contractorQuem || rs.contractor || 'You'));
   for (const l of linhasP) out.push(l.tipo === 'waifuPerk' ? linhaWaifuPerkDaOrigemColar(l, l.saldo - devolvido) : linhaCheia(l, l.parceiro || 'Your SO'));
   const ultima = linhasP.length ? linhasP[linhasP.length - 1] : linhasC[linhasC.length - 1];
   if (devolvido > 0 && ultima) out.push('Couple’s Account: only the more expensive origin is paid (' + precos.join(', ') + ') +' + devolvido + ' [' + ultima.saldo + ']');

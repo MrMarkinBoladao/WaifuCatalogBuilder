@@ -134,3 +134,15 @@ test('texto antigo com as cópias marcadas também importa como templates separa
   const R = calcular(imp.estado, D);
   assert.deepEqual(linhasTS(R, I).map((l) => [l.pessoa, l.custo]), [['contractor', 20], ['contractor', 40]]);
 });
+
+// Mesma regra do "You" do texto da build (formato do BuildFix): no Walk-In o contractor é o próprio personagem.
+test('build para colar: no Walk-In o template do contractor sai com o nome do personagem', () => {
+  const e = base();
+  e.origem = { id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' };
+  e.compras = [{ id: I, pessoa: 'contractor', escolha: 'Saiyan' }];
+  assert.match(gerarBuildColar(calcular(e, D)), /Template Stacking I: Saiyan \(for Gawr Gura\) -20/);
+  e.origem = { id: 'origens/possess', escolha: 'Kaname Madoka, tier 6' };
+  assert.match(gerarBuildColar(calcular(e, D)), /Template Stacking I: Saiyan \(for you\) -20/);
+  e.contractor = 'Marcos';
+  assert.match(gerarBuildColar(calcular(e, D)), /Template Stacking I: Saiyan \(for Marcos\) -20/);
+});
