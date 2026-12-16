@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calcular, estadoVazio, normalizarTempest, contadorTempest, usaJoiaPorPadrao, ID_TEMPEST } from '../fonte/motor.js';
+import { calcular, estadoVazio, normalizarTempest, contadorTempest, usaJoiaPorPadrao, ID_TEMPEST, formasDeBinding, FORMAS_DE_CAPTURA, indexarDados } from '../fonte/motor.js';
 import { exportarTexto, importarTexto } from '../fonte/texto.js';
 import { gerarBuildColar, linhaTempestColar } from '../fonte/build-colar.js';
 import { importarDoInteractive } from '../fonte/interactive.js';
@@ -57,7 +57,7 @@ test('save antigo com quantidade no Luxury Goods conta cada cópia', () => {
   assert.equal(tp.porDia, 3);
 });
 
-test('quem usa joia só muda o limite: contractor marcado e o séquito contado sozinho', () => {
+test('quem usa joia só muda o limite: contractor marcado e cada pessoa do séquito na lista', () => {
   const companions = [
     { nome: 'A', tier: 3 },
     { nome: 'B', tier: 4, papel: 'follower' },
@@ -68,7 +68,9 @@ test('quem usa joia só muda o limite: contractor marcado e o séquito contado s
     { nome: 'G', tier: 3, estado: 'morta' },
   ];
   const sem = calcular(base([tempest()], { companions }), D).resumo.tempest;
-  assert.equal(sem.usando.sequitoAuto, 3);
+  // na lista: quem está no séquito, sem Yeet; o familiar entra, mas sem marca
+  assert.deepEqual(sem.usando.pessoas.map((p) => [p.nome, p.usa]), [['A', true], ['B', true], ['C', true], ['D', false]]);
+  assert.equal(sem.usando.sequito, 3);
   assert.equal(sem.porDia, 1);
   assert.equal(sem.limite, 5 + 3);
   const com = calcular(base([tempest()], { companions, tempest: { contractor: true } }), D).resumo.tempest;
@@ -77,17 +79,41 @@ test('quem usa joia só muda o limite: contractor marcado e o séquito contado s
   assert.equal(com.usando.contractor, true);
 });
 
-test('número do séquito posto à mão substitui a contagem; em branco volta a contar sozinho', () => {
-  const companions = [{ nome: 'A', tier: 3 }, { nome: 'B', tier: 3 }];
-  const mao = calcular(base([tempest()], { companions, tempest: { sequito: 7 } }), D).resumo.tempest;
-  assert.equal(mao.usando.sequito, 7);
-  assert.equal(mao.usando.sequitoManual, true);
-  assert.equal(mao.limite, 12);
-  const zero = calcular(base([tempest()], { companions, tempest: { sequito: 0 } }), D).resumo.tempest;
-  assert.equal(zero.limite, 5);
-  const branco = calcular(base([tempest()], { companions, tempest: { sequito: '' } }), D).resumo.tempest;
-  assert.equal(branco.usando.sequitoManual, false);
-  assert.equal(branco.limite, 7);
+test('marca padrão: comprada marcada; capturada marcada só com o Tempest como única forma de binding', () => {
+  const companions = [{ nome: 'Comprada', tier: 3, entrada: 'compra' }, { nome: 'Presa', tier: 3, entrada: 'captura' }, { nome: 'Missao', tier: 3, entrada: 'gratis' }];
+  const so = calcular(base([tempest()], { companions }), D).resumo.tempest;
+  assert.deepEqual(so.formas, [ID_TEMPEST]);
+  assert.deepEqual(so.usando.pessoas.map((p) => [p.nome, p.usa, p.padrao]), [['Comprada', true, true], ['Presa', true, true], ['Missao', true, true]]);
+  // a mordida do Dragon Thrall é outra forma de captura: a capturada perde a marca padrão
+  const comDragao = calcular(base([tempest(), { id: 'heritages/dragon-thrall' }], { companions }), D).resumo.tempest;
+  assert.deepEqual(comDragao.formas, [ID_TEMPEST, 'heritages/dragon-thrall']);
+  assert.deepEqual(comDragao.usando.pessoas.map((p) => p.usa), [true, false, true]);
+  const contagem = new Map([[ID_TEMPEST, 1], ['heritages/dragon-thrall', 1]]);
+  const tp = contadorTempest(contagem, [{ nome: 'Presa', entrada: 'captura' }, { nome: 'Comprada', entrada: 'compra' }], null, null, '', formasDeBinding(contagem, indexarDados(D)));
+  assert.deepEqual(tp.formas, [ID_TEMPEST, 'heritages/dragon-thrall']);
+  assert.deepEqual(tp.usando.pessoas.map((p) => p.usa), [false, true]);
+  // as outras formas de captura do documento e as bindings de verdade também contam; Empty Hand e perks de binding não
+  const ix = indexarDados(D);
+  for (const id of FORMAS_DE_CAPTURA) assert.ok(ix.porId.get(id), id);
+  assert.deepEqual(formasDeBinding(new Map([[ID_TEMPEST, 1], ['lures/space-truckin', 1], [LG, 2]]), ix), [ID_TEMPEST, 'lures/space-truckin']);
+  assert.deepEqual(formasDeBinding(new Map([[ID_TEMPEST, 1], ['bindings/seal-of-approval', 1]]), ix), [ID_TEMPEST, 'bindings/seal-of-approval']);
+  assert.deepEqual(formasDeBinding(new Map([['bindings/empty-hand', 1], [ID_TEMPEST, 0]]), ix), []);
+});
+
+test('marca posta à mão vence a padrão; save antigo com o número do séquito marca as primeiras N', () => {
+  const companions = [{ nome: 'Ana', tier: 3 }, { nome: 'Bia', tier: 3, entrada: 'captura' }, { nome: 'Cris', tier: 3 }];
+  const mao = calcular(base([tempest()], { companions, tempest: { quem: { ana: false, ' BIA ': true } } }), D).resumo.tempest;
+  assert.deepEqual(mao.usando.pessoas.map((p) => [p.nome, p.usa, p.manual]), [['Ana', false, true], ['Bia', true, true], ['Cris', true, false]]);
+  assert.equal(mao.limite, 7);
+  const antigo = calcular(base([tempest()], { companions, tempest: { sequito: 1 } }), D).resumo.tempest;
+  assert.equal(antigo.usando.legado, true);
+  assert.deepEqual(antigo.usando.pessoas.map((p) => p.usa), [true, false, false]);
+  assert.equal(antigo.limite, 6);
+  assert.equal(calcular(base([tempest()], { companions, tempest: { sequito: 0 } }), D).resumo.tempest.limite, 5);
+  // o número antigo não passa de quem está na lista
+  assert.equal(calcular(base([tempest()], { companions, tempest: { sequito: 9 } }), D).resumo.tempest.limite, 8);
+  // em branco: a regra padrão
+  assert.equal(calcular(base([tempest()], { companions, tempest: { sequito: '' } }), D).resumo.tempest.limite, 8);
 });
 
 test("Couple's Account: o parceiro conta como você só se marcado; sem Couple a marca não vale", () => {
@@ -116,7 +142,7 @@ test('Danger Rating X: Tempest como binding grátis conta, e a companion do cont
   assert.equal(tp.porDia, 7);
   assert.equal(tp.usando.temParceiro, true);
   assert.equal(tp.usando.parceiroNome, 'Parceira');
-  assert.equal(tp.usando.sequitoAuto, 1); // a parceira não entra na contagem do séquito
+  assert.deepEqual(tp.usando.pessoas.map((p) => p.nome), ['A']); // a parceira não entra na lista do séquito
   assert.equal(tp.limite, 5 + 30 + 1);
   e.tempest = { contractor: true, parceiro: true };
   assert.equal(calcular(e, D).resumo.tempest.limite, 5 + 30 + 3);
@@ -130,34 +156,44 @@ test('Intensity não muda a conta', () => {
 });
 
 test('normalizarTempest: save antigo sem o campo fica no padrão', () => {
-  assert.deepEqual(normalizarTempest(undefined), { contractor: false, parceiro: false, sequito: null });
-  assert.deepEqual(normalizarTempest({ contractor: 'sim', sequito: '3' }), { contractor: false, parceiro: false, sequito: 3 });
-  assert.deepEqual(normalizarTempest({ sequito: -2 }), { contractor: false, parceiro: false, sequito: 0 });
+  assert.deepEqual(normalizarTempest(undefined), { contractor: false, parceiro: false, sequito: null, quem: {} });
+  assert.deepEqual(normalizarTempest({ contractor: 'sim', sequito: '3' }), { contractor: false, parceiro: false, sequito: 3, quem: {} });
+  assert.deepEqual(normalizarTempest({ sequito: -2, quem: { ' Ana ': true, Bia: 'sim', '': false } }), { contractor: false, parceiro: false, sequito: 0, quem: { ana: true } });
   assert.equal(estadoVazio().tempest.sequito, null);
+  assert.deepEqual(estadoVazio().tempest.quem, {});
   assert.equal(usaJoiaPorPadrao({ estado: 'no séquito', entrada: 'captura', papel: 'follower' }), true);
+  assert.equal(usaJoiaPorPadrao({ estado: 'no séquito', entrada: 'captura', papel: 'follower' }, 2), false);
+  assert.equal(usaJoiaPorPadrao({ estado: 'no séquito', entrada: 'compra', papel: 'familiar' }), false);
   assert.equal(contadorTempest(new Map(), [], null, null), null);
 });
 
 test('texto da build (wcb/1): quem usa joia vai e volta; no padrão não sai linha', () => {
-  const padrao = exportarTexto(base([tempest()]), D);
+  const companions = [{ nome: 'Ana', tier: 3 }, { nome: 'Bia', tier: 3, entrada: 'captura' }, { nome: 'Cris', tier: 3 }];
+  const padrao = exportarTexto(base([tempest()], { companions }), D);
   assert.doesNotMatch(padrao, /Tempest, quem usa/);
   const e = base([tempest()], {
+    companions,
     intensity: ['intensity/couples-account-cooperative'],
-    origemParceiro: { nome: 'Ana', id: 'origens/drop-in', escolha: '' },
-    tempest: { contractor: true, parceiro: true, sequito: 4 },
+    origemParceiro: { nome: 'Rui', id: 'origens/drop-in', escolha: '' },
+    tempest: { contractor: true, parceiro: true, quem: { bia: true, ana: false, cris: false } },
   });
   const txt = exportarTexto(e, D);
-  assert.match(txt, /^Tempest, quem usa: contractor, parceiro, séquito 4$/m);
+  assert.match(txt, /^Tempest, quem usa: contractor, parceiro \| com joia: Bia \| sem joia: Ana; Cris$/m);
   const volta = importarTexto(txt, D).estado;
-  assert.deepEqual(volta.tempest, { contractor: true, parceiro: true, sequito: 4 });
+  assert.deepEqual(volta.tempest, { contractor: true, parceiro: true, sequito: null, quem: { bia: true, ana: false, cris: false } });
+  assert.equal(exportarTexto(volta, D), txt);
   const so = importarTexto(exportarTexto(base([tempest()], { tempest: { contractor: true } }), D), D).estado;
-  assert.deepEqual(so.tempest, { contractor: true, parceiro: false, sequito: null });
+  assert.deepEqual(so.tempest, { contractor: true, parceiro: false, sequito: null, quem: {} });
+  // linha de save antigo: o número do séquito volta e continua valendo
+  const antigo = importarTexto(txt.replace(/^Tempest, quem usa: .*$/m, 'Tempest, quem usa: contractor, séquito 2'), D).estado;
+  assert.deepEqual(antigo.tempest, { contractor: true, parceiro: false, sequito: 2, quem: {} });
+  assert.match(exportarTexto(antigo, D), /^Tempest, quem usa: contractor \| séquito 2$/m);
 });
 
 test('Copiar build: uma linha no fim do bloco Bindings, com a conta', () => {
   const R = calcular(base([tempest(), ...luxos(1), { id: SH }], { companions: [{ nome: 'A', tier: 3 }], tempest: { contractor: true } }), D);
   const txt = gerarBuildColar(R);
-  assert.match(txt, /^Tempest Jewelry stock: 3 new pieces per day \(1 base \+ 1 Luxury Goods \+ 1 Shackles\); up to 17 unused pieces \(5 base \+ 10 from perks \+ 2 wearing: you, 1 retinue member\)$/m);
+  assert.match(txt, /^Tempest Jewelry stock: 3 new pieces per day \(1 base \+ 1 Luxury Goods \+ 1 Shackles\); up to 17 unused pieces \(5 base \+ 10 from perks \+ 2 wearing: you, A\)$/m);
   const bindings = txt.split('\n\n').find((b) => b.startsWith('Bindings\n'));
   assert.match(bindings.split('\n').pop(), /^Tempest Jewelry stock:/);
   assert.equal(linhaTempestColar(null), '');
@@ -172,9 +208,11 @@ test('Copiar build: uma linha no fim do bloco Bindings, com a conta', () => {
 test('interface: painel no cartão do Tempest Jewelry, caixas de quem usa e textos nos dois idiomas', () => {
   assert.match(interfaceJs, /if \(op\.id === ID_TEMPEST && R && R\.resumo && R\.resumo\.tempest\) corpo \+= painelTempest\(R\.resumo\.tempest\);/);
   assert.match(interfaceJs, /case 'tempest-usa':/);
-  assert.match(interfaceJs, /case 'tempest-sequito':/);
+  assert.match(interfaceJs, /case 'tempest-pessoa':/);
+  assert.match(interfaceJs, /data-a="tempest-pessoa"/);
+  assert.doesNotMatch(interfaceJs, /tempest-sequito/);
   assert.match(interfaceJs, /out\.tempest = normalizarTempest\(out\.tempest\);/);
-  const chaves = ['tj.titulo', 'tj.porDia', 'tj.limite', 'tj.contaDia', 'tj.contaLimite', 'tj.quemUsa', 'tj.contractor', 'tj.contractorNome', 'tj.parceiro', 'tj.parceiroSemNome', 'tj.sequito', 'tj.sequitoDica', 'tj.casal'];
+  const chaves = ['tj.titulo', 'tj.porDia', 'tj.limite', 'tj.contaDia', 'tj.contaLimite', 'tj.quemUsa', 'tj.contractor', 'tj.contractorNome', 'tj.parceiro', 'tj.parceiroSemNome', 'tj.sequito', 'tj.pessoasVazio', 'tj.comprada', 'tj.capturada', 'tj.missao', 'tj.familiar', 'tj.pessoasDicaUma', 'tj.pessoasDicaVarias', 'tj.casal'];
   for (const k of chaves) {
     assert.ok(TEXTOS.pt[k], 'pt ' + k);
     assert.ok(TEXTOS.en[k], 'en ' + k);

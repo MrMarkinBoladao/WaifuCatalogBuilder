@@ -714,24 +714,56 @@ export const ID_TEMPEST = 'bindings/tempest-jewelry';
 export const TEMPEST_PERKS = ['bindings/luxury-goods', 'bindings/additional-stock', 'bindings/shackles'];
 
 // O que o estado guarda sobre quem usa joia: o contractor e o parceiro (Couple's Account, ou a companion do contrato
-// no DR X) só contam se marcados; o séquito é contado sozinho (null) ou um número posto à mão.
+// no DR X) só contam se marcados. No séquito, cada pessoa tem uma marca padrão (ver usaJoiaPorPadrao), e `quem`
+// guarda só o que foi mudado à mão, pelo nome normalizado: { 'ana': true, 'carla': false }. `sequito` é de saves
+// antigos (um número posto à mão): sem nenhuma marca em `quem`, as primeiras N pessoas da lista ficam marcadas.
 export function normalizarTempest(x) {
   const t = x && typeof x === 'object' && !Array.isArray(x) ? x : {};
   const n = Number(t.sequito);
+  const quem = {};
+  if (t.quem && typeof t.quem === 'object' && !Array.isArray(t.quem)) {
+    for (const [k, v] of Object.entries(t.quem)) if (normalizarNome(k) && typeof v === 'boolean') quem[normalizarNome(k)] = v;
+  }
   return {
     contractor: t.contractor === true,
     parceiro: t.parceiro === true,
     sequito: t.sequito === null || t.sequito === undefined || t.sequito === '' || !Number.isFinite(n) ? null : Math.max(0, Math.trunc(n)),
+    quem,
   };
 }
 
-// Quem do séquito usa joia, na contagem automática: quem está no séquito, menos quem ainda não foi capturado (Yeet),
-// a companion do contrato do DR X (ela é a outra metade da conta, como o parceiro) e os familiars (pets, summons).
-export function usaJoiaPorPadrao(l) {
-  return (l.estado || 'no séquito') === 'no séquito' && l.entrada !== 'yeet' && l.entrada !== 'drx' && l.papel !== 'familiar';
+// Quem do séquito entra na lista de quem usa joia: quem está no séquito, menos quem ainda não foi capturado (Yeet) e
+// a companion do contrato do DR X (ela é a outra metade da conta, como o parceiro, e tem a caixa dela).
+export function entraNaListaTempest(l) {
+  return (l.estado || 'no séquito') === 'no séquito' && l.entrada !== 'yeet' && l.entrada !== 'drx';
 }
 
-// O contador: quantas joias novas por dia e o limite de joias sem uso. null sem Tempest Jewelry na build.
+// Outras formas de capturar além das bindings, as que o documento marca com "Type: ... Capture": as heritages de
+// captura (a mordida do Dragon Thrall, o vírus da Machina, os laços da Theos, os Champions e o Glamour da Lunarian)
+// e o Space Truckin', o único "Other Capture Method" do documento.
+export const FORMAS_DE_CAPTURA = ['heritages/dragon-thrall', 'heritages/bimbot-virus', 'heritages/family-bonds', 'heritages/moontouched-champions', 'heritages/princess-darling', 'lures/space-truckin'];
+
+// As formas de binding da build: as bindings de verdade (o grupo binding-ativa, menos o Empty Hand), compradas ou de
+// graça, e as formas de captura acima. Recebe a contagem e o índice dos dados.
+export function formasDeBinding(contagem, ix) {
+  const out = [];
+  for (const [id, n] of contagem) {
+    if (!(n > 0)) continue;
+    const op = ix && ix.porId ? ix.porId.get(id) : null;
+    if ((op && op.grupoExclusivo === 'binding-ativa' && id !== 'bindings/empty-hand') || FORMAS_DE_CAPTURA.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+// Marca padrão de uma pessoa do séquito: comprada (ou de graça, como as recompensas de missão) já usa joia; capturada
+// só usa quando o Tempest Jewelry é a única forma de binding da build, porque com outra ela pode ter sido presa pela
+// outra. Familiars não vêm marcados (o laço deles é outro).
+export function usaJoiaPorPadrao(l, nFormas = 1) {
+  if (!entraNaListaTempest(l) || l.papel === 'familiar') return false;
+  if (l.entrada === 'captura') return nFormas <= 1;
+  return true;
+}
+
 // Nome de quem é o contractor no texto da build e no Tempest, pela mesma regra do "You" do texto da build (formato do BuildFix): no
 // Walk-In o contractor é o próprio personagem ("Walked-In as Gawr Gura"); no Possess e no Substitute ele continua
 // sendo "You" ("You as X (Possess)"), ou o nome do campo Contractor quando preenchido.
@@ -746,13 +778,25 @@ export function nomeDoContractor(estado) {
   return String((estado && estado.contractor) || '').trim();
 }
 
-export function contadorTempest(contagem, companions, estadoTempest, parceiro, contractorNome) {
+export function contadorTempest(contagem, companions, estadoTempest, parceiro, contractorNome, formas = [ID_TEMPEST]) {
   if (!(contagem.get(ID_TEMPEST) > 0)) return null;
   const u = normalizarTempest(estadoTempest);
   const perks = TEMPEST_PERKS.map((id) => ({ id, n: contagem.get(id) || 0 }));
   const nPerks = perks.reduce((a, p) => a + p.n, 0);
-  const sequitoAuto = (companions || []).filter(usaJoiaPorPadrao).length;
-  const sequito = u.sequito == null ? sequitoAuto : u.sequito;
+  const nFormas = Math.max(1, formas.length);
+  const lista = (companions || []).filter(entraNaListaTempest);
+  const legado = u.sequito != null && !Object.keys(u.quem).length;
+  const vistos = new Set();
+  const pessoas = [];
+  for (const l of lista) {
+    const chave = normalizarNome(l.nome);
+    if (!chave || vistos.has(chave)) continue;
+    vistos.add(chave);
+    const padrao = usaJoiaPorPadrao(l, nFormas);
+    const usa = legado ? pessoas.length < u.sequito : chave in u.quem ? u.quem[chave] : padrao;
+    pessoas.push({ nome: l.nome, chave, entrada: l.entrada, papel: l.papel || 'companion', padrao, usa, manual: !legado && chave in u.quem });
+  }
+  const sequito = pessoas.filter((p) => p.usa).length;
   const contractor = u.contractor ? 1 : 0;
   const par = parceiro && u.parceiro ? 1 : 0;
   const usando = contractor + par + sequito;
@@ -760,7 +804,8 @@ export function contadorTempest(contagem, companions, estadoTempest, parceiro, c
     porDia: 1 + nPerks,
     limite: 5 + 5 * nPerks + usando,
     perks,
-    usando: { contractor: !!contractor, contractorNome: contractorNome || '', parceiro: !!par, parceiroNome: parceiro ? parceiro.nome : '', temParceiro: !!parceiro, sequito, sequitoAuto, sequitoManual: u.sequito != null, total: usando },
+    formas,
+    usando: { contractor: !!contractor, contractorNome: contractorNome || '', parceiro: !!par, parceiroNome: parceiro ? parceiro.nome : '', temParceiro: !!parceiro, sequito, pessoas, legado, total: usando },
   };
 }
 export const NOME_TANTRIC = 'Tantric Talent';
@@ -872,7 +917,7 @@ export function estadoVazio() {
     // (168 horas). Marcado quando o prazo passou.
     drxSeteDias: false,
     // Tempest Jewelry: quem usa joia, para o limite de joias sem uso. sequito null = contar o séquito sozinho.
-    tempest: { contractor: false, parceiro: false, sequito: null },
+    tempest: { contractor: false, parceiro: false, sequito: null, quem: {} },
     // { nome, local, escopo, categoria, situacao, creditos, img, itens, outras } — só as concluídas pagam.
     // itens: [{ tipo: 'perk', id, escolha, recusado }] ou [{ tipo: 'companion', nome, obra, tier, papel, estado, recusado }]
     missoes: [],
@@ -2409,7 +2454,7 @@ export function calcular(estadoEntrada, dados) {
     : temCouple && !modoDrx
       ? { nome: (estado.origemParceiro && String(estado.origemParceiro.nome || '').trim()) || '' }
       : null;
-  const tempest = contadorTempest(contagem, companions, estado.tempest, parceiroTempest, nomeDoContractor(estado));
+  const tempest = contadorTempest(contagem, companions, estado.tempest, parceiroTempest, nomeDoContractor(estado), formasDeBinding(contagem, ix));
   const posseObj = {};
   for (const [id, n] of contagem) if (n > 0) posseObj[id] = n;
   // Para o cartão do Talent Sharing: os Talents que o contractor tem (e Sticky Fingers, como Tantric Talent) e os que

@@ -245,7 +245,7 @@ export function linhaTempestColar(tp) {
   const partes = ['1 base'].concat(tp.perks.filter((p) => p.n > 0).map((p) => p.n + ' ' + NOMES_TEMPEST[p.id]));
   const nPerks = tp.perks.reduce((a, p) => a + p.n, 0);
   const u = tp.usando;
-  const quem = [u.contractor ? u.contractorNome || 'you' : '', u.parceiro ? (u.parceiroNome || 'your SO') : '', u.sequito ? u.sequito + ' retinue member' + (u.sequito === 1 ? '' : 's') : ''].filter(Boolean);
+  const quem = [u.contractor ? u.contractorNome || 'you' : '', u.parceiro ? (u.parceiroNome || 'your SO') : ''].concat(u.pessoas.filter((p) => p.usa).map((p) => p.nome)).filter(Boolean);
   const lim = ['5 base'].concat(nPerks ? [5 * nPerks + ' from perks'] : [], u.total ? [u.total + ' wearing: ' + quem.join(', ')] : []);
   return 'Tempest Jewelry stock: ' + tp.porDia + ' new piece' + (tp.porDia === 1 ? '' : 's') + ' per day (' + partes.join(' + ') + '); up to ' + tp.limite + ' unused pieces (' + lim.join(' + ') + ')';
 }

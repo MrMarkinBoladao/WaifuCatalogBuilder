@@ -973,8 +973,16 @@ function painelTempest(tp) {
     h += '<label class="check"><input type="checkbox" data-a="tempest-usa" data-k="parceiro" data-foco="tempest-usa:parceiro"' + (u.parceiro ? ' checked' : '') + '> ' +
       esc(u.parceiroNome ? t('tj.parceiro', u.parceiroNome) : t('tj.parceiroSemNome')) + '</label>';
   }
-  h += '<label class="campo">' + esc(t('tj.sequito')) + '<input type="number" min="0" inputmode="numeric" data-a="tempest-sequito" data-foco="tempest-sequito" placeholder="' + esc(u.sequitoAuto) + '" value="' + esc(u.sequitoManual ? u.sequito : '') + '"></label>' +
-    '<p class="dica">' + esc(t('tj.sequitoDica', u.sequitoAuto)) + '</p>' +
+  // Quem do séquito usa joia: uma caixa por pessoa, já marcada pela regra padrão e mudável à mão.
+  h += '<fieldset class="grupo-campos tempest-pessoas"><legend>' + esc(t('tj.sequito')) + '</legend>';
+  if (!u.pessoas.length) h += '<p class="dica">' + esc(t('tj.pessoasVazio')) + '</p>';
+  for (const p of u.pessoas) {
+    const tipo = p.papel === 'familiar' ? t('tj.familiar') : p.entrada === 'captura' ? t('tj.capturada') : p.entrada === 'compra' ? t('tj.comprada') : p.entrada === 'gratis' ? t('tj.missao') : '';
+    h += '<label class="check"><input type="checkbox" data-a="tempest-pessoa" data-k="' + esc(p.chave) + '" data-foco="tempest-pessoa:' + esc(p.chave) + '"' + (p.usa ? ' checked' : '') + '> ' +
+      esc(p.nome) + (tipo ? ' <span class="tempest-tipo">(' + esc(tipo) + ')</span>' : '') + '</label>';
+  }
+  const formas = (tp.formas || []).map((id) => { const o = IX && IX.porId.get(id); return o ? o.nome : id; });
+  h += '<p class="dica">' + esc(formas.length > 1 ? t('tj.pessoasDicaVarias', formas.join(', ')) : t('tj.pessoasDicaUma')) + '</p></fieldset>' +
     '</fieldset></div>';
   return h;
 }
@@ -3852,10 +3860,18 @@ function aoMudar(ev) {
       aplicar((e) => { e.tempest = Object.assign(normalizarTempest(e.tempest), { [k]: el.checked }); });
       break;
     }
-    case 'tempest-sequito': {
-      const txt = String(v).trim();
+    case 'tempest-pessoa': {
+      const k = el.getAttribute('data-k');
+      const tp = R && R.resumo && R.resumo.tempest;
       destaqueOpcao = ID_TEMPEST;
-      aplicar((e) => { e.tempest = Object.assign(normalizarTempest(e.tempest), { sequito: txt === '' ? null : Math.max(0, parseInt(txt, 10) || 0) }); });
+      aplicar((e) => {
+        const n = normalizarTempest(e.tempest);
+        // Save antigo com o número do séquito: a lista que está na tela vira marcas, e o número sai.
+        if (tp && tp.usando.legado) for (const p of tp.usando.pessoas) n.quem[p.chave] = p.usa;
+        n.sequito = null;
+        n.quem[k] = el.checked;
+        e.tempest = n;
+      });
       break;
     }
     case 'missao-situacao': aplicar((e) => { e.missoes[i].situacao = v; }); break;

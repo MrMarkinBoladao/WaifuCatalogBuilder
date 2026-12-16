@@ -196,11 +196,16 @@ export function renderizar(r, dados) {
   if (rs.tierContractor) out.push('Tier do contractor: ' + rs.tierContractor);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
-  // Tempest Jewelry: quem usa joia (só sai quando foge do padrão: ninguém marcado e o séquito contado sozinho).
+  // Tempest Jewelry: quem usa joia. Só sai o que foge do padrão: contractor e parceiro marcados, e as pessoas do
+  // séquito marcadas ou desmarcadas à mão ("Tempest, quem usa: contractor | com joia: Ana; Bruno | sem joia: Carla").
   if (rs.tempest) {
     const u = rs.tempest.usando;
-    const quem = [u.contractor ? 'contractor' : '', u.parceiro ? 'parceiro' : '', u.sequitoManual ? 'séquito ' + u.sequito : ''].filter(Boolean);
-    if (quem.length) out.push('Tempest, quem usa: ' + quem.join(', '));
+    const base = [u.contractor ? 'contractor' : '', u.parceiro ? 'parceiro' : ''].filter(Boolean).join(', ');
+    const com = u.pessoas.filter((p) => p.manual && p.usa).map((p) => p.nome);
+    const sem = u.pessoas.filter((p) => p.manual && !p.usa).map((p) => p.nome);
+    const partes = [base].concat(com.length ? ['com joia: ' + com.join('; ')] : [], sem.length ? ['sem joia: ' + sem.join('; ')] : [], u.legado ? ['séquito ' + u.sequito] : []);
+    const cheias = partes.filter(Boolean);
+    if (cheias.length) out.push('Tempest, quem usa: ' + cheias.join(' | '));
   }
   out.push('');
   out.push('## Intensity');
@@ -370,8 +375,18 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
     else if (m[1] === 'DR X, 7 dias') estado.drxSeteDias = /acabaram/i.test(v);
     else if (m[1] === 'Tempest, quem usa') {
-      const sq = /s[ée]quito\s+(\d+)/i.exec(v);
-      estado.tempest = { contractor: /\bcontractor\b/i.test(v), parceiro: /\bparceiro\b/i.test(v), sequito: sq ? Number(sq[1]) : null };
+      // "contractor, parceiro | com joia: Ana; Bruno | sem joia: Carla"; saves antigos traziam "séquito N".
+      const partes = v.split('|').map((x) => x.trim());
+      const quem = {};
+      let sequito = null;
+      for (const p of partes) {
+        const lista = /^(com|sem) joia:\s*(.*)$/i.exec(p);
+        if (lista) for (const n of lista[2].split(';').map((x) => x.trim()).filter(Boolean)) quem[normalizarNome(n)] = lista[1].toLowerCase() === 'com';
+        const sq = /s[ée]quito\s+(\d+)/i.exec(p);
+        if (sq) sequito = Number(sq[1]);
+      }
+      const cab = partes.filter((p) => !/^(com|sem) joia:/i.test(p)).join(', ');
+      estado.tempest = { contractor: /\bcontractor\b/i.test(cab), parceiro: /\bparceiro\b/i.test(cab), sequito, quem };
     }
   }
 
