@@ -79,6 +79,8 @@
       "escolha": {
         "rotulo": "Elemento",
         "tipo": "lista",
+        "semRepetir": [],
+        "comprarPelaLista": true,
         "opcoes": [
           {"valor": "Luminal"},
           {"valor": "Umbral"},

@@ -116,6 +116,8 @@ export const TEXTOS = {
     'op.descontoManual': 'Desconto que você informa',
     'op.remover': 'Remover',
     'op.adicionarOutra': 'Comprar mais uma',
+    'op.listaPrimeiro': 'Escolha um para comprar ({0} créditos):',
+    'op.listaOutro': 'Comprar outro ({0} créditos):',
     'op.adicionar': 'Adicionar à build',
 
     'intensity.titulo': 'Intensity',
@@ -827,6 +829,8 @@ export const TEXTOS = {
     'op.descontoManual': 'Discount you enter',
     'op.remover': 'Remove',
     'op.adicionarOutra': 'Buy another',
+    'op.listaPrimeiro': 'Pick one to buy ({0} credits):',
+    'op.listaOutro': 'Buy another ({0} credits):',
     'op.adicionar': 'Add to build',
 
     'intensity.titulo': 'Intensity',
