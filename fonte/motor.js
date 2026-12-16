@@ -732,10 +732,10 @@ export function usaJoiaPorPadrao(l) {
 }
 
 // O contador: quantas joias novas por dia e o limite de joias sem uso. null sem Tempest Jewelry na build.
-// Nome de quem é o contractor no Tempest, pela mesma regra do "You" do texto da build (formato do BuildFix): no
+// Nome de quem é o contractor no texto da build e no Tempest, pela mesma regra do "You" do texto da build (formato do BuildFix): no
 // Walk-In o contractor é o próprio personagem ("Walked-In as Gawr Gura"); no Possess e no Substitute ele continua
 // sendo "You" ("You as X (Possess)"), ou o nome do campo Contractor quando preenchido.
-export function nomeContractorTempest(estado) {
+export function nomeDoContractor(estado) {
   const o = (estado && estado.origem) || {};
   if (o.id === 'origens/walk-in') {
     const esc = String(o.escolha || '').trim();
@@ -2409,7 +2409,7 @@ export function calcular(estadoEntrada, dados) {
     : temCouple && !modoDrx
       ? { nome: (estado.origemParceiro && String(estado.origemParceiro.nome || '').trim()) || '' }
       : null;
-  const tempest = contadorTempest(contagem, companions, estado.tempest, parceiroTempest, nomeContractorTempest(estado));
+  const tempest = contadorTempest(contagem, companions, estado.tempest, parceiroTempest, nomeDoContractor(estado));
   const posseObj = {};
   for (const [id, n] of contagem) if (n > 0) posseObj[id] = n;
   // Para o cartão do Talent Sharing: os Talents que o contractor tem (e Sticky Fingers, como Tantric Talent) e os que
@@ -2426,6 +2426,8 @@ export function calcular(estadoEntrada, dados) {
     origemSlug,
     resumo: {
       contractor: estado.contractor || '',
+      // Quem fica no lugar de "you" no texto da build: o personagem do Walk-In, senão o campo Contractor.
+      contractorQuem: nomeDoContractor(estado),
       mundo: estado.mundo || '',
       condicao: estado.condicao || '',
       dr,
