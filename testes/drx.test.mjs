@@ -281,3 +281,106 @@ test('Origem: no DR X aparece a dica discreta do limite de Tier 8 e da verba de 
   assert.match(dica, /t\('origem\.drxLimite', cfg\.tierMaximoOrigem/, 'usa o teto dos dados, não um número fixo');
   assert.match(fonteInterface, /esc\(t\('origem\.dica'\)\) \+ '<\/p>' \+ dicaOrigemDrx\(\)/);
 });
+
+// Texto oficial: "A 50-credit budget for the contractor's Origin, including Power Swap or Specific Waifu Perks. You may
+// spend more out of the discretionary budget (below), up to Tier 8."
+const PERKS_TESTE = [
+  { titulo: 'Darkness', secao: 'Manga', waifu: ['Konjiki no Yami'], obra: 'To Love-Ru', custo: 950, de: 6, para: 10 },
+  { titulo: 'Pequeno', secao: 'Manga', waifu: ['Konjiki no Yami'], obra: 'To Love-Ru', custo: 30, de: 6, para: 7 },
+  { titulo: 'Ascensão', secao: 'Manga', waifu: ['Parceira'], obra: 'Obra', custo: 100, de: 9, para: 'X' },
+];
+const DW = { ...D, waifuPerks: PERKS_TESTE };
+const yamiDrx = (perk) => {
+  const e = estadoDrx();
+  e.origem = { id: 'origens/possess', escolha: 'Konjiki no Yami, tier 6', obra: 'To Love-Ru', waifuPerks: [perk] };
+  return e;
+};
+
+test('DR X: os Waifu Perks do contractor saem da verba da origem, não da livre', () => {
+  const R = calcular(yamiDrx('Pequeno'), DW);
+  const origem = R.blocos.find((b) => b.categoria === 'origens').linhas[0];
+  const v = R.resumo.drx.verbas;
+  assert.equal(v.origem.gasto, origem.custo + 30);
+  assert.equal(v.livre.gasto, 0);
+  assert.equal(v.origem.daLivre, Math.max(0, origem.custo + 30 - 50));
+  assert.equal(R.resumo.drx.livreRestante, 1560 - v.origem.daLivre);
+  assert.deepEqual(erros(R), []);
+  // build para colar: a linha Origin já conta o perk
+  assert.match(gerarBuildColar(R), new RegExp('\\nOrigin: ' + (origem.custo + 30) + ' of 50 spent'));
+});
+
+test('DR X: o teto de Tier 8 conta os Waifu Perks do contractor', () => {
+  const R = calcular(yamiDrx('Darkness'), DW);
+  assert.ok(erros(R).some((x) => /até Tier 8 \(com os Waifu Perks, o contractor fica tier 10\)/.test(x)), erros(R).join('\n'));
+  assert.ok(!erros(calcular(yamiDrx('Pequeno'), DW)).some((x) => /até Tier 8/.test(x)));
+});
+
+test('DR X: os Waifu Perks da companion do contrato saem da livre, e um perk que leva a X vale', () => {
+  const e = estadoDrx();
+  e.companions[0].tier = 9;
+  e.companions[0].waifuPerks = ['Ascensão'];
+  const R = calcular(e, DW);
+  assert.ok(!erros(R).some((x) => /companion do contrato é de tier/.test(x)), erros(R).join('\n'));
+  assert.equal(R.resumo.drx.verbas.livre.gasto, 100);
+  assert.equal(R.resumo.drx.verbas.origem.gasto, 0);
+  assert.match(gerarBuildColar(R), /Walk-In of TX, the DRX start companion/);
+});
+
+test('DR X: Power Swap de outra companion para X ou Y é o da companion do contrato, de graça e fora do teto', () => {
+  const e = estadoDrx();
+  e.companions[0].tier = 9;
+  e.compras = [{ id: 'outros-perks/power-swap', swap: { de: 9, para: 'X', situacao: 'nova' }, custoManual: 300 }];
+  const R = calcular(e, D);
+  assert.deepEqual(erros(R), []);
+  const ps = linhas(R).find((l) => l.id === 'outros-perks/power-swap');
+  assert.equal(ps.custo, 0);
+  assert.equal(R.resumo.drx.verbas.origem.gasto, 0);
+  assert.equal(R.resumo.drx.livreRestante, 1560);
+  const txt = gerarBuildColar(R);
+  assert.match(txt, /\(T9 → TX, the DRX start companion, free\)/);
+  assert.match(txt, /Parceira \(TX, Power Swapped from T9, Obra\), the DRX start companion/);
+  // sem o Power Swap, tier 9 não vale
+  e.compras = [];
+  assert.ok(erros(calcular(e, D)).some((x) => /tier 9 não vale/.test(x)));
+  // Z não vale nem por Power Swap
+  e.compras = [{ id: 'outros-perks/power-swap', swap: { de: 9, para: 'Z', situacao: 'nova' } }];
+  assert.ok(erros(calcular(e, D)).some((x) => /tier 9 não vale|até Tier 8/.test(x)));
+  // tier antigo que não é o da companion: aviso
+  e.compras = [{ id: 'outros-perks/power-swap', swap: { de: 7, para: 'Y', situacao: 'nova' } }];
+  assert.ok(calcular(e, D).avisos.some((a) => /o tier antigo dele \(7\) não é o de Parceira/.test(a.texto)));
+});
+
+test('DR X: Power Swap do contractor continua na verba da origem e no teto de Tier 8', () => {
+  const e = estadoDrx();
+  e.compras = [{ id: 'outros-perks/power-swap', swap: { de: 4, para: 9, situacao: 'nova' } }];
+  const R = calcular(e, D);
+  assert.ok(erros(R).some((x) => /até Tier 8 \(Power Swap para tier 9\)/.test(x)));
+  const ps = linhas(R).find((l) => l.id === 'outros-perks/power-swap');
+  assert.equal(R.resumo.drx.verbas.origem.gasto, ps.custo);
+});
+
+test('DR X: começar no mundo natal da companion dá o Yoink de graça', () => {
+  const e = estadoDrx();
+  e.mundo = 'Obra';
+  const R = calcular(e, D);
+  assert.equal(R.resumo.drx.yoinkGratis, true);
+  assert.match(gerarBuildColar(R), /Yoink for Parceira, since the build starts in their homeworld/);
+  assert.equal(calcular(estadoDrx(), D).resumo.drx.yoinkGratis, false);
+});
+
+test('DR X: avisos novos saem em inglês sem português', () => {
+  definirTraducaoDeDados(D.documento.traducaoEn);
+  definirIdioma('en');
+  try {
+    const casos = [yamiDrx('Darkness')];
+    const a = estadoDrx();
+    a.companions[0].tier = 9;
+    casos.push(a);
+    const b = estadoDrx();
+    b.compras = [{ id: 'outros-perks/power-swap', swap: { de: 7, para: 'Y' } }, { id: 'outros-perks/power-swap', swap: { de: 5, para: 'X' } }];
+    casos.push(b);
+    for (const e of casos) for (const av of calcular(e, DW).avisos) assert.ok(!PT.test(tm(av.texto)), tm(av.texto));
+  } finally {
+    definirIdioma('pt');
+  }
+});

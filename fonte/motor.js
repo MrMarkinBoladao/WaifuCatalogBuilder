@@ -1417,6 +1417,7 @@ export function calcular(estadoEntrada, dados) {
   }
   const semDireitoArquetipo = !origemOp || motivoSemArquetipo.includes('sem Power Swap');
   let bindingDrxUsado = false;
+  const swapsDaParceiraDrx = []; // Power Swaps para X ou Y no Danger Rating X: os da companion do contrato
   const heritagesSemArquetipo = [];
 
   // Intensity: linhas próprias
@@ -1444,6 +1445,21 @@ export function calcular(estadoEntrada, dados) {
     // regras especiais
     const itens = []; // { real, motivo }
     if (op.regraEspecial && !regraImplementada(op.regraEspecial)) usaRegra(op.regraEspecial, op.nome);
+    // Danger Rating X: Power Swap de outra companion para tier X ou Y é o jeito de ter a companion do contrato
+    // ("Power Swapping a different companion to Tiers X or Y is allowed"). Faz parte da vaga dela, que vem de graça;
+    // não sai da verba da origem nem esbarra no teto de Tier 8, que é do contractor.
+    if (modoDrx && op.custo && op.custo.tipo === 'diferencaDeTier' && c.swap && (cfgDrx.tiersParceira || []).includes(String(normalizarTier(c.swap.para)))) {
+      const sit = SITUACOES_SWAP.includes(c.swap.situacao) ? c.swap.situacao : 'nova';
+      linha.swap = { de: normalizarTier(c.swap.de), para: normalizarTier(c.swap.para), situacao: sit };
+      linha.lista = 0;
+      linha.custo = 0;
+      linha.desconto = 0;
+      linha.descontos = [];
+      linha.swapDaParceiraDrx = true;
+      swapsDaParceiraDrx.push(linha.swap);
+      empurra(op.categoria, linha);
+      continue;
+    }
     if (op.custo && op.custo.tipo === 'diferencaDeTier') {
       const ps = custoPowerSwap(eco, c.swap);
       if (ps.ok) {
@@ -1679,8 +1695,8 @@ export function calcular(estadoEntrada, dados) {
       /* custo 0 */
     } else if (linha.entrada === 'drx') {
       // A companion de tier imaginário que fez o contrato do Danger Rating X: entra de graça, como Walk-in da Couple's Account.
+      // O tier X ou Y é conferido depois dos Waifu Perks (um perk que leva a X ou Y também vale), junto das verbas.
       if (!modoDrx) aviso('ERRO', 'Companion ' + cp.nome + ': entrada do Danger Rating X numa build que não é Danger Rating X.');
-      else if (!(cfgDrx.tiersParceira || []).includes(String(t))) aviso('ERRO', 'Companion ' + cp.nome + ': no Danger Rating X a companion do contrato é de tier ' + (cfgDrx.tiersParceira || []).join(' ou ') + ' (tier ' + t + ' não vale).');
       if (linha.estado === 'vendida') aviso('ERRO', 'Companion ' + cp.nome + ': a outra metade da Couple\'s Account não pode ser vendida.');
     } else {
       aviso('ERRO', 'Companion ' + cp.nome + ': entrada desconhecida (' + linha.entrada + ').');
@@ -1755,6 +1771,19 @@ export function calcular(estadoEntrada, dados) {
     const parceiras = companions.filter((l) => l.entrada === 'drx');
     if (!parceiras.length) aviso('ERRO', 'Danger Rating X: falta a companion de tier ' + (cfgDrx.tiersParceira || []).join(' ou ') + ' que fez o contrato (em Companions, entrada "Contrato do DR X").');
     else if (parceiras.length > 1) aviso('ERRO', 'Danger Rating X: só uma companion entra pelo contrato (' + parceiras.map((l) => l.nome).join(', ') + ').');
+    // Tier da companion do contrato: X ou Y (Z não). Vale também quem chega a X ou Y por Power Swap ou Waifu Perk.
+    const tiersP = (cfgDrx.tiersParceira || []).map(String);
+    for (const l of parceiras) {
+      const daTroca = swapsDaParceiraDrx.find((sw) => sw.de != null && String(sw.de) === String(l.tier));
+      const tierP = daTroca ? daTroca.para : l.tierFinal != null ? l.tierFinal : l.tier;
+      if (daTroca) l.tierDrx = daTroca.para;
+      if (!tiersP.includes(String(tierP))) aviso('ERRO', 'Companion ' + l.nome + ': no Danger Rating X a companion do contrato é de tier ' + tiersP.join(' ou ') + ' (tier ' + tierP + ' não vale). Uma companion de outro tier pode chegar a ' + tiersP.join(' ou ') + ' por Power Swap.');
+    }
+    if (swapsDaParceiraDrx.length > 1) aviso('ERRO', 'Danger Rating X: só a companion do contrato recebe Power Swap para tier ' + tiersP.join(' ou ') + ', e ela é uma só.');
+    else if (swapsDaParceiraDrx.length === 1 && parceiras.length === 1 && !parceiras[0].tierDrx) {
+      const sw = swapsDaParceiraDrx[0];
+      aviso('AVISO', 'Danger Rating X: o Power Swap para tier ' + sw.para + ' é o da companion do contrato, mas o tier antigo dele (' + (sw.de == null ? '?' : sw.de) + ') não é o de ' + parceiras[0].nome + ' (' + parceiras[0].tier + ').');
+    }
     if (!estado.chargenEncerrado) {
       const compradas = companions.filter((l) => l.entrada === 'compra');
       if (compradas.length) aviso('ERRO', 'Danger Rating X: a verba da criação não compra companions (' + compradas.map((l) => l.nome).join(', ') + ').');
@@ -1764,8 +1793,13 @@ export function calcular(estadoEntrada, dados) {
     const passa = (tt) => tt != null && (ehTierImaginario(tt) || tt > tetoTier);
     const lo = (linhasPorCat.get('origens') || [])[0];
     if (lo && lo.companion && passa(lo.companion.tier)) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (' + lo.op.nome + ' é tier ' + lo.companion.tier + ').');
+    // Os Specific Waifu Perks do contractor também contam: o tier dele com os perks não passa de 8.
+    if (lo && perksDaOrigem.origens.length) {
+      const tf = lo.tierFinal != null ? lo.tierFinal : lo.companion ? lo.companion.tier : null;
+      if (passa(tf) && !(lo.companion && passa(lo.companion.tier))) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (com os Waifu Perks, o contractor fica tier ' + tf + ').');
+    }
     for (const l of linhasPorCat.get('outros-perks') || []) {
-      if (l.swap && passa(normalizarTier(l.swap.para))) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (Power Swap para tier ' + l.swap.para + ').');
+      if (l.swap && !l.swapDaParceiraDrx && passa(normalizarTier(l.swap.para))) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (Power Swap para tier ' + l.swap.para + ').');
     }
     // Gasto por verba. A verba dedicada que acaba é completada pela verba livre.
     const daOrigem = new Set(cfgDrx.verbaDaOrigem || []);
@@ -1779,7 +1813,10 @@ export function calcular(estadoEntrada, dados) {
     const gasto = {};
     for (const k of Object.keys(verbasDrx)) gasto[k] = 0;
     for (const [, ls] of linhasPorCat) for (const l of ls) { const k = verbaDaLinha(l); gasto[k] = (gasto[k] || 0) + l.custo; }
-    gasto.livre = (gasto.livre || 0) + companions.reduce((a, l) => a + l.custo, 0) + waifuPerkLinhas.concat(perksDaOrigem.origens, perksDaOrigem['origens-parceiro']).reduce((a, l) => a + l.custo, 0);
+    // "A 50-credit budget for the contractor's Origin, including Power Swap or Specific Waifu Perks": os Waifu Perks do
+    // contractor saem da verba da origem; os das companions, da livre.
+    gasto.origem = (gasto.origem || 0) + perksDaOrigem.origens.reduce((a, l) => a + l.custo, 0);
+    gasto.livre = (gasto.livre || 0) + companions.reduce((a, l) => a + l.custo, 0) + waifuPerkLinhas.concat(perksDaOrigem['origens-parceiro']).reduce((a, l) => a + l.custo, 0);
     const verbas = {};
     let estouro = 0;
     for (const k of Object.keys(verbasDrx)) {
@@ -1793,7 +1830,11 @@ export function calcular(estadoEntrada, dados) {
     const livreRestante = livreTotal - (gasto.livre || 0) - estouro;
     verbas.livre = { verba: verbasDrx.livre || 0, gasto: gasto.livre || 0, sobra: Math.max(0, livreRestante), daLivre: 0, recebe: estouro };
     if (livreRestante < 0) aviso('ERRO', 'Danger Rating X: a verba livre (' + livreTotal + ') não cobre o que passou das outras verbas e as compras dela; faltam ' + -livreRestante + '.');
-    resumoDrx = { verbas, perdidas: verbasPerdidas, livreRestante, esperaHoras: cfgDrx.esperaDaSobraHoras || 168 };
+    // "If you start in your companion's homeworld, Yoink will automatically be applied at no cost."
+    const mundoN = normalizarNome(estado.mundo || '');
+    const yoinkGratis = parceiras.length === 1 && !!mundoN && parceiras[0].obra && parceiras[0].obra !== '-' && normalizarNome(parceiras[0].obra) === mundoN;
+    if (yoinkGratis) parceiras[0].yoinkDrx = true;
+    resumoDrx = { verbas, perdidas: verbasPerdidas, livreRestante, esperaHoras: cfgDrx.esperaDaSobraHoras || 168, yoinkGratis };
   }
 
   // --- Regras de Intensity que limitam compras (Intensity Options do documento)

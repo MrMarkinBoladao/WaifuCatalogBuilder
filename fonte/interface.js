@@ -539,7 +539,9 @@ function controlesDaCompra(op, c, idx) {
       );
     }
   }
-  const swapCalculado = op.custo && op.custo.tipo === 'diferencaDeTier' && c.swap && custoPowerSwap(D.economia, c.swap).ok;
+  // No DR X, Power Swap para X ou Y é o da companion do contrato e sai de graça: não pede custo à mão.
+  const swapDaParceiraDrx = !!(E.drx && op.custo && op.custo.tipo === 'diferencaDeTier' && c.swap && ((D.economia.dangerRatingX || {}).tiersParceira || []).includes(String(normalizarTier(c.swap.para))));
+  const swapCalculado = swapDaParceiraDrx || (op.custo && op.custo.tipo === 'diferencaDeTier' && c.swap && custoPowerSwap(D.economia, c.swap).ok);
   if (op.custo && op.custo.tipo === 'diferencaDeTier') {
     const sw = c.swap || {};
     const opcoesTier = (atual) => '<option value="">—</option>' + TIERS.map((x) => '<option value="' + x + '"' + (String(atual) === x ? ' selected' : '') + '>' + x + '</option>').join('');
@@ -549,7 +551,8 @@ function controlesDaCompra(op, c, idx) {
       '<label class="campo">' + esc(t('swap.para')) + '<select data-a="swap" data-campo="para" data-i="' + idx + '" data-foco="swap-para:' + idx + '">' + opcoesTier(sw.para) + '</select></label> ' +
       '<label class="campo">' + esc(t('swap.situacao')) + '<select data-a="swap" data-campo="situacao" data-i="' + idx + '" data-foco="swap-sit:' + idx + '">' +
       SITUACOES_SWAP.map((s) => '<option value="' + s + '"' + ((sw.situacao || 'nova') === s ? ' selected' : '') + '>' + esc(t('swap.sit.' + s)) + '</option>').join('') + '</select></label>' +
-      '<p class="dica">' + esc(t('swap.dica')) + '</p></fieldset>'
+      '<p class="dica">' + esc(t('swap.dica')) + '</p>' +
+      (swapDaParceiraDrx ? '<p class="dica dica-drx">' + esc(t('swap.drxParceira')) + '</p>' : '') + '</fieldset>'
     );
   }
   if (custoEhManual(op) && !swapCalculado) {
