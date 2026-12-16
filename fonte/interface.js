@@ -968,7 +968,7 @@ function painelTempest(tp) {
     '<li>' + esc(t('tj.contaLimite', 5 * nPerks, u.total, tp.limite)) + '</li>' +
     (u.temParceiro ? '<li>' + esc(t('tj.casal')) + '</li>' : '') + '</ul>' +
     '<fieldset class="grupo-campos tempest-usa"><legend>' + esc(t('tj.quemUsa')) + '</legend>' +
-    '<label class="check"><input type="checkbox" data-a="tempest-usa" data-k="contractor" data-foco="tempest-usa:contractor"' + (u.contractor ? ' checked' : '') + '> ' + esc(t('tj.contractor')) + '</label>';
+    '<label class="check"><input type="checkbox" data-a="tempest-usa" data-k="contractor" data-foco="tempest-usa:contractor"' + (u.contractor ? ' checked' : '') + '> ' + esc(u.contractorNome ? t('tj.contractorNome', u.contractorNome) : t('tj.contractor')) + '</label>';
   if (u.temParceiro) {
     h += '<label class="check"><input type="checkbox" data-a="tempest-usa" data-k="parceiro" data-foco="tempest-usa:parceiro"' + (u.parceiro ? ' checked' : '') + '> ' +
       esc(u.parceiroNome ? t('tj.parceiro', u.parceiroNome) : t('tj.parceiroSemNome')) + '</label>';

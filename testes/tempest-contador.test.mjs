@@ -174,9 +174,27 @@ test('interface: painel no cartão do Tempest Jewelry, caixas de quem usa e text
   assert.match(interfaceJs, /case 'tempest-usa':/);
   assert.match(interfaceJs, /case 'tempest-sequito':/);
   assert.match(interfaceJs, /out\.tempest = normalizarTempest\(out\.tempest\);/);
-  const chaves = ['tj.titulo', 'tj.porDia', 'tj.limite', 'tj.contaDia', 'tj.contaLimite', 'tj.quemUsa', 'tj.contractor', 'tj.parceiro', 'tj.parceiroSemNome', 'tj.sequito', 'tj.sequitoDica', 'tj.casal'];
+  const chaves = ['tj.titulo', 'tj.porDia', 'tj.limite', 'tj.contaDia', 'tj.contaLimite', 'tj.quemUsa', 'tj.contractor', 'tj.contractorNome', 'tj.parceiro', 'tj.parceiroSemNome', 'tj.sequito', 'tj.sequitoDica', 'tj.casal'];
   for (const k of chaves) {
     assert.ok(TEXTOS.pt[k], 'pt ' + k);
     assert.ok(TEXTOS.en[k], 'en ' + k);
   }
+});
+
+// Mesma regra do "You" no texto da build (formato do BuildFix): no Walk-In o contractor é o próprio personagem
+// ("Walked-In as Gawr Gura"); no Possess e no Substitute ele segue "You", ou o nome do campo Contractor.
+test('quem usa joia: no Walk-In o contractor aparece pelo personagem, não como "você"', () => {
+  const ui = { contractor: true, parceiro: false, sequito: 0 };
+  const walk = calcular(base([tempest()], { origem: { id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' }, tempest: ui }), D);
+  assert.equal(walk.resumo.tempest.usando.contractorNome, 'Gawr Gura');
+  assert.match(gerarBuildColar(walk), /\(5 base \+ 1 wearing: Gawr Gura\)$/m);
+  // Walk-In tem prioridade sobre o campo Contractor, como na linha da origem.
+  assert.equal(calcular(base([tempest()], { contractor: 'Ana', origem: { id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6' }, tempest: ui }), D).resumo.tempest.usando.contractorNome, 'Gawr Gura');
+  const pos = calcular(base([tempest()], { origem: { id: 'origens/possess', escolha: 'Kaname Madoka, tier 6', obra: 'Madoka Magica' }, tempest: ui }), D);
+  assert.equal(pos.resumo.tempest.usando.contractorNome, '');
+  assert.match(gerarBuildColar(pos), /\(5 base \+ 1 wearing: you\)$/m);
+  const nomeado = calcular(base([tempest()], { contractor: 'Ana', origem: { id: 'origens/substitute', escolha: 'Reimu Hakurei, tier 5' }, tempest: ui }), D);
+  assert.match(gerarBuildColar(nomeado), /\(5 base \+ 1 wearing: Ana\)$/m);
+  assert.equal(TEXTOS.pt['tj.contractorNome'].replace('{0}', 'Gawr Gura'), 'Gawr Gura (contractor) usa joia');
+  assert.match(interfaceJs, /u\.contractorNome \? t\('tj\.contractorNome', u\.contractorNome\) : t\('tj\.contractor'\)/);
 });
