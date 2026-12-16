@@ -196,6 +196,12 @@ export function renderizar(r, dados) {
   if (rs.tierContractor) out.push('Tier do contractor: ' + rs.tierContractor);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
+  // Tempest Jewelry: quem usa joia (só sai quando foge do padrão: ninguém marcado e o séquito contado sozinho).
+  if (rs.tempest) {
+    const u = rs.tempest.usando;
+    const quem = [u.contractor ? 'contractor' : '', u.parceiro ? 'parceiro' : '', u.sequitoManual ? 'séquito ' + u.sequito : ''].filter(Boolean);
+    if (quem.length) out.push('Tempest, quem usa: ' + quem.join(', '));
+  }
   out.push('');
   out.push('## Intensity');
   for (const l of r.intensity.linhas) out.push('- ' + l.nome + ' | valor ' + sinalTxt(l.valor));
@@ -363,6 +369,10 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Tier do contractor') estado.tierContractor = v;
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
     else if (m[1] === 'DR X, 7 dias') estado.drxSeteDias = /acabaram/i.test(v);
+    else if (m[1] === 'Tempest, quem usa') {
+      const sq = /s[ée]quito\s+(\d+)/i.exec(v);
+      estado.tempest = { contractor: /\bcontractor\b/i.test(v), parceiro: /\bparceiro\b/i.test(v), sequito: sq ? Number(sq[1]) : null };
+    }
   }
 
   const buscar = (cat, nome) => {

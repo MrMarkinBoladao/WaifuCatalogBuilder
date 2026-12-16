@@ -94,6 +94,7 @@ Linhas `Rótulo: valor`, nesta ordem. O que a build não tem fica de fora (só `
 | `Verbas do DR X` | Só com `DR: X`. Cada verba com o quanto foi gasto: `origem 50 (gasto 0), bindings e lures 275 (gasto 25), …`. Recalculada na importação. |
 | `Verbas perdidas` | Só com `DR: X` e quando uma Intensity tira uma verba (Heritages Banned, No Bindings, Nomad, Lawless). |
 | `Chargen` | Opcional. `encerrado` quando o usuário marcou o fim do chargen no Caderno; daí em diante, missões, empréstimos e mudanças no séquito são vida de contractor, não criação. |
+| `Tempest, quem usa` | Opcional, só com Tempest Jewelry. Quem usa joia, para o limite de joias sem uso: `contractor`, `parceiro` (a outra metade da Couple’s Account ou a companion do contrato do DR X) e `séquito N` quando o número do séquito foi posto à mão (sem ele, o Builder conta o séquito sozinho). Ex.: `Tempest, quem usa: contractor, séquito 4`. |
 
 Se um número do `Resumo` não bater com o recalculado a partir dos blocos, a importação avisa e usa o recalculado.
 

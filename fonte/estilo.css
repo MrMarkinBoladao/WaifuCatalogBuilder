@@ -943,6 +943,12 @@ button.chip-alerta:hover { text-decoration: underline; }
 .ts-regras-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-weight: 600; color: var(--text); }
 .ts-regras ul { margin: 0 0 4px; padding-left: 1.2em; display: grid; gap: 3px; color: var(--text-2); }
 .ts-regras li b { color: var(--text); }
+/* Tempest Jewelry: contador de joias por dia e limite sem uso */
+.tempest-numeros { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 6px; }
+.tempest-num { margin: 0; display: flex; align-items: baseline; gap: 6px; color: var(--text-2); }
+.tempest-valor { font-size: 1.5rem; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.tempest-usa { margin-top: 6px; }
+.tempest-usa .campo input { max-width: 8em; }
 .ts-lista { margin-top: 10px; display: grid; gap: 8px; }
 .ts-lista-titulo { margin: 0; }
 .ts-item { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 10px 12px; display: grid; gap: 8px; }
