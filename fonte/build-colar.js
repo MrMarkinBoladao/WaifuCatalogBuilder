@@ -232,6 +232,7 @@ function resumoDrxColar(r, rs) {
   out.push('Free with DRX start: ' + gratis.slice(0, -1).join(', ') + ' and ' + gratis[gratis.length - 1] + '.');
   const h = rs.drx.esperaHoras || 168;
   if (!rs.chargenEncerrado) out.push('Left in the DRX budgets: ' + sobra + '. When chargen ends, it goes to the regular account and can only be used after 7 days (' + h + ' hours).');
+  else if (rs.drx.seteDias) out.push('DRX budget leftover: ' + sobra + ', in the regular account; the 7 days (' + h + ' hours) have passed, so it can be used now.');
   else out.push('DRX budget leftover: ' + sobra + ', in the regular account, usable 7 days (' + h + ' hours) after chargen.');
   return out;
 }

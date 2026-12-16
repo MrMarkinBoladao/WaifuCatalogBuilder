@@ -811,6 +811,9 @@ export function estadoVazio() {
     tierContractor: '', // tier do contractor no passo 1a, para o desconto por arquétipo (Possess e Substitute usam o da origem)
     // Caderno (depois do chargen)
     chargenEncerrado: false,
+    // Danger Rating X: a sobra das verbas da criação vai para a conta normal, mas só pode ser usada depois de 7 dias
+    // (168 horas). Marcado quando o prazo passou.
+    drxSeteDias: false,
     // { nome, local, escopo, categoria, situacao, creditos, img, itens, outras } — só as concluídas pagam.
     // itens: [{ tipo: 'perk', id, escolha, recusado }] ou [{ tipo: 'companion', nome, obra, tier, papel, estado, recusado }]
     missoes: [],
@@ -921,6 +924,17 @@ export function trocaDeImg(dados, quantidade, descricao = 'Troca de IMG por cré
   const n = Math.max(0, Math.trunc(Number(quantidade) || 0));
   const cambio = (dados.economia.tiersImaginarios && dados.economia.tiersImaginarios.creditosPorImg) || 1000;
   return { descricao, valor: n * cambio, img: -n, troca: true };
+}
+
+// O que sobra nas verbas do Danger Rating X: as dedicadas que não acabaram e o que resta da livre.
+export function sobraDasVerbasDrx(resumoDrx) {
+  if (!resumoDrx || !resumoDrx.verbas) return 0;
+  let total = 0;
+  for (const [k, x] of Object.entries(resumoDrx.verbas)) {
+    if (!x) continue;
+    total += k === 'livre' ? Math.max(0, resumoDrx.livreRestante) : x.sobra || 0;
+  }
+  return total;
 }
 
 export function calcular(estadoEntrada, dados) {
@@ -2260,6 +2274,34 @@ export function calcular(estadoEntrada, dados) {
     if (mudou.length) aviso('AVISO', 'Mudou depois do chargen, e só vale na criação: ' + mudou.join(', ') + '. Desfaça ou refaça a foto do chargen no Caderno.');
   }
   if (temTrocaDeImg && imgGanhos - imgGastos < 0) aviso('ERRO', 'Saldo de IMG negativo (' + (imgGanhos - imgGastos) + '): a troca usa mais IMG do que há.');
+  // Danger Rating X: "Once your build is finalized, any leftover credits will carry forward to your regular account.
+  // This remainder may not be accessed before seven days (168 hours) have passed, but may be used for any purpose."
+  // Depois do chargen, até marcar "Acabaram os 7 dias" no Caderno, a sobra da criação fica guardada: só o que entrou
+  // depois (missões, vendas, empréstimos, ajustes) paga compras novas.
+  if (resumoDrx) {
+    const seteDias = estado.drxSeteDias === true;
+    resumoDrx.seteDias = seteDias && !!estado.chargenEncerrado;
+    resumoDrx.reservado = 0;
+    resumoDrx.livreAgora = saldo;
+    if (estado.chargenEncerrado) {
+      let reservado = null;
+      if (estado.foto && typeof estado.foto === 'object') {
+        try {
+          const rf = calcular({ ...estado.foto, foto: null, chargenEncerrado: true, drxSeteDias: true }, dados);
+          reservado = Math.max(0, rf.conferencia.saldoFinal);
+        } catch (e) {
+          reservado = null;
+        }
+      }
+      if (reservado == null) reservado = sobraDasVerbasDrx(resumoDrx);
+      resumoDrx.sobraDaCriacao = reservado;
+      if (!seteDias) {
+        resumoDrx.reservado = reservado;
+        resumoDrx.livreAgora = saldo - reservado;
+        if (saldo >= 0 && saldo < reservado) aviso('ERRO', 'Danger Rating X: a sobra da criação (' + reservado + ') só pode ser usada depois de 7 dias (' + resumoDrx.esperaHoras + ' horas), e os gastos depois do chargen já usam ' + (reservado - saldo) + ' dela. Marque "Acabaram os 7 dias" no Caderno quando o prazo passar.');
+      }
+    } else if (seteDias) aviso('AVISO', 'Danger Rating X: os 7 dias contam do fim do chargen; marque "Chargen encerrado" no Caderno antes.');
+  }
   const dividas = saldo < 0;
   if (dividas) aviso('ERRO', 'Saldo final negativo (' + saldo + '): com dívida não há compras.');
 

@@ -161,6 +161,7 @@ function normalizarEstado(e) {
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
+  out.drxSeteDias = out.drxSeteDias === true;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   out.compras = migrarCompraPelaLista(migrarTalentSharing(migrarTemplateStacking(out.compras)), D ? idsCompradosPelaLista(D) : null);
   return out;
@@ -1927,6 +1928,14 @@ function renderCaderno() {
   let h = '<div class="painel-bloco"><h2>' + esc(t('caderno.titulo')) + '</h2><p class="dica">' + esc(t('caderno.dica')) + '</p>' +
     '<label class="check grande"><input type="checkbox" data-a="chargen" data-foco="chargen"' + (E.chargenEncerrado ? ' checked' : '') + '> <b>' + esc(t('caderno.chargen')) + '</b></label>' +
     '<p class="dica">' + esc(t(E.chargenEncerrado ? 'caderno.chargenDicaFechado' : 'caderno.chargenDicaAberto')) + '</p>';
+  // Danger Rating X: a sobra da criação só pode ser usada depois de 7 dias (168 horas).
+  if (E.drx && rs.drx) {
+    const marcado = E.chargenEncerrado && E.drxSeteDias;
+    h += '<label class="check grande"><input type="checkbox" data-a="drx-sete-dias" data-foco="drx-sete-dias"' + (marcado ? ' checked' : '') + (E.chargenEncerrado ? '' : ' disabled') + '> <b>' + esc(t('caderno.drxSeteDias')) + '</b></label>' +
+      '<p class="dica">' + esc(!E.chargenEncerrado ? t('caderno.drxSeteDiasAntes')
+        : marcado ? t('caderno.drxSeteDiasFeito', fmt(rs.drx.sobraDaCriacao || 0))
+        : t('caderno.drxSeteDiasDica', fmt(rs.drx.reservado || 0), fmt(Math.max(0, rs.drx.livreAgora)))) + '</p>';
+  }
   if (E.chargenEncerrado) {
     const mud = mudancasDesdeAFoto();
     if (mud) {
@@ -3805,6 +3814,7 @@ function aoMudar(ev) {
       e.chargenEncerrado = el.checked;
       if (el.checked && !e.foto) e.foto = fotoDoEstado(e);
     }); break;
+    case 'drx-sete-dias': aplicar((e) => { e.drxSeteDias = el.checked; }); break;
     case 'missao-situacao': aplicar((e) => { e.missoes[i].situacao = v; }); break;
     case 'cp-situacao': aplicar((e) => { e.companions[i].estado = v; }); break;
     case 'wp-adicionar': {
