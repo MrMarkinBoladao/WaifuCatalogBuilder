@@ -95,7 +95,7 @@ function linhaOpcaoColar(l, rs) {
   // Template Stacking: para quem é o template ("Template Stacking I: Saiyan (for Ana)").
   if (l.pessoa) s += ' (for ' + (l.pessoa === 'contractor' ? (rs && rs.contractor) || 'you' : l.pessoa === 'parceiro' ? 'your SO' : l.pessoa) + ')';
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
-  if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
+  if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swapDaParceiraDrx ? ', the DRX start companion, free' : l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
   if (l.gratisDe) return s + ' free (from ' + deColar(l.gratisDe) + ') [' + l.saldo + ']';
@@ -177,6 +177,13 @@ function pessoaColar(nome, escolha, obra) {
   return quem + (obra ? ' (' + obra + ')' : '');
 }
 
+// Tier da companion do contrato do DR X: o de depois do Power Swap ou dos Waifu Perks, quando ela chega a X ou Y assim.
+function tierDaParceiraDrx(l) {
+  if (l.tierDrx != null) return l.tierDrx;
+  if (l.tierFinal != null) return l.tierFinal;
+  return l.tier == null ? '?' : l.tier;
+}
+
 // O resumo da Couple’s Account no fim, como o BuildFix escreve.
 function resumoDoCasalColar(r, rs) {
   const linhasDe = (cat) => (r.blocos.find((b) => b.categoria === cat) || { linhas: [] }).linhas;
@@ -187,7 +194,7 @@ function resumoDoCasalColar(r, rs) {
   const c1 = lc ? pessoaColar(rs.contractor || '', (lc.escolha || []).join(', '), lc.obra) + ' — ' + descricaoDaOrigem(lc.op && lc.op.id, lc.nome, (lc.escolha || []).join(', ')) : (rs.contractor || 'You') + ' — origin not set';
   out.push('Contractor 1: ' + c1);
   if (lp) out.push('Contractor 2 (SO): ' + pessoaColar(lp.parceiro || 'Your SO', (lp.escolha || []).join(', '), lp.obra) + ' — ' + descricaoDaOrigem(lp.op && lp.op.id, lp.nome, (lp.escolha || []).join(', ')));
-  else if (companionDrx) out.push('Contractor 2 (SO): ' + companionDrx.nome + (companionDrx.obra && companionDrx.obra !== '-' ? ' (' + companionDrx.obra + ')' : '') + ' — Walk-In of T' + (companionDrx.tier == null ? '?' : companionDrx.tier) + ', the DRX start companion');
+  else if (companionDrx) out.push('Contractor 2 (SO): ' + companionDrx.nome + (companionDrx.obra && companionDrx.obra !== '-' ? ' (' + companionDrx.obra + ')' : '') + ' — Walk-In of T' + tierDaParceiraDrx(companionDrx) + ', the DRX start companion');
   else out.push('Contractor 2 (SO): not set');
   out.push('Per person: Heritage, Template Stacking and Waifu Perks. Everything else in this build was bought once and works for both.');
   return out;
@@ -217,7 +224,11 @@ function resumoDrxColar(r, rs) {
   }
   const companion = r.blocos.flatMap((b) => b.linhas).find((l) => l.tipo === 'companion' && l.entrada === 'drx');
   const gratis = ['a single Binding-type control', 'all official Sensory Lures', 'all official Talents', 'both purchases of all official Defenses', 'Body Tune-Up', 'Everlasting Tune-Up'];
-  if (companion) gratis.push(companion.nome + ' (T' + (companion.tier == null ? '?' : companion.tier) + (companion.obra && companion.obra !== '-' ? ', ' + companion.obra : '') + '), the DRX start companion, who shares the Couple’s Account');
+  if (companion) {
+    const swap = companion.tierDrx != null ? ', Power Swapped from T' + (companion.tier == null ? '?' : companion.tier) : '';
+    gratis.push(companion.nome + ' (T' + tierDaParceiraDrx(companion) + swap + (companion.obra && companion.obra !== '-' ? ', ' + companion.obra : '') + '), the DRX start companion, who shares the Couple’s Account');
+    if (rs.drx.yoinkGratis) gratis.push('Yoink for ' + companion.nome + ', since the build starts in their homeworld');
+  }
   out.push('Free with DRX start: ' + gratis.slice(0, -1).join(', ') + ' and ' + gratis[gratis.length - 1] + '.');
   const h = rs.drx.esperaHoras || 168;
   if (!rs.chargenEncerrado) out.push('Left in the DRX budgets: ' + sobra + '. When chargen ends, it goes to the regular account and can only be used after 7 days (' + h + ' hours).');
