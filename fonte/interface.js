@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -162,6 +162,7 @@ function normalizarEstado(e) {
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
   out.drxSeteDias = out.drxSeteDias === true;
+  out.tempest = normalizarTempest(out.tempest);
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   out.compras = migrarCompraPelaLista(migrarTalentSharing(migrarTemplateStacking(out.compras)), D ? idsCompradosPelaLista(D) : null);
   return out;
@@ -920,6 +921,7 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome) + '"' + (bloq ? ' disabled' : '') + '>' + svgIcone('mais') + '<span>' + esc(t('op.adicionar')) + '</span></button>';
     if (op.id === ID_TEMPLATE_I) corpo = painelTemplates(op, compras);
   }
+  if (op.id === ID_TEMPEST && R && R.resumo && R.resumo.tempest) corpo += painelTempest(R.resumo.tempest);
   let faixa = '';
   if (bloq) {
     faixa = faixaDeBloqueio(bloq, compras.length > 0, 'intensity.bloqueia');
@@ -947,6 +949,34 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     blocoDescricao(op, fichaExclusoes(op)) +
     '</article>'
   );
+}
+
+// ---------------------------------------------------------------------------
+// Tempest Jewelry: quantas joias novas chegam por dia e quantas sem uso cabem, com a conta à vista e quem usa joia.
+// Os perks que contam são os do documento: Luxury Goods, Additional Stock e Shackles (+1 por dia e +5 no limite cada).
+
+function painelTempest(tp) {
+  const n = (id) => (tp.perks.find((p) => p.id === id) || { n: 0 }).n;
+  const nPerks = tp.perks.reduce((a, p) => a + p.n, 0);
+  const u = tp.usando;
+  let h = '<div class="ts-regras tempest-contador" aria-live="polite"><p class="ts-regras-titulo">' + svgIcone('info') + '<b>' + esc(t('tj.titulo')) + '</b></p>' +
+    '<div class="tempest-numeros">' +
+    '<p class="tempest-num"><b class="tempest-valor">' + tp.porDia + '</b> <span>' + esc(t('tj.porDia')) + '</span></p>' +
+    '<p class="tempest-num"><b class="tempest-valor">' + tp.limite + '</b> <span>' + esc(t('tj.limite')) + '</span></p>' +
+    '</div>' +
+    '<ul><li>' + esc(t('tj.contaDia', n('bindings/luxury-goods'), n('bindings/additional-stock'), n('bindings/shackles'), tp.porDia)) + '</li>' +
+    '<li>' + esc(t('tj.contaLimite', 5 * nPerks, u.total, tp.limite)) + '</li>' +
+    (u.temParceiro ? '<li>' + esc(t('tj.casal')) + '</li>' : '') + '</ul>' +
+    '<fieldset class="grupo-campos tempest-usa"><legend>' + esc(t('tj.quemUsa')) + '</legend>' +
+    '<label class="check"><input type="checkbox" data-a="tempest-usa" data-k="contractor" data-foco="tempest-usa:contractor"' + (u.contractor ? ' checked' : '') + '> ' + esc(t('tj.contractor')) + '</label>';
+  if (u.temParceiro) {
+    h += '<label class="check"><input type="checkbox" data-a="tempest-usa" data-k="parceiro" data-foco="tempest-usa:parceiro"' + (u.parceiro ? ' checked' : '') + '> ' +
+      esc(u.parceiroNome ? t('tj.parceiro', u.parceiroNome) : t('tj.parceiroSemNome')) + '</label>';
+  }
+  h += '<label class="campo">' + esc(t('tj.sequito')) + '<input type="number" min="0" inputmode="numeric" data-a="tempest-sequito" data-foco="tempest-sequito" placeholder="' + esc(u.sequitoAuto) + '" value="' + esc(u.sequitoManual ? u.sequito : '') + '"></label>' +
+    '<p class="dica">' + esc(t('tj.sequitoDica', u.sequitoAuto)) + '</p>' +
+    '</fieldset></div>';
+  return h;
 }
 
 // ---------------------------------------------------------------------------
@@ -3816,6 +3846,18 @@ function aoMudar(ev) {
       if (el.checked && !e.foto) e.foto = fotoDoEstado(e);
     }); break;
     case 'drx-sete-dias': aplicar((e) => { e.drxSeteDias = el.checked; }); break;
+    case 'tempest-usa': {
+      const k = el.getAttribute('data-k');
+      destaqueOpcao = ID_TEMPEST;
+      aplicar((e) => { e.tempest = Object.assign(normalizarTempest(e.tempest), { [k]: el.checked }); });
+      break;
+    }
+    case 'tempest-sequito': {
+      const txt = String(v).trim();
+      destaqueOpcao = ID_TEMPEST;
+      aplicar((e) => { e.tempest = Object.assign(normalizarTempest(e.tempest), { sequito: txt === '' ? null : Math.max(0, parseInt(txt, 10) || 0) }); });
+      break;
+    }
     case 'missao-situacao': aplicar((e) => { e.missoes[i].situacao = v; }); break;
     case 'cp-situacao': aplicar((e) => { e.companions[i].estado = v; }); break;
     case 'wp-adicionar': {

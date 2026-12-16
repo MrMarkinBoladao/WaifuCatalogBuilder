@@ -706,6 +706,49 @@ export function migrarTemplateStacking(compras) {
 
 export const ID_TALENT_SHARING = 'outros-perks/talent-sharing';
 export const ID_STICKY_FINGERS = 'lures/sticky-fingers';
+
+// Tempest Jewelry (Bindings): "You receive one new piece of jewelry each day, up to a limit of 5 unused pieces at a
+// time. This limit increases by one for each member of your retinue, including yourself, currently wearing this
+// jewelry." Luxury Goods, Additional Stock e Shackles dão, cada compra, mais uma joia por dia e +5 no estoque.
+export const ID_TEMPEST = 'bindings/tempest-jewelry';
+export const TEMPEST_PERKS = ['bindings/luxury-goods', 'bindings/additional-stock', 'bindings/shackles'];
+
+// O que o estado guarda sobre quem usa joia: o contractor e o parceiro (Couple's Account, ou a companion do contrato
+// no DR X) só contam se marcados; o séquito é contado sozinho (null) ou um número posto à mão.
+export function normalizarTempest(x) {
+  const t = x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+  const n = Number(t.sequito);
+  return {
+    contractor: t.contractor === true,
+    parceiro: t.parceiro === true,
+    sequito: t.sequito === null || t.sequito === undefined || t.sequito === '' || !Number.isFinite(n) ? null : Math.max(0, Math.trunc(n)),
+  };
+}
+
+// Quem do séquito usa joia, na contagem automática: quem está no séquito, menos quem ainda não foi capturado (Yeet),
+// a companion do contrato do DR X (ela é a outra metade da conta, como o parceiro) e os familiars (pets, summons).
+export function usaJoiaPorPadrao(l) {
+  return (l.estado || 'no séquito') === 'no séquito' && l.entrada !== 'yeet' && l.entrada !== 'drx' && l.papel !== 'familiar';
+}
+
+// O contador: quantas joias novas por dia e o limite de joias sem uso. null sem Tempest Jewelry na build.
+export function contadorTempest(contagem, companions, estadoTempest, parceiro) {
+  if (!(contagem.get(ID_TEMPEST) > 0)) return null;
+  const u = normalizarTempest(estadoTempest);
+  const perks = TEMPEST_PERKS.map((id) => ({ id, n: contagem.get(id) || 0 }));
+  const nPerks = perks.reduce((a, p) => a + p.n, 0);
+  const sequitoAuto = (companions || []).filter(usaJoiaPorPadrao).length;
+  const sequito = u.sequito == null ? sequitoAuto : u.sequito;
+  const contractor = u.contractor ? 1 : 0;
+  const par = parceiro && u.parceiro ? 1 : 0;
+  const usando = contractor + par + sequito;
+  return {
+    porDia: 1 + nPerks,
+    limite: 5 + 5 * nPerks + usando,
+    perks,
+    usando: { contractor: !!contractor, parceiro: !!par, parceiroNome: parceiro ? parceiro.nome : '', temParceiro: !!parceiro, sequito, sequitoAuto, sequitoManual: u.sequito != null, total: usando },
+  };
+}
 export const NOME_TANTRIC = 'Tantric Talent';
 
 // Nome reduzido de um Talent, para comparar: "Talent Sharing (Athletic Talent)", "Athletic Talent" e "athletic" dão "athletic".
@@ -814,6 +857,8 @@ export function estadoVazio() {
     // Danger Rating X: a sobra das verbas da criação vai para a conta normal, mas só pode ser usada depois de 7 dias
     // (168 horas). Marcado quando o prazo passou.
     drxSeteDias: false,
+    // Tempest Jewelry: quem usa joia, para o limite de joias sem uso. sequito null = contar o séquito sozinho.
+    tempest: { contractor: false, parceiro: false, sequito: null },
     // { nome, local, escopo, categoria, situacao, creditos, img, itens, outras } — só as concluídas pagam.
     // itens: [{ tipo: 'perk', id, escolha, recusado }] ou [{ tipo: 'companion', nome, obra, tier, papel, estado, recusado }]
     missoes: [],
@@ -2342,6 +2387,15 @@ export function calcular(estadoEntrada, dados) {
   avisos.sort((a, b) => ordemEtiqueta[a.etiqueta] - ordemEtiqueta[b.etiqueta] || a.__i - b.__i);
   avisos.forEach((a) => delete a.__i);
 
+  // Tempest Jewelry: joias por dia e estoque. A outra metade da Couple's Account (ou a companion do contrato no DR X)
+  // conta como você para "including yourself".
+  const linhaParceiraDrx = modoDrx ? companions.find((l) => l.entrada === 'drx') : null;
+  const parceiroTempest = linhaParceiraDrx
+    ? { nome: linhaParceiraDrx.nome || '' }
+    : temCouple && !modoDrx
+      ? { nome: (estado.origemParceiro && String(estado.origemParceiro.nome || '').trim()) || '' }
+      : null;
+  const tempest = contadorTempest(contagem, companions, estado.tempest, parceiroTempest);
   const posseObj = {};
   for (const [id, n] of contagem) if (n > 0) posseObj[id] = n;
   // Para o cartão do Talent Sharing: os Talents que o contractor tem (e Sticky Fingers, como Tantric Talent) e os que
@@ -2377,6 +2431,7 @@ export function calcular(estadoEntrada, dados) {
       jurosPor30Dias: bonusEmprestado || (cfgRI.bonusViraEmprestimo && idsIntensity.includes(cfgRI.bonusViraEmprestimo)) ? cfgRI.jurosBonusViraEmprestimo || 20 : (eco.emprestimo && eco.emprestimo.jurosPor30Dias) || null,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
       equipe,
+      tempest,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
     },

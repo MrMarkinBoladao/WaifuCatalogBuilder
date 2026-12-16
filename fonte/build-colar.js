@@ -237,6 +237,19 @@ function resumoDrxColar(r, rs) {
   return out;
 }
 
+// Tempest Jewelry: joias novas por dia e limite de joias sem uso, com a conta, numa linha no fim do bloco Bindings.
+const NOMES_TEMPEST = { 'bindings/luxury-goods': 'Luxury Goods', 'bindings/additional-stock': 'Additional Stock', 'bindings/shackles': 'Shackles' };
+
+export function linhaTempestColar(tp) {
+  if (!tp) return '';
+  const partes = ['1 base'].concat(tp.perks.filter((p) => p.n > 0).map((p) => p.n + ' ' + NOMES_TEMPEST[p.id]));
+  const nPerks = tp.perks.reduce((a, p) => a + p.n, 0);
+  const u = tp.usando;
+  const quem = [u.contractor ? 'you' : '', u.parceiro ? (u.parceiroNome || 'your SO') : '', u.sequito ? u.sequito + ' retinue member' + (u.sequito === 1 ? '' : 's') : ''].filter(Boolean);
+  const lim = ['5 base'].concat(nPerks ? [5 * nPerks + ' from perks'] : [], u.total ? [u.total + ' wearing: ' + quem.join(', ')] : []);
+  return 'Tempest Jewelry stock: ' + tp.porDia + ' new piece' + (tp.porDia === 1 ? '' : 's') + ' per day (' + partes.join(' + ') + '); up to ' + tp.limite + ' unused pieces (' + lim.join(' + ') + ')';
+}
+
 export function gerarBuildColar(r) {
   const rs = r.resumo;
   const c = r.conferencia;
@@ -301,6 +314,7 @@ export function gerarBuildColar(r) {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
       } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : l.tipo === 'waifuPerk' ? (l.dono ? linhaWaifuPerkDaOrigemColar(l) : linhaWaifuPerkColar(l)) : linhaOpcaoColar(l, rs));
     }
+    if (b.categoria === 'bindings' && rs.tempest) out.push(linhaTempestColar(rs.tempest));
     out.push('');
   }
   empurraEquipe();
