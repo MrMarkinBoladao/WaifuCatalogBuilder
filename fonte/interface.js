@@ -1284,6 +1284,7 @@ function renderIntensity() {
   return (
     '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('intensity.dica')) + '</p>' +
     '<p class="conta-intensity numero">' + esc(t('intensity.conta', it.base, it.soma >= 0 ? '+' : '−', Math.abs(it.soma), it.conta)) +
+    (E.drx ? ' <span class="dica">' + esc(t('intensity.baseDrx', it.base)) + '</span>' : '') +
     (it.conta > 10 ? ' <span class="dica">' + esc(t('intensity.vale10')) + '</span>' : '') +
     (!it.valida ? ' <span class="marca ni">' + esc(t('intensity.abaixoDeZero')) + '</span>' : '') + '</p>' +
     '<p class="numero">' + esc(t('intensity.budgetAgora', fmt(R.conferencia.budgetInicial), E.drx ? 'X' : R.resumo.dr)) + '</p></div>' +

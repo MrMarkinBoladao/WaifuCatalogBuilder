@@ -242,7 +242,11 @@ export function gerarBuildColar(r) {
   const c = r.conferencia;
   const out = [];
   if (rs.contractor) out.push('Contractor: ' + rs.contractor);
-  out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + ' [DR ' + (rs.drx ? 'X' : rs.dr) + ']');
+  // No DR X, o DR do mundo continua sendo o do mundo; o modo de início vai numa linha à parte, para quem lê (pessoa
+  // ou LLM) não achar que o mundo é DR X.
+  const drMundo = Number.isInteger(rs.dr) ? ' [DR ' + rs.dr + ']' : '';
+  out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + (rs.drx ? drMundo : ' [DR ' + rs.dr + ']'));
+  if (rs.drx) out.push('Start mode: Danger Rating X (DRX start)');
   out.push('Starting budget ' + c.budgetInicial);
   if (rs.chargenEncerrado) out.push('Chargen finished');
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
@@ -250,6 +254,8 @@ export function gerarBuildColar(r) {
   if (c.emprestimo > 0) out.push('Loan +' + c.emprestimo + ' [' + (c.budgetInicial + c.emprestimo) + ']');
   out.push('');
   out.push('Intensity [' + rs.intensity + ']');
+  // O DR X troca a base da Intensity (1) por 6; sem esta linha as opções não somam o número do cabeçalho.
+  if (rs.drx) out.push('Danger Rating X base value ' + comSinalColar(r.intensity.base));
   for (const l of r.intensity.linhas) out.push(l.nome + ' ' + comSinalColar(l.valor));
   out.push('');
   const equipe = rs.equipe || [];
