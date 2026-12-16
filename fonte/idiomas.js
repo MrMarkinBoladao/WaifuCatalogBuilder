@@ -47,7 +47,7 @@ export const TEXTOS = {
     'marca.naoImplementada': 'regra não implementada',
     'marca.gratisDe': 'grátis de {0}',
     'marca.falta': 'falta: {0}',
-    'marca.declarado': 'requisito que você declarou: {0}',
+    'marca.declarado': 'requisito: {0}',
     'marca.efeitoExtra': 'tem outros efeitos além da Intensity',
 
     'preco.gratis': 'grátis',
@@ -758,7 +758,7 @@ export const TEXTOS = {
     'marca.naoImplementada': 'rule not implemented',
     'marca.gratisDe': 'free from {0}',
     'marca.falta': 'missing: {0}',
-    'marca.declarado': 'requirement you declared: {0}',
+    'marca.declarado': 'requirement: {0}',
     'marca.efeitoExtra': 'has other effects besides Intensity',
 
     'preco.gratis': 'free',
@@ -1491,7 +1491,7 @@ const REGRAS_EN = [
   [/^Origem desconhecida: /, 'Unknown origin: '],
   [/^Brinde de (.+?) aponta para opção desconhecida: /, 'Freebie from $1 points to an unknown option: '],
   [/^Requisito não atendido: (.+?) exige /, 'Requirement not met: $1 requires '],
-  [/^Requisito declarado, que o Builder não verifica: (.+)\. Afeta: (.+)\.$/, 'Declared requirement the Builder does not check: $1. Affects: $2.'],
+  [/^Requisito que o Builder não verifica: (.+)\. Afeta: (.+)\.$/, 'Requirement the Builder does not check: $1. Affects: $2.'],
   [/ comprado (\d+) vezes; o máximo é (\d+)\.$/, ' bought $1 times; the maximum is $2.'],
   [/^Escolha repetida em (.+?): (.+) \((\d+) vezes\)\. Cada uma vale uma vez só\.$/, 'Repeated choice in $1: $2 ($3 times). Each one counts only once.'],
   [/^(.+?) bloqueia (.+?), mas a build tem (.+)\.$/, '$1 blocks $2, but the build has $3.'],
