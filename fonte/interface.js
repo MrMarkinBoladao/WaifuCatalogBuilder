@@ -1125,12 +1125,30 @@ function previaBudget(op) {
   return { intensity: it.conta, budget: b, sai };
 }
 
+// Danger Rating X: Cash Still Rules e With A Little Help From My Friends não valem nesse modo.
+function proibidaNoDrx(id) {
+  return !!(E.drx && D.economia.dangerRatingX && (D.economia.dangerRatingX.proibidas || []).includes(id));
+}
+
 function cartaoIntensity(op, mostrarCategoria) {
   const marcados = new Set(E.intensity);
   const sel = marcados.has(op.id);
   const v = valorIntensity(op);
   const outros = (op.efeitos || []).filter((e) => e.tipo !== 'intensity');
   const fichas = [];
+  // No DR X a opção proibida fica desativada; se um save antigo já a tem marcada, a caixa fica livre para desmarcar.
+  const proibida = proibidaNoDrx(op.id);
+  if (proibida) {
+    return (
+      '<article class="opcao alternavel estado-bloqueada' + (destaqueOpcao === op.id ? ' mudou' : '') + '" id="op-' + esc(op.id) + '">' +
+      '<div class="opcao-cabeca"><label class="check grande"><input type="checkbox" data-a="intensity" data-id="' + esc(op.id) + '" data-foco="intensity:' + esc(op.id) + '"' + (sel ? ' checked' : ' disabled') + '> <h3>' + destacarBusca(op.nome) + '</h3></label>' +
+      '<span class="preco valor-intensity ' + (v >= 0 ? 'mais' : 'menos') + '">' + esc(comSinal(v)) + '</span></div>' +
+      (mostrarCategoria ? '<p class="opcao-local">' + svgIcone('intensity') + 'Intensity · ' + esc(tituloGrupo(op.grupo)) + '</p>' : '') +
+      '<p class="dica dica-drx">' + esc(t(sel ? 'intensity.proibidaDrxMarcada' : 'intensity.proibidaDrx')) + '</p>' +
+      blocoDescricao(op, []) +
+      '</article>'
+    );
+  }
   if (!sel) {
     const p = previaBudget(op);
     const atual = R.conferencia.budgetInicial;
@@ -1304,7 +1322,7 @@ function editorDeOrigemExtra(alvo, o, rotuloNome) {
   return html;
 }
 
-const temIntensity = (id) => (E.intensity || []).includes(id);
+const temIntensity = (id) => (E.intensity || []).includes(id) && !proibidaNoDrx(id);
 
 function conviteEquipe() {
   if (temIntensity(ID_COUPLES_ACCOUNT) || temIntensity(ID_MY_FRIENDS)) return '';
@@ -1841,7 +1859,7 @@ function renderCaderno() {
     '<div class="linha-botoes"><button class="btn" data-a="visita-manual">' + esc(t('caderno.adicionarMundo')) + '</button></div></div>';
 
   // Empréstimos
-  const taxa = E.intensity.includes('intensity/cash-still-rules') ? 20 : 12.5;
+  const taxa = temIntensity('intensity/cash-still-rules') ? 20 : 12.5;
   const juros = Math.ceil((Math.max(0, rs.saldoDevedor) * taxa) / 100);
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.emprestimos')) + '</h2>' +
     '<div class="numeros"><span>' + esc(t('caderno.devedor')) + ' <b>' + fmt(rs.saldoDevedor) + '</b></span><span>' + esc(t('caderno.limite')) + ' <b>' + (rs.limiteEmprestimoAtual == null ? '?' : fmt(rs.limiteEmprestimoAtual)) + '</b></span></div>' +
@@ -3543,6 +3561,7 @@ function aoMudar(ev) {
     }); break;
     case 'intensity': {
       const op = IX.porId.get(id);
+      if (el.checked && proibidaNoDrx(id)) { el.checked = false; break; }
       const sai = el.checked && op ? intensityQueSaem(op) : [];
       destaqueOpcao = id;
       aplicar((e) => {

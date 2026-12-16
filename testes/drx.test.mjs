@@ -38,9 +38,9 @@ test('DR X: verbas fixas somam 3035 e Intensity parte de 6', () => {
 test("DR X: exige Couple's Account e proíbe Cash Still Rules e With a Little Help", () => {
   const e = estadoDrx();
   e.intensity = ['intensity/cash-still-rules'];
-  const t = erros(calcular(e, D)).join('\n');
-  assert.match(t, /exige Couple.s Account/);
-  assert.match(t, /não permite Cash Still Rules/);
+  const R = calcular(e, D);
+  assert.match(erros(R).join('\n'), /exige Couple.s Account/);
+  assert.ok(R.avisos.some((a) => /^Danger Rating X não permite Cash Still Rules; a opção foi ignorada/.test(a.texto)));
 });
 
 test('DR X: Heritages Banned, No Bindings e Nomad tiram a verba da seção', () => {
@@ -382,5 +382,36 @@ test('DR X: avisos novos saem em inglês sem português', () => {
     for (const e of casos) for (const av of calcular(e, DW).avisos) assert.ok(!PT.test(tm(av.texto)), tm(av.texto));
   } finally {
     definirIdioma('pt');
+  }
+});
+
+// "all other intensities available for selection outside of Cash Still Rules or With a Little Help From My Friends"
+test('DR X: Cash Still Rules e With a Little Help marcadas (save antigo) ficam de fora da conta e dos efeitos', () => {
+  const limpo = calcular(estadoDrx(), D);
+  const e = estadoDrx();
+  e.intensity = [CA, 'intensity/cash-still-rules', 'intensity/with-a-little-help-from-my-friends-cooperative'];
+  e.equipe = [{ nome: 'Amigo', id: 'origens/drop-in', escolha: '' }];
+  e.compras = [{ id: 'sanctuaries-e-strongholds/pocket-space' }];
+  const R = calcular(e, D);
+  assert.equal(R.intensity.conta, limpo.intensity.conta, 'o valor das duas não entra na Intensity');
+  assert.ok(!R.intensity.linhas.some((l) => /Cash Still|Little Help/.test(l.nome)));
+  assert.ok(!R.avisos.some((a) => /viram empréstimo/.test(a.texto)), 'o gasto não vira empréstimo');
+  assert.equal(R.conferencia.budgetInicial, limpo.conferencia.budgetInicial);
+  assert.equal(R.avisos.filter((a) => /^Danger Rating X não permite .+; a opção foi ignorada/.test(a.texto)).length, 2);
+  assert.deepEqual(erros(R), []);
+  // fora do DR X continuam valendo
+  const normal = calcular({ ...e, drx: false, companions: [] }, D);
+  assert.ok(normal.intensity.linhas.some((l) => /Cash Still/.test(l.nome)));
+  assert.ok(normal.avisos.some((a) => /viram empréstimo/.test(a.texto)));
+});
+
+test('DR X: na tela, as duas opções ficam desativadas com nota, e marcadas num save antigo podem ser desmarcadas', () => {
+  const fonteInterface = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  assert.match(fonteInterface, /function proibidaNoDrx\(id\)/);
+  assert.match(fonteInterface, /\(sel \? ' checked' : ' disabled'\)/);
+  assert.match(fonteInterface, /if \(el\.checked && proibidaNoDrx\(id\)\) \{ el\.checked = false; break; \}/);
+  for (const k of ['intensity.proibidaDrx', 'intensity.proibidaDrxMarcada']) {
+    assert.ok(TEXTOS.pt[k] && TEXTOS.en[k], k);
+    assert.ok(!PT.test(TEXTOS.en[k]), TEXTOS.en[k]);
   }
 });
