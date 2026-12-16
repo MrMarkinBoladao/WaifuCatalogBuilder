@@ -123,6 +123,7 @@ export const TEXTOS = {
     'intensity.titulo': 'Intensity',
     'intensity.dica': 'Marque as cláusulas de Negotiations. A Intensity é 1 mais a soma dos valores.',
     'intensity.conta': 'Conta: {0} {1} {2} = {3}',
+    'intensity.baseDrx': '(a base é {0} por causa do Danger Rating X)',
     'intensity.vale10': '(vale 10 para budget e pagamentos)',
     'intensity.abaixoDeZero': 'abaixo de zero: erro',
 
@@ -848,6 +849,7 @@ export const TEXTOS = {
     'intensity.titulo': 'Intensity',
     'intensity.dica': 'Tick the Negotiations clauses. Intensity is 1 plus the sum of their values.',
     'intensity.conta': 'Sum: {0} {1} {2} = {3}',
+    'intensity.baseDrx': '(the base is {0} because of Danger Rating X)',
     'intensity.vale10': '(counts as 10 for budget and payments)',
     'intensity.abaixoDeZero': 'below zero: error',
 

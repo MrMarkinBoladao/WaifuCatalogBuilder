@@ -138,9 +138,14 @@ export function importarDoInteractive(texto, dados) {
     if ((m = t.match(RX_INT.mundo))) {
       const mc = m[1].match(/^(.*?)\s*\[(.*)\]\s*$/);
       estado.mundo = (mc ? mc[1] : m[1]).trim();
-      if (mc) estado.condicao = mc[2].trim();
+      // "[DR 5]" do Copiar build é o DR do mundo; "[DR X]" vem de textos antigos do DR X. Outro colchete é a condição.
+      const md = mc && mc[2].trim().match(/^DR\s*(\d+|X)$/i);
+      if (md && /^x$/i.test(md[1])) estado.drx = true;
+      else if (md) estado.dr = parseInt(md[1], 10);
+      else if (mc) estado.condicao = mc[2].trim();
       continue;
     }
+    if (/^Start mode:\s*Danger Rating X\b/i.test(t)) { estado.drx = true; continue; }
     if ((m = t.match(RX_INT.budget))) { budgetInteractive = Number(m[1]); continue; }
     if ((m = t.match(RX_INT.emprestimo))) { estado.emprestimo = Math.round(Number(m[1])); continue; }
     if ((m = t.match(RX_INT.intensidade))) { secao = 'Intensity'; modo = 'intensidade'; continue; }
@@ -153,6 +158,8 @@ export function importarDoInteractive(texto, dados) {
     }
     const s = t.match(RX_INT.saldo);
     if (!s) {
+      // A linha da base do DR X no Copiar build não é uma opção de Intensity.
+      if (modo === 'intensidade' && /^Danger Rating X base value\b/i.test(t)) { estado.drx = true; continue; }
       if (modo === 'intensidade' && (m = t.match(RX_INT.opcaoInt))) {
         const op = acharOpcao(porNome, m[1], ['intensity']);
         if (op) { if (!estado.intensity.includes(op.id)) estado.intensity.push(op.id); trazidas.push({ de: m[1], para: op.nome }); }

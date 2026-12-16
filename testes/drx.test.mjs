@@ -489,3 +489,42 @@ test('DR X, 7 dias: o texto wcb/1 guarda a marca e as mensagens têm tradução'
     assert.ok(TEXTOS.pt[k] && TEXTOS.en[k], k);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Copiar build: o mundo mostra o próprio DR, o modo DR X vai em linha à parte e a base 6 aparece na Intensity.
+test('DR X: Copiar build mostra o DR do mundo, o modo à parte e a base da Intensity', () => {
+  const e = estadoDrx();
+  e.dr = 5;
+  e.condicao = 'Canon Start';
+  e.intensity = ['intensity/couples-account-cooperative', 'intensity/heritages-banned'];
+  const R = calcular(e, D);
+  const txt = gerarBuildColar(R);
+  assert.match(txt, /^Contractor: Teste\nStarting World: Mundo \(Canon Start\) \[DR 5\]\nStart mode: Danger Rating X \(DRX start\)\n/);
+  assert.doesNotMatch(txt, /\[DR X\]/);
+  const bloco = txt.split('\n\n').find((b) => b.startsWith('Intensity ['));
+  const [cab, base, ...ops] = bloco.split('\n');
+  assert.equal(base, 'Danger Rating X base value +6');
+  const soma = [base, ...ops].reduce((s, l) => s + Number(l.match(/([-+]?\d+)$/)[1]), 0);
+  assert.equal(cab, 'Intensity [' + R.resumo.intensity + ']');
+  assert.equal(soma, R.intensity.conta, 'a base e as opções somam a conta');
+  // Fora do DR X nada muda.
+  const normal = gerarBuildColar(calcular({ ...e, drx: false, companions: [] }, D));
+  assert.match(normal, /^Contractor: Teste\nStarting World: Mundo \(Canon Start\) \[DR 5\]\nStarting budget /);
+  assert.doesNotMatch(normal, /Start mode|base value/);
+});
+
+test('DR X: o Copiar build volta pelo importador com DR X, o DR do mundo e sem linha perdida na Intensity', async () => {
+  const { importarDoInteractive } = await import('../fonte/interactive.js');
+  const e = estadoDrx();
+  e.dr = 5;
+  const res = importarDoInteractive(gerarBuildColar(calcular(e, D)), D);
+  assert.equal(res.estado.drx, true);
+  assert.equal(res.estado.dr, 5);
+  assert.equal(res.estado.condicao, '');
+  assert.deepEqual(res.estado.intensity, e.intensity);
+  assert.ok(!res.fora.some((f) => f.secao === 'Intensity'), JSON.stringify(res.fora));
+  // Texto antigo com "[DR X]" na linha do mundo também liga o DR X.
+  const antigo = importarDoInteractive('Starting World: Mundo [DR X]\nStarting budget 3035\n', D).estado;
+  assert.equal(antigo.drx, true);
+  assert.equal(antigo.mundo, 'Mundo');
+});
