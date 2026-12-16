@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -25,6 +25,7 @@ let doc = null;
 let D = null; // dados
 let IX = null; // índice
 let IXP = null; // índice com os preços que a Intensity escolhida muda (À la carte, No Skill Framework)
+let BLOQ = new Map(); // id da opção -> opção de Intensity que a tira da loja (What You See Is What You Get, Twilight Zone...)
 let E = estadoVazio(); // estado da build
 let R = null; // resultado do cálculo
 let aba = 'contrato';
@@ -186,6 +187,35 @@ function recalcular() {
   if (IX && D) sincronizarRebates();
   R = calcular(E, D);
   IXP = IX ? indiceComIntensity(IX, E.intensity || [], D.economia) : null;
+  BLOQ = IX ? bloqueiosDeIntensity((E.intensity || []).filter((id) => !proibidaNoDrx(id)), IX, (E.compras || []).map((c) => c.id)) : new Map();
+}
+
+// Intensity marcada que tira esta opção da loja, ou null. O que vem de graça de outra compra não conta.
+function bloqueioDeIntensity(id) {
+  return BLOQ.get(id) || null;
+}
+
+// Defense Rebates Disabled marcada (e valendo): a opção de Intensity, ou null.
+const ID_REBATES_DESLIGADOS = 'intensity/defense-rebates-disabled';
+function rebatesDesligados() {
+  return (E.intensity || []).includes(ID_REBATES_DESLIGADOS) && !proibidaNoDrx(ID_REBATES_DESLIGADOS) ? IX.porId.get(ID_REBATES_DESLIGADOS) || null : null;
+}
+
+// Submissive and Yeetable marcada: a opção de Intensity, ou null. Com ela, compra de companion só por Yeet;
+// Drop-In e Walk-In ainda podem usar Yoink para quem é do mundo natal.
+function intensitySoYeet() {
+  const id = ((D && D.economia && D.economia.regrasDeIntensity) || {}).soYeet;
+  return id && (E.intensity || []).includes(id) && !proibidaNoDrx(id) ? IX.porId.get(id) || null : null;
+}
+function perkValeComSoYeet(perk) {
+  if (perk === 'yeet') return true;
+  const origens = ((D.economia.regrasDeIntensity || {}).yoinkDoMundoNatal) || [];
+  return /^yoink/.test(perk || '') && origens.includes(E.origem && E.origem.id);
+}
+
+// Faixa do cartão bloqueado pela Intensity: sem a opção, só a nota; com a opção num save antigo, a nota pede para tirar.
+function faixaDeBloqueio(opInt, comprada, chave) {
+  return '<p class="faixa bloqueio bloqueio-intensity">' + svgIcone('cadeado') + '<span>' + esc(t(comprada ? chave + 'Comprada' : chave, opInt.nome)) + '</span></p>';
 }
 
 // Companions da build, contando as que vieram de missão (essas não estão em E.companions).
@@ -198,6 +228,7 @@ function companionsDaBuild() {
 // fica em rebatesTirados e não volta sozinho.
 function sincronizarRebates() {
   if (!Array.isArray(E.compras) || !E.compras.length) return;
+  if (rebatesDesligados()) return; // Defense Rebates Disabled: nada é marcado sozinho.
   let pessoas = null;
   E.compras.forEach((c) => {
     const op = IX.porId.get(c.id);
@@ -448,9 +479,10 @@ function marcasDe(op, brinde, falta) {
 
 // Em que pé a opção está para esta build: comprada, grátis (dada por outra compra), bloqueada por requisito,
 // sem créditos para a primeira compra, ou disponível.
-function estadoDaOpcao(op, compras, brinde, falta) {
+function estadoDaOpcao(op, compras, brinde, falta, bloq) {
   if (compras.length) return 'comprada';
   if (brinde) return 'gratis';
+  if (bloq) return 'bloqueada';
   if (falta && !falta.ok) return 'bloqueada';
   if (!cabeNoSaldo(op)) return 'sem-saldo';
   return 'disponivel';
@@ -498,6 +530,7 @@ function escolhasTomadas(op, idx) {
 // `escolha.comprarPelaLista` (Elemental Inkarnation): o cartão mostra os valores que ainda dá para comprar, cada um
 // um botão que compra já com o valor escolhido. O que outra compra já tem some da lista; com tudo comprado, nada.
 function listaDeCompra(op, compras, fraco) {
+  if (bloqueioDeIntensity(op.id)) return '';
   const e = op.escolha;
   const tomadas = escolhasTomadas(op, -1) || new Set();
   const livres = (e.opcoes || []).filter((o) => !tomadas.has(normalizarNome(o.valor)));
@@ -527,7 +560,7 @@ function controlesDaCompra(op, c, idx) {
     h.push(
       '<span class="stepper"><button class="btn mini" data-a="menos" data-i="' + idx + '" data-foco="menos:' + idx + '" aria-label="' + esc(t('op.menos')) + '"' + (q <= 1 ? ' disabled' : '') + '>−</button>' +
       '<output aria-label="' + esc(t('op.quantidade')) + '">' + q + '</output>' +
-      '<button class="btn mini" data-a="mais" data-i="' + idx + '" data-foco="mais:' + idx + '" aria-label="' + esc(t('op.mais')) + '"' + (max !== null && q >= max ? ' disabled' : '') + '>+</button></span>'
+      '<button class="btn mini" data-a="mais" data-i="' + idx + '" data-foco="mais:' + idx + '" aria-label="' + esc(t('op.mais')) + '"' + ((max !== null && q >= max) || bloqueioDeIntensity(op.id) ? ' disabled' : '') + '>+</button></span>'
     );
   }
   if (op.escolha) {
@@ -568,14 +601,17 @@ function controlesDaCompra(op, c, idx) {
   const rebate = (op.descontos || []).find((d) => d.tipo === 'porMembro');
   if (rebate) {
     const marcados = new Set((Array.isArray(c.rebates) ? c.rebates : []).map((x) => normalizarNome(x)));
+    // Defense Rebates Disabled: as caixas ficam desativadas; a que já vem marcada de um save antigo fica livre para desmarcar.
+    const desligados = rebatesDesligados();
     const pessoas = [{ nome: 'contractor', rotulo: t('rebate.contractor') }].concat(
       companionsDaBuild().filter((cp) => cp.papel !== 'figurante' && (cp.estado || 'no séquito') === 'no séquito').map((cp) => ({ nome: cp.nome, rotulo: cp.nome + ' (T' + cp.tier + ')', sugere: sugereRebate(cp.nome, cp.obra, op.id) })));
     if (sugereRebatePessoa(pessoasDaBuild()[0], op.id)) pessoas[0].sugere = true;
     h.push(
       '<fieldset class="campo rebates"><legend>' + esc(t('rebate.titulo', tm(rebate.condicao) || '')) + '</legend>' +
+      (desligados ? faixaDeBloqueio(desligados, marcados.size > 0, 'intensity.bloqueiaRebate') : '') +
       pessoas.map((p) => '<label class="check"><input type="checkbox" data-a="rebate" data-i="' + idx + '" data-v="' + esc(p.nome) + '" data-foco="rebate:' + idx + ':' + esc(p.nome) + '"' +
-        (marcados.has(normalizarNome(p.nome)) ? ' checked' : '') + '> ' + esc(p.rotulo) + (p.sugere ? ' <span class="ficha bom" title="' + esc(t('banco.sugestaoDica')) + '">★ ' + esc(t('banco.sugestao')) + '</span>' : '') + '</label>').join('') +
-      (companionsDaBuild().length ? '<span class="dica">' + esc(t('rebate.auto')) + '</span>' : '<span class="dica">' + esc(t('rebate.semCompanions')) + '</span>') +
+        (marcados.has(normalizarNome(p.nome)) ? ' checked' : desligados ? ' disabled' : '') + '> ' + esc(p.rotulo) + (p.sugere && !desligados ? ' <span class="ficha bom" title="' + esc(t('banco.sugestaoDica')) + '">★ ' + esc(t('banco.sugestao')) + '</span>' : '') + '</label>').join('') +
+      (desligados ? '' : companionsDaBuild().length ? '<span class="dica">' + esc(t('rebate.auto')) + '</span>' : '<span class="dica">' + esc(t('rebate.semCompanions')) + '</span>') +
       '</fieldset>'
     );
   }
@@ -849,7 +885,8 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   const compras = comprasDe(op.id);
   const brinde = brindes.get(op.id);
   const falta = compras.length ? null : requisitoAtendido(op, R, D);
-  const estado = estadoDaOpcao(op, compras, brinde, falta);
+  const bloq = brinde ? null : bloqueioDeIntensity(op.id);
+  const estado = estadoDaOpcao(op, compras, brinde, falta, bloq);
   const classe = 'opcao estado-' + estado + (compras.length ? ' sel' : brinde ? ' gratis' : '') + (falta && !falta.ok ? ' falta' : '') + (destaqueOpcao === op.id ? ' mudou' : '');
   const perkDeCompanion = Object.values(PERKS_DE_COMPRA).some((p) => p.id === op.id);
   const precoGratis = (op.custo || {}).tipo === 'gratis';
@@ -871,7 +908,7 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
       listaDeCompra(op, compras, fraco);
   } else if (compras.length) {
     corpo = '<div class="painel-compra">' + compras.map(({ c, idx }) => '<div class="linha-compra">' + controlesDaCompra(op, c, idx) + '</div>').join('');
-    if (op.escolha && !op.escolha.multipla && (maxCompras(op) === null || maxCompras(op) > compras.length)) {
+    if (!bloq && op.escolha && !op.escolha.multipla && (maxCompras(op) === null || maxCompras(op) > compras.length)) {
       corpo += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + svgIcone('mais') + esc(t('op.adicionarOutra')) + '</button></div>';
     }
     corpo += '</div>';
@@ -879,11 +916,13 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     corpo = '<div class="controles"><span class="dica">' + esc(t('op.perkNaCompanion')) + '</span> <button class="btn mini" data-a="aba" data-id="companions" data-topo="1">' + esc(t('aba.companions')) + ' →</button></div>';
   } else {
     const fraco = estado === 'bloqueada' || estado === 'sem-saldo';
-    acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome) + '">' + svgIcone('mais') + '<span>' + esc(t('op.adicionar')) + '</span></button>';
+    acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome) + '"' + (bloq ? ' disabled' : '') + '>' + svgIcone('mais') + '<span>' + esc(t('op.adicionar')) + '</span></button>';
     if (op.id === ID_TEMPLATE_I) corpo = painelTemplates(op, compras);
   }
   let faixa = '';
-  if (falta && !falta.ok) {
+  if (bloq) {
+    faixa = faixaDeBloqueio(bloq, compras.length > 0, 'intensity.bloqueia');
+  } else if (falta && !falta.ok) {
     faixa = '<p class="faixa bloqueio">' + svgIcone('cadeado') + '<span>' + textoComLinks(t('aviso.paraLiberar', '\u0001'), requisitoComLinks(op.requisitos)) + '</span></p>';
   } else if (estado === 'sem-saldo') {
     const f = faltaParaComprar(op);
@@ -1315,9 +1354,13 @@ function renderOrigem() {
         } else if (sel && op.custo && ['formula', 'diferencaDeTier'].includes(op.custo.tipo)) {
           extra = '<div class="controles"><label class="campo">' + esc(t('op.custoManual')) + '<input type="number" inputmode="numeric" data-a="origem-custo" value="' + esc((E.origem && E.origem.custoManual) || 0) + '"></label></div>';
         }
+        // Origem que a Intensity tira da loja (Twilight Zone): desativada; se já está escolhida, a nota pede outra.
+        const bloq = bloqueioDeIntensity(op.id);
+        const classe = sel ? ' sel estado-comprada' : bloq ? ' estado-bloqueada' : ' estado-disponivel';
         return (
-          '<article class="opcao alternavel' + (sel ? ' sel estado-comprada' : ' estado-disponivel') + (destaqueOpcao === op.id ? ' mudou' : '') + '" id="op-' + esc(op.id) + '">' +
-          '<div class="opcao-cabeca"><label class="check grande"><input type="radio" name="origem" data-a="origem" data-id="' + esc(op.id) + '" data-foco="origem:' + esc(op.id) + '"' + (sel ? ' checked' : '') + '> <h3>' + destacarBusca(op.nome) + '</h3></label><span class="preco' + ((op.custo || {}).tipo === 'gratis' ? ' preco-gratis' : '') + '">' + esc(precoTexto(op)) + '</span></div>' +
+          '<article class="opcao alternavel' + classe + (destaqueOpcao === op.id ? ' mudou' : '') + '" id="op-' + esc(op.id) + '">' +
+          '<div class="opcao-cabeca"><label class="check grande"><input type="radio" name="origem" data-a="origem" data-id="' + esc(op.id) + '" data-foco="origem:' + esc(op.id) + '"' + (sel ? ' checked' : bloq ? ' disabled' : '') + '> <h3>' + destacarBusca(op.nome) + '</h3></label><span class="preco' + ((op.custo || {}).tipo === 'gratis' ? ' preco-gratis' : '') + '">' + esc(precoTexto(op)) + '</span></div>' +
+          (bloq ? faixaDeBloqueio(bloq, sel, 'intensity.bloqueiaOrigem') : '') +
           marcasDe(op, brindes.get(op.id), null) + (extra ? '<div class="painel-compra">' + extra + '</div>' : '') + blocoDescricao(op) + '</article>'
         );
       })
@@ -1428,7 +1471,7 @@ function renderCategoria(cat) {
   const doFiltro = ops.filter(filtraBusca);
   const filtro = filtroAtual();
   const compradas = doFiltro.filter((op) => comprasDe(op.id).length || brindes.has(op.id));
-  const disponiveis = doFiltro.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || (requisitoAtendido(op, R, D).ok && cabeNoSaldo(op)));
+  const disponiveis = doFiltro.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || (!bloqueioDeIntensity(op.id) && requisitoAtendido(op, R, D).ok && cabeNoSaldo(op)));
   const visiveis = filtro === 'compradas' ? compradas : filtro === 'disponiveis' ? disponiveis : doFiltro;
   let html = barraDeFiltros({ todas: doFiltro.length, disponiveis: disponiveis.length, compradas: compradas.length });
   if (!visiveis.length) {
@@ -1585,6 +1628,7 @@ function renderMundos() {
 function renderCompanions() {
   const ed = companionEmEdicao != null ? E.companions[companionEmEdicao] : null;
   const v = ed || { nome: '', obra: '', tier: '1', entrada: 'compra', papel: 'companion', de: '', estado: 'no séquito', perk: '' };
+  const soYeet = intensitySoYeet();
   const precoTier = (x) => {
     const p = precoDoTier(D.economia, x);
     return p ? (p.img ? p.img + ' IMG' : t('cp.creditos', p.creditos)) : '';
@@ -1611,13 +1655,14 @@ function renderCompanions() {
     ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(v.de || '') + '"></label>' +
     '<label class="campo">' + esc(t('cp.perk')) + '<select id="cp-perk">' +
-    [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>' +
+    [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + (x && soYeet && !perkValeComSoYeet(x) && x !== (v.perk || '') ? ' disabled' : '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.estado')) + '<select id="cp-estado">' +
     ESTADOS_COMPANION.map((x) => '<option value="' + x + '"' + sel(x, v.estado) + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select></label>' +
     '</fieldset>' +
     '</div><div class="linha-botoes"><button class="btn primario" data-a="cp-salvar" data-foco="cp-salvar">' + svgIcone(ed ? 'ok' : 'mais') + esc(ed ? t('cp.salvar') : t('cp.adicionarBtn')) + '</button>' +
     (ed ? '<button class="btn" data-a="cp-cancelar">' + esc(t('cp.cancelar')) + '</button>' : '') + '</div>' +
     '<p class="dica">' + esc(t('cp.perkDica')) + '</p>' +
+    (soYeet ? faixaDeBloqueio(soYeet, false, 'intensity.soYeet') : '') +
     (mensagemCompanion ? '<p class="mensagem erro" role="alert">' + esc(mensagemCompanion) + '</p>' : '') +
     guiaDeTier() + '</section>' +
     '<h2 class="titulo-secao">' + svgIcone('companions') + esc(t('cp.sequitoTitulo')) + (E.companions.length ? '<span class="conta">' + E.companions.length + '</span>' : '') + '</h2>' +
@@ -3000,6 +3045,7 @@ function montarEstrutura() {
 function adicionarCompra(id, valor) {
   const op = IX.porId.get(id);
   if (!op) return;
+  if (bloqueioDeIntensity(id) && !brindesPorId().has(id)) return; // a Intensity marcada tira a opção da loja
   // Compra pela lista: o valor tem que ser um da lista da opção.
   const v = valor && op.escolha && (op.escolha.opcoes || []).find((o) => normalizarNome(o.valor) === normalizarNome(valor));
   destaqueOpcao = id;
@@ -3586,6 +3632,13 @@ function salvarCompanion() {
     renderizarTudo();
     return;
   }
+  // Submissive and Yeetable: companion comprada só entra por Yeet (Drop-In e Walk-In ainda podem usar Yoink).
+  const soYeet = intensitySoYeet();
+  if (soYeet && v.entrada === 'compra' && !perkValeComSoYeet(v.perk)) {
+    mensagemCompanion = t('cp.soYeetErro', soYeet.nome);
+    renderizarTudo();
+    return;
+  }
   mensagemCompanion = '';
   const tier = ['X', 'Y', 'Z'].includes(v.tier) ? v.tier : parseInt(v.tier, 10);
   const novo = { nome: v.nome, obra: v.obra, tier, entrada: v.entrada, papel: v.papel, estado: v.estado };
@@ -3646,19 +3699,23 @@ function aoMudar(ev) {
     case 'pvp-rides': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); e.pvp.rides = Math.max(0, parseInt(v, 10) || 0); }); break;
     case 'pvp-calc': { const k = el.getAttribute('data-k'); pvpCalc[k] = /N$/.test(k) ? parseInt(v, 10) || 0 : v; renderizarTudo(); break; }
     case 'pvp-op': { const k = el.getAttribute('data-k'); const o = pvpCalc.oponentes[i]; if (o) o[k] = k === 'forca' ? parseInt(v, 10) || 5 : v; renderizarTudo(); break; }
-    case 'rebate': aplicar((e) => {
-      const c = e.compras[i];
-      const val = el.getAttribute('data-v');
-      const n = normalizarNome(val);
-      const l = Array.isArray(c.rebates) ? c.rebates.filter((x) => normalizarNome(x) !== n) : [];
-      const tirados = (c.rebatesTirados || []).filter((x) => normalizarNome(x) !== n);
-      if (el.checked) l.push(val); else tirados.push(val);
-      if (l.length) c.rebates = l; else delete c.rebates;
-      if (tirados.length) c.rebatesTirados = tirados; else delete c.rebatesTirados;
-    }); break;
+    case 'rebate':
+      if (el.checked && rebatesDesligados()) { el.checked = false; break; }
+      aplicar((e) => {
+        const c = e.compras[i];
+        const val = el.getAttribute('data-v');
+        const n = normalizarNome(val);
+        const l = Array.isArray(c.rebates) ? c.rebates.filter((x) => normalizarNome(x) !== n) : [];
+        const tirados = (c.rebatesTirados || []).filter((x) => normalizarNome(x) !== n);
+        if (el.checked) l.push(val); else tirados.push(val);
+        if (l.length) c.rebates = l; else delete c.rebates;
+        if (tirados.length) c.rebatesTirados = tirados; else delete c.rebatesTirados;
+      }); break;
     case 'arquetipo': aplicar((e) => { const l = (e.arquetipos || []).filter((x) => x !== id); if (el.checked) l.push(id); e.arquetipos = ARQUETIPOS.filter((a) => l.includes(a)); }); break;
     case 'tier-contractor': aplicar((e) => { e.tierContractor = v; }); break;
-    case 'origem': destaqueOpcao = id; aplicar((e) => { e.origem = { id, escolha: '' }; }); break;
+    case 'origem':
+      if (bloqueioDeIntensity(id)) { el.checked = false; break; }
+      destaqueOpcao = id; aplicar((e) => { e.origem = { id, escolha: '' }; }); break;
     case 'origem-nome': case 'origem-tier': {
       const nome = a === 'origem-nome' ? v.trim() : (($('[data-a="origem-nome"]') || {}).value || '').trim();
       const tier = a === 'origem-tier' ? v : (($('[data-a="origem-tier"]') || {}).value || '');

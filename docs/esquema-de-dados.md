@@ -253,12 +253,15 @@ Opção que muda budget, Intensity, empréstimo ou uma regra geral:
 
 As opções de Intensity que desligam uma categoria inteira (No Bindings e Heritages Banned) usam `efeitos: [{ "tipo": "regra", "id": "bloqueia-categoria", "categoria": "bindings" }]`: o motor passa a recusar compras dessa categoria. Um campo `"exceto": ["bindings/empty-hand"]` lista as opções que o bloqueio deixa passar (No Bindings prende a pessoa ao Empty Hand, então ele continua valendo). No Defenses e Resistance Only **não** bloqueiam: as Defenses ainda podem ser compradas, só não funcionam.
 
-Outras duas regras de efeito mexem em requisitos e exclusões, e o motor as lê nas opções de Intensity escolhidas:
+Outras regras de efeito mexem em requisitos e exclusões, e o motor as lê nas opções de Intensity escolhidas:
 
 | `id` da regra | Campos | O que faz |
 |---|---|---|
 | `libera-grupo-exclusivo` | `grupo` | O `grupoExclusivo` citado deixa de excluir. Ancestral Diversity libera `heritages-raiz` (as quatro raízes de Heritage, exclusivas entre si). |
 | `dispensa-requisito` | `requisito`, `em` | Para cada opção listada em `em`, o requisito pelo id `requisito` vale como atendido. Nomad e Lawless dispensam Pocket Apartment em All Roads Lead to Home e Sweet Home (Pocket Apartment, nesses modos, não pode ser comprado). |
+| `so-uma-do-grupo` | `grupo` | Depois que uma opção do `grupoExclusivo` citado foi comprada, as outras saem da loja. Only One Heritage usa `heritages-raiz`: com uma raiz de Heritage na build, as outras ficam desativadas. |
+
+Na interface, o que a Intensity marcada proíbe fica desativado (sem botão de adicionar), com a nota "Não vale com a Intensity ...": as `exclusoes` de cada Intensity que apontam para fora da Intensity, as categorias de `bloqueia-categoria` (menos `exceto`) e o `so-uma-do-grupo`. Quem já tinha a opção num save antigo continua com o botão de remover. A lista sai de `bloqueiosDeIntensity` no motor.
 
 ---
 

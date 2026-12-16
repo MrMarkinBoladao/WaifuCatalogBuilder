@@ -300,7 +300,7 @@
       "grupo": "intensity-heritages",
       "custo": {"tipo": "gratis"},
       "grupoExclusivo": "intensity-heritages",
-      "efeitos": [{"tipo": "intensity", "valor": 1}],
+      "efeitos": [{"tipo": "intensity", "valor": 1}, {"tipo": "regra", "id": "so-uma-do-grupo", "grupo": "heritages-raiz"}],
       "resumo": "Depois da primeira Heritage, ele não pode ganhar outra por meio nenhum. Heritage não tem reembolso, então a escolha é definitiva.",
       "verificado": true,
       "referencia": "negociacoes-intensity.md"
@@ -362,6 +362,15 @@
       "exclusoes": [
         "sanctuaries-e-strongholds/pocket-apartment",
         "sanctuaries-e-strongholds/sanctuary",
+        "sanctuaries-e-strongholds/persistent-corruption",
+        "sanctuaries-e-strongholds/rewards-and-lobbying",
+        "sanctuaries-e-strongholds/laws-of-man",
+        "sanctuaries-e-strongholds/laws-of-the-jungle",
+        "sanctuaries-e-strongholds/laws-of-science",
+        "sanctuaries-e-strongholds/laws-of-magic",
+        "sanctuaries-e-strongholds/laws-of-cognition",
+        "sanctuaries-e-strongholds/tax-laws",
+        "sanctuaries-e-strongholds/laws-of-reality",
         "sanctuaries-e-strongholds/stronghold"
       ],
       "grupoExclusivo": "intensity-demiplane",
