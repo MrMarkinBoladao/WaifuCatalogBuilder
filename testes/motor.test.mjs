@@ -82,7 +82,7 @@ test('requisito de id, de compras repetidas e declarado', () => {
   assert.equal(avisosDe(dois, 'ERRO').length, 0);
   const decl = calcular(base({ compras: [{ id: 'lures/dirty-minds' }] }), dados);
   assert.equal(avisosDe(decl, 'ERRO').length, 0);
-  assert.ok(avisosDe(decl, 'AVISO').some((t) => /Requisito declarado.*alguém com a mente suja.*Dirty Minds/.test(t)));
+  assert.ok(avisosDe(decl, 'AVISO').some((t) => /Requisito que o Builder não verifica.*alguém com a mente suja.*Dirty Minds/.test(t)));
 });
 
 test('exclusões: duas bindings ativas se excluem', () => {

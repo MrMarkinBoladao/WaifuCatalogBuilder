@@ -1124,7 +1124,7 @@ export function calcular(estadoEntrada, dados) {
       if (!ok) {
         if (temDeclarado(op.requisitos) && avaliar(op.requisitos, ctxIntensity, ix, op.id, true)) {
           for (const t of textosDeclarados(op.requisitos, [])) {
-            aviso('AVISO', 'Requisito declarado, que o Builder não verifica: ' + t + '. Afeta: ' + op.nome + '.');
+            aviso('AVISO', 'Requisito que o Builder não verifica: ' + t + '. Afeta: ' + op.nome + '.');
           }
         } else {
           aviso(
