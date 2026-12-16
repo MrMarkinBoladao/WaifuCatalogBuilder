@@ -246,6 +246,8 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
       if (!['lista', 'texto', 'opcao'].includes(e.tipo)) erro(op, 'escolha.tipo precisa ser lista, texto ou opcao');
       if (e.rotulo !== undefined && typeof e.rotulo !== 'string') erro(op, 'escolha.rotulo precisa de texto');
       if (e.multipla !== undefined && typeof e.multipla !== 'boolean') erro(op, 'escolha.multipla precisa ser booleano');
+      if (e.semRepetir !== undefined && (!Array.isArray(e.semRepetir) || !e.semRepetir.every((x) => ids.has(x)))) erro(op, 'escolha.semRepetir precisa ser lista de ids existentes');
+      if (e.semRepetir !== undefined && (e.tipo !== 'lista' || e.multipla)) erro(op, 'escolha.semRepetir só vale para lista de uma escolha');
       if (e.tipo === 'lista') {
         if (!Array.isArray(e.opcoes) || !e.opcoes.length) erro(op, 'escolha lista precisa de "opcoes"');
         else {

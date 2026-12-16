@@ -806,6 +806,20 @@ function nomeDe(ix, id) {
   return o ? o.nome : id;
 }
 
+// Grupos de opções cujas escolhas não se repetem entre si (a opção e os ids do seu `escolha.semRepetir`).
+export function gruposSemRepetir(ops, ix) {
+  const grupos = [];
+  const feitos = new Set();
+  for (const op of ops) {
+    const extra = op && op.escolha && op.escolha.semRepetir;
+    if (!Array.isArray(extra) || feitos.has(op.id)) continue;
+    const ids = new Set([op.id, ...extra]);
+    for (const i of ids) feitos.add(i);
+    grupos.push({ ids, nomes: [...ids].sort((a, b) => (ix.ordem.get(a) ?? 0) - (ix.ordem.get(b) ?? 0)).map((i) => (ix.porId.get(i) || { nome: i }).nome) });
+  }
+  return grupos;
+}
+
 function lista(x) {
   if (x == null || x === '') return [];
   return Array.isArray(x) ? x.map(String) : [String(x)];
@@ -1127,6 +1141,24 @@ export function calcular(estadoEntrada, dados) {
     }
     if (op.soNaCriacao) {
       /* a build é só o estado de criação: nada a avisar */
+    }
+  }
+  // Escolhas que não se repetem entre compras (`escolha.semRepetir`): no Tempest Jewelry e no Luxury Goods cada
+  // tipo de joia vale uma vez só ("Select an additional jewelry type"). Save antigo com repetição não quebra: avisa.
+  for (const grupo of gruposSemRepetir(comprasValidas.map(({ op }) => op), ix)) {
+    const vistos = new Map();
+    for (const { c, op } of comprasValidas) {
+      if (!grupo.ids.has(op.id)) continue;
+      for (const e of lista(c.escolha)) {
+        const k = normalizarNome(e);
+        if (!k) continue;
+        const v = vistos.get(k) || { valor: String(e).trim(), n: 0 };
+        v.n++;
+        vistos.set(k, v);
+      }
+    }
+    for (const { valor, n } of vistos.values()) {
+      if (n > 1) aviso('ERRO', 'Escolha repetida em ' + grupo.nomes.join(' / ') + ': ' + valor + ' (' + n + ' vezes). Cada uma vale uma vez só.');
     }
   }
   // Template Stacking: cada template é de uma pessoa da build, tem nome, e o Template Stacking II aponta para um

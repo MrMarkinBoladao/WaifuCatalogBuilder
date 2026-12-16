@@ -584,6 +584,7 @@
       "escolha": {
         "rotulo": "Tipo de joia",
         "tipo": "lista",
+        "semRepetir": ["bindings/luxury-goods"],
         "opcoes": [
           {"valor": "Choker"},
           {"valor": "Ring"},
@@ -608,6 +609,7 @@
       "escolha": {
         "rotulo": "Tipo de joia",
         "tipo": "lista",
+        "semRepetir": ["bindings/tempest-jewelry"],
         "opcoes": [
           {"valor": "Choker"},
           {"valor": "Ring"},
