@@ -866,10 +866,18 @@ export function calcular(estadoEntrada, dados) {
   let efeitoBudget = 0;
   let efeitoLimite = 0;
   const idsIntensity = [];
+  // Danger Rating X: Cash Still Rules e With A Little Help From My Friends não valem ("all other intensities available
+  // for selection outside of Cash Still Rules or With a Little Help From My Friends"). Num save antigo que as tenha
+  // marcadas, elas ficam de fora da conta e dos efeitos, com um aviso.
+  const proibidasDrx = estado.drx === true && eco.dangerRatingX ? new Set(eco.dangerRatingX.proibidas || []) : new Set();
   for (const id of estado.intensity || []) {
     const op = ix.porId.get(id);
     if (!op) {
       aviso('ERRO', 'Opção de Intensity desconhecida: ' + id + '.');
+      continue;
+    }
+    if (proibidasDrx.has(id)) {
+      aviso('AVISO', 'Danger Rating X não permite ' + op.nome + '; a opção foi ignorada (desmarque em Intensity).');
       continue;
     }
     if (idsIntensity.includes(id)) continue;
@@ -897,9 +905,6 @@ export function calcular(estadoEntrada, dados) {
   if (modoDrx) {
     for (const id of cfgDrx.obrigatorias || []) {
       if (!idsIntensity.includes(id)) aviso('ERRO', 'Danger Rating X exige ' + nomeDe(ix, id) + ' (a companion de tier imaginário é a outra metade da conta).');
-    }
-    for (const id of cfgDrx.proibidas || []) {
-      if (idsIntensity.includes(id)) aviso('ERRO', 'Danger Rating X não permite ' + nomeDe(ix, id) + '.');
     }
   }
   const it = intensityDaConta(soma, ecoIntensity);
