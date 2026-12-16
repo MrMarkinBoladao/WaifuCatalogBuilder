@@ -729,6 +729,37 @@ export function migrarTalentSharing(compras) {
   return out;
 }
 
+// Opções compradas pela lista (`escolha.comprarPelaLista`, ex.: Elemental Inkarnation) têm uma compra por valor.
+// Saves e textos de antes podiam guardar várias numa linha só (quantidade 3, ou uma lista de elementos): aqui cada
+// uma vira uma compra com o seu valor; compra sem valor fica com a escolha vazia. O preço não muda (a sequência
+// conta todas as compras da opção). Devolve a mesma lista quando não há nada a mudar.
+export function idsCompradosPelaLista(dados) {
+  const ids = new Set();
+  for (const cat of Object.values((dados && dados.categorias) || {})) {
+    for (const op of cat.opcoes || []) if (op.escolha && op.escolha.comprarPelaLista) ids.add(op.id);
+  }
+  return ids;
+}
+
+export function migrarCompraPelaLista(compras, ids) {
+  if (!Array.isArray(compras) || !ids || !ids.size) return compras;
+  const antiga = (c) => c && ids.has(c.id) && (Math.trunc(Number(c.quantidade) || 1) > 1 || Array.isArray(c.escolha));
+  if (!compras.some(antiga)) return compras;
+  const out = [];
+  for (const c of compras) {
+    if (!antiga(c)) { out.push(c); continue; }
+    const valores = lista(c.escolha).map((x) => x.trim()).filter(Boolean);
+    const n = Math.max(1, Math.trunc(Number(c.quantidade) || 1), valores.length);
+    for (let i = 0; i < n; i++) {
+      const novo = i === 0 ? { ...c } : { id: c.id };
+      delete novo.quantidade;
+      novo.escolha = valores[i] || '';
+      out.push(novo);
+    }
+  }
+  return out;
+}
+
 export function estadoVazio() {
   return {
     contractor: '',

@@ -228,6 +228,8 @@ Opção que pede uma decisão (um elemento, um tema, uma instalação, um alvo):
 - `tipo` é `lista` (o usuário escolhe de uma lista fixa), `texto` (texto livre, como o nome de um alvo) ou `opcao` (escolhe outra opção da build: "uma cópia de Mind Defense").
 - Em `lista`, cada alternativa pode trazer `custo` (com `custo: { "tipo": "porEscolha" }` na opção), `gratis` e `requisitos`.
 - `multipla: true` permite várias escolhas na mesma compra (cada uma é cobrada). No texto exportado: `[Garage, Hangar]`.
+- `semRepetir: [ids]` (só em `lista` de uma escolha) diz que cada valor vale uma vez só entre as compras desta opção e das opções listadas (lista vazia: só entre as compras desta opção). A lista de cada compra esconde o que outra já escolheu, e um valor repetido num save antigo vira erro no livro-caixa.
+- `comprarPelaLista: true` (precisa de `semRepetir`) mostra no cartão os valores ainda disponíveis como botões: cada clique compra um, já com o valor escolhido (Elemental Inkarnation: um elemento por compra).
 - A escolha aparece entre colchetes na linha do texto exportado.
 
 ---
@@ -399,6 +401,8 @@ Três opções reais, em JSON. Os valores são os da referência na data deste d
       "escolha": {
         "rotulo": "Elemento",
         "tipo": "lista",
+        "semRepetir": [],
+        "comprarPelaLista": true,
         "opcoes": [
           {
             "valor": "Luminal"

@@ -248,6 +248,8 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
       if (e.multipla !== undefined && typeof e.multipla !== 'boolean') erro(op, 'escolha.multipla precisa ser booleano');
       if (e.semRepetir !== undefined && (!Array.isArray(e.semRepetir) || !e.semRepetir.every((x) => ids.has(x)))) erro(op, 'escolha.semRepetir precisa ser lista de ids existentes');
       if (e.semRepetir !== undefined && (e.tipo !== 'lista' || e.multipla)) erro(op, 'escolha.semRepetir só vale para lista de uma escolha');
+      if (e.comprarPelaLista !== undefined && e.comprarPelaLista !== true) erro(op, 'escolha.comprarPelaLista precisa ser true');
+      if (e.comprarPelaLista && !Array.isArray(e.semRepetir)) erro(op, 'escolha.comprarPelaLista precisa de escolha.semRepetir');
       if (e.tipo === 'lista') {
         if (!Array.isArray(e.opcoes) || !e.opcoes.length) erro(op, 'escolha lista precisa de "opcoes"');
         else {

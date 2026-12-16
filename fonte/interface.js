@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -161,7 +161,7 @@ function normalizarEstado(e) {
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
-  out.compras = migrarTalentSharing(migrarTemplateStacking(out.compras));
+  out.compras = migrarCompraPelaLista(migrarTalentSharing(migrarTemplateStacking(out.compras)), D ? idsCompradosPelaLista(D) : null);
   return out;
 }
 
@@ -493,6 +493,25 @@ function escolhasTomadas(op, idx) {
     }
   });
   return r;
+}
+
+// `escolha.comprarPelaLista` (Elemental Inkarnation): o cartão mostra os valores que ainda dá para comprar, cada um
+// um botão que compra já com o valor escolhido. O que outra compra já tem some da lista; com tudo comprado, nada.
+function listaDeCompra(op, compras, fraco) {
+  const e = op.escolha;
+  const tomadas = escolhasTomadas(op, -1) || new Set();
+  const livres = (e.opcoes || []).filter((o) => !tomadas.has(normalizarNome(o.valor)));
+  const max = maxCompras(op);
+  if (!livres.length || (max !== null && compras.length >= max)) return '';
+  const feitas = compras.reduce((n, { c }) => n + Math.max(1, Math.trunc(Number(c.quantidade) || 1)), 0);
+  const p = precoDaCompra(op, feitas + 1, []);
+  const preco = p && p.ok ? fmt(p.creditos) : precoTexto(op);
+  const titulo = t(compras.length ? 'op.listaOutro' : 'op.listaPrimeiro', preco);
+  return (
+    '<div class="lista-compra" role="group" aria-label="' + esc(titulo) + '"><p class="dica">' + esc(titulo) + '</p><div class="lista-compra-botoes">' +
+    livres.map((o) => '<button class="btn mini' + (fraco ? '' : ' primario') + '" data-a="adicionar-escolha" data-id="' + esc(op.id) + '" data-v="' + esc(o.valor) + '" data-foco="adicionar-escolha:' + esc(op.id) + ':' + esc(o.valor) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome + ' (' + tm(o.valor) + ')') + '">' + svgIcone('mais') + '<span>' + esc(tm(o.valor)) + '</span></button>').join('') +
+    '</div></div>'
+  );
 }
 
 function controlesDaCompra(op, c, idx) {
@@ -845,6 +864,11 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   } else if (op.id === ID_TEMPLATE_II) {
     // Template Stacking II se marca em cada template, no cartão do Template Stacking I.
     corpo = painelTemplateII(compras);
+  } else if (op.escolha && op.escolha.comprarPelaLista) {
+    // Elemental Inkarnation: uma linha por elemento comprado e, embaixo, os elementos que ainda dá para comprar.
+    const fraco = !compras.length && (estado === 'bloqueada' || estado === 'sem-saldo');
+    corpo = (compras.length ? '<div class="painel-compra">' + compras.map(({ c, idx }) => '<div class="linha-compra">' + controlesDaCompra(op, c, idx) + '</div>').join('') + '</div>' : '') +
+      listaDeCompra(op, compras, fraco);
   } else if (compras.length) {
     corpo = '<div class="painel-compra">' + compras.map(({ c, idx }) => '<div class="linha-compra">' + controlesDaCompra(op, c, idx) + '</div>').join('');
     if (op.escolha && !op.escolha.multipla && (maxCompras(op) === null || maxCompras(op) > compras.length)) {
@@ -2973,17 +2997,19 @@ function montarEstrutura() {
 // ---------------------------------------------------------------------------
 // Ações
 
-function adicionarCompra(id) {
+function adicionarCompra(id, valor) {
   const op = IX.porId.get(id);
   if (!op) return;
+  // Compra pela lista: o valor tem que ser um da lista da opção.
+  const v = valor && op.escolha && (op.escolha.opcoes || []).find((o) => normalizarNome(o.valor) === normalizarNome(valor));
   destaqueOpcao = id;
   aplicar((e) => {
     const c = { id };
     if (op.compraPorPessoa) c.pessoa = 'contractor';
-    if (op.escolha && op.escolha.tipo === 'lista' && !op.escolha.multipla) c.escolha = '';
+    if (op.escolha && op.escolha.tipo === 'lista' && !op.escolha.multipla) c.escolha = v ? v.valor : '';
     e.compras.push(c);
   });
-  avisarNoTopo(t('toast.adicionado', op.nome));
+  avisarNoTopo(t('toast.adicionado', v ? op.nome + ' (' + tm(v.valor) + ')' : op.nome));
 }
 
 function copiar() {
@@ -3266,6 +3292,13 @@ function aoClicar(ev) {
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
     case 'adicionar': adicionarCompra(id); break;
+    case 'adicionar-escolha': {
+      adicionarCompra(id, el.getAttribute('data-v'));
+      // O botão some da lista; o foco vai para o primeiro tipo que ainda dá para comprar, ou para a linha nova.
+      const b = $('[data-a="adicionar-escolha"][data-id="' + id.replace(/"/g, '\\"') + '"]') || $('[data-foco="escolha:' + (E.compras.length - 1) + '"]');
+      if (b && (!doc.activeElement || doc.activeElement === doc.body)) b.focus({ preventScroll: true });
+      break;
+    }
     case 'ts-remover': {
       destaqueOpcao = ID_TEMPLATE_I;
       aplicar((e) => removerTemplate(e, i));
@@ -3284,7 +3317,7 @@ function aoClicar(ev) {
       aplicar((e) => e.compras.splice(i, 1));
       if (op) {
         avisarNoTopo(t('toast.removido', op.nome));
-        const b = $('[data-foco="adicionar:' + op.id.replace(/"/g, '\\"') + '"]');
+        const b = $('[data-foco="adicionar:' + op.id.replace(/"/g, '\\"') + '"]') || $('[data-a="adicionar-escolha"][data-id="' + op.id.replace(/"/g, '\\"') + '"]');
         if (b && (!doc.activeElement || doc.activeElement === doc.body)) b.focus({ preventScroll: true });
       }
       break;
