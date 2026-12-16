@@ -478,11 +478,32 @@ function regraImpl(id) {
   return regraImplementada(id);
 }
 
+// Escolhas já feitas por outras compras do grupo `escolha.semRepetir` (ex.: o tipo de joia do Tempest Jewelry e
+// dos outros Luxury Goods), em forma normalizada. null quando a opção não tem esse grupo.
+function escolhasTomadas(op, idx) {
+  const extra = op.escolha && !op.escolha.multipla && op.escolha.semRepetir;
+  if (!Array.isArray(extra)) return null;
+  const ids = new Set([op.id, ...extra]);
+  const r = new Set();
+  E.compras.forEach((c, i) => {
+    if (i === idx || !ids.has(c.id)) return;
+    for (const x of Array.isArray(c.escolha) ? c.escolha : [c.escolha]) {
+      const k = x ? normalizarNome(x) : '';
+      if (k) r.add(k);
+    }
+  });
+  return r;
+}
+
 function controlesDaCompra(op, c, idx) {
   const h = [];
   const max = maxCompras(op);
   const multipla = !!(op.escolha && op.escolha.multipla);
-  if (!multipla && (max === null || max > 1)) {
+  const tomadas = escolhasTomadas(op, idx);
+  // Com escolha que não se repete (Luxury Goods), cada compra é uma linha com o seu tipo: sem contador, a não
+  // ser num save antigo que já tem mais de uma na mesma linha (para poder baixar).
+  const semContador = tomadas && (c.quantidade || 1) <= 1;
+  if (!multipla && !semContador && (max === null || max > 1)) {
     const q = c.quantidade || 1;
     h.push(
       '<span class="stepper"><button class="btn mini" data-a="menos" data-i="' + idx + '" data-foco="menos:' + idx + '" aria-label="' + esc(t('op.menos')) + '"' + (q <= 1 ? ' disabled' : '') + '>−</button>' +
@@ -505,12 +526,21 @@ function controlesDaCompra(op, c, idx) {
             .join('') + '</fieldset>'
         );
       } else {
+        // Com `semRepetir`, some da lista o que outra compra do grupo já escolheu; a escolha desta compra fica,
+        // marcada como repetida quando outra também a tem (save antigo), para dar para trocar.
+        const minha = atual[0] ? normalizarNome(atual[0]) : '';
+        const repetida = !!(tomadas && minha && tomadas.has(minha));
+        const visiveis = (e.opcoes || []).filter((o) => !tomadas || !tomadas.has(normalizarNome(o.valor)) || normalizarNome(o.valor) === minha);
         h.push(
           '<label class="campo">' + esc(tm(e.rotulo) || t('op.escolha')) + '<select data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '">' +
           '<option value="">' + esc(t('op.escolher')) + '</option>' +
-          (e.opcoes || []).map((o) => '<option' + (atual[0] && normalizarNome(atual[0]) === normalizarNome(o.valor) ? ' selected' : '') + ' value="' + esc(o.valor) + '">' + esc(tm(o.valor)) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '') + '</option>').join('') +
+          visiveis.map((o) => {
+            const sel = minha && minha === normalizarNome(o.valor);
+            return '<option' + (sel ? ' selected' : '') + ' value="' + esc(o.valor) + '">' + esc(tm(o.valor)) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '') + (sel && repetida ? ' (' + esc(t('op.repetida')) + ')' : '') + '</option>';
+          }).join('') +
           '</select></label>'
         );
+        if (repetida) h.push('<span class="ficha ruim">' + esc(t('op.repetidaDica')) + '</span>');
       }
     } else {
       h.push('<label class="campo largo">' + esc(tm(e.rotulo) || t('op.escolha')) + '<input type="text" data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '" value="' + esc(atual[0] || '') + '"></label>');
