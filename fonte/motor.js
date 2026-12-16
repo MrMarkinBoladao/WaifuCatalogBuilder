@@ -732,7 +732,21 @@ export function usaJoiaPorPadrao(l) {
 }
 
 // O contador: quantas joias novas por dia e o limite de joias sem uso. null sem Tempest Jewelry na build.
-export function contadorTempest(contagem, companions, estadoTempest, parceiro) {
+// Nome de quem é o contractor no Tempest, pela mesma regra do "You" do texto da build (formato do BuildFix): no
+// Walk-In o contractor é o próprio personagem ("Walked-In as Gawr Gura"); no Possess e no Substitute ele continua
+// sendo "You" ("You as X (Possess)"), ou o nome do campo Contractor quando preenchido.
+export function nomeContractorTempest(estado) {
+  const o = (estado && estado.origem) || {};
+  if (o.id === 'origens/walk-in') {
+    const esc = String(o.escolha || '').trim();
+    const m = /^(.*?),\s*tier\b/i.exec(esc);
+    const nome = (m ? m[1] : esc).trim();
+    if (nome) return nome;
+  }
+  return String((estado && estado.contractor) || '').trim();
+}
+
+export function contadorTempest(contagem, companions, estadoTempest, parceiro, contractorNome) {
   if (!(contagem.get(ID_TEMPEST) > 0)) return null;
   const u = normalizarTempest(estadoTempest);
   const perks = TEMPEST_PERKS.map((id) => ({ id, n: contagem.get(id) || 0 }));
@@ -746,7 +760,7 @@ export function contadorTempest(contagem, companions, estadoTempest, parceiro) {
     porDia: 1 + nPerks,
     limite: 5 + 5 * nPerks + usando,
     perks,
-    usando: { contractor: !!contractor, parceiro: !!par, parceiroNome: parceiro ? parceiro.nome : '', temParceiro: !!parceiro, sequito, sequitoAuto, sequitoManual: u.sequito != null, total: usando },
+    usando: { contractor: !!contractor, contractorNome: contractorNome || '', parceiro: !!par, parceiroNome: parceiro ? parceiro.nome : '', temParceiro: !!parceiro, sequito, sequitoAuto, sequitoManual: u.sequito != null, total: usando },
   };
 }
 export const NOME_TANTRIC = 'Tantric Talent';
@@ -2395,7 +2409,7 @@ export function calcular(estadoEntrada, dados) {
     : temCouple && !modoDrx
       ? { nome: (estado.origemParceiro && String(estado.origemParceiro.nome || '').trim()) || '' }
       : null;
-  const tempest = contadorTempest(contagem, companions, estado.tempest, parceiroTempest);
+  const tempest = contadorTempest(contagem, companions, estado.tempest, parceiroTempest, nomeContractorTempest(estado));
   const posseObj = {};
   for (const [id, n] of contagem) if (n > 0) posseObj[id] = n;
   // Para o cartão do Talent Sharing: os Talents que o contractor tem (e Sticky Fingers, como Tantric Talent) e os que
