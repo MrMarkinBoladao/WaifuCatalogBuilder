@@ -195,6 +195,7 @@ export function renderizar(r, dados) {
   if (rs.arquetipos && rs.arquetipos.length) out.push('Arquétipos da origem: ' + rs.arquetipos.join(', '));
   if (rs.tierContractor) out.push('Tier do contractor: ' + rs.tierContractor);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
+  if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
   out.push('');
   out.push('## Intensity');
   for (const l of r.intensity.linhas) out.push('- ' + l.nome + ' | valor ' + sinalTxt(l.valor));
@@ -361,6 +362,7 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Arquétipos da origem') estado.arquetipos = v.split(',').map((x) => x.trim()).filter(Boolean);
     else if (m[1] === 'Tier do contractor') estado.tierContractor = v;
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
+    else if (m[1] === 'DR X, 7 dias') estado.drxSeteDias = /acabaram/i.test(v);
   }
 
   const buscar = (cat, nome) => {

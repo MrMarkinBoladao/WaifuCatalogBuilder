@@ -415,3 +415,77 @@ test('DR X: na tela, as duas opções ficam desativadas com nota, e marcadas num
     assert.ok(!PT.test(TEXTOS.en[k]), TEXTOS.en[k]);
   }
 });
+
+// "Once your build is finalized, any leftover credits will carry forward to your regular account. This remainder may
+// not be accessed before seven days (168 hours) have passed, but may be used for any purpose."
+function drxDepoisDoChargen() {
+  const e = estadoDrx();
+  e.chargenEncerrado = true;
+  e.foto = JSON.parse(JSON.stringify(e));
+  return e;
+}
+
+test('DR X, 7 dias: antes do prazo a sobra da criação fica guardada', () => {
+  const e = drxDepoisDoChargen();
+  let R = calcular(e, D);
+  assert.deepEqual(erros(R), []);
+  assert.equal(R.resumo.drx.reservado, 3035);
+  assert.equal(R.resumo.drx.livreAgora, 0);
+  assert.equal(R.resumo.drx.seteDias, false);
+  e.ajustes = [{ descricao: 'Gasto fora do catálogo', valor: -500 }];
+  R = calcular(e, D);
+  assert.match(erros(R).join('\n'), /sobra da criação \(3035\) só pode ser usada depois de 7 dias \(168 horas\), e os gastos depois do chargen já usam 500 dela/);
+  // O que entra depois do chargen paga as compras novas.
+  e.missoes = [{ nome: 'Missão', local: 'Mundo', escopo: 'quick', situacao: 'concluida', creditos: 600 }];
+  R = calcular(e, D);
+  assert.deepEqual(erros(R), []);
+  assert.equal(R.resumo.drx.livreAgora, 100);
+});
+
+test('DR X, 7 dias: depois do prazo a sobra pode ser usada', () => {
+  const e = drxDepoisDoChargen();
+  e.ajustes = [{ descricao: 'Gasto fora do catálogo', valor: -500 }];
+  e.drxSeteDias = true;
+  const R = calcular(e, D);
+  assert.deepEqual(erros(R), []);
+  assert.equal(R.resumo.drx.seteDias, true);
+  assert.equal(R.resumo.drx.reservado, 0);
+  assert.equal(R.resumo.drx.sobraDaCriacao, 3035);
+  assert.equal(R.resumo.drx.livreAgora, 2535);
+  assert.match(gerarBuildColar(R), /the 7 days \(168 hours\) have passed, so it can be used now/);
+});
+
+test('DR X, 7 dias: marcado com o chargen aberto só avisa; save antigo fica desmarcado', () => {
+  const e = estadoDrx();
+  e.drxSeteDias = true;
+  const R = calcular(e, D);
+  assert.deepEqual(erros(R), []);
+  assert.ok(R.avisos.some((a) => /os 7 dias contam do fim do chargen/.test(a.texto)));
+  assert.equal(R.resumo.drx.seteDias, false);
+  assert.equal(estadoVazio().drxSeteDias, false);
+  const antigo = drxDepoisDoChargen();
+  delete antigo.drxSeteDias;
+  assert.equal(calcular(antigo, D).resumo.drx.seteDias, false);
+});
+
+test('DR X, 7 dias: o texto wcb/1 guarda a marca e as mensagens têm tradução', () => {
+  const e = drxDepoisDoChargen();
+  e.drxSeteDias = true;
+  const txt = exportarTexto(e, D);
+  assert.match(txt, /^DR X, 7 dias: acabaram$/m);
+  assert.equal(importarTexto(txt, D).estado.drxSeteDias, true);
+  e.drxSeteDias = false;
+  assert.doesNotMatch(exportarTexto(e, D), /7 dias/);
+  e.ajustes = [{ descricao: 'Gasto', valor: -10 }];
+  definirIdioma('en');
+  try {
+    for (const a of calcular(e, D).avisos) assert.doesNotMatch(tm(a.texto), PT, a.texto);
+    const ab = calcular({ ...estadoDrx(), drxSeteDias: true }, D);
+    for (const a of ab.avisos) assert.doesNotMatch(tm(a.texto), PT, a.texto);
+  } finally {
+    definirIdioma('pt');
+  }
+  for (const k of ['caderno.drxSeteDias', 'caderno.drxSeteDiasAntes', 'caderno.drxSeteDiasDica', 'caderno.drxSeteDiasFeito']) {
+    assert.ok(TEXTOS.pt[k] && TEXTOS.en[k], k);
+  }
+});
