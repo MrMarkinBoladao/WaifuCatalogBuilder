@@ -164,6 +164,39 @@ export function intensityAoEscolherDrx(idsIntensity, dados) {
   return ids;
 }
 
+// Opções que a Intensity marcada tira da loja ("is not available for purchase"), para a interface deixar desativadas:
+// - as exclusões de cada Intensity que apontam para fora da Intensity (What You See Is What You Get, Twilight Zone etc.);
+// - a categoria inteira de `bloqueia-categoria`, menos o `exceto` (No Bindings, Heritages Banned);
+// - com `so-uma-do-grupo`, as outras opções do grupo exclusivo depois que uma já foi comprada (Only One Heritage).
+// Devolve Map(id da opção -> opção de Intensity que a bloqueia). A primeira Intensity da lista ganha.
+export function bloqueiosDeIntensity(idsIntensity, indice, idsComprados = []) {
+  const bloqueios = new Map();
+  const comprados = new Set(idsComprados || []);
+  const marca = (id, opInt) => {
+    if (!bloqueios.has(id)) bloqueios.set(id, opInt);
+  };
+  for (const idInt of idsIntensity || []) {
+    const opInt = indice.porId.get(idInt);
+    if (!opInt) continue;
+    for (const x of opInt.exclusoes || []) {
+      const alvo = indice.porId.get(x);
+      if (alvo && alvo.categoria !== 'intensity') marca(x, opInt);
+    }
+    for (const ef of opInt.efeitos || []) {
+      if (ef.tipo !== 'regra') continue;
+      if (ef.id === 'bloqueia-categoria') {
+        const excecoes = new Set(ef.exceto || []);
+        for (const o of indice.porCategoria.get(ef.categoria) || []) if (!excecoes.has(o.id)) marca(o.id, opInt);
+      } else if (ef.id === 'so-uma-do-grupo') {
+        const doGrupo = [];
+        for (const lista of indice.porCategoria.values()) for (const o of lista) if (o.grupoExclusivo === ef.grupo) doGrupo.push(o);
+        if (doGrupo.some((o) => comprados.has(o.id))) for (const o of doGrupo) if (!comprados.has(o.id)) marca(o.id, opInt);
+      }
+    }
+  }
+  return bloqueios;
+}
+
 export function verbasDoDrx(cfg, idsIntensity) {
   const verbas = { ...((cfg && cfg.verbas) || {}) };
   const perdidas = [];

@@ -284,6 +284,7 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
           if (typeof f.id !== 'string' || !f.id) erro(op, 'efeito regra precisa de "id"');
           if (f.id === 'bloqueia-categoria' && !categoriasConhecidas.has(f.categoria)) erro(op, 'bloqueia-categoria: categoria inexistente ' + f.categoria);
           if (f.id === 'libera-grupo-exclusivo' && !(gruposExclusivos && gruposExclusivos.has(f.grupo))) erro(op, 'libera-grupo-exclusivo: nenhuma opção usa o grupoExclusivo ' + f.grupo);
+          if (f.id === 'so-uma-do-grupo' && !(gruposExclusivos && gruposExclusivos.has(f.grupo))) erro(op, 'so-uma-do-grupo: nenhuma opção usa o grupoExclusivo ' + f.grupo);
           if (f.id === 'dispensa-requisito') {
             if (!ids.has(f.requisito)) erro(op, 'dispensa-requisito: requisito aponta para id inexistente ' + f.requisito);
             if (!Array.isArray(f.em) || !f.em.length || !f.em.every((x) => ids.has(x))) erro(op, 'dispensa-requisito: "em" precisa de lista de ids existentes');
