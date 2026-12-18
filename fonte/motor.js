@@ -927,8 +927,7 @@ export function estadoVazio() {
     mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
     tagsPessoas: {}, // nome normalizado -> { nome, mais: [siglas], menos: [siglas] } — tags marcadas ou tiradas à mão
     pvp: null, // { contractor, fora: {chave: true}, tiers: {chave: tier}, rides } — ver pvp.js
-    // Diário de PvP (só depois do chargen). Nem toda história tem PvP: pvpNaHistoria liga o diário na aba PvP.
-    pvpNaHistoria: false,
+    // Diário de PvP (só depois do chargen; nem toda história tem PvP).
     // { nome, tipo, resultado, local, quando, oponente, estilo, creditos, aposta, itens, perdas, aliados, lutaram,
     //   baixas, conheceu, notas, outras } — ver TIPOS_BATALHA_PVP. Só a vitória paga prêmio e itens; a aposta do
     //   Arranged PvP sai sempre.
@@ -2384,7 +2383,7 @@ export function calcular(estadoEntrada, dados) {
       }
       if ((tipoB === 'invasao' || tipoB === 'contra-invasao') && venceu && itens.some((i) => i.tipo === 'perk')) aviso('AVISO', 'PvP ' + nome + ': em invasão o prêmio é em créditos e capturas; Heritage como prêmio é só do Arranged PvP.');
       const perdas = (Array.isArray(b.perdas) ? b.perdas : []).map(txtInt).filter(Boolean);
-      if (perdas.length && tipoB !== 'invadido') aviso('AVISO', 'PvP ' + nome + ': o invasor só fica com quem capturou se vencer a invasão; as perdas valem numa invasão sofrida e perdida.');
+      if (perdas.length && tipoB !== 'invadido') aviso('AVISO', 'PvP ' + nome + ': o invasor só fica com quem capturou se vencer a invasão; as perdas valem quando você foi invadido e perdeu.');
       else if (resultado === 'derrota') for (const n of perdas) {
         const l = companions.find((c) => normalizarNome(c.nome) === normalizarNome(n));
         if (l && l.estado === 'no séquito') aviso('AVISO', 'PvP ' + nome + ': ' + l.nome + ' foi levada pelo invasor, mas continua "no séquito"; mude a situação para "levada" na aba Companions.');
@@ -2624,7 +2623,6 @@ export function calcular(estadoEntrada, dados) {
       tempest,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
-      pvpNaHistoria: estado.pvpNaHistoria === true,
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,

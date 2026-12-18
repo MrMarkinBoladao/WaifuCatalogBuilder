@@ -158,7 +158,7 @@ function normalizarEstado(e) {
   const out = Object.assign(base, e || {});
   for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'recompras', 'mundosVisitados', 'equipe', 'batalhasPvp']) if (!Array.isArray(out[k])) out[k] = [];
   out.batalhasPvp = out.batalhasPvp.filter((b) => b && typeof b === 'object');
-  out.pvpNaHistoria = out.pvpNaHistoria === true;
+  delete out.pvpNaHistoria;
   if (!out.origemParceiro || typeof out.origemParceiro !== 'object' || Array.isArray(out.origemParceiro)) out.origemParceiro = null;
   out.equipe = out.equipe.filter((m) => m && typeof m === 'object');
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
@@ -2513,11 +2513,6 @@ function regrasDoPvp() {
 
 function renderDiarioPvp() {
   const batalhas = E.batalhasPvp || [];
-  const ligado = E.pvpNaHistoria || batalhas.length > 0;
-  if (!ligado) {
-    return '<div class="painel-bloco"><h2>' + esc(t('pvpd.titulo')) + '</h2><p>' + esc(t('pvpd.desligado')) + '</p>' +
-      '<div class="linha-botoes"><button class="btn primario" data-a="pv-ligar" data-foco="pv-ligar">' + esc(t('pvpd.ligar')) + '</button></div></div>' + regrasDoPvp();
-  }
   const p = calcularValoresPvp(R, E, D);
   const linhas = (R.blocos.find((b) => b.categoria === 'batalhas-pvp') || { linhas: [] }).linhas;
   if (batalhaEmEdicao != null && !batalhaRascunho) abrirEditorDeBatalha(batalhaEmEdicao);
@@ -2532,8 +2527,7 @@ function renderDiarioPvp() {
     '<div class="fichas">' + Object.entries(ORBS_PVP).filter(([id]) => id !== 'servicos-e-missoes/green-eye-orb').map(([id, o]) => '<span class="ficha' + (p.orbs.includes(id) ? ' bom' : '') + '">' + esc(o.nome) + ': ' + esc(p.orbs.includes(id) ? t('pvp.tem') : t('pvp.naoTem')) + '</span>').join('') +
     (p.nahIdWin ? '<span class="ficha dr">' + esc(t('pvp.nah')) + '</span>' : '') +
     (al.chamados ? '<span class="ficha' + (al.gold ? ' bom' : '') + '">' + esc(al.gold ? t('pvpd.gold', al.chamados, al.vitorias) : t('pvpd.chamados', al.chamados, al.vitorias)) + '</span>' : '') + '</div>' +
-    (ed ? '' : '<div class="linha-botoes"><button class="btn primario" data-a="pv-nova" data-foco="pv-nova">' + esc(t('pvpd.nova')) + '</button>' +
-      (batalhas.length ? '' : '<button class="btn" data-a="pv-desligar">' + esc(t('pvpd.desligar')) + '</button>') + '</div>');
+    (ed ? '' : '<div class="linha-botoes"><button class="btn primario" data-a="pv-nova" data-foco="pv-nova">' + esc(t('pvpd.nova')) + '</button></div>');
   if (ed) h += editorDeBatalha(ed, p);
   h += '</div>';
   if (batalhas.length) h += '<div class="opcoes">' + batalhas.map((b, i) => cartaoDeBatalha(b, i, linhas[i], batalhas.length)).join('') + '</div>';
@@ -2598,7 +2592,6 @@ function salvarBatalha() {
     if (!Array.isArray(e.batalhasPvp)) e.batalhasPvp = [];
     const antes = idx === -1 || idx == null ? null : e.batalhasPvp[idx];
     if (idx === -1 || idx == null) e.batalhasPvp.push(b); else e.batalhasPvp[idx] = b;
-    e.pvpNaHistoria = true;
     if (perdeuDefesa(antes)) desmarcarLevadas(e, antes.perdas.filter((n) => !(perdeuDefesa(b) && b.perdas.some((x) => normalizarNome(x) === normalizarNome(n)))));
     if (perdeuDefesa(b)) marcarLevadas(e, b.perdas);
   });
@@ -3898,8 +3891,6 @@ function aoClicar(ev) {
     case 'pvp-op-mais': if (pvpCalc.oponentes.length < 11) pvpCalc.oponentes.push({ forca: 5, habilidade: 'average' }); renderizarTudo(); break;
     case 'pvp-op-remover': if (pvpCalc.oponentes.length > 1) pvpCalc.oponentes.splice(i, 1); renderizarTudo(); break;
     case 'pv-vista': pvpVista = id === 'calculadora' ? 'calculadora' : 'diario'; renderizarTudo(); break;
-    case 'pv-ligar': aplicar((e) => { e.pvpNaHistoria = true; }); { const f = $('[data-foco="pv-nova"]'); if (f) f.focus(); } break;
-    case 'pv-desligar': aplicar((e) => { e.pvpNaHistoria = false; }); break;
     case 'pv-nova': abrirEditorDeBatalha(-1); renderizarTudo(); { const f = $('#pv-tipo'); if (f) f.focus(); } break;
     case 'pv-editar': abrirEditorDeBatalha(i); renderizarTudo(); { const f = $('#pv-tipo'); if (f) f.focus(); } break;
     case 'pv-contra': {

@@ -254,13 +254,12 @@ Limite de empréstimo atual: 300
   - `; recusado +N` (e `+ M IMG`) no fim do item: o item foi recusado e virou 80% do preço de lista em créditos (ou IMG), somados ao `ganho`.
 - **PvP Rewards:** uma linha por luta do diário de PvP, na ordem do diário. Exemplo:
   `- Arena | tipo arranjada | resultado vitoria | estilo domination | premio 120 | aposta 20 | companion Akeno; DxD; tier 6; companion; no séquito | conheceu Mina | ganho 120 | saldo 116`.
-  - `tipo`: `invadido` (invasão sofrida), `invasao`, `contra-invasao`, `aliado` (chamado do White Eye Orb), `arranjada` (Arranged PvP), `duelo` (Blue Eye Orb) ou `outro`. `resultado`: `vitoria`, `derrota` ou `andamento`.
+  - `tipo`: `invadido` (você foi invadido), `invasao`, `contra-invasao`, `aliado` (chamado do White Eye Orb), `arranjada` (Arranged PvP), `duelo` (Blue Eye Orb) ou `outro`. `resultado`: `vitoria`, `derrota` ou `andamento`.
   - `local`, `quando`, `oponente` e `estilo` (modo da partida arranjada ou do duelo) são opcionais.
   - `premio`: créditos da luta; só entram no saldo (`ganho`) com `vitoria`. `aposta`: só em `arranjada` e `duelo`, sai do saldo sempre (a aposta é paga na entrada da partida).
   - `companion ...` e `perk Nome`: capturas (invasão vencida), clone (partida arranjada vencida) ou a raiz de uma Heritage de um oponente (Arranged PvP com Ancestral Diversity), no mesmo formato da missão. Com `vitoria`, aparecem nos blocos com `gratis-de PvP: <nome da luta>`; a raiz de Heritage ganha assim não conta no limite do Ancestral Diversity.
-  - `perda Nome`: alguém do seu séquito que o invasor levou (vale numa invasão sofrida e perdida). A situação da pessoa no séquito passa a `levada`.
+  - `perda Nome`: alguém do seu séquito que o invasor levou (vale quando você foi invadido e perdeu). A situação da pessoa no séquito passa a `levada`.
   - `aliados`, `lutaram`, `baixas`, `conheceu`, `notas` e `outras`: anotações do autor, em texto. Quebra de linha vira ` ¶ `. Não vão para a build de colar.
-  - O bloco `PvP` ganha a linha `Diário de PvP: ligado` quando a história tem PvP.
 - **Intensity Buybacks:** depois do chargen, cada linha paga `pontos` de uma opção de Intensity que soma (até +0 nela). O `custo` é 500 por ponto, mais 500 por ponto já pago antes, contando as linhas de cima (500, 1000, 1500...). A Intensity da build não muda.
 - **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
 - **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui). `img` (opcional) é IMG ganho (positivo) ou gasto (negativo), e entra no saldo de IMG da `Conferência`. `troca de IMG` marca a troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois do chargen, `valor` tem de ser `img` × 1000 (o câmbio de `economia.json`), e a troca não pode deixar o saldo de IMG negativo; senão, `[ERRO]`.
@@ -279,7 +278,6 @@ Contractor no séquito: não
 Fora da luta: Sora Exemplo
 Tier efetivo: Sora Exemplo = 7; contractor = 8
 Scanned Rides: 30
-Diário de PvP: ligado
 ```
 
 `Pessoas e tags` guarda as tags marcadas (`mais`) ou tiradas (`menos`) à mão sobre as do banco de personagens.
