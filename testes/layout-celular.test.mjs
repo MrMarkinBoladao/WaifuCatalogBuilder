@@ -61,3 +61,25 @@ test('legenda de grupo com borda fica dentro da caixa, não em cima da borda', (
   assert.match(regra[1], /float:\s*left/);
   assert.match(regra[1], /width:\s*100%/);
 });
+
+test('a barra de baixo do celular mostra Saldo, Intensity e DR sem abrir o livro-caixa', () => {
+  const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  const barra = fonte.slice(fonte.indexOf('function renderBarraMovel()'), fonte.indexOf('function navegacaoDePassos()'));
+  assert.match(barra, /num\('bs-saldo', t\('topo\.saldo'\)/);
+  assert.match(barra, /num\('bs-intensity', t\('topo\.intensity'\), R\.resumo\.intensity\)/);
+  assert.match(barra, /num\('bs-dr', t\('topo\.dr'\), dr\)/);
+  assert.match(barra, /R\.resumo\.drx \? 'X' : R\.resumo\.dr/);
+  // O leitor de tela ouve os três números no nome do botão.
+  assert.match(barra, /aria-label="' \+\s*esc\(t\('saldo\.abrir'\)[^\n]*t\('topo\.intensity'\)[^\n]*t\('topo\.dr'\)/);
+  // A diferença de cada compra aparece na própria barra.
+  assert.match(fonte, /\$\('#barra-delta'\)/);
+});
+
+test('os números da barra cabem a 360 px: a coluna do saldo encolhe e o valor corta em vez de estourar', () => {
+  const m = media('@media (max-width: 960px)');
+  assert.match(regras(m, '.barra-saldo'), /grid-template-columns:\s*minmax\(0,\s*1fr\) auto auto auto/);
+  assert.match(regras(m, '.barra-saldo'), /min-width:\s*0/);
+  assert.match(regras(m, '.barra-saldo strong'), /text-overflow:\s*ellipsis/);
+  assert.match(regras(m, '.bs-rot'), /white-space:\s*nowrap/);
+  assert.match(regras(m, '.mini-medidor'), /grid-column:\s*1 \/ -1/);
+});

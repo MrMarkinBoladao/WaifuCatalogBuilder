@@ -54,6 +54,7 @@ const TAMANHO_DO_TRECHO = 900; // caracteres do texto do documento mostrados ant
 const hist = { passado: [], futuro: [] };
 let destaqueOpcao = null; // id da opção que acabou de mudar (o cartão pisca uma vez)
 let saldoMostrado = null; // último saldo desenhado, para animar a diferença
+let intensityMostrada = null; // última Intensity desenhada, para a barra do celular piscar quando muda
 let abaDesenhada = null; // aba do último desenho, para a transição de etapa
 
 // ---------------------------------------------------------------------------
@@ -2726,12 +2727,21 @@ function renderBarraMovel() {
   const s = numerosDoSaldo();
   const etapas = listaDeAbas();
   const k = busca ? -1 : etapas.findIndex((a) => a.id === aba);
+  const dr = R.resumo.drx ? 'X' : R.resumo.dr;
+  const num = (classe, rotulo, valor, extra) => '<span class="bs-num ' + classe + '"><span class="bs-rot">' + esc(rotulo) + (extra || '') + '</span>' +
+    '<strong class="numero">' + esc(valor) + '</strong></span>';
+  // No celular a barra de baixo mostra o que se acompanha enquanto monta a build: saldo, Intensity e DR.
   return botaoDeEtapa(k > 0 ? etapas[k - 1] : null, 'esquerda', 'cabeca.anterior', 'barra-nav') +
-    '<button class="barra-saldo' + (s.negativo ? ' negativo' : '') + '" data-a="abrir-livro" data-foco="abrir-livro" aria-label="' + esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal)) + '">' +
-    '<span class="barra-saldo-textos"><span class="barra-saldo-rotulo">' + esc(t('topo.saldo')) + '</span><strong class="numero">' + esc(fmt(s.c.saldoFinal)) + '</strong></span>' +
+    '<button class="barra-saldo' + (s.negativo ? ' negativo' : '') + '" data-a="abrir-livro" data-foco="abrir-livro" aria-label="' +
+    esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal) + '. ' + t('topo.intensity') + ': ' + R.resumo.intensity + '. ' + t('topo.dr') + ': ' + dr + '.' +
+      (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
+    num('bs-saldo', t('topo.saldo'), fmt(s.c.saldoFinal), '<span class="bs-delta" id="barra-delta"></span>') +
+    num('bs-intensity', t('topo.intensity'), R.resumo.intensity) +
+    num('bs-dr', t('topo.dr'), dr) +
+    '<span class="bs-abrir" aria-hidden="true">' + svgIcone('caderno') + '</span>' +
     '<span class="mini-medidor' + (s.negativo ? ' estourado' : '') + '" aria-hidden="true"><span style="width:' + s.pct + '%"></span></span>' +
     (s.erros ? '<span class="selo-erros" aria-hidden="true">' + s.erros + '</span>' : '') +
-    '<span class="barra-saldo-acao" aria-hidden="true">' + esc(t('topo.livro')) + '</span></button>' +
+    '</button>' +
     botaoDeEtapa(k >= 0 ? etapas[k + 1] : null, 'direita', 'cabeca.proxima', 'barra-nav');
 }
 
@@ -3028,8 +3038,20 @@ function renderizarTudo() {
       d.textContent = comSinal(saldo - saldoMostrado);
       d.className = 'cs-delta mostrar ' + (saldo > saldoMostrado ? 'sobe' : 'desce');
     }
+    const b = $('#barra-delta');
+    if (b) {
+      b.textContent = comSinal(saldo - saldoMostrado);
+      b.className = 'bs-delta mostrar ' + (saldo > saldoMostrado ? 'sobe' : 'desce');
+    }
   }
   saldoMostrado = saldo;
+  // Intensity mudou: o número da barra do celular pisca para chamar o olho.
+  const intensity = R.resumo.intensity;
+  if (intensityMostrada !== null && intensity !== intensityMostrada) {
+    const it = $('.barra-saldo .bs-intensity');
+    if (it) it.classList.add('mudou');
+  }
+  intensityMostrada = intensity;
   destaqueOpcao = null;
   if (foco) {
     const el = doc.querySelector('[data-foco="' + foco.replace(/"/g, '\\"') + '"]');
