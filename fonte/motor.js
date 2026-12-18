@@ -2383,7 +2383,7 @@ export function calcular(estadoEntrada, dados) {
       }
       if ((tipoB === 'invasao' || tipoB === 'contra-invasao') && venceu && itens.some((i) => i.tipo === 'perk')) aviso('AVISO', 'PvP ' + nome + ': em invasão o prêmio é em créditos e capturas; Heritage como prêmio é só do Arranged PvP.');
       const perdas = (Array.isArray(b.perdas) ? b.perdas : []).map(txtInt).filter(Boolean);
-      if (perdas.length && tipoB !== 'invadido') aviso('AVISO', 'PvP ' + nome + ': o invasor só fica com quem capturou se vencer a invasão; as perdas valem numa invasão sofrida e perdida.');
+      if (perdas.length && tipoB !== 'invadido') aviso('AVISO', 'PvP ' + nome + ': o invasor só fica com quem capturou se vencer a invasão; as perdas valem quando você foi invadido e perdeu.');
       else if (resultado === 'derrota') for (const n of perdas) {
         const l = companions.find((c) => normalizarNome(c.nome) === normalizarNome(n));
         if (l && l.estado === 'no séquito') aviso('AVISO', 'PvP ' + nome + ': ' + l.nome + ' foi levada pelo invasor, mas continua "no séquito"; mude a situação para "levada" na aba Companions.');
