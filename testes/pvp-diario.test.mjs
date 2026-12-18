@@ -15,16 +15,18 @@ const ORB_VERMELHO = { id: 'servicos-e-missoes/red-eye-orb' };
 function base() {
   const e = estadoMedio();
   e.chargenEncerrado = true;
-  e.pvpNaHistoria = true;
   return e;
 }
 const bloco = (r) => r.blocos.find((b) => b.categoria === 'batalhas-pvp');
 const textos = (r) => r.avisos.map((a) => a.texto);
 
-test('estado novo começa sem PvP', () => {
+test('estado novo começa sem lutas, e texto antigo com "Diário de PvP: ligado" ainda importa', () => {
   const e = estadoVazio();
-  assert.equal(e.pvpNaHistoria, false);
   assert.deepEqual(e.batalhasPvp, []);
+  const txt = renderizar(calcular(base(), D), D).replace('## Conferência', '## PvP\nDiário de PvP: ligado\n\n## Conferência');
+  const { estado } = importarTexto(txt, D);
+  assert.equal(estado.pvp, null);
+  assert.ok(!('pvpNaHistoria' in estado));
 });
 
 test('só a vitória paga o prêmio; a aposta da partida arranjada sai sempre', () => {
@@ -142,9 +144,7 @@ test('o diário volta igual pelo texto, com as anotações e as quebras de linha
   const txt = renderizar(calcular(e, D), D);
   assert.match(txt, /## PvP Rewards\n- Defesa \/ 1 \| tipo invadido \| resultado derrota \| local DxD \| quando Dia 40 \| oponente Kai \| perda Sora Exemplo \| aliados Ana/);
   assert.match(txt, /notas Ele usa gelo\. ¶ Volta logo\./);
-  assert.match(txt, /Diário de PvP: ligado/);
   const { estado } = importarTexto(txt, D);
-  assert.equal(estado.pvpNaHistoria, true);
   assert.equal(estado.pvp, null);
   assert.equal(estado.batalhasPvp[0].notas, 'Ele usa gelo.\nVolta logo.');
   assert.deepEqual(estado.batalhasPvp[1].itens, [{ tipo: 'companion', nome: 'Akeno', obra: 'DxD', tier: 6, papel: 'companion' }]);

@@ -927,8 +927,7 @@ export function estadoVazio() {
     mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
     tagsPessoas: {}, // nome normalizado -> { nome, mais: [siglas], menos: [siglas] } — tags marcadas ou tiradas à mão
     pvp: null, // { contractor, fora: {chave: true}, tiers: {chave: tier}, rides } — ver pvp.js
-    // Diário de PvP (só depois do chargen). Nem toda história tem PvP: pvpNaHistoria liga o diário na aba PvP.
-    pvpNaHistoria: false,
+    // Diário de PvP (só depois do chargen; nem toda história tem PvP).
     // { nome, tipo, resultado, local, quando, oponente, estilo, creditos, aposta, itens, perdas, aliados, lutaram,
     //   baixas, conheceu, notas, outras } — ver TIPOS_BATALHA_PVP. Só a vitória paga prêmio e itens; a aposta do
     //   Arranged PvP sai sempre.
@@ -2624,7 +2623,6 @@ export function calcular(estadoEntrada, dados) {
       tempest,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
-      pvpNaHistoria: estado.pvpNaHistoria === true,
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,

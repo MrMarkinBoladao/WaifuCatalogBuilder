@@ -285,9 +285,8 @@ export function renderizar(r, dados) {
     if (fora.length) linhasPvp.push('Fora da luta: ' + fora.join('; '));
     if (tiers.length) linhasPvp.push('Tier efetivo: ' + tiers.join('; '));
     if (pv.rides > 0) linhasPvp.push('Scanned Rides: ' + Math.trunc(pv.rides));
-    if (rs.pvpNaHistoria) linhasPvp.push('Diário de PvP: ligado');
     if (linhasPvp.length) out.push('## PvP', ...linhasPvp, '');
-  } else if (rs.pvpNaHistoria) out.push('## PvP', 'Diário de PvP: ligado', '');
+  }
   const c = r.conferencia;
   out.push('## Conferência');
   out.push('Budget inicial: ' + c.budgetInicial);
@@ -682,7 +681,7 @@ export function importarTexto(texto, dados) {
         if (mm && normalizarTier(mm[2]) != null) pv.tiers[chave(mm[1])] = normalizarTier(mm[2]);
       }
       else if (m[1] === 'Scanned Rides') pv.rides = Math.max(0, parseInt(v, 10) || 0);
-      else if (m[1] === 'Diário de PvP') { estado.pvpNaHistoria = /^ligado$/i.test(v); diario = true; }
+      else if (m[1] === 'Diário de PvP') diario = true; // linha antiga (o diário agora fica sempre na aba PvP)
     }
     if (!diario || blocos.get('PvP').length > 1) estado.pvp = pv;
   }
