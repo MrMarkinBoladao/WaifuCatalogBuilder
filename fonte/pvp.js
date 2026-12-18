@@ -187,3 +187,17 @@ export function partidaArranjada(creditValue, oponentes) {
   const pote = suaAposta + lista.reduce((a, o) => a + o.aposta, 0);
   return { suaAposta, oponentes: lista, pote, premio: pote + Math.floor(pote * 0.5) };
 }
+
+// Diário de PvP: quanto cabe a você no prêmio de uma partida arranjada vencida. O pote (todas as apostas) mais 50%,
+// arredondado para baixo, vai para o vencedor; um time vencedor divide igualmente.
+export function premioDeArranjada(pote, vencedores = 1) {
+  const p = Math.max(0, Math.trunc(Number(pote) || 0));
+  const n = Math.max(1, Math.min(12, Math.trunc(Number(vencedores) || 1)));
+  const total = p + Math.floor(p * 0.5);
+  return { total, cada: Math.floor(total / n) };
+}
+
+// A sua aposta numa partida arranjada: você conta como Average (10% do PvP Credit Value, múltiplo de 5).
+export function apostaDoContractor(creditValue) {
+  return multiploDe5((Number(creditValue) || 0) * APOSTA_PVP.average);
+}

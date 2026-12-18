@@ -927,6 +927,12 @@ export function estadoVazio() {
     mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
     tagsPessoas: {}, // nome normalizado -> { nome, mais: [siglas], menos: [siglas] } — tags marcadas ou tiradas à mão
     pvp: null, // { contractor, fora: {chave: true}, tiers: {chave: tier}, rides } — ver pvp.js
+    // Diário de PvP (só depois do chargen). Nem toda história tem PvP: pvpNaHistoria liga o diário na aba PvP.
+    pvpNaHistoria: false,
+    // { nome, tipo, resultado, local, quando, oponente, estilo, creditos, aposta, itens, perdas, aliados, lutaram,
+    //   baixas, conheceu, notas, outras } — ver TIPOS_BATALHA_PVP. Só a vitória paga prêmio e itens; a aposta do
+    //   Arranged PvP sai sempre.
+    batalhasPvp: [],
   };
 }
 
@@ -950,8 +956,50 @@ export function recompensasDeMissoes(estado) {
   return { perks, companions };
 }
 
+// Diário de PvP (Other Contractors, Main Sourcebook). "PvP: <nome>" é o gratis-de das capturas e clones ganhos.
+//  - invadido: alguém invadiu o seu mundo (Red Eye Orb, ou Nah, I'd Win). Perder pode custar quem o invasor capturou.
+//  - invasao / contra-invasao: você invadiu (Red Eye Orb). Vencer: prêmio e as capturas ficam com você.
+//  - aliado: você atendeu um chamado com o White Eye Orb. Vencer: a sua parte do prêmio; fantasmas não capturam.
+//  - arranjada / duelo: Arranged PvP (app) ou desafio com o Blue Eye Orb. A aposta sai sempre; vencer dá o pote e
+//    um clone de quem você derrotou (ou, com Ancestral Diversity, a raiz da Heritage de um oponente).
+//  - outro: encontro, clube do Green Eye Orb ou o que mais a história tiver; sem regra de prêmio.
+export const PREFIXO_PVP = 'PvP: ';
+export const TIPOS_BATALHA_PVP = ['invadido', 'invasao', 'contra-invasao', 'aliado', 'arranjada', 'duelo', 'outro'];
+export const RESULTADOS_PVP = ['vitoria', 'derrota', 'andamento'];
+export const ESTILOS_ARRANJADA = ['regicide', 'domination', 'king-of-the-hill', 'capture-the-flag', 'race', 'assassin', 'mission', 'shooting-gallery', 'presentation'];
+export const TIPOS_PVP_COM_APOSTA = ['arranjada', 'duelo'];
+// Quem pode ganhar itens: o invasor que vence leva as capturas; o vencedor da partida arranjada leva um clone.
+export const TIPOS_PVP_COM_ITENS = ['invasao', 'contra-invasao', 'arranjada', 'duelo', 'outro'];
+export const ORB_DO_TIPO_PVP = {
+  invadido: 'servicos-e-missoes/red-eye-orb',
+  invasao: 'servicos-e-missoes/red-eye-orb',
+  'contra-invasao': 'servicos-e-missoes/red-eye-orb',
+  aliado: 'servicos-e-missoes/white-eye-orb',
+  duelo: 'servicos-e-missoes/blue-eye-orb',
+};
+export const ID_NAH_ID_WIN = 'intensity/nah-id-win';
+export const ID_ANCESTRAL_DIVERSITY = 'intensity/ancestral-diversity';
+
+export function recompensasDePvp(estado) {
+  const perks = [];
+  const companions = [];
+  for (const b of (estado && estado.batalhasPvp) || []) {
+    const nome = b && String(b.nome || '').trim();
+    if (!nome || b.resultado !== 'vitoria' || !TIPOS_PVP_COM_ITENS.includes(b.tipo)) continue;
+    for (const it of b.itens || []) {
+      if (!it) continue;
+      if (it.tipo === 'perk' && it.id) perks.push({ id: it.id, escolha: it.escolha || '', batalha: nome });
+      else if (it.tipo === 'companion' && String(it.nome || '').trim()) {
+        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_PVP + nome, daPvp: nome });
+      }
+    }
+  }
+  return { perks, companions };
+}
+
 // Situação de cada membro do séquito. Só quem está no séquito dá Defense Rebates.
-export const ESTADOS_COMPANION = ['no séquito', 'vendida', 'morta', 'exilada', 'trocada'];
+// "levada": capturada por um invasor que venceu a invasão (fica com ele para sempre).
+export const ESTADOS_COMPANION = ['no séquito', 'vendida', 'morta', 'exilada', 'trocada', 'levada'];
 export const ESCOPOS_MISSAO = ['quick', 'standard', 'grand'];
 export const SITUACOES_MISSAO = ['concluida', 'andamento', 'falhou'];
 export const CATEGORIAS_MISSAO = ['Interventions', 'Diversions', 'Retrievals', 'Incursions', 'Mantling', 'Challenge Runs', 'Contractor Requests', 'Other'];
@@ -963,6 +1011,7 @@ const MOTIVO_SEM_REBATE = {
   morta: 'morta: perdeu-se do séquito',
   exilada: 'exilada: fora do séquito',
   trocada: 'trocada com outro contractor',
+  levada: 'levada por um invasor em PvP',
 };
 
 export const ARQUETIPOS = ['Dragon', 'Lunarian', 'Machina', 'Theos'];
@@ -1046,7 +1095,9 @@ export function calcular(estadoEntrada, dados) {
   const comprasMigradas = migrarTalentSharing(migrarTemplateStacking(estadoEntrada && estadoEntrada.compras));
   const estadoBruto = comprasMigradas === (estadoEntrada && estadoEntrada.compras) ? estadoEntrada : { ...estadoEntrada, compras: comprasMigradas };
   const deMissoes = recompensasDeMissoes(estadoBruto);
-  const estado = deMissoes.companions.length ? { ...estadoBruto, companions: (estadoBruto.companions || []).concat(deMissoes.companions) } : estadoBruto;
+  const dePvp = recompensasDePvp(estadoBruto);
+  const companionsGanhas = deMissoes.companions.concat(dePvp.companions);
+  const estado = companionsGanhas.length ? { ...estadoBruto, companions: (estadoBruto.companions || []).concat(companionsGanhas) } : estadoBruto;
   const eco = dados.economia;
   const avisos = []; // { etiqueta, texto }
   const aviso = (etiqueta, texto) => avisos.push({ etiqueta, texto });
@@ -1275,6 +1326,17 @@ export function calcular(estadoEntrada, dados) {
     posse.set(alvo.id, (posse.get(alvo.id) || 0) + 1);
     cont(alvo.id, 1);
     perksDeMissao.push({ op: alvo, missao: pm.missao });
+  }
+  // --- Perks ganhos em PvP: a raiz da Heritage de um oponente (Arranged PvP com Ancestral Diversity). Entra de graça.
+  const raizesDePvp = new Set();
+  for (const pp of dePvp.perks) {
+    const alvo = ix.porId.get(pp.id);
+    if (!alvo) { aviso('ERRO', 'Prêmio do PvP ' + pp.batalha + ' aponta para opção desconhecida: ' + pp.id + '.'); continue; }
+    gifts.push({ op: alvo, de: { nome: PREFIXO_PVP + pp.batalha }, escolha: pp.escolha ? [pp.escolha] : [] });
+    posse.set(alvo.id, (posse.get(alvo.id) || 0) + 1);
+    cont(alvo.id, 1);
+    if (alvo.categoria === 'heritages' && alvo.grupoExclusivo === 'heritages-raiz') raizesDePvp.add(alvo.id);
+    else aviso('AVISO', alvo.nome + ' veio do PvP ' + pp.batalha + ': o documento só dá, como prêmio de PvP, a raiz da Heritage de um oponente (Arranged PvP com Ancestral Diversity).');
   }
 
   // --- Controls que compartilham todos os Talents do contractor (Grand Tapestry: "Take a free copy of Talent Sharing
@@ -2097,7 +2159,8 @@ export function calcular(estadoEntrada, dados) {
       aviso('ERRO', nomeI(cfgRI.umaHeritage) + ': só uma Heritage na build, e há ' + comCompra.length + ' (' + comCompra.map((a) => (a.raiz ? a.raiz.nome : a.nome)).join(', ') + ').');
     }
     if (temI(cfgRI.raizPorHeritageCompleta)) {
-      const raizes = comCompra.filter((a) => a.raiz && posseH.has(a.raiz.id));
+      // A raiz ganha em PvP "bypassing the Ancestral Diversity perk": não conta para o limite.
+      const raizes = comCompra.filter((a) => a.raiz && posseH.has(a.raiz.id) && !raizesDePvp.has(a.raiz.id));
       const completas = raizes.filter((a) => a.completa).length;
       if (raizes.length > 1 + completas) {
         aviso('ERRO', nomeI(cfgRI.raizPorHeritageCompleta) + ': ' + raizes.length + ' raízes de Heritage, mas só ' + completas + ' Heritage completa (sem o capstone de IMG); cada Heritage completa libera uma raiz a mais.');
@@ -2272,6 +2335,71 @@ export function calcular(estadoEntrada, dados) {
     });
     blocos.push({ categoria: 'missoes', titulo: 'Mission Rewards', linhas: ls, subtotal: { gastos: 0, ganhos: sn } });
   }
+  // Diário de PvP: prêmio em créditos de quem vence, aposta do Arranged PvP, capturas e clones (estes entram como
+  // companions de graça, "PvP: <nome>"), e quem do seu séquito um invasor levou.
+  const batalhas = (estado.batalhasPvp || []).filter((b) => b && String(b.nome || '').trim());
+  if (batalhas.length) {
+    let sg = 0;
+    let sn = 0;
+    let defesaVencida = false;
+    const txtInt = (x) => String(x == null ? '' : x).trim();
+    const ls = batalhas.map((b) => {
+      const nome = txtInt(b.nome);
+      const tipoB = TIPOS_BATALHA_PVP.includes(b.tipo) ? b.tipo : 'outro';
+      const resultado = RESULTADOS_PVP.includes(b.resultado) ? b.resultado : 'andamento';
+      const venceu = resultado === 'vitoria';
+      const premio = Math.max(0, Math.trunc(Number(b.creditos) || 0));
+      const aposta = TIPOS_PVP_COM_APOSTA.includes(tipoB) ? Math.max(0, Math.trunc(Number(b.aposta) || 0)) : 0;
+      // Em dívida não se entra em Arranged PvP (a aposta sai na entrada da partida).
+      if (tipoB === 'arranjada' && saldo < 0) aviso('AVISO', 'PvP ' + nome + ': em dívida não se entra em Arranged PvP (saldo ' + saldo + ' antes da partida).');
+      const ganho = venceu ? premio : 0;
+      saldo += ganho - aposta;
+      ganhos += ganho;
+      gastos += aposta;
+      sn += ganho;
+      sg += aposta;
+      const orb = ORB_DO_TIPO_PVP[tipoB];
+      if (orb && !(contagem.get(orb) > 0) && !(tipoB === 'invadido' && idsIntensity.includes(ID_NAH_ID_WIN))) {
+        aviso('AVISO', 'PvP ' + nome + ': ' + (tipoB === 'aliado' ? 'atender um chamado exige o White Eye Orb' : tipoB === 'duelo' ? 'desafiar alguém exige o Blue Eye Orb' : tipoB === 'invadido' ? 'só é alvo de invasão quem tem o Red Eye Orb (ou a Intensity Nah, I\'d Win)' : 'invadir exige o Red Eye Orb') + ', e ele não está na build.');
+      }
+      if (tipoB === 'contra-invasao' && !defesaVencida) aviso('AVISO', 'PvP ' + nome + ': contra-invasão é de quem defendeu uma invasão com sucesso (até 7 dias depois); não há defesa vencida antes dela no diário.');
+      if (tipoB === 'invadido' && venceu) defesaVencida = true;
+      const itens = [];
+      for (const it of b.itens || []) {
+        if (!it) continue;
+        if (it.tipo === 'perk') {
+          const op = ix.porId.get(it.id);
+          itens.push({ tipo: 'perk', id: it.id, nome: op ? op.nome : String(it.id || ''), escolha: it.escolha || '' });
+        } else if (it.tipo === 'companion' && txtInt(it.nome)) {
+          itens.push({ tipo: 'companion', nome: txtInt(it.nome), obra: it.obra || '', tier: normalizarTier(it.tier), papel: it.papel || 'companion', estado: it.estado || 'no séquito' });
+        }
+      }
+      if (itens.length && !TIPOS_PVP_COM_ITENS.includes(tipoB)) aviso('AVISO', 'PvP ' + nome + ': ' + (tipoB === 'aliado' ? 'fantasmas aliados não capturam ninguém' : 'quem defende não ganha capturas') + '; os itens desta luta não entram na build.');
+      else if (itens.length && !venceu) aviso('AVISO', 'PvP ' + nome + ': só quem vence fica com capturas e clones; os itens entram quando a luta for marcada como vitória.');
+      if (venceu && TIPOS_PVP_COM_APOSTA.includes(tipoB)) {
+        const clones = itens.filter((i) => i.tipo === 'companion').length;
+        const herancas = itens.filter((i) => i.tipo === 'perk').length;
+        if (clones + herancas > 1) aviso('AVISO', 'PvP ' + nome + ': quem vence uma partida arranjada fica com um clone só (dupla ou trio vendidos juntos contam como um), ou com a raiz de uma Heritage no lugar dele.');
+        if (herancas && !idsIntensity.includes(ID_ANCESTRAL_DIVERSITY)) aviso('AVISO', 'PvP ' + nome + ': trocar o clone pela Heritage de um oponente exige a Intensity Ancestral Diversity.');
+      }
+      if ((tipoB === 'invasao' || tipoB === 'contra-invasao') && venceu && itens.some((i) => i.tipo === 'perk')) aviso('AVISO', 'PvP ' + nome + ': em invasão o prêmio é em créditos e capturas; Heritage como prêmio é só do Arranged PvP.');
+      const perdas = (Array.isArray(b.perdas) ? b.perdas : []).map(txtInt).filter(Boolean);
+      if (perdas.length && tipoB !== 'invadido') aviso('AVISO', 'PvP ' + nome + ': o invasor só fica com quem capturou se vencer a invasão; as perdas valem numa invasão sofrida e perdida.');
+      else if (resultado === 'derrota') for (const n of perdas) {
+        const l = companions.find((c) => normalizarNome(c.nome) === normalizarNome(n));
+        if (l && l.estado === 'no séquito') aviso('AVISO', 'PvP ' + nome + ': ' + l.nome + ' foi levada pelo invasor, mas continua "no séquito"; mude a situação para "levada" na aba Companions.');
+      }
+      return {
+        tipo: 'batalhaPvp', nome, tipoBatalha: tipoB, resultado,
+        local: txtInt(b.local), quando: txtInt(b.quando), oponente: txtInt(b.oponente),
+        estilo: tipoB === 'arranjada' || tipoB === 'duelo' ? (ESTILOS_ARRANJADA.includes(b.estilo) ? b.estilo : '') : '',
+        premio, aposta, ganho, itens, perdas,
+        aliados: txtInt(b.aliados), lutaram: txtInt(b.lutaram), baixas: txtInt(b.baixas), conheceu: txtInt(b.conheceu), notas: txtInt(b.notas), outras: txtInt(b.outras),
+        saldo,
+      };
+    });
+    blocos.push({ categoria: 'batalhas-pvp', titulo: 'PvP Rewards', linhas: ls, subtotal: { gastos: sg, ganhos: sn } });
+  }
   // Empréstimos e pagamentos depois do chargen
   const emprestimos = (estado.emprestimos || []).filter((a) => a && Math.trunc(Number(a.valor) || 0) !== 0);
   let devedor = emprestimo + bonusEmprestado;
@@ -2366,6 +2494,7 @@ export function calcular(estadoEntrada, dados) {
   // Caderno: o que só vale na criação, e o que só existe depois dela
   if (!estado.chargenEncerrado) {
     if (missoes.length) aviso('AVISO', 'Missões não existem durante a criação: marque "Chargen encerrado" no Caderno antes de lançar missões.');
+    if (batalhas.length) aviso('AVISO', 'PvP acontece depois da criação: marque "Chargen encerrado" no Caderno antes de lançar lutas no diário de PvP.');
     if (emprestimos.length) aviso('AVISO', 'Empréstimo depois do chargen lançado com o chargen ainda aberto: na criação, use o campo Empréstimo na criação.');
   } else if (estado.foto && typeof estado.foto === 'object') {
     const f = estado.foto;
@@ -2495,6 +2624,7 @@ export function calcular(estadoEntrada, dados) {
       tempest,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
+      pvpNaHistoria: estado.pvpNaHistoria === true,
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,

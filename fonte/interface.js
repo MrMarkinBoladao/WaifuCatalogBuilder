@@ -1,11 +1,11 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
-import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP } from './pvp.js';
+import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
 import { t, tm, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, atualizarSalvamento, renomearSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
@@ -156,7 +156,9 @@ function gravarLocal(chave, valor) {
 function normalizarEstado(e) {
   const base = estadoVazio();
   const out = Object.assign(base, e || {});
-  for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'recompras', 'mundosVisitados', 'equipe']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'recompras', 'mundosVisitados', 'equipe', 'batalhasPvp']) if (!Array.isArray(out[k])) out[k] = [];
+  out.batalhasPvp = out.batalhasPvp.filter((b) => b && typeof b === 'object');
+  out.pvpNaHistoria = out.pvpNaHistoria === true;
   if (!out.origemParceiro || typeof out.origemParceiro !== 'object' || Array.isArray(out.origemParceiro)) out.origemParceiro = null;
   out.equipe = out.equipe.filter((m) => m && typeof m === 'object');
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
@@ -221,9 +223,9 @@ function faixaDeBloqueio(opInt, comprada, chave) {
   return '<p class="faixa bloqueio bloqueio-intensity">' + svgIcone('cadeado') + '<span>' + esc(t(comprada ? chave + 'Comprada' : chave, opInt.nome)) + '</span></p>';
 }
 
-// Companions da build, contando as que vieram de missão (essas não estão em E.companions).
+// Companions da build, contando as que vieram de missão e de PvP (essas não estão em E.companions).
 function companionsDaBuild() {
-  return E.companions.concat(recompensasDeMissoes(E).companions);
+  return E.companions.concat(recompensasDeMissoes(E).companions, recompensasDePvp(E).companions);
 }
 
 // Defense Rebates automáticos: em cada Defense com desconto por pessoa, marca quem tem a tag dela
@@ -417,7 +419,7 @@ function abasDoCaderno() {
     { id: 'missoes', rotulo: t('aba.missoes'), n: E.missoes.length },
     { id: 'caderno', rotulo: t('aba.caderno'), n: 0 },
     { id: 'pessoas', rotulo: t('aba.pessoas'), n: 0 },
-    { id: 'pvp', rotulo: 'PvP', n: 0 },
+    { id: 'pvp', rotulo: 'PvP', n: (E.batalhasPvp || []).length },
     { id: 'meus', rotulo: t('aba.meus'), n: meus.length },
   ];
 }
@@ -2227,7 +2229,7 @@ function aliadosPvp(k) {
 }
 const intOuNada = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : 0; };
 
-function renderPvp() {
+function renderCalculadoraPvp() {
   const p = calcularValoresPvp(R, E, D);
   const numero = (rot, v, sub) => '<span><b>' + esc(fmt(v)) + '</b> ' + esc(rot) + (sub ? '<small class="dica" style="display:block">' + esc(sub) + '</small>' : '') + '</span>';
   let h = '<div class="painel-bloco"><h2>' + esc(t('pvp.titulo')) + '</h2><p class="dica">' + esc(t('pvp.dica')) + '</p>' +
@@ -2301,6 +2303,317 @@ function renderPvp() {
     '<div class="numeros"><span><b>' + esc(fmt(ar.pote)) + '</b> ' + esc(t('pvp.pote')) + '</span><span><b>' + esc(fmt(ar.premio)) + '</b> ' + esc(t('pvp.premio')) + '</span></div>' +
     '<p class="dica">' + esc(t('pvp.forcaNota')) + '</p></div>';
   return h;
+}
+
+// ---------------------------------------------------------------------------
+// Diário de PvP: cada luta depois do chargen, no jeito da aba de Missões. Nem toda história tem PvP, então o diário
+// só aparece quando o autor liga (ou já há lutas). A calculadora de valores fica na outra vista da aba.
+
+let pvpVista = 'diario';
+let batalhaEmEdicao = null; // índice, -1 para nova, ou null
+let batalhaRascunho = null;
+let mensagemItemPvp = '';
+let pvpSug = { inv: '', ali: '', def: '', n: 0, pote: '', venc: 1 };
+
+function mundoAtual() {
+  return E.mundosVisitados.length ? E.mundosVisitados[E.mundosVisitados.length - 1].mundo : E.mundo || '';
+}
+
+// Valores sugeridos da calculadora para a luta em edição: a sua força entra sozinha no lado que é seu.
+function prepararSugestaoPvp(b) {
+  const p = calcularValoresPvp(R, E, D);
+  pvpSug = { inv: '', ali: '', def: '', n: 0, pote: '', venc: 1 };
+  if (b.tipo === 'invasao' || b.tipo === 'contra-invasao') pvpSug.inv = String(p.ativoForca || '');
+  else if (b.tipo === 'invadido') pvpSug.def = String(p.creditValue || '');
+  else if (b.tipo === 'aliado') { pvpSug.ali = String(p.ativoForca || ''); pvpSug.n = 1; }
+}
+
+function abrirEditorDeBatalha(i, base) {
+  batalhaEmEdicao = i;
+  const b = i === -1 ? base || { tipo: 'invadido', resultado: 'vitoria', local: mundoAtual() } : E.batalhasPvp[i] || {};
+  batalhaRascunho = JSON.parse(JSON.stringify(b));
+  if (!Array.isArray(batalhaRascunho.itens)) batalhaRascunho.itens = [];
+  if (!Array.isArray(batalhaRascunho.perdas)) batalhaRascunho.perdas = [];
+  mensagemItemPvp = '';
+  prepararSugestaoPvp(batalhaRascunho);
+}
+
+function lerFormularioDeBatalha() {
+  const r = batalhaRascunho;
+  if (!r) return;
+  const v = (id) => { const el = $('#' + id); return el ? el.value : null; };
+  for (const [k, id] of Object.entries({ nome: 'pv-nome', tipo: 'pv-tipo', resultado: 'pv-resultado', local: 'pv-local', quando: 'pv-quando', oponente: 'pv-oponente', estilo: 'pv-estilo', outras: 'pv-outras', aliados: 'pv-aliados', lutaram: 'pv-lutaram', baixas: 'pv-baixas', conheceu: 'pv-conheceu' })) {
+    const x = v(id); if (x !== null) r[k] = x.trim();
+  }
+  const notas = v('pv-notas'); if (notas !== null) r.notas = notas.replace(/\s+$/, '');
+  const cr = v('pv-creditos'); if (cr !== null) r.creditos = Math.max(0, parseInt(cr, 10) || 0);
+  const ap = v('pv-aposta'); if (ap !== null) r.aposta = Math.max(0, parseInt(ap, 10) || 0);
+  for (const [i, it] of r.itens.entries()) { const est = $('#pv-it-est-' + i); if (est) it.estado = est.value; }
+  const caixas = [...document.querySelectorAll('input[data-perda]')];
+  if (caixas.length) r.perdas = caixas.filter((c) => c.checked).map((c) => c.getAttribute('data-perda'));
+  for (const [k, id] of Object.entries({ inv: 'pv-sug-inv', ali: 'pv-sug-ali', def: 'pv-sug-def', pote: 'pv-sug-pote' })) { const x = v(id); if (x !== null) pvpSug[k] = x; }
+  const n = v('pv-sug-n'); if (n !== null) pvpSug.n = parseInt(n, 10) || 0;
+  const venc = v('pv-sug-venc'); if (venc !== null) pvpSug.venc = Math.max(1, parseInt(venc, 10) || 1);
+}
+
+const ROTULO_PVP = (k) => t('pvpd.tipo.' + k);
+
+// Quem do seu séquito pode ser levado por um invasor: as pessoas no séquito agora, mais as já marcadas.
+function candidatosAPerda(perdas) {
+  const nomes = [];
+  for (const cp of companionsDaBuild()) {
+    const nome = String((cp && cp.nome) || '').trim();
+    if (!nome || cp.papel === 'figurante') continue;
+    const marcada = perdas.some((x) => normalizarNome(x) === normalizarNome(nome));
+    if ((cp.estado || 'no séquito') === 'no séquito' || marcada) nomes.push(nome);
+  }
+  for (const x of perdas) if (!nomes.some((n) => normalizarNome(n) === normalizarNome(x))) nomes.push(x);
+  return nomes;
+}
+
+function sugestaoDePremioPvp(r, p) {
+  const tipo = r.tipo;
+  const num = (k, rotulo, extra) => '<label class="campo">' + esc(rotulo) + '<input type="number" inputmode="numeric" min="0" id="pv-sug-' + k + '" data-a="pv-sug" data-foco="pv-sug-' + k + '" value="' + esc(pvpSug[k]) + '"' + (extra || '') + '></label>';
+  const usar = (n) => n > 0 ? '<button class="btn mini" data-a="pv-usar-premio" data-v="' + n + '">' + esc(t('pvpd.usarPremio', fmt(n))) + '</button>' : '';
+  if (tipo === 'outro') return '';
+  let h = '<details class="painel-itens sugestao-pvp"' + (r.creditos ? '' : ' open') + '><summary>' + esc(t('pvpd.sugTitulo')) + '</summary>';
+  if (TIPOS_PVP_COM_APOSTA.includes(tipo)) {
+    const pr = premioDeArranjada(pvpSug.pote, pvpSug.venc);
+    h += '<p class="dica">' + esc(t('pvpd.sugArranjada')) + '</p><div class="formulario">' + num('pote', t('pvpd.sugPote')) +
+      '<label class="campo">' + esc(t('pvpd.sugVenc')) + '<select id="pv-sug-venc" data-a="pv-sug" data-foco="pv-sug-venc">' + [1, 2, 3, 4, 5, 6].map((n) => '<option' + (n === pvpSug.venc ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>' +
+      (pr.total ? '<p>' + esc(t('pvpd.sugArranjadaRes', fmt(pr.total), fmt(pr.cada))) + ' ' + usar(pr.cada) + '</p>' : '');
+  } else {
+    const contra = tipo === 'contra-invasao';
+    const pr = premioDeInvasao({ invasor: intOuNada(pvpSug.inv), aliados: intOuNada(pvpSug.ali), defensor: intOuNada(pvpSug.def), nAliados: contra ? 0 : pvpSug.n });
+    const seu = tipo === 'invasao' || contra ? pr.pote : pr.cadaDefensor;
+    h += '<p class="dica">' + esc(t('pvpd.sugInvasao')) + '</p><div class="formulario">' + num('inv', t('pvp.ativoInvasor')) +
+      (contra ? '' : num('ali', t('pvp.ativoAliados')) + '<label class="campo">' + esc(t('pvp.nAliados')) + '<select id="pv-sug-n" data-a="pv-sug" data-foco="pv-sug-n">' + [0, 1, 2, 3].map((n) => '<option' + (n === pvpSug.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>') +
+      num('def', t('pvp.cvDefensor')) + '</div>' +
+      (contra ? '<p class="dica">' + esc(t('pvpd.sugContra')) + '</p>' : '') +
+      (pr.pote ? '<p>' + esc(t(tipo === 'invasao' || contra ? 'pvpd.sugInvasorRes' : 'pvpd.sugDefensorRes', fmt(pr.pote), fmt(pr.cadaDefensor))) + ' ' + usar(seu) + '</p>' : '') +
+      (tipo === 'invadido' || tipo === 'aliado' ? '<p class="dica">' + esc(t('pvpd.sugSuaForca', fmt(p.ativoForca), fmt(p.creditValue))) + '</p>' : '');
+  }
+  return h + '</details>';
+}
+
+function editorDeItensDaBatalha(r) {
+  const tipo = r.tipo;
+  if (!TIPOS_PVP_COM_ITENS.includes(tipo)) return '';
+  const arranjada = TIPOS_PVP_COM_APOSTA.includes(tipo);
+  const itens = r.itens;
+  const lista = itens.length
+    ? '<ul class="itens-missao">' + itens.map((it, i) => {
+      const op = it.tipo === 'perk' ? IX.porId.get(it.id) : null;
+      const nome = it.tipo === 'perk' ? (op ? op.nome : it.id) : it.nome + ' (T' + it.tier + (it.obra ? ', ' + it.obra : '') + ')';
+      const rot = it.tipo === 'perk' ? 'Heritage' : arranjada ? t('pvpd.clone') : tipo === 'outro' ? t('cp.papel.' + (it.papel || 'companion')) : t('pvpd.captura');
+      return '<li><span class="ficha">' + esc(rot) + '</span> <b>' + esc(nome) + '</b>' +
+        (it.tipo === 'companion' ? ' <select id="pv-it-est-' + i + '" aria-label="' + esc(t('cp.estado') + ': ' + it.nome) + '">' + ESTADOS_COMPANION.map((x) => '<option value="' + esc(x) + '"' + ((it.estado || 'no séquito') === x ? ' selected' : '') + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select>' : '') +
+        ' <button class="btn mini perigo" data-a="pv-item-remover" data-i="' + i + '" aria-label="' + esc(t('op.remover') + ': ' + nome) + '">' + esc(t('op.remover')) + '</button></li>';
+    }).join('') + '</ul>'
+    : '<p class="dica">' + esc(t('pvpd.semItens')) + '</p>';
+  const raizes = arranjada ? (IX.porCategoria.get('heritages') || []).filter((o) => o.grupoExclusivo === 'heritages-raiz') : [];
+  return '<fieldset class="painel-itens"><legend>' + esc(t(arranjada ? 'pvpd.itensArranjada' : tipo === 'outro' ? 'pvpd.itensOutro' : 'pvpd.itensInvasao')) + '</legend>' +
+    '<p class="dica">' + esc(t(arranjada ? 'pvpd.itensArranjadaDica' : tipo === 'outro' ? 'pvpd.itensOutroDica' : 'pvpd.itensInvasaoDica')) + '</p>' + lista +
+    (mensagemItemPvp ? '<p class="mensagem erro" role="status">' + esc(mensagemItemPvp) + '</p>' : '') +
+    '<div class="formulario">' +
+    (banco() ? '<label class="campo largo busca-banco">' + esc(t('missoes.cpBuscar')) + '<input type="search" id="pv-cp-busca" class="busca-personagem" data-acao="pv-cp-escolher" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '"></label><div id="pv-cp-resultados" class="largo resultados-personagem"></div>' : '') +
+    campoTexto('pv-cp-nome', t('cp.nome'), '') + campoTexto('pv-cp-obra', t('cp.obra'), '') +
+    campoLista('pv-cp-tier', t('cp.tier'), TIERS_PVP.map((x) => [x, x]), '5') +
+    campoLista('pv-cp-papel', t('cp.papel'), ['companion', 'follower', 'familiar'].map((x) => [x, t('cp.papel.' + x)]), 'companion') +
+    '</div><div class="linha-botoes"><button class="btn" data-a="pv-item-cp">' + esc(t(arranjada ? 'pvpd.addClone' : 'pvpd.addCaptura')) + '</button></div>' +
+    (raizes.length ? '<div class="formulario">' + campoLista('pv-heritage', t('pvpd.heritage'), [['', '—']].concat(raizes.map((o) => [o.id, o.nome])), '') + '</div>' +
+      '<p class="dica">' + esc(t('pvpd.heritageDica')) + '</p><div class="linha-botoes"><button class="btn" data-a="pv-item-heritage">' + esc(t('pvpd.addHeritage')) + '</button></div>' : '') +
+    '</fieldset>';
+}
+
+function editorDeBatalha(r, p) {
+  const tipo = TIPOS_BATALHA_PVP.includes(r.tipo) ? r.tipo : 'outro';
+  const arranjada = TIPOS_PVP_COM_APOSTA.includes(tipo);
+  const area = (id, rotulo, valor) => '<label class="campo largo">' + esc(rotulo) + '<textarea id="' + id + '" rows="3" maxlength="2000">' + esc(valor || '') + '</textarea></label>';
+  let h = '<div class="editor-meu editor-pvp"><h3>' + esc(batalhaEmEdicao === -1 ? t('pvpd.nova') : t('pvpd.editar', r.nome || '')) + '</h3>' +
+    '<p class="dica">' + esc(t('pvpd.tipoDica.' + tipo)) + '</p><div class="formulario">' +
+    '<label class="campo">' + esc(t('pvpd.tipo')) + '<select id="pv-tipo" data-a="pv-redesenha" data-foco="pv-tipo">' + TIPOS_BATALHA_PVP.map((x) => '<option value="' + x + '"' + (x === tipo ? ' selected' : '') + '>' + esc(ROTULO_PVP(x)) + '</option>').join('') + '</select></label>' +
+    '<label class="campo">' + esc(t('pvpd.resultado')) + '<select id="pv-resultado" data-a="pv-redesenha" data-foco="pv-resultado">' + RESULTADOS_PVP.map((x) => '<option value="' + x + '"' + (x === (r.resultado || 'andamento') ? ' selected' : '') + '>' + esc(t('pvpd.res.' + x)) + '</option>').join('') + '</select></label>' +
+    campoTexto('pv-nome', t('pvpd.nome'), r.nome, ' largo') +
+    campoTexto('pv-oponente', t(tipo === 'aliado' ? 'pvpd.oponenteAliado' : 'pvpd.oponente'), r.oponente) +
+    campoTexto('pv-local', t('pvpd.local'), r.local) +
+    campoTexto('pv-quando', t('pvpd.quando'), r.quando) +
+    (arranjada ? campoLista('pv-estilo', t('pvpd.estilo'), [['', '—']].concat(ESTILOS_ARRANJADA.map((x) => [x, t('pvpd.estilo.' + x)])), r.estilo || '') : '') +
+    '</div>';
+  // Dinheiro: aposta (arranjada e duelo) e prêmio
+  const sugAposta = apostaDoContractor(p.creditValue);
+  h += '<div class="formulario">' +
+    (arranjada ? campoNumero('pv-aposta', t('pvpd.aposta'), r.aposta || 0) : '') +
+    campoNumero('pv-creditos', t('pvpd.premio'), r.creditos || 0) + '</div>' +
+    (arranjada ? '<p class="dica">' + esc(t('pvpd.apostaDica', fmt(sugAposta))) + (sugAposta > 0 && sugAposta !== r.aposta ? ' <button class="btn mini" data-a="pv-usar-aposta" data-v="' + sugAposta + '">' + esc(t('pvpd.usarAposta', fmt(sugAposta))) + '</button>' : '') + '</p>' : '') +
+    '<p class="dica">' + esc(t('pvpd.premioDica.' + (tipo === 'outro' ? 'outro' : arranjada ? 'arranjada' : 'invasao'))) + '</p>' +
+    sugestaoDePremioPvp(r, p);
+  h += editorDeItensDaBatalha(r);
+  if (tipo === 'invadido') {
+    const cands = candidatosAPerda(r.perdas || []);
+    h += '<fieldset class="painel-itens"><legend>' + esc(t('pvpd.perdas')) + '</legend><p class="dica">' + esc(t('pvpd.perdasDica')) + '</p>' +
+      (cands.length ? '<div class="caixas-perda">' + cands.map((n) => '<label class="check"><input type="checkbox" data-perda="' + esc(n) + '"' + ((r.perdas || []).some((x) => normalizarNome(x) === normalizarNome(n)) ? ' checked' : '') + '> ' + esc(n) + '</label>').join('') + '</div>' : '<p class="dica">' + esc(t('pvpd.semSequito')) + '</p>') +
+      '</fieldset>';
+  }
+  h += '<div class="formulario">' + campoTexto('pv-outras', t('pvpd.outras'), r.outras, ' largo') + '</div>';
+  h += '<fieldset class="painel-itens anotacoes-pvp"><legend>' + esc(t('pvpd.anotacoes')) + '</legend><p class="dica">' + esc(t('pvpd.anotacoesDica')) + '</p><div class="formulario">' +
+    campoTexto('pv-aliados', t(tipo === 'aliado' ? 'pvpd.aliadosAliado' : 'pvpd.aliados'), r.aliados, ' largo') +
+    campoTexto('pv-lutaram', t('pvpd.lutaram'), r.lutaram, ' largo') +
+    campoTexto('pv-baixas', t('pvpd.baixas'), r.baixas, ' largo') +
+    campoTexto('pv-conheceu', t('pvpd.conheceu'), r.conheceu, ' largo') +
+    area('pv-notas', t('pvpd.notas'), r.notas) + '</div></fieldset>';
+  return h + '<div class="linha-botoes"><button class="btn primario" data-a="pv-salvar">' + esc(t('pvpd.salvar')) + '</button><button class="btn" data-a="pv-cancelar">' + esc(t('cp.cancelar')) + '</button></div></div>';
+}
+
+// Chamados do White Eye Orb: com 20 ou mais e 90% de vitórias, os seus fantasmas ficam dourados (Gold Phantasms).
+function placarDeAliado() {
+  const ch = (E.batalhasPvp || []).filter((b) => b && b.tipo === 'aliado' && b.resultado !== 'andamento');
+  const v = ch.filter((b) => b.resultado === 'vitoria').length;
+  return { chamados: ch.length, vitorias: v, gold: ch.length >= 20 && v / ch.length >= 0.9 };
+}
+
+function cartaoDeBatalha(b, i, l, total) {
+  const res = RESULTADOS_PVP.includes(b.resultado) ? b.resultado : 'andamento';
+  const tipo = TIPOS_BATALHA_PVP.includes(b.tipo) ? b.tipo : 'outro';
+  const setas = total > 1 ? '<span class="ordem-missao">' +
+    '<button class="btn seta" data-a="pv-subir" data-i="' + i + '" data-foco="pv-subir:' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + esc(t('missoes.subir')) + '" aria-label="' + esc(t('missoes.subir') + ': ' + b.nome) + '">↑</button>' +
+    '<button class="btn seta" data-a="pv-descer" data-i="' + i + '" data-foco="pv-descer:' + i + '"' + (i === total - 1 ? ' disabled' : '') + ' title="' + esc(t('missoes.descer')) + '" aria-label="' + esc(t('missoes.descer') + ': ' + b.nome) + '">↓</button></span>' : '';
+  const ganho = l ? l.ganho : 0;
+  const aposta = l ? l.aposta : 0;
+  const preco = res === 'andamento' && !aposta ? t('pvpd.res.andamento') : [ganho ? '+' + fmt(ganho) : '', aposta ? '−' + fmt(aposta) : ''].filter(Boolean).join(' ') || '0';
+  const arranjada = TIPOS_PVP_COM_APOSTA.includes(tipo);
+  const fichas = [];
+  for (const it of (l && l.itens) || []) {
+    const rot = it.tipo === 'perk' ? it.nome + ' (Heritage)' : it.nome + ' (T' + it.tier + ')' + ' · ' + t(arranjada ? 'pvpd.clone' : tipo === 'outro' ? 'cp.papel.' + (it.papel || 'companion') : 'pvpd.captura');
+    const conta = res === 'vitoria' && TIPOS_PVP_COM_ITENS.includes(tipo);
+    fichas.push('<span class="ficha' + (conta ? ' bom' : '') + '">' + esc(rot + (it.tipo === 'companion' && it.estado && it.estado !== 'no séquito' ? ' · ' + t('cp.estado.' + it.estado) : '')) + '</span>');
+  }
+  for (const n of (l && l.perdas) || []) fichas.push('<span class="ficha ruim">' + esc(t('pvpd.levada', n)) + '</span>');
+  if (b.outras) fichas.push('<span class="ficha">' + esc(b.outras) + '</span>');
+  let extra = '';
+  if (tipo === 'invadido' && res === 'vitoria') {
+    extra = '<p class="dica contra-invasao">' + esc(t('pvpd.podeContra')) + ' <button class="btn mini" data-a="pv-contra" data-i="' + i + '">' + esc(t('pvpd.registrarContra')) + '</button></p>';
+  }
+  const notas = [['aliados', tipo === 'aliado' ? 'pvpd.aliadosAliado' : 'pvpd.aliados'], ['lutaram', 'pvpd.lutaram'], ['baixas', 'pvpd.baixas'], ['conheceu', 'pvpd.conheceu'], ['notas', 'pvpd.notas']].filter(([k]) => b[k]);
+  const resumo = [ROTULO_PVP(tipo), b.oponente ? t(tipo === 'aliado' ? 'pvpd.ajudou' : 'pvpd.contra', b.oponente) : '', b.local, b.quando, b.estilo ? t('pvpd.estilo.' + b.estilo) : ''].filter(Boolean).join(' · ');
+  return '<article class="opcao cartao-missao cartao-pvp ' + res + '"><div class="opcao-cabeca"><h3>' + esc(b.nome) + '</h3>' + setas + '<span class="preco">' + esc(preco) + '</span></div>' +
+    '<p class="resumo">' + esc(resumo) + '</p>' +
+    (fichas.length ? '<p class="itens-recompensa">' + fichas.join(' ') + '</p>' : '') + extra +
+    (notas.length ? '<details class="notas-pvp"><summary>' + esc(t('pvpd.anotacoes')) + '</summary><dl>' + notas.map(([k, rot]) => '<dt>' + esc(t(rot)) + '</dt><dd>' + esc(b[k]) + '</dd>').join('') + '</dl></details>' : '') +
+    '<div class="controles"><select data-a="pv-resultado-cartao" data-i="' + i + '" aria-label="' + esc(t('pvpd.resultado') + ': ' + b.nome) + '">' +
+    RESULTADOS_PVP.map((x) => '<option value="' + x + '"' + (x === res ? ' selected' : '') + '>' + esc(t('pvpd.res.' + x)) + '</option>').join('') + '</select>' +
+    '<button class="btn mini" data-a="pv-editar" data-i="' + i + '">' + esc(t('cp.editar')) + '</button>' +
+    '<button class="btn mini perigo" data-a="pv-remover" data-i="' + i + '" aria-label="' + esc(t('op.remover') + ': ' + b.nome) + '">' + esc(t('op.remover')) + '</button></div></article>';
+}
+
+function regrasDoPvp() {
+  return '<details class="painel-bloco regras"><summary>' + esc(t('pvpd.regrasTitulo')) + '</summary><ul>' +
+    ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11'].map((k) => '<li>' + esc(t('pvpd.' + k)) + '</li>').join('') + '</ul></details>';
+}
+
+function renderDiarioPvp() {
+  const batalhas = E.batalhasPvp || [];
+  const ligado = E.pvpNaHistoria || batalhas.length > 0;
+  if (!ligado) {
+    return '<div class="painel-bloco"><h2>' + esc(t('pvpd.titulo')) + '</h2><p>' + esc(t('pvpd.desligado')) + '</p>' +
+      '<div class="linha-botoes"><button class="btn primario" data-a="pv-ligar" data-foco="pv-ligar">' + esc(t('pvpd.ligar')) + '</button></div></div>' + regrasDoPvp();
+  }
+  const p = calcularValoresPvp(R, E, D);
+  const linhas = (R.blocos.find((b) => b.categoria === 'batalhas-pvp') || { linhas: [] }).linhas;
+  if (batalhaEmEdicao != null && !batalhaRascunho) abrirEditorDeBatalha(batalhaEmEdicao);
+  const ed = batalhaEmEdicao != null ? batalhaRascunho : null;
+  const vit = batalhas.filter((b) => b.resultado === 'vitoria').length;
+  const der = batalhas.filter((b) => b.resultado === 'derrota').length;
+  const bloco = R.blocos.find((b) => b.categoria === 'batalhas-pvp');
+  const liquido = bloco ? bloco.subtotal.ganhos - bloco.subtotal.gastos : 0;
+  const al = placarDeAliado();
+  let h = avisoChargenAberto() + '<div class="painel-bloco"><h2>' + esc(t('pvpd.titulo')) + '</h2><p class="dica">' + esc(t('pvpd.dica')) + '</p>' +
+    '<div class="numeros"><span><b>' + vit + '</b> ' + esc(t('pvpd.vitorias')) + '</span><span><b>' + der + '</b> ' + esc(t('pvpd.derrotas')) + '</span><span><b>' + (liquido > 0 ? '+' : '') + esc(fmt(liquido)) + '</b> ' + esc(t('pvpd.creditos')) + '</span></div>' +
+    '<div class="fichas">' + Object.entries(ORBS_PVP).filter(([id]) => id !== 'servicos-e-missoes/green-eye-orb').map(([id, o]) => '<span class="ficha' + (p.orbs.includes(id) ? ' bom' : '') + '">' + esc(o.nome) + ': ' + esc(p.orbs.includes(id) ? t('pvp.tem') : t('pvp.naoTem')) + '</span>').join('') +
+    (p.nahIdWin ? '<span class="ficha dr">' + esc(t('pvp.nah')) + '</span>' : '') +
+    (al.chamados ? '<span class="ficha' + (al.gold ? ' bom' : '') + '">' + esc(al.gold ? t('pvpd.gold', al.chamados, al.vitorias) : t('pvpd.chamados', al.chamados, al.vitorias)) + '</span>' : '') + '</div>' +
+    (ed ? '' : '<div class="linha-botoes"><button class="btn primario" data-a="pv-nova" data-foco="pv-nova">' + esc(t('pvpd.nova')) + '</button>' +
+      (batalhas.length ? '' : '<button class="btn" data-a="pv-desligar">' + esc(t('pvpd.desligar')) + '</button>') + '</div>');
+  if (ed) h += editorDeBatalha(ed, p);
+  h += '</div>';
+  if (batalhas.length) h += '<div class="opcoes">' + batalhas.map((b, i) => cartaoDeBatalha(b, i, linhas[i], batalhas.length)).join('') + '</div>';
+  else if (!ed) h += '<p class="vazio">' + esc(t('pvpd.vazio')) + '</p>';
+  return h + regrasDoPvp();
+}
+
+function renderPvp() {
+  const n = (E.batalhasPvp || []).length;
+  const chip = (id, rotulo) => '<button class="chip-filtro" data-a="pv-vista" data-id="' + id + '" data-foco="pv-vista:' + id + '" aria-pressed="' + (pvpVista === id ? 'true' : 'false') + '">' + esc(rotulo) + '</button>';
+  return '<div class="filtros vistas-pvp" role="group" aria-label="PvP">' + chip('diario', t('pvpd.vistaDiario') + (n ? ' (' + n + ')' : '')) + chip('calculadora', t('pvpd.vistaCalculadora')) + '</div>' +
+    (pvpVista === 'calculadora' ? renderCalculadoraPvp() : renderDiarioPvp());
+}
+
+// Quem um invasor vencedor levou passa a "levada" (em E.companions, ou no item da missão ou da luta que a trouxe).
+function marcarLevadas(e, nomes) {
+  const alvo = new Set(nomes.map(normalizarNome));
+  const marca = (x) => { if (x && alvo.has(normalizarNome(x.nome)) && (x.estado || 'no séquito') === 'no séquito') x.estado = 'levada'; };
+  for (const c of e.companions || []) marca(c);
+  for (const m of e.missoes || []) for (const it of m.itens || []) if (it && it.tipo === 'companion') marca(it);
+  for (const b of e.batalhasPvp || []) for (const it of b.itens || []) if (it && it.tipo === 'companion') marca(it);
+}
+
+// Desfaz marcarLevadas quando a derrota deixa de valer (luta mudou de resultado ou saiu do diário).
+function desmarcarLevadas(e, nomes) {
+  const alvo = new Set((nomes || []).map(normalizarNome));
+  const volta = (x) => { if (x && alvo.has(normalizarNome(x.nome)) && x.estado === 'levada') x.estado = 'no séquito'; };
+  for (const c of e.companions || []) volta(c);
+  for (const m of e.missoes || []) for (const it of m.itens || []) if (it && it.tipo === 'companion') volta(it);
+  for (const b of e.batalhasPvp || []) for (const it of b.itens || []) if (it && it.tipo === 'companion') { volta(it); if (!it.estado || it.estado === 'no séquito') delete it.estado; }
+}
+const perdeuDefesa = (b) => !!b && b.tipo === 'invadido' && b.resultado === 'derrota' && Array.isArray(b.perdas) && b.perdas.length > 0;
+
+function salvarBatalha() {
+  lerFormularioDeBatalha();
+  const r = batalhaRascunho || {};
+  const tipo = TIPOS_BATALHA_PVP.includes(r.tipo) ? r.tipo : 'outro';
+  const idx = batalhaEmEdicao;
+  let nome = String(r.nome || '').trim();
+  if (!nome) {
+    const base = ROTULO_PVP(tipo) + (r.oponente ? ' — ' + r.oponente : '');
+    const usados = new Set((E.batalhasPvp || []).filter((_, k) => k !== idx).map((b) => b.nome));
+    nome = base;
+    for (let k = 2; usados.has(nome); k++) nome = base + ' ' + k;
+  }
+  const b = { nome, tipo, resultado: RESULTADOS_PVP.includes(r.resultado) ? r.resultado : 'andamento' };
+  for (const k of ['local', 'quando', 'oponente']) if (r[k]) b[k] = r[k];
+  if (TIPOS_PVP_COM_APOSTA.includes(tipo) && r.estilo) b.estilo = r.estilo;
+  if (r.creditos) b.creditos = r.creditos;
+  if (TIPOS_PVP_COM_APOSTA.includes(tipo) && r.aposta) b.aposta = r.aposta;
+  if (TIPOS_PVP_COM_ITENS.includes(tipo) && r.itens && r.itens.length) b.itens = r.itens.map((it) => {
+    const x = { ...it };
+    if (x.tipo === 'companion' && (!x.estado || x.estado === 'no séquito')) delete x.estado;
+    return x;
+  });
+  if (tipo === 'invadido' && r.perdas && r.perdas.length) b.perdas = r.perdas.slice();
+  for (const k of ['outras', 'aliados', 'lutaram', 'baixas', 'conheceu', 'notas']) if (r[k]) b[k] = r[k];
+  batalhaEmEdicao = null;
+  batalhaRascunho = null;
+  mensagemItemPvp = '';
+  aplicar((e) => {
+    if (!Array.isArray(e.batalhasPvp)) e.batalhasPvp = [];
+    const antes = idx === -1 || idx == null ? null : e.batalhasPvp[idx];
+    if (idx === -1 || idx == null) e.batalhasPvp.push(b); else e.batalhasPvp[idx] = b;
+    e.pvpNaHistoria = true;
+    if (perdeuDefesa(antes)) desmarcarLevadas(e, antes.perdas.filter((n) => !(perdeuDefesa(b) && b.perdas.some((x) => normalizarNome(x) === normalizarNome(n)))));
+    if (perdeuDefesa(b)) marcarLevadas(e, b.perdas);
+  });
+  renderizarTudo();
+}
+
+function moverBatalha(i, passo) {
+  const j = i + passo;
+  if (!(i >= 0 && j >= 0 && j < E.batalhasPvp.length)) return;
+  if (batalhaEmEdicao === i) batalhaEmEdicao = j;
+  else if (batalhaEmEdicao === j) batalhaEmEdicao = i;
+  aplicar((e) => { const [m] = e.batalhasPvp.splice(i, 1); e.batalhasPvp.splice(j, 0, m); });
+  const alvo = $('[data-foco="pv-' + (passo < 0 ? 'subir' : 'descer') + ':' + j + '"]');
+  const outro = $('[data-foco="pv-' + (passo < 0 ? 'descer' : 'subir') + ':' + j + '"]');
+  if (alvo && !alvo.disabled) alvo.focus(); else if (outro) outro.focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -2822,13 +3135,16 @@ function renderLivro() {
         let valor = '';
         if (b.categoria === 'companions') valor = valorDaLinhaCompanion(l);
         else if (l.tipo === 'waifuPerk') valor = valorDaLinhaWaifuPerk(l);
+        else if (l.tipo === 'batalhaPvp') valor = ([l.ganho ? '+' + l.ganho : '', l.aposta ? '−' + l.aposta : ''].filter(Boolean).join(' ') || '0') + (l.resultado !== 'vitoria' ? ' (' + t('pvpd.res.' + l.resultado) + ')' : '');
         else if (l.tipo === 'missao') valor = (l.ganho ? '+' + l.ganho : '0') + (l.ganhoImg ? ' +' + l.ganhoImg + ' IMG' : '') + (l.situacao !== 'concluida' ? ' (' + t('missoes.sit.' + l.situacao) + ')' : '');
         else if (l.tipo === 'emprestimo') valor = comSinal(l.valor);
         else if (l.tipo === 'ajuste') valor = comSinal(l.valor) + (l.img ? ' ' + comSinal(l.img) + ' IMG' : '');
         else valor = (l.custo ? '−' + l.custo : '0') + (l.custoImg ? ' −' + l.custoImg + ' IMG' : '');
         corpo += '<tr><td>' + celulaLinha(l) + '</td><td class="n' + (l.ganho || l.venda || l.custo < 0 ? ' positivo' : '') + '">' + esc(valor) + '</td><td class="n">' + esc(fmt(l.saldo)) + '</td></tr>';
       }
-      if (b.categoria === 'missoes') {
+      if (b.categoria === 'batalhas-pvp') {
+        corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc([b.subtotal.ganhos ? '+' + fmt(b.subtotal.ganhos) : '', b.subtotal.gastos ? '−' + fmt(b.subtotal.gastos) : ''].filter(Boolean).join(' ') || '0') + '</td><td></td></tr>';
+      } else if (b.categoria === 'missoes') {
         corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n positivo">+' + esc(fmt(b.subtotal.ganhos)) + '</td><td></td></tr>';
       } else if (b.categoria !== 'origens' && b.categoria !== 'emprestimos' && b.categoria !== 'ajustes') {
         corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc((b.categoria === 'companions' || b.categoria === 'waifu-perks') && b.subtotal.ganhos > 0 ? (b.subtotal.gastos ? '−' + b.subtotal.gastos + ' ' : '') + '+' + b.subtotal.ganhos : b.subtotal.gastos ? '−' + b.subtotal.gastos : '0') + '</td><td></td></tr>';
@@ -3581,6 +3897,52 @@ function aoClicar(ev) {
     case 'tag-gravar': gravarTagsNoMeu(i); break;
     case 'pvp-op-mais': if (pvpCalc.oponentes.length < 11) pvpCalc.oponentes.push({ forca: 5, habilidade: 'average' }); renderizarTudo(); break;
     case 'pvp-op-remover': if (pvpCalc.oponentes.length > 1) pvpCalc.oponentes.splice(i, 1); renderizarTudo(); break;
+    case 'pv-vista': pvpVista = id === 'calculadora' ? 'calculadora' : 'diario'; renderizarTudo(); break;
+    case 'pv-ligar': aplicar((e) => { e.pvpNaHistoria = true; }); { const f = $('[data-foco="pv-nova"]'); if (f) f.focus(); } break;
+    case 'pv-desligar': aplicar((e) => { e.pvpNaHistoria = false; }); break;
+    case 'pv-nova': abrirEditorDeBatalha(-1); renderizarTudo(); { const f = $('#pv-tipo'); if (f) f.focus(); } break;
+    case 'pv-editar': abrirEditorDeBatalha(i); renderizarTudo(); { const f = $('#pv-tipo'); if (f) f.focus(); } break;
+    case 'pv-contra': {
+      const b0 = E.batalhasPvp[i] || {};
+      abrirEditorDeBatalha(-1, { tipo: 'contra-invasao', resultado: 'andamento', oponente: b0.oponente || '', local: '' });
+      renderizarTudo();
+      { const f = $('#pv-tipo'); if (f) f.focus(); }
+      break;
+    }
+    case 'pv-cancelar': batalhaEmEdicao = null; batalhaRascunho = null; mensagemItemPvp = ''; renderizarTudo(); break;
+    case 'pv-salvar': salvarBatalha(); break;
+    case 'pv-remover': batalhaEmEdicao = null; batalhaRascunho = null; aplicar((e) => { const [b] = e.batalhasPvp.splice(i, 1); if (perdeuDefesa(b)) desmarcarLevadas(e, b.perdas); }); break;
+    case 'pv-subir': case 'pv-descer': moverBatalha(i, a === 'pv-subir' ? -1 : 1); break;
+    case 'pv-usar-premio': lerFormularioDeBatalha(); if (batalhaRascunho) batalhaRascunho.creditos = parseInt(el.getAttribute('data-v'), 10) || 0; renderizarTudo(); { const f = $('#pv-creditos'); if (f) f.focus(); } break;
+    case 'pv-usar-aposta': lerFormularioDeBatalha(); if (batalhaRascunho) batalhaRascunho.aposta = parseInt(el.getAttribute('data-v'), 10) || 0; renderizarTudo(); { const f = $('#pv-aposta'); if (f) f.focus(); } break;
+    case 'pv-item-remover': lerFormularioDeBatalha(); batalhaRascunho.itens.splice(i, 1); renderizarTudo(); break;
+    case 'pv-item-cp': {
+      lerFormularioDeBatalha();
+      const v = (x) => (($('#' + x) || {}).value || '').trim();
+      if (!v('pv-cp-nome')) { mensagemItemPvp = t('missoes.cpVazio'); renderizarTudo(); break; }
+      batalhaRascunho.itens.push({ tipo: 'companion', nome: v('pv-cp-nome'), obra: v('pv-cp-obra'), tier: normalizarTier(v('pv-cp-tier')), papel: v('pv-cp-papel') || 'companion' });
+      mensagemItemPvp = '';
+      renderizarTudo();
+      break;
+    }
+    case 'pv-item-heritage': {
+      lerFormularioDeBatalha();
+      const idH = (($('#pv-heritage') || {}).value || '').trim();
+      if (!idH) { mensagemItemPvp = t('pvpd.heritageVazia'); renderizarTudo(); break; }
+      batalhaRascunho.itens.push({ tipo: 'perk', id: idH });
+      mensagemItemPvp = '';
+      renderizarTudo();
+      break;
+    }
+    case 'pv-cp-escolher': {
+      const p = personagemDoId(id);
+      if (!p) break;
+      lembrarPersonagem(p);
+      const pr = (x, val) => { const el2 = $('#' + x); if (el2) el2.value = val; };
+      pr('pv-cp-nome', p.nome); pr('pv-cp-obra', p.obra || ''); if (p.tier) pr('pv-cp-tier', String(p.tier));
+      const r = $('#pv-cp-resultados'); if (r) r.innerHTML = '';
+      break;
+    }
     case 'missao-nova': abrirEditorDeMissao(-1); mensagemItemMissao = ''; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
     case 'missao-editar': abrirEditorDeMissao(i); mensagemItemMissao = ''; renderizarTudo(); break;
     case 'missao-cancelar': missaoEmEdicao = null; missaoRascunho = null; mensagemItemMissao = ''; renderizarTudo(); break;
@@ -3789,6 +4151,15 @@ function aoMudar(ev) {
     }); break;
     case 'pvp-contractor': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); e.pvp.contractor = el.checked; }); break;
     case 'pvp-rides': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); e.pvp.rides = Math.max(0, parseInt(v, 10) || 0); }); break;
+    case 'pv-redesenha': case 'pv-sug': lerFormularioDeBatalha(); if (el.id === 'pv-tipo') prepararSugestaoPvp(batalhaRascunho); renderizarTudo(); break;
+    case 'pv-resultado-cartao': aplicar((e) => {
+      const b = e.batalhasPvp[i];
+      if (!b) return;
+      const perdia = perdeuDefesa(b);
+      b.resultado = v;
+      if (perdeuDefesa(b)) marcarLevadas(e, b.perdas);
+      else if (perdia) desmarcarLevadas(e, b.perdas);
+    }); break;
     case 'pvp-calc': { const k = el.getAttribute('data-k'); pvpCalc[k] = /N$/.test(k) ? parseInt(v, 10) || 0 : v; renderizarTudo(); break; }
     case 'pvp-op': { const k = el.getAttribute('data-k'); const o = pvpCalc.oponentes[i]; if (o) o[k] = k === 'forca' ? parseInt(v, 10) || 5 : v; renderizarTudo(); break; }
     case 'rebate':

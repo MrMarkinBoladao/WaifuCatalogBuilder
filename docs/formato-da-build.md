@@ -61,6 +61,7 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | 13 | `Companions` | Companions, followers e familiars: compra, captura, venda e situação no séquito. |
 | 13a | `Waifu Perks` | Os Specific Waifu Perks comprados para as companions (os do contractor e do parceiro ficam nos blocos Origin e Partner Origin), cada um com a pessoa e o tier antes e depois. |
 | 14 | `Mission Rewards` | Caderno: missões depois do chargen. Só as concluídas pagam. |
+| 14a | `PvP Rewards` | Caderno: diário de PvP, uma linha por luta depois do chargen (prêmio, aposta, capturas, clones, perdas e anotações do autor). |
 | 15 | `Loans` | Caderno: empréstimos tomados e pagos depois do chargen. |
 | 16 | `Specific credit modifiers` | Caderno: créditos ganhos ou gastos fora do catálogo (juros, subornos, prêmios). |
 | 17 | `Intensity Buybacks` | Caderno: pontos de Intensity pagos depois de 180 dias de contrato. |
@@ -175,7 +176,7 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 | `papel` | `companion`, `follower`, `familiar` ou `figurante` (sujeito de Capturing Extras: captura pelo valor de figurante e sem valor de venda). |
 | `de` | Só em `familiar` e `follower` de um mestre: `de Nome`, logo depois de `papel`. Comprado de um mestre que está na build, tem o desconto de 50% da regra de Followers e Familiars, lançado em `desconto`. |
 | `perk` | Só em `entrada compra`, logo antes de `estado`: o perk de compra marcado na pessoa, um só. `yeet` (desconto de 40% do preço do tier), `slightly-used` (desconto de 30%), `yoink` (acréscimo de 20%, no mínimo 1) ou `yoink-gratis` (Yoink de quem começa no mundo natal da pessoa, sem acréscimo). O desconto vai em `desconto N (Yeet, 40%)` e o acréscimo em `acrescimo N (Yoink, +20%)`. Em tier imaginário o perk não é aplicado e o bloco `Avisos` diz isso. |
-| `estado` | `no séquito`, `vendida`, `morta`, `exilada` ou `trocada`. Só quem está `no séquito` dá Defense Rebates. |
+| `estado` | `no séquito`, `vendida`, `morta`, `exilada`, `trocada` ou `levada` (capturada por um invasor que venceu a invasão). Só quem está `no séquito` dá Defense Rebates. |
 | `custo` / `custo-img` / `ganho` / `ganho-img` | `custo` (e `custo-img`, em tier imaginário) na compra; `ganho` (e `ganho-img`) na captura. |
 | `venda` / `venda-img` | Quando `estado vendida`: o crédito (e os IMG) pagos pela venda. |
 | `saldo` | Saldo depois de todas as linhas dessa pessoa (compra, ou captura e venda juntas). |
@@ -251,6 +252,15 @@ Limite de empréstimo atual: 300
   - `perk Nome [escolha]`: perk do catálogo recebido de graça. Na missão concluída, ele aparece no bloco da categoria com `custo 0 | gratis-de Missão: <nome da missão>`. Recompensa de missão pula requisitos, menos perk de Heritage (regra de Mantling): esse dá `[ERRO]` se faltar o requisito; os outros dão `[AVISO]`.
   - `companion Nome; Obra; tier N; papel; estado`: companion recebida de graça. Aparece no bloco `Companions` com `entrada gratis | gratis-de Missão: <nome>`; na importação, só a linha da missão conta.
   - `; recusado +N` (e `+ M IMG`) no fim do item: o item foi recusado e virou 80% do preço de lista em créditos (ou IMG), somados ao `ganho`.
+- **PvP Rewards:** uma linha por luta do diário de PvP, na ordem do diário. Exemplo:
+  `- Arena | tipo arranjada | resultado vitoria | estilo domination | premio 120 | aposta 20 | companion Akeno; DxD; tier 6; companion; no séquito | conheceu Mina | ganho 120 | saldo 116`.
+  - `tipo`: `invadido` (invasão sofrida), `invasao`, `contra-invasao`, `aliado` (chamado do White Eye Orb), `arranjada` (Arranged PvP), `duelo` (Blue Eye Orb) ou `outro`. `resultado`: `vitoria`, `derrota` ou `andamento`.
+  - `local`, `quando`, `oponente` e `estilo` (modo da partida arranjada ou do duelo) são opcionais.
+  - `premio`: créditos da luta; só entram no saldo (`ganho`) com `vitoria`. `aposta`: só em `arranjada` e `duelo`, sai do saldo sempre (a aposta é paga na entrada da partida).
+  - `companion ...` e `perk Nome`: capturas (invasão vencida), clone (partida arranjada vencida) ou a raiz de uma Heritage de um oponente (Arranged PvP com Ancestral Diversity), no mesmo formato da missão. Com `vitoria`, aparecem nos blocos com `gratis-de PvP: <nome da luta>`; a raiz de Heritage ganha assim não conta no limite do Ancestral Diversity.
+  - `perda Nome`: alguém do seu séquito que o invasor levou (vale numa invasão sofrida e perdida). A situação da pessoa no séquito passa a `levada`.
+  - `aliados`, `lutaram`, `baixas`, `conheceu`, `notas` e `outras`: anotações do autor, em texto. Quebra de linha vira ` ¶ `. Não vão para a build de colar.
+  - O bloco `PvP` ganha a linha `Diário de PvP: ligado` quando a história tem PvP.
 - **Intensity Buybacks:** depois do chargen, cada linha paga `pontos` de uma opção de Intensity que soma (até +0 nela). O `custo` é 500 por ponto, mais 500 por ponto já pago antes, contando as linhas de cima (500, 1000, 1500...). A Intensity da build não muda.
 - **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
 - **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui). `img` (opcional) é IMG ganho (positivo) ou gasto (negativo), e entra no saldo de IMG da `Conferência`. `troca de IMG` marca a troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois do chargen, `valor` tem de ser `img` × 1000 (o câmbio de `economia.json`), e a troca não pode deixar o saldo de IMG negativo; senão, `[ERRO]`.
@@ -269,6 +279,7 @@ Contractor no séquito: não
 Fora da luta: Sora Exemplo
 Tier efetivo: Sora Exemplo = 7; contractor = 8
 Scanned Rides: 30
+Diário de PvP: ligado
 ```
 
 `Pessoas e tags` guarda as tags marcadas (`mais`) ou tiradas (`menos`) à mão sobre as do banco de personagens.

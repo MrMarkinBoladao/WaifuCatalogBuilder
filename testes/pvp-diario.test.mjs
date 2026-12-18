@@ -1,0 +1,198 @@
+// Diário de PvP: prêmios, apostas, capturas, clones, Heritage do Arranged PvP, perdas e o texto da build.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calcular, recompensasDePvp, estadoVazio } from '../fonte/motor.js';
+import { renderizar, importarTexto } from '../fonte/texto.js';
+import { gerarBuildColar } from '../fonte/build-colar.js';
+import { premioDeArranjada, apostaDoContractor } from '../fonte/pvp.js';
+import { definirIdioma, tm, definirTraducaoDeDados } from '../fonte/idiomas.js';
+import { carregarDados } from '../ferramentas/montar.mjs';
+import { estadoMedio } from './exemplos.mjs';
+
+const D = carregarDados();
+const ORB_VERMELHO = { id: 'servicos-e-missoes/red-eye-orb' };
+
+function base() {
+  const e = estadoMedio();
+  e.chargenEncerrado = true;
+  e.pvpNaHistoria = true;
+  return e;
+}
+const bloco = (r) => r.blocos.find((b) => b.categoria === 'batalhas-pvp');
+const textos = (r) => r.avisos.map((a) => a.texto);
+
+test('estado novo começa sem PvP', () => {
+  const e = estadoVazio();
+  assert.equal(e.pvpNaHistoria, false);
+  assert.deepEqual(e.batalhasPvp, []);
+});
+
+test('só a vitória paga o prêmio; a aposta da partida arranjada sai sempre', () => {
+  const e = base();
+  const antes = calcular(e, D).conferencia.saldoFinal;
+  e.batalhasPvp = [
+    { nome: 'Defesa', tipo: 'invadido', resultado: 'vitoria', creditos: 40 },
+    { nome: 'Invasão', tipo: 'invasao', resultado: 'derrota', creditos: 90 },
+    { nome: 'Arena', tipo: 'arranjada', resultado: 'derrota', aposta: 20, creditos: 120 },
+    { nome: 'Ainda lutando', tipo: 'duelo', resultado: 'andamento', aposta: 15, creditos: 50 },
+    { nome: 'Aposta fora de lugar', tipo: 'aliado', resultado: 'vitoria', aposta: 99, creditos: 10 },
+  ];
+  const r = calcular(e, D);
+  const b = bloco(r);
+  assert.deepEqual(b.linhas.map((l) => [l.ganho, l.aposta]), [[40, 0], [0, 0], [0, 20], [0, 15], [10, 0]]);
+  assert.deepEqual(b.subtotal, { gastos: 35, ganhos: 50 });
+  assert.equal(r.conferencia.saldoFinal, antes + 50 - 35);
+});
+
+test('capturas e clones da vitória entram como companions de graça; derrota não traz ninguém', () => {
+  const e = base();
+  e.compras.push(ORB_VERMELHO);
+  e.batalhasPvp = [
+    { nome: 'Defesa', tipo: 'invadido', resultado: 'vitoria' },
+    { nome: 'Revanche', tipo: 'contra-invasao', resultado: 'vitoria', creditos: 30, itens: [{ tipo: 'companion', nome: 'Akeno', obra: 'DxD', tier: 6 }] },
+    { nome: 'Arena', tipo: 'arranjada', resultado: 'derrota', itens: [{ tipo: 'companion', nome: 'Rias', obra: 'DxD', tier: 7 }] },
+  ];
+  assert.deepEqual(recompensasDePvp(e).companions.map((c) => c.nome), ['Akeno']);
+  const r = calcular(e, D);
+  const akeno = r.blocos.find((b) => b.categoria === 'companions').linhas.find((l) => l.nome === 'Akeno');
+  assert.equal(akeno.entrada, 'gratis');
+  assert.equal(akeno.gratisDe, 'PvP: Revanche');
+  assert.equal(akeno.custo, 0);
+  assert.equal(akeno.ganho, 0, 'capturado de outro contractor não paga captura');
+  assert.ok(textos(r).some((t) => /Arena: só quem vence fica com capturas e clones/.test(t)));
+  assert.ok(!textos(r).some((t) => /Red Eye Orb/.test(t)), 'com o orb não há aviso');
+});
+
+test('capturado em PvP vende pelo valor normal', () => {
+  const e = base();
+  e.batalhasPvp = [{ nome: 'Revanche', tipo: 'invasao', resultado: 'vitoria', itens: [{ tipo: 'companion', nome: 'Akeno', obra: 'DxD', tier: 6, estado: 'vendida' }] }];
+  const r = calcular(e, D);
+  const akeno = r.blocos.find((b) => b.categoria === 'companions').linhas.find((l) => l.nome === 'Akeno');
+  assert.ok(akeno.venda > 0);
+});
+
+test('avisos: orbs, contra-invasão sem defesa, dívida no Arranged PvP, chargen aberto', () => {
+  const e = base();
+  e.chargenEncerrado = false;
+  e.batalhasPvp = [
+    { nome: 'A', tipo: 'contra-invasao', resultado: 'vitoria' },
+    { nome: 'B', tipo: 'aliado', resultado: 'vitoria' },
+    { nome: 'C', tipo: 'duelo', resultado: 'derrota' },
+    { nome: 'D', tipo: 'invadido', resultado: 'derrota' },
+  ];
+  const t = textos(calcular(e, D));
+  assert.ok(t.some((x) => /^PvP A: invadir exige o Red Eye Orb/.test(x)));
+  assert.ok(t.some((x) => /^PvP A: contra-invasão é de quem defendeu/.test(x)));
+  assert.ok(t.some((x) => /^PvP B: atender um chamado exige o White Eye Orb/.test(x)));
+  assert.ok(t.some((x) => /^PvP C: desafiar alguém exige o Blue Eye Orb/.test(x)));
+  assert.ok(t.some((x) => /^PvP D: só é alvo de invasão quem tem o Red Eye Orb/.test(x)));
+  assert.ok(t.some((x) => /^PvP acontece depois da criação/.test(x)));
+  // Nah, I'd Win deixa o mundo como alvo de invasão
+  e.intensity = e.intensity.filter((x) => !x.includes('is-there-anybody')).concat(['intensity/nah-id-win']);
+  assert.ok(!textos(calcular(e, D)).some((x) => /^PvP D:/.test(x)));
+  // dívida antes da partida
+  const f = base();
+  f.batalhasPvp = [{ nome: 'Primeira', tipo: 'arranjada', resultado: 'derrota', aposta: 500 }, { nome: 'Arena', tipo: 'arranjada', resultado: 'derrota', aposta: 10 }];
+  assert.ok(textos(calcular(f, D)).some((x) => /^PvP Arena: em dívida não se entra em Arranged PvP/.test(x)));
+});
+
+test('partida arranjada: um clone só, e Heritage no lugar dele só com Ancestral Diversity', () => {
+  const e = base();
+  e.batalhasPvp = [{ nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', itens: [{ tipo: 'companion', nome: 'X', tier: 3 }, { tipo: 'perk', id: 'heritages/dragon-heart' }] }];
+  const t = textos(calcular(e, D));
+  assert.ok(t.some((x) => /fica com um clone só/.test(x)));
+  assert.ok(t.some((x) => /exige a Intensity Ancestral Diversity/.test(x)));
+});
+
+test('raiz de Heritage ganha no Arranged PvP entra de graça e não conta no limite do Ancestral Diversity', () => {
+  const e = base();
+  e.intensity.push('intensity/ancestral-diversity');
+  e.compras.push({ id: 'heritages/its-alive' });
+  e.batalhasPvp = [{ nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', creditos: 10, itens: [{ tipo: 'perk', id: 'heritages/dragon-heart' }] }];
+  const r = calcular(e, D);
+  const linha = r.blocos.find((b) => b.categoria === 'heritages').linhas.find((l) => l.op && l.op.id === 'heritages/dragon-heart');
+  assert.equal(linha.gratisDe, 'PvP: Arena');
+  assert.equal(linha.custo, 0);
+  assert.ok(!textos(r).some((x) => /raízes de Heritage, mas só/.test(x)), textos(r).join('\n'));
+  // comprada, a segunda raiz estoura o limite
+  const f = base();
+  f.intensity.push('intensity/ancestral-diversity');
+  f.compras.push({ id: 'heritages/its-alive' }, { id: 'heritages/dragon-heart' });
+  assert.ok(textos(calcular(f, D)).some((x) => /raízes de Heritage, mas só/.test(x)));
+});
+
+test('quem o invasor levou: aviso enquanto a pessoa continua no séquito, e situação "levada" sem desconto', () => {
+  const e = base();
+  e.batalhasPvp = [{ nome: 'Defesa', tipo: 'invadido', resultado: 'derrota', perdas: ['Sora Exemplo'] }];
+  assert.ok(textos(calcular(e, D)).some((x) => /Sora Exemplo foi levada pelo invasor/.test(x)));
+  e.companions[0].estado = 'levada';
+  assert.ok(!textos(calcular(e, D)).some((x) => /foi levada pelo invasor/.test(x)));
+  // vitória da defesa: as perdas não valem e não avisam
+  e.companions[0].estado = 'no séquito';
+  e.batalhasPvp[0].resultado = 'vitoria';
+  assert.ok(!textos(calcular(e, D)).some((x) => /levada/.test(x)));
+});
+
+test('o diário volta igual pelo texto, com as anotações e as quebras de linha', () => {
+  const e = base();
+  e.batalhasPvp = [
+    { nome: 'Defesa | 1', tipo: 'invadido', resultado: 'derrota', local: 'DxD', quando: 'Dia 40', oponente: 'Kai', perdas: ['Sora Exemplo'], aliados: 'Ana', lutaram: 'Sora e eu', baixas: 'Sora', conheceu: 'Kai e Mina', notas: 'Ele usa gelo.\nVolta logo.' },
+    { nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', estilo: 'domination', aposta: 20, creditos: 120, itens: [{ tipo: 'companion', nome: 'Akeno', obra: 'DxD', tier: 6 }], outras: 'troféu' },
+  ];
+  const txt = renderizar(calcular(e, D), D);
+  assert.match(txt, /## PvP Rewards\n- Defesa \/ 1 \| tipo invadido \| resultado derrota \| local DxD \| quando Dia 40 \| oponente Kai \| perda Sora Exemplo \| aliados Ana/);
+  assert.match(txt, /notas Ele usa gelo\. ¶ Volta logo\./);
+  assert.match(txt, /Diário de PvP: ligado/);
+  const { estado } = importarTexto(txt, D);
+  assert.equal(estado.pvpNaHistoria, true);
+  assert.equal(estado.pvp, null);
+  assert.equal(estado.batalhasPvp[0].notas, 'Ele usa gelo.\nVolta logo.');
+  assert.deepEqual(estado.batalhasPvp[1].itens, [{ tipo: 'companion', nome: 'Akeno', obra: 'DxD', tier: 6, papel: 'companion' }]);
+  assert.ok(!estado.companions.some((c) => c.nome === 'Akeno'), 'o clone vem da linha da luta, não de Companions');
+  assert.equal(renderizar(calcular(estado, D), D), txt);
+});
+
+test('build de colar: luta em inglês, sem as anotações', () => {
+  const e = base();
+  e.batalhasPvp = [
+    { nome: 'Defesa', tipo: 'invadido', resultado: 'derrota', oponente: 'Kai', local: 'DxD', perdas: ['Sora Exemplo'], notas: 'segredo do autor' },
+    { nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', estilo: 'king-of-the-hill', aposta: 20, creditos: 120, itens: [{ tipo: 'companion', nome: 'Akeno', obra: 'DxD', tier: 6 }] },
+  ];
+  e.companions[0].estado = 'levada';
+  const txt = gerarBuildColar(calcular(e, D));
+  assert.match(txt, /PvP Rewards\nDefesa \(Invaded vs Kai in DxD\): lost \(taken: Sora Exemplo\) \[\d+\]\nArena \(Arranged match king of the hill\): won \+120, wager -20 \(clone: Akeno\(T6\) from DxD\) \[\d+\]/);
+  assert.match(txt, /Sora Exemplo\(T5\)\[buy, Taken in PvP\]/);
+  assert.ok(!txt.includes('segredo do autor'));
+});
+
+test('contas do documento: prêmio da partida arranjada e a sua aposta', () => {
+  assert.deepEqual(premioDeArranjada(80, 1), { total: 120, cada: 120 });
+  assert.deepEqual(premioDeArranjada(85, 2), { total: 127, cada: 63 });
+  assert.equal(apostaDoContractor(200), 20);
+  assert.equal(apostaDoContractor(233), 25);
+});
+
+test('em inglês, os avisos do diário de PvP saem sem português', () => {
+  definirTraducaoDeDados(D.documento.traducaoEn);
+  definirIdioma('en');
+  try {
+    const e = base();
+    e.chargenEncerrado = false;
+    e.batalhasPvp = [
+      { nome: 'G', tipo: 'arranjada', resultado: 'derrota', aposta: 900 },
+      { nome: 'A', tipo: 'contra-invasao', resultado: 'vitoria', itens: [{ tipo: 'perk', id: 'heritages/dragon-heart' }] },
+      { nome: 'B', tipo: 'aliado', resultado: 'vitoria', itens: [{ tipo: 'companion', nome: 'Z', tier: 3 }], perdas: ['Q'] },
+      { nome: 'C', tipo: 'duelo', resultado: 'derrota', itens: [{ tipo: 'companion', nome: 'Y', tier: 3 }] },
+      { nome: 'D', tipo: 'invadido', resultado: 'derrota', perdas: ['Sora Exemplo'], itens: [{ tipo: 'companion', nome: 'W', tier: 3 }] },
+      { nome: 'E', tipo: 'arranjada', resultado: 'vitoria', aposta: 5, itens: [{ tipo: 'companion', nome: 'V', tier: 3 }, { tipo: 'perk', id: 'heritages/ascension' }] },
+      { nome: 'F', tipo: 'outro', resultado: 'vitoria', itens: [{ tipo: 'perk', id: 'talents/athletic-talent' }, { tipo: 'perk', id: 'nao/existe' }] },
+    ];
+    const R = calcular(e, D);
+    const pvp = R.avisos.filter((a) => /PvP/.test(a.texto));
+    assert.ok(pvp.length >= 12, pvp.length + ' avisos');
+    const PT = /\b(não|só|exige|quem|luta|está|aponta|veio|marque|dívida|séquito)\b/i;
+    for (const a of pvp) assert.ok(!PT.test(tm(a.texto)), tm(a.texto));
+  } finally {
+    definirIdioma('pt');
+  }
+});
