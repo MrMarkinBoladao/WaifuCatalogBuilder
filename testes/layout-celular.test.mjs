@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { textoDaSequencia } from '../fonte/interface.js';
+import { textoDaSequencia, verbaDaEtapaDrx } from '../fonte/interface.js';
 
 const css = readFileSync(new URL('../fonte/estilo.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -62,24 +62,39 @@ test('legenda de grupo com borda fica dentro da caixa, não em cima da borda', (
   assert.match(regra[1], /width:\s*100%/);
 });
 
-test('a barra de baixo do celular mostra Saldo, Intensity e DR sem abrir o livro-caixa', () => {
+test('a barra de baixo do celular mostra Saldo e Intensity sem abrir o livro-caixa (o DR fica no livro)', () => {
   const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
   const barra = fonte.slice(fonte.indexOf('function renderBarraMovel()'), fonte.indexOf('function navegacaoDePassos()'));
-  assert.match(barra, /num\('bs-saldo', t\('topo\.saldo'\)/);
-  assert.match(barra, /num\('bs-intensity', t\('topo\.intensity'\), R\.resumo\.intensity\)/);
-  assert.match(barra, /num\('bs-dr', t\('topo\.dr'\), dr\)/);
-  assert.match(barra, /R\.resumo\.drx \? 'X' : R\.resumo\.dr/);
-  // O leitor de tela ouve os três números no nome do botão.
-  assert.match(barra, /aria-label="' \+\s*esc\(t\('saldo\.abrir'\)[^\n]*t\('topo\.intensity'\)[^\n]*t\('topo\.dr'\)/);
+  assert.match(barra, /num\('bs-saldo', 'moedas', t\('topo\.saldo'\)/);
+  assert.match(barra, /num\('bs-intensity', 'intensity', t\('topo\.intensity'\), R\.resumo\.intensity\)/);
+  assert.ok(!barra.includes("'bs-dr'"), 'o DR saiu da barra');
+  // O leitor de tela ouve os números no nome do botão.
+  assert.match(barra, /aria-label="' \+\s*esc\(t\('saldo\.abrir'\)[^\n]*t\('topo\.intensity'\)/);
   // A diferença de cada compra aparece na própria barra.
   assert.match(fonte, /\$\('#barra-delta'\)/);
 });
 
-test('os números da barra cabem a 360 px: a coluna do saldo encolhe e o valor corta em vez de estourar', () => {
+test('os números da barra cabem a 360 px: ícones no lugar dos rótulos e o saldo corta em vez de estourar', () => {
+  const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  const barra = fonte.slice(fonte.indexOf('function renderBarraMovel()'), fonte.indexOf('function navegacaoDePassos()'));
+  assert.match(barra, /num\('bs-saldo', 'moedas'/);
+  assert.match(barra, /num\('bs-intensity', 'intensity'/);
+  assert.ok(!barra.includes('bs-rot'), 'sem rótulo escrito na barra');
   const m = media('@media (max-width: 960px)');
-  assert.match(regras(m, '.barra-saldo'), /grid-template-columns:\s*minmax\(0,\s*1fr\) auto auto auto/);
   assert.match(regras(m, '.barra-saldo'), /min-width:\s*0/);
+  assert.match(regras(m, '.bs-linha'), /min-width:\s*0/);
   assert.match(regras(m, '.barra-saldo strong'), /text-overflow:\s*ellipsis/);
-  assert.match(regras(m, '.bs-rot'), /white-space:\s*nowrap/);
-  assert.match(regras(m, '.mini-medidor'), /grid-column:\s*1 \/ -1/);
+  assert.match(regras(m, '.bs-verba'), /text-overflow:\s*ellipsis/);
+});
+
+test('no DR X a barra mostra quanto resta da verba da etapa atual', () => {
+  const v = (verba, gasto) => ({ verba, gasto, sobra: Math.max(0, verba - gasto), daLivre: Math.max(0, gasto - verba) });
+  const drx = { verbas: { origem: v(50, 0), bindingsELures: v(275, 300), heritages: v(0, 40), sanctuaries: v(650, 150), livre: v(1560, 100) }, livreRestante: 1395 };
+  assert.deepEqual(verbaDaEtapaDrx(drx, 'sanctuaries-e-strongholds'), { chave: 'sanctuaries', classe: '', texto: 'S&S: resta 500 de 650' });
+  assert.equal(verbaDaEtapaDrx(drx, 'lures').texto, 'Bindings e Lures: acabou, 25 saiu da livre');
+  assert.equal(verbaDaEtapaDrx(drx, 'heritages').texto, 'Heritages: sem verba, sai da livre');
+  assert.equal(verbaDaEtapaDrx(drx, 'talents').texto, 'Verba livre: resta 1.395 de 1.560');
+  assert.equal(verbaDaEtapaDrx(drx, 'contrato').chave, 'livre');
+  assert.equal(verbaDaEtapaDrx({ ...drx, livreRestante: -30 }, 'defenses').classe, 'ruim');
+  assert.equal(verbaDaEtapaDrx(null, 'heritages'), null);
 });
