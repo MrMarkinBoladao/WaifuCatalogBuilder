@@ -586,6 +586,19 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .itens-missao { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
 .itens-missao li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .itens-recompensa { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+/* Diário de PvP: cartões no jeito das missões, cor pelo resultado */
+.cartao-pvp.vitoria { border-left-color: var(--success); }
+.cartao-pvp.derrota { border-left-color: var(--danger); }
+.cartao-pvp.andamento { border-left-color: var(--accent); }
+.cartao-pvp .contra-invasao { margin: 6px 0; }
+.notas-pvp { margin: 6px 0; font-size: .9rem; }
+.notas-pvp summary { cursor: pointer; color: var(--text-2); font-weight: 600; }
+.notas-pvp dl { margin: 6px 0 0; }
+.notas-pvp dt { font-weight: 650; color: var(--text-2); font-size: .8rem; margin-top: 6px; }
+.notas-pvp dd { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.caixas-perda { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.sugestao-pvp summary { cursor: pointer; font-weight: 650; }
+.campo textarea { resize: vertical; min-height: 72px; }
 .categorias-missao dt { font-weight: 700; margin-top: 8px; }
 .categorias-missao dd { margin: 2px 0 0; }
 .tabela-rolavel table.sequito, table.sequito { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: 8px; }

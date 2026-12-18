@@ -1,6 +1,6 @@
 // Exportação e importação do texto da build (formato wcb/1, docs/formato-da-build.md).
 // Puro: sem DOM. Depende só de motor.js.
-import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier, PREFIXO_MISSAO } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier, PREFIXO_MISSAO, PREFIXO_PVP } from './motor.js';
 import { TAGS_PERSONAGEM, siglaDaTag } from './personagens.js';
 
 export const FORMATO = 'wcb/1';
@@ -8,7 +8,7 @@ export const FORMATO = 'wcb/1';
 const TITULOS_BLOCO = [
   'Resumo', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Sanctuaries & Strongholds', 'Talents', 'Defenses', 'Other Perks', 'Company Services',
-  'Partner Origin', 'Team', 'Companions', 'Waifu Perks', 'Mission Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
+  'Partner Origin', 'Team', 'Companions', 'Waifu Perks', 'Mission Rewards', 'PvP Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
 ];
 
 function sinalTxt(n) {
@@ -109,6 +109,22 @@ export function linhaDeMissao(l) {
   if (l.ganhoImg > 0) campos.push('ganho-img ' + l.ganhoImg);
   if (l.outras) campos.push('outras ' + limparTexto(l.outras));
   campos.push('saldo ' + l.saldo);
+  return campos.join(' | ');
+}
+
+// Luta do diário de PvP. Os campos de anotação (aliados, lutaram, baixas, conheceu, notas) ficam no texto para o
+// salvamento, mas não vão para a build de colar.
+export function linhaDeBatalhaPvp(l) {
+  const campos = ['- ' + limparTexto(l.nome), 'tipo ' + l.tipoBatalha, 'resultado ' + l.resultado];
+  for (const k of ['local', 'quando', 'oponente']) if (l[k]) campos.push(k + ' ' + limparTexto(l[k]));
+  if (l.estilo) campos.push('estilo ' + l.estilo);
+  if (l.premio) campos.push('premio ' + l.premio);
+  if (l.aposta) campos.push('aposta ' + l.aposta);
+  for (const it of l.itens || []) campos.push(campoDeItemDeMissao(it));
+  for (const n of l.perdas || []) campos.push('perda ' + limparTexto(n));
+  // Quebra de linha das anotações vira " ¶ " (o texto é uma linha por luta) e volta na importação.
+  for (const k of ['aliados', 'lutaram', 'baixas', 'conheceu', 'notas', 'outras']) if (l[k]) campos.push(k + ' ' + limparTexto(String(l[k]).replace(/\s*\r?\n\s*/g, ' ¶ ')));
+  campos.push('ganho ' + l.ganho, 'saldo ' + l.saldo);
   return campos.join(' | ');
 }
 
@@ -219,11 +235,13 @@ export function renderizar(r, dados) {
   out.push('');
   for (const b of r.blocos) {
     out.push('## ' + b.titulo);
-    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : l.tipo === 'waifuPerk' ? linhaDeWaifuPerk(l) : l.tipo === 'missao' ? linhaDeMissao(l) : l.tipo === 'ajuste' ? linhaDeAjuste(l) : l.tipo === 'emprestimo' ? linhaDeEmprestimo(l) : l.tipo === 'recompra' ? linhaDeRecompra(l) : linhaDeOpcao(l));
+    for (const l of b.linhas) out.push(l.tipo === 'companion' ? linhaDeCompanion(l) : l.tipo === 'waifuPerk' ? linhaDeWaifuPerk(l) : l.tipo === 'missao' ? linhaDeMissao(l) : l.tipo === 'batalhaPvp' ? linhaDeBatalhaPvp(l) : l.tipo === 'ajuste' ? linhaDeAjuste(l) : l.tipo === 'emprestimo' ? linhaDeEmprestimo(l) : l.tipo === 'recompra' ? linhaDeRecompra(l) : linhaDeOpcao(l));
     if (b.categoria === 'emprestimos') {
       out.push('Saldo devedor: ' + r.resumo.saldoDevedor);
     } else if (b.categoria === 'missoes') {
       out.push('Subtotal: ganhos ' + b.subtotal.ganhos);
+    } else if (b.categoria === 'batalhas-pvp') {
+      out.push('Subtotal: gastos ' + b.subtotal.gastos + ', ganhos ' + b.subtotal.ganhos);
     } else if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') {
       if ((b.categoria === 'companions' || b.categoria === 'ajustes' || b.categoria === 'waifu-perks') && b.subtotal.ganhos > 0) {
         out.push('Subtotal: gastos ' + b.subtotal.gastos + ', ganhos ' + b.subtotal.ganhos);
@@ -267,8 +285,9 @@ export function renderizar(r, dados) {
     if (fora.length) linhasPvp.push('Fora da luta: ' + fora.join('; '));
     if (tiers.length) linhasPvp.push('Tier efetivo: ' + tiers.join('; '));
     if (pv.rides > 0) linhasPvp.push('Scanned Rides: ' + Math.trunc(pv.rides));
+    if (rs.pvpNaHistoria) linhasPvp.push('Diário de PvP: ligado');
     if (linhasPvp.length) out.push('## PvP', ...linhasPvp, '');
-  }
+  } else if (rs.pvpNaHistoria) out.push('## PvP', 'Diário de PvP: ligado', '');
   const c = r.conferencia;
   out.push('## Conferência');
   out.push('Budget inicial: ' + c.budgetInicial);
@@ -537,6 +556,7 @@ export function importarTexto(texto, dados) {
       }
     }
     if (c.gratisDe && c.gratisDe.startsWith(PREFIXO_MISSAO)) continue; // vem da linha da missão
+    if (c.gratisDe && c.gratisDe.startsWith(PREFIXO_PVP)) continue; // vem da linha da luta de PvP
     estado.companions.push(c);
   }
   // Waifu Perks: cada linha volta para a pessoa do campo "companion", na ordem do texto.
@@ -599,6 +619,30 @@ export function importarTexto(texto, dados) {
     if (c.outras) m.outras = c.outras;
     estado.missoes.push(m);
   }
+  for (const l of blocos.get('PvP Rewards') || []) {
+    if (!l.startsWith('- ')) continue;
+    const partes = partirCampos(l.slice(2));
+    const b = { nome: partes[0].trim(), tipo: 'outro', resultado: 'andamento' };
+    const itens = [];
+    const perdas = [];
+    for (const p of partes.slice(1)) {
+      const mc = /^(\S+)\s*(.*)$/.exec(p.trim());
+      if (!mc) continue;
+      const [, k, v] = mc;
+      if (k === 'perk' || k === 'companion') {
+        const r = lerItemDeMissao(k, v, buscarPerk);
+        if (r.erro) estado.desconhecidas.push({ bloco: 'PvP Rewards', texto: r.erro });
+        else itens.push(r.item);
+      } else if (k === 'perda') { if (v.trim()) perdas.push(v.trim()); }
+      else if (k === 'premio') b.creditos = numero(v) || 0;
+      else if (k === 'aposta') b.aposta = numero(v) || 0;
+      else if (['tipo', 'resultado', 'local', 'quando', 'oponente', 'estilo'].includes(k)) b[k] = v.trim();
+      else if (['aliados', 'lutaram', 'baixas', 'conheceu', 'notas', 'outras'].includes(k)) b[k] = v.trim().replace(/ ¶ /g, '\n');
+    }
+    if (itens.length) b.itens = itens;
+    if (perdas.length) b.perdas = perdas;
+    estado.batalhasPvp.push(b);
+  }
   for (const l of blocos.get('Loans') || []) {
     if (!l.startsWith('- ')) continue;
     const c = camposDe(l);
@@ -625,6 +669,7 @@ export function importarTexto(texto, dados) {
   }
   if (blocos.has('PvP')) {
     const pv = { contractor: true, fora: {}, tiers: {}, rides: 0 };
+    let diario = false;
     const chave = (n) => (normalizarNome(n) === 'contractor' ? 'contractor' : 'm:' + normalizarNome(n));
     for (const l of blocos.get('PvP')) {
       const m = /^([^:]+):\s*(.*)$/.exec(l);
@@ -637,8 +682,9 @@ export function importarTexto(texto, dados) {
         if (mm && normalizarTier(mm[2]) != null) pv.tiers[chave(mm[1])] = normalizarTier(mm[2]);
       }
       else if (m[1] === 'Scanned Rides') pv.rides = Math.max(0, parseInt(v, 10) || 0);
+      else if (m[1] === 'Diário de PvP') { estado.pvpNaHistoria = /^ligado$/i.test(v); diario = true; }
     }
-    estado.pvp = pv;
+    if (!diario || blocos.get('PvP').length > 1) estado.pvp = pv;
   }
   for (const l of blocos.get('Intensity Buybacks') || []) {
     if (!l.startsWith('- ')) continue;

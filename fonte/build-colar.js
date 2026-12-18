@@ -17,6 +17,7 @@ const SECAO = {
   companions: 'Companions',
   'waifu-perks': 'Waifu Perks',
   missoes: 'Mission Rewards',
+  'batalhas-pvp': 'PvP Rewards',
   emprestimos: 'Loans',
   ajustes: 'Specific credit modifiers',
   recompras: 'Intensity Buybacks',
@@ -52,6 +53,28 @@ function itensDeMissaoColar(l) {
     const nome = it.tipo === 'companion' ? it.nome + '(T' + (it.tier == null ? '?' : it.tier) + ')' + (it.obra ? ' from ' + it.obra : '') : it.nome + (it.escolha ? ': ' + it.escolha : '');
     return it.recusado ? nome + ' refused for +' + it.valor + (it.valorImg ? ' +' + it.valorImg + ' IMG' : '') : nome;
   });
+}
+
+// Luta do diário de PvP, em inglês. As anotações do autor ficam de fora (só no texto de salvar).
+const TIPO_PVP = { invadido: 'Invaded', invasao: 'Invasion', 'contra-invasao': 'Counter-invasion', aliado: 'Call to arms', arranjada: 'Arranged match', duelo: 'Duel', outro: 'Encounter' };
+const RESULTADO_PVP = { vitoria: 'won', derrota: 'lost', andamento: 'ongoing' };
+function linhaBatalhaPvpColar(l) {
+  const arranjada = l.tipoBatalha === 'arranjada' || l.tipoBatalha === 'duelo';
+  const sobre = [TIPO_PVP[l.tipoBatalha] || l.tipoBatalha];
+  if (l.oponente) sobre.push((l.tipoBatalha === 'aliado' ? 'helping ' : 'vs ') + l.oponente);
+  if (l.local) sobre.push('in ' + l.local);
+  if (l.estilo) sobre.push(l.estilo.replace(/-/g, ' '));
+  const dinheiro = [l.ganho ? '+' + l.ganho : '', l.aposta ? 'wager -' + l.aposta : ''].filter(Boolean).join(', ');
+  const extra = [];
+  if (l.resultado === 'vitoria') {
+    for (const it of l.itens || []) {
+      if (it.tipo === 'perk') extra.push('Heritage: ' + it.nome);
+      else extra.push((arranjada ? 'clone: ' : l.tipoBatalha === 'outro' ? 'joined: ' : 'captured: ') + it.nome + '(T' + (it.tier == null ? '?' : it.tier) + ')' + (it.obra ? ' from ' + it.obra : ''));
+    }
+  }
+  if (l.resultado === 'derrota') for (const n of l.perdas || []) extra.push('taken: ' + n);
+  if (l.outras) extra.push(l.outras);
+  return l.nome + ' (' + sobre.join(' ') + '): ' + RESULTADO_PVP[l.resultado] + (dinheiro ? ' ' + dinheiro : '') + (extra.length ? ' (' + extra.join('; ') + ')' : '') + ' [' + l.saldo + ']';
 }
 
 // Origens no formato do Interactive e do WaifuCatalogBuildFix:
@@ -108,7 +131,7 @@ function linhaCompanionColar(l) {
   const marcas = [ENTRADA[l.entrada] || l.entrada];
   if (l.papel && l.papel !== 'companion') marcas.push(l.papel + (l.de ? ' of ' + l.de : ''));
   if (l.perk) marcas.push(PERK[l.perk] || l.perk);
-  const SITUACAO = { morta: 'Dead', exilada: 'Exile', trocada: 'Traded Away' };
+  const SITUACAO = { morta: 'Dead', exilada: 'Exile', trocada: 'Traded Away', levada: 'Taken in PvP' };
   if (l.estado === 'vendida') marcas.push('sold');
   else if (SITUACAO[l.estado]) marcas.push(SITUACAO[l.estado]);
   let s = l.nome + '(T' + (l.tier == null ? '?' : l.tier) + ')[' + marcas.join(', ') + ']';
@@ -306,6 +329,8 @@ export function gerarBuildColar(r) {
         const extra = [l.ganhoImg > 0 ? '+' + l.ganhoImg + ' IMG' : ''].concat(itensDeMissaoColar(l), [l.outras]).filter(Boolean).join('; ');
         const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
         out.push(l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']');
+      } else if (l.tipo === 'batalhaPvp') {
+        out.push(linhaBatalhaPvpColar(l));
       } else if (l.tipo === 'emprestimo') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + '] (owed ' + l.devedor + ')');
       } else if (l.tipo === 'recompra') {
