@@ -65,8 +65,8 @@ test('legenda de grupo com borda fica dentro da caixa, não em cima da borda', (
 test('a barra de baixo do celular mostra Saldo e Intensity sem abrir o livro-caixa (o DR fica no livro)', () => {
   const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
   const barra = fonte.slice(fonte.indexOf('function renderBarraMovel()'), fonte.indexOf('function navegacaoDePassos()'));
-  assert.match(barra, /num\('bs-saldo', t\('topo\.saldo'\)/);
-  assert.match(barra, /num\('bs-intensity', t\('topo\.intensity'\), R\.resumo\.intensity\)/);
+  assert.match(barra, /num\('bs-saldo', 'moedas', t\('topo\.saldo'\)/);
+  assert.match(barra, /num\('bs-intensity', 'intensity', t\('topo\.intensity'\), R\.resumo\.intensity\)/);
   assert.ok(!barra.includes("'bs-dr'"), 'o DR saiu da barra');
   // O leitor de tela ouve os números no nome do botão.
   assert.match(barra, /aria-label="' \+\s*esc\(t\('saldo\.abrir'\)[^\n]*t\('topo\.intensity'\)/);
@@ -74,13 +74,17 @@ test('a barra de baixo do celular mostra Saldo e Intensity sem abrir o livro-cai
   assert.match(fonte, /\$\('#barra-delta'\)/);
 });
 
-test('os números da barra cabem a 360 px: a coluna do saldo encolhe e o valor corta em vez de estourar', () => {
+test('os números da barra cabem a 360 px: ícones no lugar dos rótulos e o saldo corta em vez de estourar', () => {
+  const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  const barra = fonte.slice(fonte.indexOf('function renderBarraMovel()'), fonte.indexOf('function navegacaoDePassos()'));
+  assert.match(barra, /num\('bs-saldo', 'moedas'/);
+  assert.match(barra, /num\('bs-intensity', 'intensity'/);
+  assert.ok(!barra.includes('bs-rot'), 'sem rótulo escrito na barra');
   const m = media('@media (max-width: 960px)');
-  assert.match(regras(m, '.barra-saldo'), /grid-template-columns:\s*minmax\(0,\s*1fr\) auto auto/);
   assert.match(regras(m, '.barra-saldo'), /min-width:\s*0/);
+  assert.match(regras(m, '.bs-linha'), /min-width:\s*0/);
   assert.match(regras(m, '.barra-saldo strong'), /text-overflow:\s*ellipsis/);
-  assert.match(regras(m, '.bs-rot'), /white-space:\s*nowrap/);
-  assert.match(regras(m, '.mini-medidor'), /grid-column:\s*1 \/ -1/);
+  assert.match(regras(m, '.bs-verba'), /text-overflow:\s*ellipsis/);
 });
 
 test('no DR X a barra mostra quanto resta da verba da etapa atual', () => {

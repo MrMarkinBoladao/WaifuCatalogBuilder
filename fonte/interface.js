@@ -2746,17 +2746,20 @@ function renderBarraMovel() {
   const etapas = listaDeAbas();
   const k = busca ? -1 : etapas.findIndex((a) => a.id === aba);
   const verba = E.drx && !busca && k >= 0 ? verbaDaEtapaDrx(R.resumo.drx, aba) : null;
-  const num = (classe, rotulo, valor, extra) => '<span class="bs-num ' + classe + '"><span class="bs-rot">' + esc(rotulo) + (extra || '') + '</span>' +
-    '<strong class="numero">' + esc(valor) + '</strong></span>';
+  // Ícone no lugar da palavra (pedido do Marcos, como no Interactive): moedas para o saldo e chama para a Intensity.
+  // O nome vai no title e no aria-label do botão.
+  const num = (classe, icone, rotulo, valor, extra) => '<span class="bs-num ' + classe + '" title="' + esc(rotulo) + '">' + svgIcone(icone) +
+    '<strong class="numero">' + esc(valor) + '</strong>' + (extra || '') + '</span>';
   // No celular a barra de baixo mostra o que se acompanha enquanto monta a build: saldo e Intensity
   // (o DR fica no livro-caixa, pedido do Marcos). No DR X, uma linha mostra a verba da etapa atual.
   return botaoDeEtapa(k > 0 ? etapas[k - 1] : null, 'esquerda', 'cabeca.anterior', 'barra-nav') +
     '<button class="barra-saldo' + (s.negativo ? ' negativo' : '') + '" data-a="abrir-livro" data-foco="abrir-livro" aria-label="' +
     esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal) + '. ' + t('topo.intensity') + ': ' + R.resumo.intensity + '.' +
       (verba ? ' ' + verba.texto + '.' : '') + (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
-    num('bs-saldo', t('topo.saldo'), fmt(s.c.saldoFinal), '<span class="bs-delta" id="barra-delta"></span>') +
-    num('bs-intensity', t('topo.intensity'), R.resumo.intensity) +
-    '<span class="bs-abrir" aria-hidden="true">' + svgIcone('caderno') + '</span>' +
+    '<span class="bs-linha">' +
+    num('bs-saldo', 'moedas', t('topo.saldo'), fmt(s.c.saldoFinal), '<span class="bs-delta" id="barra-delta"></span>') +
+    num('bs-intensity', 'intensity', t('topo.intensity'), R.resumo.intensity) +
+    '<span class="bs-abrir" aria-hidden="true">' + svgIcone('caderno') + '</span></span>' +
     (verba ? '<span class="bs-verba' + (verba.classe ? ' ' + verba.classe : '') + '" aria-hidden="true">' + esc(verba.texto) + '</span>' : '') +
     '<span class="mini-medidor' + (s.negativo ? ' estourado' : '') + '" aria-hidden="true"><span style="width:' + s.pct + '%"></span></span>' +
     (s.erros ? '<span class="selo-erros" aria-hidden="true">' + s.erros + '</span>' : '') +
