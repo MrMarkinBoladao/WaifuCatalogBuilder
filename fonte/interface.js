@@ -2723,22 +2723,41 @@ function cartaoDeSaldo() {
     '</section>';
 }
 
+// Danger Rating X: qual verba a etapa atual usa e quanto resta dela, para a barra do celular.
+const VERBA_DA_ETAPA_DRX = { origens: 'origem', bindings: 'bindingsELures', lures: 'bindingsELures', heritages: 'heritages', 'sanctuaries-e-strongholds': 'sanctuaries' };
+export function verbaDaEtapaDrx(resumoDrx, etapa) {
+  if (!resumoDrx || !resumoDrx.verbas) return null;
+  const chave = VERBA_DA_ETAPA_DRX[etapa] || 'livre';
+  const v = resumoDrx.verbas[chave];
+  if (!v) return null;
+  const nome = t('barra.verba.' + chave);
+  if (chave === 'livre') {
+    const resta = resumoDrx.livreRestante;
+    if (resta < 0) return { chave, classe: 'ruim', texto: t('barra.verbaFalta', nome, fmt(-resta)) };
+    return { chave, classe: '', texto: t('barra.verbaResta', nome, fmt(resta), fmt(v.verba)) };
+  }
+  if (!v.verba) return { chave, classe: 'aviso', texto: t('barra.verbaSem', nome) };
+  if (v.daLivre > 0) return { chave, classe: 'aviso', texto: t('barra.verbaAcabou', nome, fmt(v.daLivre)) };
+  return { chave, classe: '', texto: t('barra.verbaResta', nome, fmt(v.sobra), fmt(v.verba)) };
+}
+
 function renderBarraMovel() {
   const s = numerosDoSaldo();
   const etapas = listaDeAbas();
   const k = busca ? -1 : etapas.findIndex((a) => a.id === aba);
-  const dr = R.resumo.drx ? 'X' : R.resumo.dr;
+  const verba = E.drx && !busca && k >= 0 ? verbaDaEtapaDrx(R.resumo.drx, aba) : null;
   const num = (classe, rotulo, valor, extra) => '<span class="bs-num ' + classe + '"><span class="bs-rot">' + esc(rotulo) + (extra || '') + '</span>' +
     '<strong class="numero">' + esc(valor) + '</strong></span>';
-  // No celular a barra de baixo mostra o que se acompanha enquanto monta a build: saldo, Intensity e DR.
+  // No celular a barra de baixo mostra o que se acompanha enquanto monta a build: saldo e Intensity
+  // (o DR fica no livro-caixa, pedido do Marcos). No DR X, uma linha mostra a verba da etapa atual.
   return botaoDeEtapa(k > 0 ? etapas[k - 1] : null, 'esquerda', 'cabeca.anterior', 'barra-nav') +
     '<button class="barra-saldo' + (s.negativo ? ' negativo' : '') + '" data-a="abrir-livro" data-foco="abrir-livro" aria-label="' +
-    esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal) + '. ' + t('topo.intensity') + ': ' + R.resumo.intensity + '. ' + t('topo.dr') + ': ' + dr + '.' +
-      (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
+    esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal) + '. ' + t('topo.intensity') + ': ' + R.resumo.intensity + '.' +
+      (verba ? ' ' + verba.texto + '.' : '') + (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
     num('bs-saldo', t('topo.saldo'), fmt(s.c.saldoFinal), '<span class="bs-delta" id="barra-delta"></span>') +
     num('bs-intensity', t('topo.intensity'), R.resumo.intensity) +
-    num('bs-dr', t('topo.dr'), dr) +
     '<span class="bs-abrir" aria-hidden="true">' + svgIcone('caderno') + '</span>' +
+    (verba ? '<span class="bs-verba' + (verba.classe ? ' ' + verba.classe : '') + '" aria-hidden="true">' + esc(verba.texto) + '</span>' : '') +
     '<span class="mini-medidor' + (s.negativo ? ' estourado' : '') + '" aria-hidden="true"><span style="width:' + s.pct + '%"></span></span>' +
     (s.erros ? '<span class="selo-erros" aria-hidden="true">' + s.erros + '</span>' : '') +
     '</button>' +

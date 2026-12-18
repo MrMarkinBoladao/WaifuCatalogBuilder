@@ -780,29 +780,33 @@ button.chip-alerta:hover { text-decoration: underline; }
     box-shadow: 0 -4px 20px rgb(20 18 40 / 8%);
   }
   .barra-nav { width: 46px; min-width: 46px; height: 46px; border-radius: 12px; }
-  /* Botão do saldo: três números lado a lado (Saldo, Intensity, DR), o medidor do orçamento embaixo
+  /* Botão do saldo: Saldo e Intensity lado a lado, o medidor do orçamento embaixo
      e o ícone do livro-caixa à direita. Tocar em qualquer parte abre o livro-caixa. */
   .barra-saldo {
     flex: 1 1 auto; min-width: 0; position: relative;
-    display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-rows: auto auto; align-items: end; gap: 4px 12px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 4px 12px;
     border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
     padding: 6px 12px; min-height: 46px; text-align: left; color: var(--text);
   }
   .bs-num { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
-  .bs-intensity, .bs-dr { align-items: center; text-align: center; }
+  .bs-intensity { align-items: center; text-align: center; }
   .bs-rot { display: flex; align-items: baseline; gap: 6px; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); white-space: nowrap; overflow: hidden; }
   .barra-saldo strong { font-size: 1.15rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .barra-saldo.negativo .bs-saldo strong { color: var(--danger); }
-  .bs-intensity strong, .bs-dr strong { border-radius: 6px; padding: 0 4px; }
+  .bs-intensity strong { border-radius: 6px; padding: 0 4px; }
   .bs-intensity.mudou strong { animation: pisca 1.4s ease; }
   @keyframes pisca { 0%, 60% { background: var(--accent-soft); color: var(--accent); } 100% { background: transparent; } }
   .bs-delta { font-size: .72rem; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; opacity: 0; }
   .bs-delta.mostrar { animation: delta 2.2s ease forwards; }
   .bs-delta.sobe { color: var(--success); }
   .bs-delta.desce { color: var(--danger); }
-  .bs-abrir { grid-row: 1; grid-column: 4; align-self: center; display: flex; color: var(--accent); }
+  .bs-abrir { grid-row: 1; grid-column: 3; align-self: center; display: flex; color: var(--accent); }
   .bs-abrir .ico { width: 20px; height: 20px; }
-  .mini-medidor { grid-row: 2; grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+  /* No DR X, uma linha com a verba da etapa atual (Heritages, Bindings e Lures, S&S, Origem ou a livre). */
+  .bs-verba { grid-row: 2; grid-column: 1 / -1; font-size: .7rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .bs-verba.aviso { color: var(--warning, var(--text-2)); }
+  .bs-verba.ruim { color: var(--danger); }
+  .mini-medidor { grid-row: -2; grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
   .mini-medidor > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
   .mini-medidor.estourado > span { background: var(--danger); }
   .barra-saldo .selo-erros { position: absolute; top: -7px; right: -5px; }
