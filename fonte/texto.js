@@ -133,7 +133,7 @@ function campoDeItemDeMissao(it) {
   const p = (x) => limparTexto(x).replace(/;/g, ',');
   let txt = it.tipo === 'perk'
     ? 'perk ' + p(it.nome) + (it.escolha ? ' [' + p(it.escolha).replace(/\]/g, ')') + ']' : '')
-    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].join('; ');
+    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].concat(it.de ? ['de ' + p(it.de)] : []).join('; ');
   if (it.recusado) txt += '; recusado +' + (it.valor || 0) + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : '');
   return txt;
 }
@@ -154,9 +154,11 @@ export function lerItemDeMissao(tipo, v, buscarPerk) {
     item = { tipo: 'perk', id: op.id };
     if (cab.escolha.length) item.escolha = cab.escolha.join(', ');
   } else {
-    const [nome, obra, tier, papel, estado] = partes;
+    const [nome, obra, tier, papel, estado, ...resto] = partes;
     item = { tipo: 'companion', nome: nome || '', obra: obra && obra !== '-' ? obra : '', tier: normalizarTier(String(tier || '').replace(/^tier\s*/i, '')), papel: papel || 'companion' };
     if (estado && estado !== 'no séquito') item.estado = estado;
+    const mestre = resto.map((x) => /^de\s+(.+)$/.exec(x)).find(Boolean);
+    if (mestre) item.de = mestre[1].trim();
   }
   if (recusa) item.recusado = true;
   return { item, valor, valorImg };
@@ -559,6 +561,7 @@ export function importarTexto(texto, dados) {
     estado.companions.push(c);
   }
   // Waifu Perks: cada linha volta para a pessoa do campo "companion", na ordem do texto.
+  const perksDeGanhas = []; // de companions ganhas em missão ou PvP: voltam para o item depois que missões e lutas forem lidas
   for (const l of [].concat(blocos.get('Origin') || [], blocos.get('Partner Origin') || [], blocos.get('Waifu Perks') || [])) {
     if (!l.startsWith('- ')) continue;
     const partes = partirCampos(l.slice(2));
@@ -570,6 +573,7 @@ export function importarTexto(texto, dados) {
       : campo[1] === 'contractor' ? estado.origem || null
         : campo[1] === 'parceiro' ? estado.origemParceiro || null
           : estado.companions.find((c) => normalizarNome(c.nome) === normalizarNome(campo[2]));
+    if (titulo && !dona && campo && campo[1] === 'companion') { perksDeGanhas.push([campo[2], titulo]); continue; }
     if (!titulo || !dona) continue;
     dona.waifuPerks = (dona.waifuPerks || []).concat([titulo]);
   }
@@ -641,6 +645,11 @@ export function importarTexto(texto, dados) {
     if (itens.length) b.itens = itens;
     if (perdas.length) b.perdas = perdas;
     estado.batalhasPvp.push(b);
+  }
+  for (const [nome, titulo] of perksDeGanhas) {
+    const it = [].concat(...[].concat(estado.missoes, estado.batalhasPvp).map((x) => x.itens || []))
+      .find((x) => x && x.tipo === 'companion' && normalizarNome(x.nome) === normalizarNome(nome));
+    if (it) it.waifuPerks = (it.waifuPerks || []).concat([titulo]);
   }
   for (const l of blocos.get('Loans') || []) {
     if (!l.startsWith('- ')) continue;
