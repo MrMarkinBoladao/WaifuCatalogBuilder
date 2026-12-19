@@ -1,7 +1,7 @@
 // Diário de PvP: prêmios, apostas, capturas, clones, Heritage do Arranged PvP, perdas e o texto da build.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcular, recompensasDePvp, estadoVazio } from '../fonte/motor.js';
+import { calcular, recompensasDePvp, estadoVazio, podarRebates } from '../fonte/motor.js';
 import { renderizar, importarTexto } from '../fonte/texto.js';
 import { gerarBuildColar } from '../fonte/build-colar.js';
 import { premioDeArranjada, apostaDoContractor } from '../fonte/pvp.js';
@@ -217,4 +217,23 @@ test('build de colar: "free" uma vez só, e luta de nome automático sai com o t
   for (const linha of txt.split('\n')) assert.ok((linha.match(/\bfree\b/g) || []).length <= 1, linha);
   const lutas = txt.slice(txt.indexOf('Companions'), txt.indexOf('Final balance'));
   assert.ok(!/partida|pelo app|contra Kai/.test(lutas), 'nada em português nas lutas: ' + lutas);
+});
+
+test('apagar a luta tira o clone dos descontos de Defense, sem erro', () => {
+  const e = base();
+  e.compras.push({ id: 'defenses/environmental-defense', rebates: ['Argento Vampir'] }, { id: 'defenses/creature-defense', rebates: ['Argento Vampir', 'Sora Exemplo'], rebatesTirados: ['argento vampir'] });
+  e.batalhasPvp = [{ nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', itens: [{ tipo: 'companion', nome: 'Argento Vampir', obra: 'X', tier: 7 }] }];
+  const pessoas = (est) => ['contractor', ...est.companions.map((c) => c.nome), ...recompensasDePvp(est).companions.map((c) => c.nome)];
+  assert.equal(podarRebates(e.compras, pessoas(e)), false, 'com a luta, nada sai');
+  e.batalhasPvp = [];
+  const erro = (est) => calcular(est, D).avisos.filter((a) => /desconto de Defense de/.test(a.texto));
+  assert.equal(erro(e).length, 2);
+  assert.equal(podarRebates(e.compras, pessoas(e)), true);
+  assert.equal(erro(e).length, 0);
+  assert.deepEqual(e.compras.find((c) => c.id === 'defenses/creature-defense').rebates, ['Sora Exemplo']);
+  assert.ok(!('rebatesTirados' in e.compras.find((c) => c.id === 'defenses/creature-defense')));
+  assert.ok(!('rebates' in e.compras.find((c) => c.id === 'defenses/environmental-defense')));
+  // quem só foi levada continua marcada (volta a dar desconto se voltar ao séquito)
+  e.companions[0].estado = 'levada';
+  assert.equal(podarRebates(e.compras, pessoas(e)), false);
 });

@@ -996,6 +996,24 @@ export function recompensasDePvp(estado) {
   return { perks, companions };
 }
 
+// Tira dos descontos de Defense (marcados e tirados à mão) quem não está mais na build: companion removida, missão
+// ou luta de PvP apagada. `nomes` são as pessoas da build ('contractor' e o nome de cada companion, qualquer situação).
+export function podarRebates(compras, nomes) {
+  const naBuild = new Set((nomes || []).map(normalizarNome));
+  let mudou = false;
+  for (const c of compras || []) {
+    if (!c) continue;
+    for (const k of ['rebates', 'rebatesTirados']) {
+      if (!Array.isArray(c[k])) continue;
+      const fica = c[k].filter((x) => naBuild.has(normalizarNome(x)));
+      if (fica.length === c[k].length) continue;
+      mudou = true;
+      if (fica.length) c[k] = fica; else delete c[k];
+    }
+  }
+  return mudou;
+}
+
 // Situação de cada membro do séquito. Só quem está no séquito dá Defense Rebates.
 // "levada": capturada por um invasor que venceu a invasão (fica com ele para sempre).
 export const ESTADOS_COMPANION = ['no séquito', 'vendida', 'morta', 'exilada', 'trocada', 'levada'];
