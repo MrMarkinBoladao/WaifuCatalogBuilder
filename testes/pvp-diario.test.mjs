@@ -307,3 +307,14 @@ test('companion ganha editada: tier novo muda a venda, mestre e Waifu Perks vão
   assert.deepEqual(it.waifuPerks, ['Shikinami-Type']);
   assert.equal(estado.companions.length, e.companions.length, 'a ganha não vira companion comum');
 });
+
+test('tier com que a companion ganha veio: guardado no item, vai e volta pelo texto e aparece na build de colar', () => {
+  const e = base();
+  e.batalhasPvp = [{ nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', aposta: 10, creditos: 30, itens: [{ tipo: 'companion', nome: 'Alice', obra: 'Monster Girl Quest', tier: 10, tierOriginal: 9 }] }];
+  const r = calcular(e, D);
+  const colar = gerarBuildColar(r);
+  assert.match(colar, /Clone: Alice\(T9 → T10\) from Monster Girl Quest/);
+  const { estado } = importarTexto(renderizar(r, D), D);
+  assert.equal(estado.batalhasPvp[0].itens[0].tierOriginal, 9);
+  assert.equal(estado.batalhasPvp[0].itens[0].tier, 10);
+});

@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
+import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
@@ -1865,6 +1865,18 @@ function renderCompanions() {
 }
 let mensagemCompanion = '';
 
+// Selo de tier da companion ganha: do tier com que ela veio até o tier de hoje (com os Waifu Perks), como "T9 → T10".
+function seloDeTierGanho(c, l) {
+  const veio = c.tierOriginal != null ? c.tierOriginal : c.tier;
+  const hoje = l && l.tierFinal != null ? l.tierFinal : c.tier;
+  const partes = [];
+  if (c.tierOriginal != null && String(c.tierOriginal) !== String(c.tier)) partes.push(t('cp.veioComo', c.tierOriginal), t('cp.tierHoje', c.tier));
+  if (l && l.tierFinal != null) partes.push(t('wp.tierFinal', c.tier, l.tierFinal));
+  const titulo = partes.length ? partes.join(' · ') : t('tier.rotulo', c.tier);
+  return '<span class="selo-tier tier-' + esc(String(hoje).toLowerCase()) + '" title="' + esc(titulo) + '">' +
+    (String(veio) !== String(hoje) ? 'T' + esc(veio) + ' → T' + esc(hoje) : 'T' + esc(hoje)) + '</span>';
+}
+
 // Cartão de uma companion ganha em missão ou PvP: aparece no séquito, com a situação (para vender) e o atalho para a
 // missão ou a luta, onde ela é editada ou tirada da build.
 function cartaoDeCompanionGanha(g, l, iniciais) {
@@ -1876,10 +1888,9 @@ function cartaoDeCompanionGanha(g, l, iniciais) {
   return '<article class="cartao-cp ganha' + (fora ? ' fora' : '') + (editando ? ' editando' : '') + '">' +
     '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
     '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
-    (l && l.tierFinal != null
-      ? '<span class="selo-tier tier-' + esc(String(l.tierFinal).toLowerCase()) + '" title="' + esc(t('wp.tierFinal', c.tier, l.tierFinal)) + '">T' + esc(c.tier) + ' → T' + esc(l.tierFinal) + '</span></div>'
-      : '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span></div>') +
-    '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(g)) + '</span><span class="marca">' + esc(t('cp.papel.' + papel)) + '</span>' +
+    seloDeTierGanho(c, l) + '</div>' +
+    '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(g)) + '</span>' +
+    (c.tierOriginal != null && String(c.tierOriginal) !== String(c.tier) ? '<span class="marca">' + esc(t('cp.veioComo', c.tierOriginal)) + '</span>' : '') + '<span class="marca">' + esc(t('cp.papel.' + papel)) + '</span>' +
     (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') + '</div>' +
     '<p class="resumo">' + esc(t(g.de === 'pvp' ? 'cp.ganhoDicaPvp' : 'cp.ganhoDica')) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + '</p>' +
     perksNoCartao(c, null, chave) +
@@ -1946,7 +1957,7 @@ function editorDeItensDaMissao() {
   const lista = itens.length
     ? '<ul class="itens-missao">' + itens.map((it, i) => {
       const op = it.tipo === 'perk' ? IX.porId.get(it.id) : null;
-      const nome = it.tipo === 'perk' ? (op ? op.nome : it.id) + (it.escolha ? ' [' + it.escolha + ']' : '') : it.nome + ' (T' + it.tier + (it.obra ? ', ' + it.obra : '') + ')';
+      const nome = it.tipo === 'perk' ? (op ? op.nome : it.id) + (it.escolha ? ' [' + it.escolha + ']' : '') : it.nome + ' (' + rotuloTierGanho(it) + (it.obra ? ', ' + it.obra : '') + ')';
       const tipo = it.tipo === 'perk' ? (op ? IX.titulos.get(op.categoria) || op.categoria : 'Perk') : t('cp.papel.' + (it.papel || 'companion'));
       return '<li><span class="ficha">' + esc(tipo) + '</span> <b>' + esc(nome) + '</b>' +
         ' <label class="check"><input type="checkbox" id="mi-it-rec-' + i + '"' + (it.recusado ? ' checked' : '') + '> ' + esc(t('missoes.recusar')) + '</label>' +
@@ -2025,7 +2036,7 @@ function renderMissoes() {
       return '<article class="opcao cartao-missao ' + sit + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3>' + setas + '<span class="preco">' +
         esc(sit === 'concluida' ? '+' + (l ? l.ganho : m.creditos) + (m.img ? ' + ' + m.img + ' IMG' : '') : t('missoes.vale', m.creditos || 0)) + '</span></div>' +
         '<p class="resumo">' + esc([m.local, m.escopo ? t('missoes.escopo.' + m.escopo) : '', m.categoria, m.outras].filter(Boolean).join(' · ')) + '</p>' +
-        (l && l.itens && l.itens.length ? '<p class="itens-recompensa">' + l.itens.map((it) => '<span class="ficha' + (it.recusado ? '' : ' bom') + '">' + esc(it.tipo === 'companion' ? it.nome + ' (T' + it.tier + ')' : it.nome + (it.escolha ? ' [' + it.escolha + ']' : '')) + (it.recusado ? ' · ' + esc(t('missoes.recusadoPor', it.valor + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : ''))) : '') + '</span>').join(' ') + '</p>' : '') +
+        (l && l.itens && l.itens.length ? '<p class="itens-recompensa">' + l.itens.map((it) => '<span class="ficha' + (it.recusado ? '' : ' bom') + '">' + esc(it.tipo === 'companion' ? it.nome + ' (' + rotuloTierGanho(it) + ')' : it.nome + (it.escolha ? ' [' + it.escolha + ']' : '')) + (it.recusado ? ' · ' + esc(t('missoes.recusadoPor', it.valor + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : ''))) : '') + '</span>').join(' ') + '</p>' : '') +
         '<div class="controles"><select data-a="missao-situacao" data-i="' + i + '" aria-label="' + esc(t('missoes.situacao')) + '">' +
         SITUACOES_MISSAO.map((x) => '<option value="' + x + '"' + (x === sit ? ' selected' : '') + '>' + esc(t('missoes.sit.' + x)) + '</option>').join('') + '</select>' +
         '<button class="btn mini" data-a="missao-editar" data-i="' + i + '">' + esc(t('cp.editar')) + '</button>' +
@@ -2213,7 +2224,7 @@ function renderCaderno() {
       '<table class="sequito"><thead><tr><th>' + esc(t('cp.nome')) + '</th><th>Tier</th><th>' + esc(t('cp.entrada')) + '</th><th>' + esc(t('cp.estado')) + '</th></tr></thead><tbody>' +
       E.companions.map((c, i) => '<tr><td><b>' + esc(c.nome) + '</b><br><span class="dica">' + esc(c.obra || '') + (c.papel && c.papel !== 'companion' ? ' · ' + t('cp.papel.' + c.papel) : '') + '</span></td><td>T' + esc(c.tier) + '</td><td>' + esc(t('cp.entrada.' + (c.entrada || 'compra'))) + '</td><td><select data-a="cp-situacao" data-i="' + i + '" aria-label="' + esc(t('cp.estado')) + '">' +
         ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select></td></tr>').join('') +
-      ganhasC.map((g) => '<tr><td><b>' + esc(g.c.nome) + '</b><br><span class="dica">' + esc(g.c.obra || '') + ((g.c.papel || 'companion') !== 'companion' ? ' · ' + t('cp.papel.' + g.c.papel) : '') + '</span></td><td>T' + esc(g.c.tier) + '</td><td>' + esc(rotuloDeCompanionGanha(g)) + '</td><td>' + seletorDeSituacaoGanha(g) + '</td></tr>').join('') + '</tbody></table>';
+      ganhasC.map((g) => '<tr><td><b>' + esc(g.c.nome) + '</b><br><span class="dica">' + esc(g.c.obra || '') + ((g.c.papel || 'companion') !== 'companion' ? ' · ' + t('cp.papel.' + g.c.papel) : '') + '</span></td><td>' + esc(rotuloTierGanho(g.c)) + '</td><td>' + esc(rotuloDeCompanionGanha(g)) + '</td><td>' + seletorDeSituacaoGanha(g) + '</td></tr>').join('') + '</tbody></table>';
   } else h += '<p class="vazio">' + esc(t('cp.vazio')) + '</p>';
   h += '<div class="linha-botoes"><button class="btn" data-a="aba" data-id="companions" data-topo="1">' + esc(t('caderno.irCompanions')) + '</button></div></div>';
   return h;
@@ -2577,7 +2588,7 @@ function editorDeItensDaBatalha(r) {
   const lista = itens.length
     ? '<ul class="itens-missao">' + itens.map((it, i) => {
       const op = it.tipo === 'perk' ? IX.porId.get(it.id) : null;
-      const nome = it.tipo === 'perk' ? (op ? op.nome : it.id) : it.nome + ' (T' + it.tier + (it.obra ? ', ' + it.obra : '') + ')';
+      const nome = it.tipo === 'perk' ? (op ? op.nome : it.id) : it.nome + ' (' + rotuloTierGanho(it) + (it.obra ? ', ' + it.obra : '') + ')';
       const rot = it.tipo === 'perk' ? 'Heritage' : arranjada ? t('pvpd.clone') : tipo === 'outro' ? t('cp.papel.' + (it.papel || 'companion')) : t('pvpd.captura');
       return '<li><span class="ficha">' + esc(rot) + '</span> <b>' + esc(nome) + '</b>' +
         (it.tipo === 'companion' ? ' <select id="pv-it-est-' + i + '" aria-label="' + esc(t('cp.estado') + ': ' + it.nome) + '">' + ESTADOS_COMPANION.map((x) => '<option value="' + esc(x) + '"' + ((it.estado || 'no séquito') === x ? ' selected' : '') + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select>' : '') +
@@ -2657,7 +2668,7 @@ function cartaoDeBatalha(b, i, l, total) {
   const arranjada = TIPOS_PVP_COM_APOSTA.includes(tipo);
   const fichas = [];
   for (const it of (l && l.itens) || []) {
-    const rot = it.tipo === 'perk' ? it.nome + ' (Heritage)' : it.nome + ' (T' + it.tier + ')' + ' · ' + t(arranjada ? 'pvpd.clone' : tipo === 'outro' ? 'cp.papel.' + (it.papel || 'companion') : 'pvpd.captura');
+    const rot = it.tipo === 'perk' ? it.nome + ' (Heritage)' : it.nome + ' (' + rotuloTierGanho(it) + ')' + ' · ' + t(arranjada ? 'pvpd.clone' : tipo === 'outro' ? 'cp.papel.' + (it.papel || 'companion') : 'pvpd.captura');
     const conta = res === 'vitoria' && TIPOS_PVP_COM_ITENS.includes(tipo);
     fichas.push('<span class="ficha' + (conta ? ' bom' : '') + '">' + esc(rot + (it.tipo === 'companion' && it.estado && it.estado !== 'no séquito' ? ' · ' + t('cp.estado.' + it.estado) : '')) + '</span>');
   }
@@ -4298,6 +4309,9 @@ function salvarCompanionGanha() {
   aplicar((e) => {
     const it = itemDaCompanionGanha(e, g.de, g.i, g.k);
     if (!it) return;
+    // Guarda o tier com que ela veio na primeira vez que a história muda o tier; voltar a ele apaga a marca.
+    if (String(normalizarTier(tier)) !== String(normalizarTier(it.tier)) && it.tierOriginal == null) it.tierOriginal = normalizarTier(it.tier);
+    if (it.tierOriginal != null && String(normalizarTier(it.tierOriginal)) === String(normalizarTier(tier))) delete it.tierOriginal;
     it.nome = v.nome; it.obra = v.obra; it.tier = tier; it.papel = v.papel || 'companion';
     if (v.de) it.de = v.de; else delete it.de;
     if (!v.estado || v.estado === 'no séquito') delete it.estado; else it.estado = v.estado;
