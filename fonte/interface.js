@@ -3128,12 +3128,15 @@ function valorDaLinhaCompanion(l) {
 
 function numerosDoSaldo() {
   const c = R.conferencia;
-  const total = c.budgetInicial + c.emprestimo;
-  const gastoLiquido = Math.max(0, c.gastos - c.ganhos);
+  // O que dá para gastar é o budget, o empréstimo e os ganhos (capturas, vendas, Missões...). Antes os ganhos eram
+  // descontados dos gastos, e uma build que ganhou mais do que gastou mostrava "0 de 1.390 usados".
+  const total = c.budgetInicial + c.emprestimo + c.ganhos;
+  const gastoLiquido = c.gastos;
   const pctReal = total > 0 ? Math.round((gastoLiquido / total) * 100) : gastoLiquido > 0 ? 100 : 0;
   return {
     c,
     total,
+    comGanhos: c.ganhos > 0,
     gastoLiquido,
     pctReal,
     pct: Math.min(100, pctReal),
@@ -3200,7 +3203,7 @@ function cartaoDeSaldo() {
     '<div class="cs-valor"><strong class="saldo-valor numero" id="saldo-valor" role="status" aria-live="polite" aria-atomic="true">' + esc(fmt(c.saldoFinal)) + '</strong>' +
     '<span class="cs-delta" id="saldo-delta" aria-hidden="true"></span></div>' +
     '<div class="medidor' + (s.negativo ? ' estourado' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + s.pct + '" aria-label="' + esc(t('saldo.barra')) + '"><span style="width:' + s.pct + '%"></span></div>' +
-    '<p class="cs-legenda"><span>' + esc(s.negativo ? t('saldo.estourado', fmt(-c.saldoFinal)) : t('saldo.legenda', fmt(s.gastoLiquido), fmt(s.total))) + '</span><span class="numero">' + s.pctReal + '%</span></p>' +
+    '<p class="cs-legenda"><span>' + esc(s.negativo ? t('saldo.estourado', fmt(-c.saldoFinal)) : t(s.comGanhos ? 'saldo.legendaComGanhos' : 'saldo.legenda', fmt(s.gastoLiquido), fmt(s.total))) + '</span><span class="numero">' + s.pctReal + '%</span></p>' +
     '<dl class="cs-grade">' +
     item(t('topo.budget'), fmt(c.budgetInicial)) +
     item(t('topo.emprestimo'), fmt(c.emprestimo)) +
