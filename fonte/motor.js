@@ -2312,6 +2312,17 @@ export function calcular(estadoEntrada, dados) {
   if (cfgRI.bonusViraEmprestimo && idsIntensity.includes(cfgRI.bonusViraEmprestimo) && budget != null) {
     bonusEmprestado = Math.max(0, Math.min(budget, gastos));
   }
+  // Ordem da história para a regra de dívida do Arranged PvP. O livro soma todas as compras antes das missões e lutas,
+  // mas o que foi comprado depois do chargen pode ter vindo depois delas. Começa do saldo no fim do chargen (a foto
+  // do Caderno, sem missões, lutas nem empréstimos depois dele) e põe as compras depois do chargen depois do diário:
+  // assim só avisa quando não há ordem possível sem dívida. Sem foto, nenhuma compra fica presa antes das lutas.
+  const saldoAntesDoDiario = saldo;
+  let saldoNoFimDoChargen = Math.max(saldo, 0);
+  if (estado.chargenEncerrado && estado.foto && typeof estado.foto === 'object' && (estado.batalhasPvp || []).length) {
+    try {
+      saldoNoFimDoChargen = calcular({ ...estado.foto, foto: null, missoes: [], batalhasPvp: [], emprestimos: [], chargenEncerrado: true, drxSeteDias: true }, dados).conferencia.saldoFinal;
+    } catch (e) { /* foto ilegível: fica sem foto */ }
+  }
   // Recompensas de missões (créditos e IMG; o resto fica escrito)
   const missoes = (estado.missoes || []).filter((m) => m && String(m.nome || '').trim());
   if (missoes.length) {
@@ -2382,7 +2393,8 @@ export function calcular(estadoEntrada, dados) {
       const premio = Math.max(0, Math.trunc(Number(b.creditos) || 0));
       const aposta = TIPOS_PVP_COM_APOSTA.includes(tipoB) ? Math.max(0, Math.trunc(Number(b.aposta) || 0)) : 0;
       // Em dívida não se entra em Arranged PvP (a aposta sai na entrada da partida).
-      if (tipoB === 'arranjada' && saldo < 0) aviso('AVISO', 'PvP ' + nome + ': em dívida não se entra em Arranged PvP (saldo ' + saldo + ' antes da partida).');
+      const saldoNaHistoria = saldoNoFimDoChargen + (saldo - saldoAntesDoDiario);
+      if (tipoB === 'arranjada' && saldoNaHistoria < 0) aviso('AVISO', 'PvP ' + nome + ': em dívida não se entra em Arranged PvP (saldo ' + saldoNaHistoria + ' antes da partida).');
       const ganho = venceu ? premio : 0;
       saldo += ganho - aposta;
       ganhos += ganho;
