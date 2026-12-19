@@ -431,3 +431,44 @@ test('com 0%/100% marcada, a companion capturada recebe tudo na venda e a build 
   assert.equal(l.venda, Math.floor(200 * 0.16 * 2));
   assert.ok(!r.avisos.some((a) => /Divisão entre captura e venda/.test(a.texto)));
 });
+
+test('divisão de Payment também nos tiers imaginários: o total de captura e venda é o da tabela, e o +1 IMG da venda fica fora', async () => {
+  const { pagamento } = await import('../fonte/motor.js');
+  const eco = dados.economia;
+  const cred = (v) => v.creditos + v.img * 1000;
+  for (const tier of ['X', 'Y', 'Z']) {
+    for (let it = 0; it <= 10; it++) {
+      const tabela = cred(pagamento(eco, 'captura', tier, it, false, null)) + cred(pagamento(eco, 'venda', tier, it, false, null));
+      for (const p of [1, 0.75, 0.5, 0]) {
+        const cap = pagamento(eco, 'captura', tier, it, false, p);
+        const ven = pagamento(eco, 'venda', tier, it, false, p);
+        assert.equal(cred(cap) + cred(ven), tabela, tier + ' intensity ' + it + ' divisão ' + p);
+        assert.ok(cap.creditos < 1000 && ven.creditos < 1000, 'cada 1000 créditos vira 1 IMG');
+      }
+    }
+  }
+  // Tier Z, Intensity 3, 0%/100% (a build do Marcos com The Serpent): nada na captura, tudo na venda.
+  assert.deepEqual(pagamento(eco, 'captura', 'Z', 3, false, 0), { creditos: 0, img: 0 });
+  assert.deepEqual(pagamento(eco, 'venda', 'Z', 3, false, 0), { creditos: 800, img: 5 });
+  // Pela tabela (25%/75%): 200 + 1 IMG na captura e 600 + 4 IMG na venda; o total é o mesmo.
+  assert.deepEqual(pagamento(eco, 'captura', 'Z', 3, false, null), { creditos: 200, img: 1 });
+  assert.deepEqual(pagamento(eco, 'venda', 'Z', 3, false, null), { creditos: 600, img: 4 });
+  // 100%/0%: a venda só leva o +1 IMG, que a divisão não toca.
+  assert.deepEqual(pagamento(eco, 'venda', 'Y', 3, false, 1), { creditos: 0, img: 1 });
+  // Figurante: captura limitada a 5% do preço (Y: 250), sem venda.
+  assert.deepEqual(pagamento(eco, 'captura', 'Y', 10, true, 1), { creditos: 250, img: 0 });
+  assert.deepEqual(pagamento(eco, 'venda', 'Y', 10, true, 0), { creditos: 0, img: 0 });
+});
+
+test('tier imaginário com outra divisão de Payment não gera mais aviso', async () => {
+  const { calcular, estadoVazio } = await import('../fonte/motor.js');
+  const e = estadoVazio();
+  e.mundo = 'M'; e.dr = 3;
+  e.intensity = ['intensity/0-100'];
+  e.companions = [{ nome: 'The Serpent', obra: 'O', tier: 'Z', entrada: 'captura', papel: 'companion', estado: 'vendida' }];
+  const r = calcular(e, dados);
+  const l = r.blocos.find((b) => b.categoria === 'companions').linhas[0];
+  assert.equal(l.ganho, 0);
+  assert.equal(l.ganhoImg, 0);
+  assert.ok(!r.avisos.some((a) => /divisão de Payment/.test(a.texto)));
+});

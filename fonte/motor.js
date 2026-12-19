@@ -438,6 +438,27 @@ export function pagamento(economia, quando, tier, intensityEfetiva, figurante, p
     if (figurante) return { creditos: 0, img: 0 };
     return { creditos: Math.floor(total * (1 - parteCaptura) + 1e-9), img: 0 };
   }
+  if (ehTierImaginario(t) && parteCaptura != null && parteCaptura !== PARTE_CAPTURA_PADRAO) {
+    // Tiers imaginários com outra divisão de Payment. A tabela do documento usa a divisão padrão (25%/75%) e cabe na
+    // mesma conta dos outros tiers: o total de captura mais venda é 16% × Intensity do preço do tier (IMG × 1000 créditos),
+    // contado em créditos e convertido a cada 1000 créditos em 1 IMG. "These options do not affect the +1 IMG from
+    // selling any imaginary tier individual": a venda com Intensity acima de 0 ganha 1 IMG a mais, fora da divisão.
+    const preco = precoDoTier(economia, t);
+    const porImg = (economia.tiersImaginarios && economia.tiersImaginarios.creditosPorImg) || 1000;
+    if (!preco) return null;
+    const precoCred = preco.img * porImg;
+    const total = precoCred * 0.16 * intensityEfetiva;
+    const emImg = (v) => ({ creditos: v % porImg, img: Math.floor(v / porImg) });
+    if (quando === 'captura') {
+      let v = Math.floor(total * parteCaptura + 1e-9);
+      if (figurante) v = Math.min(v, Math.floor(precoCred * 0.05 + 1e-9));
+      return emImg(v);
+    }
+    if (figurante) return { creditos: 0, img: 0 };
+    const venda = emImg(Math.floor(total * (1 - parteCaptura) + 1e-9));
+    if (intensityEfetiva > 0) venda.img += 1;
+    return venda;
+  }
   if (ehTierImaginario(t)) {
     const tab = economia.tiersImaginarios && economia.tiersImaginarios[quando];
     const linha = tab && (tab.porIntensity || tab)[String(intensityEfetiva)];
@@ -2014,9 +2035,6 @@ export function calcular(estadoEntrada, dados) {
         linha.venda = pg.creditos;
         linha.vendaImg = pg.img;
       }
-    }
-    if ((linha.entrada === 'captura' || linha.estado === 'vendida') && ehTierImaginario(t) && parteCaptura != null && parteCaptura !== PARTE_CAPTURA_PADRAO) {
-      aviso('AVISO', 'Companion ' + cp.nome + ': tier imaginário usa as tabelas de IMG do documento; a divisão de Payment não foi aplicada.');
     }
     if (linha.entrada === 'captura' || linha.estado === 'vendida') {
       for (const idIt of idsIntensity) {

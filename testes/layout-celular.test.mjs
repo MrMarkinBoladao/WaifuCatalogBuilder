@@ -108,3 +108,10 @@ test('os IMG Tickets aparecem na barra do celular, com ícone, só quando a buil
   // A diferença do saldo não toma largura da linha.
   assert.match(regras(media('@media (max-width: 960px)'), '.bs-delta'), /position:\s*absolute/);
 });
+
+test('o medidor do saldo conta os ganhos no total, em vez de descontá-los dos gastos', () => {
+  const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  const f = fonte.slice(fonte.indexOf('function numerosDoSaldo()'), fonte.indexOf('function botaoDeEtapa('));
+  assert.match(f, /const total = c\.budgetInicial \+ c\.emprestimo \+ c\.ganhos;/);
+  assert.match(f, /const gastoLiquido = c\.gastos;/);
+});
