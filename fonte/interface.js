@@ -45,6 +45,7 @@ let renomeando = null; // id do salvamento com o campo de nome aberto
 let mensagemSaves = null; // { erro, textos }
 let confirmandoApagar = null; // id do salvamento à espera de confirmação
 let companionEmEdicao = null; // índice ou null
+let companionGanhaEmEdicao = null; // { de, i, k } da companion ganha em missão ou PvP sendo editada, ou null
 let meus = []; // Meus personagens (fonte/personagens.js)
 let meuEmEdicao = null; // registro em edição (cópia) ou null
 let mensagemMeus = null; // { erro, texto }
@@ -219,7 +220,7 @@ function aoMudarEndereco() {
   busca = '';
   const campo = $('#busca');
   if (campo) campo.value = '';
-  companionEmEdicao = null;
+  companionEmEdicao = null; companionGanhaEmEdicao = null;
   renderizarTudo();
   voltarARolagem(enderecoAtual());
 }
@@ -976,7 +977,7 @@ function irParaOpcao(id) {
   aba = op.categoria;
   busca = '';
   $('#busca').value = '';
-  companionEmEdicao = null;
+  companionEmEdicao = null; companionGanhaEmEdicao = null;
   if (op.grupo && Array.isArray(prefs.recolhidos) && prefs.recolhidos.includes(op.grupo)) {
     prefs.recolhidos = prefs.recolhidos.filter((g) => g !== op.grupo);
     gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
@@ -1787,8 +1788,10 @@ function renderMundos() {
 }
 
 function renderCompanions() {
-  const ed = companionEmEdicao != null ? E.companions[companionEmEdicao] : null;
-  const v = ed || { nome: '', obra: '', tier: '1', entrada: 'compra', papel: 'companion', de: '', estado: 'no séquito', perk: '' };
+  const gEd = companionGanhaEmEdicao ? companionsGanhas().find((g) => g.de === companionGanhaEmEdicao.de && g.i === companionGanhaEmEdicao.i && g.k === companionGanhaEmEdicao.k) : null;
+  if (companionGanhaEmEdicao && !gEd) companionGanhaEmEdicao = null;
+  const ed = gEd ? gEd.c : companionEmEdicao != null ? E.companions[companionEmEdicao] : null;
+  const v = ed ? { de: '', estado: 'no séquito', perk: '', ...ed } : { nome: '', obra: '', tier: '1', entrada: 'compra', papel: 'companion', de: '', estado: 'no séquito', perk: '' };
   const soYeet = intensitySoYeet();
   const precoTier = (x) => {
     const p = precoDoTier(D.economia, x);
@@ -1800,8 +1803,9 @@ function renderCompanions() {
   const total = E.companions.length + ganhas.length;
   const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
   return (
-    '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(t('cp.dica')) + '</p>' +
-    (banco() ? '<div class="busca-banco"><label class="campo largo">' + esc(t('banco.rotulo', fmt(banco().personagens.length))) +
+    '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(gEd ? t('cp.ganhoEditarDica') : t('cp.dica')) + '</p>' +
+    (gEd ? '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(gEd)) + '</span></div>' : '') +
+    (banco() && !gEd ? '<div class="busca-banco"><label class="campo largo">' + esc(t('banco.rotulo', fmt(banco().personagens.length))) +
       '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="cp-busca" class="busca-personagem" data-acao="cp-escolher" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="cp-busca-dica"></span></label>' +
       '<p class="dica" id="cp-busca-dica">' + esc(t('cp.buscaEnter')) + ' ' + esc(t('banco.aviso')) + '</p>' +
       '<div id="cp-resultados" class="resultados-personagem" aria-live="polite"></div></div>' : '') +
@@ -1812,20 +1816,20 @@ function renderCompanions() {
     '<label class="campo">' + esc(t('cp.tier')) + '<select id="cp-tier">' + TIERS.map((x) => '<option value="' + x + '"' + sel(x, v.tier) + '>' + x + ' · ' + esc(precoTier(x)) + '</option>').join('') + '</select></label>' +
     '</fieldset>' +
     '<fieldset class="grupo-campos"><legend>' + esc(t('cp.secaoComo')) + '</legend>' +
-    '<label class="campo">' + esc(t('cp.entrada')) + '<select id="cp-entrada">' +
-    ['compra', 'captura', 'gratis', 'origem', 'yeet'].concat(E.drx || v.entrada === 'drx' ? ['drx'] : []).map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>' +
+    (gEd ? '' : '<label class="campo">' + esc(t('cp.entrada')) + '<select id="cp-entrada">' +
+    ['compra', 'captura', 'gratis', 'origem', 'yeet'].concat(E.drx || v.entrada === 'drx' ? ['drx'] : []).map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>') +
     '<label class="campo">' + esc(t('cp.papel')) + '<select id="cp-papel">' +
     ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(v.de || '') + '"></label>' +
-    '<label class="campo">' + esc(t('cp.perk')) + '<select id="cp-perk">' +
-    [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + (x && soYeet && !perkValeComSoYeet(x) && x !== (v.perk || '') ? ' disabled' : '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>' +
+    (gEd ? '' : '<label class="campo">' + esc(t('cp.perk')) + '<select id="cp-perk">' +
+    [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + (x && soYeet && !perkValeComSoYeet(x) && x !== (v.perk || '') ? ' disabled' : '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>') +
     '<label class="campo">' + esc(t('cp.estado')) + '<select id="cp-estado">' +
     ESTADOS_COMPANION.map((x) => '<option value="' + x + '"' + sel(x, v.estado) + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select></label>' +
     '</fieldset>' +
     '</div><div class="linha-botoes"><button class="btn primario" data-a="cp-salvar" data-foco="cp-salvar">' + svgIcone(ed ? 'ok' : 'mais') + esc(ed ? t('cp.salvar') : t('cp.adicionarBtn')) + '</button>' +
     (ed ? '<button class="btn" data-a="cp-cancelar">' + esc(t('cp.cancelar')) + '</button>' : '') + '</div>' +
-    '<p class="dica">' + esc(t('cp.perkDica')) + '</p>' +
-    (soYeet ? faixaDeBloqueio(soYeet, false, 'intensity.soYeet') : '') +
+    (gEd ? '' : '<p class="dica">' + esc(t('cp.perkDica')) + '</p>') +
+    (soYeet && !gEd ? faixaDeBloqueio(soYeet, false, 'intensity.soYeet') : '') +
     (mensagemCompanion ? '<p class="mensagem erro" role="alert">' + esc(mensagemCompanion) + '</p>' : '') +
     guiaDeTier() + '</section>' +
     '<h2 class="titulo-secao">' + svgIcone('companions') + esc(t('cp.sequitoTitulo')) + (total ? '<span class="conta">' + total + '</span>' : '') + '</h2>' +
@@ -1867,15 +1871,21 @@ function cartaoDeCompanionGanha(g, l, iniciais) {
   const c = g.c;
   const fora = c.estado && c.estado !== 'no séquito';
   const papel = c.papel || 'companion';
-  return '<article class="cartao-cp ganha' + (fora ? ' fora' : '') + '">' +
+  const editando = companionGanhaEmEdicao && companionGanhaEmEdicao.de === g.de && companionGanhaEmEdicao.i === g.i && companionGanhaEmEdicao.k === g.k;
+  const chave = 'ganho:' + g.de + ':' + g.i + ':' + g.k;
+  return '<article class="cartao-cp ganha' + (fora ? ' fora' : '') + (editando ? ' editando' : '') + '">' +
     '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
     '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
-    '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span></div>' +
+    (l && l.tierFinal != null
+      ? '<span class="selo-tier tier-' + esc(String(l.tierFinal).toLowerCase()) + '" title="' + esc(t('wp.tierFinal', c.tier, l.tierFinal)) + '">T' + esc(c.tier) + ' → T' + esc(l.tierFinal) + '</span></div>'
+      : '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span></div>') +
     '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(g)) + '</span><span class="marca">' + esc(t('cp.papel.' + papel)) + '</span>' +
     (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') + '</div>' +
-    '<p class="resumo">' + esc(t(g.de === 'pvp' ? 'cp.ganhoDicaPvp' : 'cp.ganhoDica')) + '</p>' +
+    '<p class="resumo">' + esc(t(g.de === 'pvp' ? 'cp.ganhoDicaPvp' : 'cp.ganhoDica')) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + '</p>' +
+    perksNoCartao(c, null, chave) +
     '<div class="cp-rodape"><span class="preco numero">' + esc(l ? valorDaLinhaCompanion(l) : '') + '</span><div class="controles">' +
     seletorDeSituacaoGanha(g) +
+    '<button class="btn mini" data-a="ganho-editar" data-de="' + g.de + '" data-i="' + g.i + '" data-k="' + g.k + '">' + svgIcone('editar') + esc(t('cp.editar')) + '</button>' +
     '<button class="btn mini" data-a="ganho-abrir" data-de="' + g.de + '" data-i="' + g.i + '">' + esc(t(g.de === 'missao' ? 'cp.abrirMissao' : 'cp.abrirLuta')) + '</button></div></div></article>';
 }
 
@@ -2904,6 +2914,7 @@ function donoDosPerks(e, el, i) {
   const w = el.getAttribute('data-wp');
   if (w === 'origem') return e.origem || null;
   if (w === 'par') return e.origemParceiro || null;
+  if (w && w.startsWith('ganho:')) { const [, de, gi, k] = w.split(':'); return itemDaCompanionGanha(e, de, Number(gi), Number(k)); }
   return i == null ? null : e.companions[i] || null;
 }
 
@@ -3057,7 +3068,7 @@ function valorDaLinhaWaifuPerk(l) {
 function perksNoCartao(c, i, alvo) {
   const todos = listaDeWaifuPerks(D);
   if (!todos.length) return '';
-  const r = alvo
+  const r = alvo && !alvo.startsWith('ganho:')
     ? { linhas: (R.blocos.find((b) => b.categoria === (alvo === 'par' ? 'origens-parceiro' : 'origens')) || { linhas: [] }).linhas.filter((l) => l.tipo === 'waifuPerk') }
     : aplicarWaifuPerks(c, D);
   const da = alvo ? ' data-wp="' + esc(alvo) + '"' : ' data-i="' + i + '"';
@@ -3854,13 +3865,13 @@ function aoClicar(ev) {
     case 'ganho-abrir': {
       const de = el.getAttribute('data-de');
       aba = de === 'missao' ? 'missoes' : 'pvp';
-      busca = ''; $('#busca').value = ''; companionEmEdicao = null;
+      busca = ''; $('#busca').value = ''; companionEmEdicao = null; companionGanhaEmEdicao = null;
       if (de === 'missao') { abrirEditorDeMissao(i); mensagemItemMissao = ''; } else { pvpVista = 'diario'; abrirEditorDeBatalha(i); }
       renderizarTudo();
       window.scrollTo(0, 0);
       break;
     }
-    case 'aba': aba = id; busca = ''; $('#busca').value = ''; companionEmEdicao = null; renderizarTudo(); if (el.hasAttribute('data-topo')) window.scrollTo(0, 0); break;
+    case 'aba': aba = id; busca = ''; $('#busca').value = ''; companionEmEdicao = null; companionGanhaEmEdicao = null; renderizarTudo(); if (el.hasAttribute('data-topo')) window.scrollTo(0, 0); break;
     case 'ler-tudo': if (textosAbertos.has(id)) textosAbertos.delete(id); else textosAbertos.add(id); renderizarTudo(); break;
     case 'grupo-alternar': {
       const l = Array.isArray(prefs.recolhidos) ? prefs.recolhidos.filter((g) => g !== id) : [];
@@ -3983,7 +3994,7 @@ function aoClicar(ev) {
     case 'baixar': baixar(nomeDeArquivo(), renderizar(R, D)); break;
     case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-build.txt', gerarBuildColar(R), 'text/plain'); break;
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
-    case 'cp-salvar': salvarCompanion(); break;
+    case 'cp-salvar': if (companionGanhaEmEdicao) salvarCompanionGanha(); else salvarCompanion(); break;
     case 'origem-personagem': {
       const m = String(id).startsWith('m:') ? meus.find((x) => x.id === id) : null;
       const p = m ? personagemMeu(m) : personagemDoBanco(parseInt(id, 10));
@@ -4197,7 +4208,7 @@ function aoClicar(ev) {
     case 'meu-usar': {
       const m = meus.find((x) => x.id === id);
       if (!m) break;
-      companionEmEdicao = null;
+      companionEmEdicao = null; companionGanhaEmEdicao = null;
       renderizarTudo();
       const pos = (sel, v) => { const x = $(sel); if (x) x.value = v; };
       pos('#cp-nome', m.nome); pos('#cp-obra', m.obra); pos('#cp-tier', String(m.tier));
@@ -4207,8 +4218,9 @@ function aoClicar(ev) {
     }
     case 'meus-importar': importarMeus(($('#meus-texto') || { value: '' }).value); break;
     case 'meus-baixar': baixar('meus-personagens-waifu-catalog.json', backupMeus(meus), 'application/json'); break;
-    case 'cp-cancelar': companionEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
-    case 'cp-editar': companionEmEdicao = i; renderizarTudo(); break;
+    case 'cp-cancelar': companionEmEdicao = null; companionGanhaEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
+    case 'cp-editar': companionEmEdicao = i; companionGanhaEmEdicao = null; renderizarTudo(); break;
+    case 'ganho-editar': companionEmEdicao = null; mensagemCompanion = ''; companionGanhaEmEdicao = { de: el.getAttribute('data-de'), i, k: parseInt(el.getAttribute('data-k'), 10) }; renderizarTudo(); window.scrollTo(0, 0); break;
     case 'cp-remover': wpListaToda = -1; aplicar((e) => e.companions.splice(i, 1)); break;
     case 'wp-todos': wpListaToda = el.getAttribute('data-wp') || i; renderizarTudo(); break;
     case 'wp-remover': aplicar((e) => {
@@ -4266,10 +4278,29 @@ function salvarCompanion() {
   const idx = companionEmEdicao;
   const antigo = idx != null ? E.companions[idx] : null;
   if (antigo && Array.isArray(antigo.waifuPerks) && antigo.waifuPerks.length) novo.waifuPerks = antigo.waifuPerks.slice();
-  companionEmEdicao = null;
+  companionEmEdicao = null; companionGanhaEmEdicao = null;
   aplicar((e) => {
     if (idx != null && e.companions[idx]) e.companions[idx] = novo;
     else e.companions.push(novo);
+  });
+  renderizarTudo();
+}
+
+// Edita uma companion ganha em missão ou PvP: a mudança vai para o item da missão ou da luta, que é o registro dela.
+// A entrada continua grátis (veio da missão ou da luta); os Waifu Perks ficam como estavam.
+function salvarCompanionGanha() {
+  const v = lerCompanionDoForm();
+  const g = companionGanhaEmEdicao;
+  if (!v.nome) { mensagemCompanion = t('cp.nomeObrigatorio'); renderizarTudo(); return; }
+  mensagemCompanion = '';
+  const tier = ['X', 'Y', 'Z'].includes(v.tier) ? v.tier : parseInt(v.tier, 10);
+  companionGanhaEmEdicao = null;
+  aplicar((e) => {
+    const it = itemDaCompanionGanha(e, g.de, g.i, g.k);
+    if (!it) return;
+    it.nome = v.nome; it.obra = v.obra; it.tier = tier; it.papel = v.papel || 'companion';
+    if (v.de) it.de = v.de; else delete it.de;
+    if (!v.estado || v.estado === 'no séquito') delete it.estado; else it.estado = v.estado;
   });
   renderizarTudo();
 }

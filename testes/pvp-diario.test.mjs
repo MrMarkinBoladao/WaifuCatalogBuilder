@@ -284,3 +284,26 @@ test('build de colar: muitas lutas ficam em blocos curtos, uma linha em branco e
     for (const linha of l.split('\n')) assert.ok(linha.length <= 70, linha);
   }
 });
+
+test('companion ganha editada: tier novo muda a venda, mestre e Waifu Perks vão e voltam pelo texto', () => {
+  const e = base();
+  e.chargenEncerrado = true;
+  e.batalhasPvp = [{ nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', creditos: 50, aposta: 10, itens: [{ tipo: 'companion', nome: 'Asuka', obra: 'Evangelion', tier: 3, papel: 'familiar', de: 'Rei' }] }];
+  const venda = (est) => { const r = calcular(est, D); return r.blocos.find((b) => b.categoria === 'companions').linhas.find((l) => l.nome === 'Asuka'); };
+  e.batalhasPvp[0].itens[0].estado = 'vendida';
+  const v3 = venda(e).venda;
+  e.batalhasPvp[0].itens[0].tier = 7;
+  const v7 = venda(e).venda;
+  assert.ok(v7 > v3, 'a venda segue o tier novo: ' + v3 + ' → ' + v7);
+  delete e.batalhasPvp[0].itens[0].estado;
+  e.batalhasPvp[0].itens[0].tier = 3;
+  e.batalhasPvp[0].itens[0].waifuPerks = ['Shikinami-Type'];
+  const l = venda(e);
+  assert.equal(l.tierFinal, 6, 'o Waifu Perk sobe o tier');
+  assert.equal(l.de, 'Rei');
+  const { estado } = importarTexto(renderizar(calcular(e, D), D), D);
+  const it = estado.batalhasPvp[0].itens[0];
+  assert.equal(it.de, 'Rei');
+  assert.deepEqual(it.waifuPerks, ['Shikinami-Type']);
+  assert.equal(estado.companions.length, e.companions.length, 'a ganha não vira companion comum');
+});
