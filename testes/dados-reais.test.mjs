@@ -364,7 +364,7 @@ test('Defense Rebates: o que a pessoa já deu numa Defense sai do que ela dá na
   assert.equal(d1 + d2, 5);
   const off = calcular(base({ emprestimo: 400, companions: [ana], compras, intensity: ['intensity/hardcore', 'intensity/defense-rebates-disabled'] }), dados);
   assert.equal(achar(off, 'Body Defense').custo, achar(off, 'Body Defense').lista);
-  assert.ok(avisosDe(off, 'AVISO').some((t) => /Defense Rebates Disabled/.test(t)));
+  assert.ok(!avisosDe(off, 'AVISO').some((t) => /Defense Rebates Disabled/.test(t)), 'sem aviso: os marcados só ficam guardados');
 });
 
 test('Power Swap: preço do tier novo menos o antigo, +20% no séquito, devolução só para quem foi comprado', async () => {

@@ -255,3 +255,19 @@ test('clone do PvP e companion de missão contam no PvP Asset Value, e vendidos 
   assert.equal(calcularValoresPvp(r, e, D).ativoTotal, antes.ativoTotal + t7);
   assert.ok(r.blocos.find((b) => b.categoria === 'companions').linhas.find((l) => l.nome === 'Argento Vampir').venda > 0);
 });
+
+test('vender, levar ou soltar quem estava nos descontos de Defense não gera aviso; ao voltar, o desconto volta', () => {
+  const e = base();
+  e.compras.push({ id: 'defenses/environmental-defense', rebates: ['Argento Vampir'] }, { id: 'defenses/stress-defense', rebates: ['Argento Vampir'] });
+  e.batalhasPvp = [{ nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', itens: [{ tipo: 'companion', nome: 'Argento Vampir', obra: 'X', tier: 7 }] }];
+  const custo = (r) => r.blocos.find((b) => b.categoria === 'defenses').linhas.reduce((a, l) => a + l.custo, 0);
+  const comDesconto = custo(calcular(e, D));
+  for (const est of ['vendida', 'levada', 'morta', 'exilada', 'trocada']) {
+    e.batalhasPvp[0].itens[0].estado = est;
+    const r = calcular(e, D);
+    assert.ok(!r.avisos.some((a) => /desconto/.test(a.texto)), est + ': ' + r.avisos.map((a) => a.texto).join(' | '));
+    assert.ok(custo(r) > comDesconto, est + ': o desconto sai');
+  }
+  delete e.batalhasPvp[0].itens[0].estado;
+  assert.equal(custo(calcular(e, D)), comDesconto, 'de volta ao séquito, o desconto volta');
+});

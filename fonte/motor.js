@@ -1695,16 +1695,19 @@ export function calcular(estadoEntrada, dados) {
     const tierInf = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
     const tierC = comPerksDaOrigem(tierInf != null ? tierInf : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null);
     const pc = tierC != null ? precoDoTier(eco, tierC) : null;
-    if (origemSlug === 'walk-in') pessoasDeRebate.set('contractor', { nome: 'contractor', motivo: 'Walk-In não dá desconto de Defense' });
+    // `silencioso`: a pessoa não dá desconto por uma regra (situação no séquito, figurante, Walk-In, tier imaginário),
+    // não por algo que falta informar. O Builder só pula o desconto, sem aviso; se ela voltar a dar, o desconto volta.
+    if (origemSlug === 'walk-in') pessoasDeRebate.set('contractor', { nome: 'contractor', motivo: 'Walk-In não dá desconto de Defense', silencioso: true });
     else if (!pc || ehTierImaginario(tierC)) pessoasDeRebate.set('contractor', { nome: 'contractor', motivo: 'informe o tier do contractor na aba Origin' });
     else pessoasDeRebate.set('contractor', { nome: 'contractor', valor: pc.creditos });
     for (const cp of estado.companions || []) {
       const chave = normalizarNome(cp.nome);
       const tc = normalizarTier(cp.tier);
       const p = tc != null ? precoDoTier(eco, tc) : null;
-      if ((cp.papel || 'companion') === 'figurante') pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'figurante não dá desconto de Defense' });
-      else if (MOTIVO_SEM_REBATE[cp.estado]) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: MOTIVO_SEM_REBATE[cp.estado] });
-      else if (!p || ehTierImaginario(tc)) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'tier imaginário ou inválido' });
+      if ((cp.papel || 'companion') === 'figurante') pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'figurante não dá desconto de Defense', silencioso: true });
+      else if (MOTIVO_SEM_REBATE[cp.estado]) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: MOTIVO_SEM_REBATE[cp.estado], silencioso: true });
+      else if (ehTierImaginario(tc)) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'tier imaginário', silencioso: true });
+      else if (!p) pessoasDeRebate.set(chave, { nome: cp.nome, motivo: 'tier inválido' });
       else {
         const perk = cp.entrada === 'compra' ? PERKS_DE_COMPRA[cp.perk] : null;
         const direto = perk && perk.percentual > 0 ? Math.floor((p.creditos * perk.percentual) / 100) : 0;
@@ -1808,17 +1811,14 @@ export function calcular(estadoEntrada, dados) {
         /* calculado abaixo, depois dos outros descontos, para respeitar o teto de 80% */
       } else if (d.tipo === 'porMembro') {
         const nomes = [...new Set(lista(c.rebates).map((n) => normalizarNome(n)))];
-        if (nomes.length && rebatesDesligados) {
-          aviso('AVISO', op.nome + ': Defense Rebates Disabled desliga os descontos de Defense; os marcados não foram aplicados.');
-          continue;
-        }
+        if (nomes.length && rebatesDesligados) continue; // Defense Rebates Disabled: os marcados ficam guardados e não valem
         const umaCompra = linha.lista / Math.max(1, r.q);
         const tetoPessoa = Math.floor((umaCompra * (d.percentual || 40)) / 100);
         let usado = 0;
         for (const n of nomes) {
           const pessoa = pessoasDeRebate.get(n);
           if (!pessoa) { aviso('ERRO', op.nome + ': desconto de Defense de ' + n + ', que não está na build.'); continue; }
-          if (pessoa.valor == null) { aviso('AVISO', op.nome + ': ' + pessoa.nome + ' não deu desconto (' + pessoa.motivo + ').'); continue; }
+          if (pessoa.valor == null) { if (!pessoa.silencioso) aviso('AVISO', op.nome + ': ' + pessoa.nome + ' não deu desconto (' + pessoa.motivo + ').'); continue; }
           const v = Math.min(tetoPessoa, saldoDeRebate.get(n) || 0, Math.max(0, linha.lista - usado));
           if (v <= 0) continue;
           saldoDeRebate.set(n, (saldoDeRebate.get(n) || 0) - v);
@@ -2058,7 +2058,11 @@ export function calcular(estadoEntrada, dados) {
       if (linha) {
         linha.waifuPerks = r.linhas.map((l) => l.nome);
         if (r.tierFinal != null && r.tierFinal !== linha.tier) linha.tierFinal = r.tierFinal;
-        if (linha.estado === 'vendida' && r.linhas.length) aviso('AVISO', 'Companion ' + cp.nome + ': a venda foi calculada pelo tier de compra (' + linha.tier + '), sem os Waifu Perks; confira à mão.');
+        // A venda é pelo tier efetivo: com os Waifu Perks, vale o tier final.
+        if (linha.estado === 'vendida' && linha.tierFinal != null) {
+          const pg = pagamento(eco, 'venda', linha.tierFinal, intensity, linha.papel === 'figurante', parteCaptura);
+          if (pg) { linha.venda = pg.creditos; linha.vendaImg = pg.img; }
+        }
       }
       waifuPerkLinhas.push(...r.linhas);
     });
