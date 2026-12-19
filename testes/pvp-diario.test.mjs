@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { calcular, recompensasDePvp, estadoVazio, podarRebates } from '../fonte/motor.js';
 import { renderizar, importarTexto } from '../fonte/texto.js';
 import { gerarBuildColar } from '../fonte/build-colar.js';
-import { premioDeArranjada, apostaDoContractor } from '../fonte/pvp.js';
+import { premioDeArranjada, apostaDoContractor, calcularValoresPvp } from '../fonte/pvp.js';
 import { definirIdioma, tm, definirTraducaoDeDados } from '../fonte/idiomas.js';
 import { carregarDados } from '../ferramentas/montar.mjs';
 import { estadoMedio } from './exemplos.mjs';
@@ -236,4 +236,22 @@ test('apagar a luta tira o clone dos descontos de Defense, sem erro', () => {
   // quem só foi levada continua marcada (volta a dar desconto se voltar ao séquito)
   e.companions[0].estado = 'levada';
   assert.equal(podarRebates(e.compras, pessoas(e)), false);
+});
+
+test('clone do PvP e companion de missão contam no PvP Asset Value, e vendidos saem', () => {
+  const e = base();
+  const antes = calcularValoresPvp(calcular(e, D), e, D);
+  e.missoes = [{ nome: 'Salvar a Rias', situacao: 'concluida', itens: [{ tipo: 'companion', nome: 'Rias', obra: 'DxD', tier: 7 }] }];
+  e.batalhasPvp = [{ nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', itens: [{ tipo: 'companion', nome: 'Argento Vampir', obra: 'X', tier: 7 }] }];
+  const p = calcularValoresPvp(calcular(e, D), e, D);
+  const t7 = p.membros.find((m) => m.nome === 'Argento Vampir').valor;
+  assert.ok(t7 > 0);
+  assert.ok(p.membros.some((m) => m.nome === 'Rias' && m.conta));
+  assert.equal(p.ativoTotal, antes.ativoTotal + 2 * t7);
+  assert.equal(p.creditValue, antes.creditValue + 2 * t7);
+  // vendido sai do séquito e do valor; a venda entra no saldo
+  e.batalhasPvp[0].itens[0].estado = 'vendida';
+  const r = calcular(e, D);
+  assert.equal(calcularValoresPvp(r, e, D).ativoTotal, antes.ativoTotal + t7);
+  assert.ok(r.blocos.find((b) => b.categoria === 'companions').linhas.find((l) => l.nome === 'Argento Vampir').venda > 0);
 });
