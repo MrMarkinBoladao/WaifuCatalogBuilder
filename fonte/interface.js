@@ -2568,7 +2568,7 @@ function salvarBatalha() {
   const idx = batalhaEmEdicao;
   let nome = String(r.nome || '').trim();
   if (!nome) {
-    const base = ROTULO_PVP(tipo) + (r.oponente ? ' — ' + r.oponente : '');
+    const base = r.oponente ? t('pvpd.autoNomeCom.' + tipo, r.oponente) : t('pvpd.autoNome.' + tipo);
     const usados = new Set((E.batalhasPvp || []).filter((_, k) => k !== idx).map((b) => b.nome));
     nome = base;
     for (let k = 2; usados.has(nome); k++) nome = base + ' ' + k;
