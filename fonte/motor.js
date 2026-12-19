@@ -2318,12 +2318,10 @@ export function calcular(estadoEntrada, dados) {
   // assim só avisa quando não há ordem possível sem dívida. Sem foto, nenhuma compra fica presa antes das lutas.
   const saldoAntesDoDiario = saldo;
   let saldoNoFimDoChargen = Math.max(saldo, 0);
-  let resultadoDoChargen = null; // a build no fim do chargen, para a build de colar contar na ordem da história
-  if (estado.chargenEncerrado && estado.foto && typeof estado.foto === 'object') {
+  if (estado.chargenEncerrado && estado.foto && typeof estado.foto === 'object' && (estado.batalhasPvp || []).length) {
     try {
-      resultadoDoChargen = calcular({ ...estado.foto, foto: null, missoes: [], batalhasPvp: [], emprestimos: [], chargenEncerrado: true, drxSeteDias: true }, dados);
-      saldoNoFimDoChargen = resultadoDoChargen.conferencia.saldoFinal;
-    } catch (e) { resultadoDoChargen = null; /* foto ilegível: fica sem foto */ }
+      saldoNoFimDoChargen = calcular({ ...estado.foto, foto: null, missoes: [], batalhasPvp: [], emprestimos: [], chargenEncerrado: true, drxSeteDias: true }, dados).conferencia.saldoFinal;
+    } catch (e) { /* foto ilegível: fica sem foto */ }
   }
   // Recompensas de missões (créditos e IMG; o resto fica escrito)
   const missoes = (estado.missoes || []).filter((m) => m && String(m.nome || '').trim());
@@ -2681,8 +2679,6 @@ export function calcular(estadoEntrada, dados) {
       divida: dividas,
       img: { gastos: imgGastos, ganhos: imgGanhos, saldo: imgGanhos - imgGastos },
     },
-    // Ordem da história: a build no fim do chargen (foto do Caderno) e o saldo do livro antes das missões e lutas.
-    historia: resultadoDoChargen ? { chargen: resultadoDoChargen, saldoFimDoChargen: saldoNoFimDoChargen, saldoAntesDoDiario } : null,
     avisos,
   };
 }

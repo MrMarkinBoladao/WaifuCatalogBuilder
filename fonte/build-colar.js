@@ -316,69 +316,6 @@ export function linhaTempestColar(tp) {
   return 'Tempest Jewelry stock: ' + tp.porDia + ' new piece' + (tp.porDia === 1 ? '' : 's') + ' per day (' + partes.join(' + ') + '); up to ' + tp.limite + ' unused pieces (' + lim.join(' + ') + ')';
 }
 
-const DIARIO_COLAR = new Set(['missoes', 'batalhas-pvp']);
-
-// As linhas de texto de uma linha do livro (uma luta de PvP vira um bloco de várias).
-function linhasDoLivroColar(l, k, rs) {
-  if (l.tipo === 'missao') {
-    const extra = [l.ganhoImg > 0 ? '+' + l.ganhoImg + ' IMG' : ''].concat(itensDeMissaoColar(l), [l.outras]).filter(Boolean).join('; ');
-    const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
-    return [l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']'];
-  }
-  if (l.tipo === 'batalhaPvp') return linhasBatalhaPvpColar(l, k + 1);
-  if (l.tipo === 'emprestimo') return [l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + '] (owed ' + l.devedor + ')'];
-  if (l.tipo === 'recompra') return [l.nome + ' (' + l.pontos + ' point' + (l.pontos === 1 ? '' : 's') + ') -' + l.custo + ' [' + l.saldo + ']'];
-  if (l.tipo === 'ajuste') return [l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']'];
-  return [l.tipo === 'companion' ? linhaCompanionColar(l) : l.tipo === 'waifuPerk' ? (l.dono ? linhaWaifuPerkDaOrigemColar(l) : linhaWaifuPerkColar(l)) : linhaOpcaoColar(l, rs)];
-}
-
-// Quanto cada linha das compras mexeu no saldo (a diferença para o saldo corrido da linha anterior), por chave.
-function efeitoDasLinhas(blocos, inicio) {
-  const m = new Map();
-  let antes = inicio;
-  for (const b of blocos) for (const l of b.linhas) {
-    if (typeof l.saldo !== 'number') continue;
-    let chave = b.categoria + '|' + l.tipo + '|' + (l.id || l.nome);
-    let n = 2;
-    while (m.has(chave)) chave = chave.replace(/#\d+$/, '') + '#' + n++;
-    m.set(chave, { l, cat: b.categoria, efeito: l.saldo - antes });
-    antes = l.saldo;
-  }
-  return m;
-}
-
-// "After chargen": o que mudou nas compras desde a foto do fim do chargen, depois das missões e lutas. Cada linha nova
-// sai como no livro; uma linha que mudou diz quanto mudou desde o chargen; o saldo corrido termina no saldo do livro.
-function depoisDoChargenColar(blocosAgora, chargen, rs, corrido, alvo) {
-  const ini = (x) => ((x.resumo && x.resumo.budgetInicial) || 0) + ((x.resumo && x.resumo.emprestimo) || 0);
-  const agora = efeitoDasLinhas(blocosAgora, ini({ resumo: rs }));
-  const antes = efeitoDasLinhas(chargen.blocos.filter((b) => !DIARIO_COLAR.has(b.categoria)), ini(chargen));
-  const porCat = new Map();
-  const poe = (cat, txt) => { if (!porCat.has(cat)) porCat.set(cat, []); porCat.get(cat).push(txt); };
-  const comSaldo = (l, s) => linhasDoLivroColar({ ...l, saldo: s }, 0, rs)[0];
-  for (const [chave, a] of agora) {
-    const c = antes.get(chave);
-    const d = a.efeito - (c ? c.efeito : 0);
-    if (c && d === 0) continue;
-    if (!c && d === 0 && a.l.tipo !== 'companion') continue;
-    corrido += d;
-    if (!c) poe(a.cat, comSaldo(a.l, corrido));
-    else poe(a.cat, comSaldo(a.l, corrido).replace(/ \[-?\d+\]$/, ' (since chargen ' + comSinalColar(d) + ') [' + corrido + ']'));
-  }
-  for (const [chave, c] of antes) {
-    if (agora.has(chave) || !c.efeito) continue;
-    corrido -= c.efeito;
-    poe(c.cat, (c.l.nome || chave) + ' removed after chargen ' + comSinalColar(-c.efeito) + ' [' + corrido + ']');
-  }
-  const out = [];
-  if (!porCat.size && corrido === alvo) return out;
-  out.push('After chargen (after the missions and fights above)');
-  for (const [cat, linhas] of porCat) out.push(SECAO[cat] || cat, ...linhas.map((x) => '  ' + x));
-  if (corrido !== alvo) out.push('Other changes since chargen ' + comSinalColar(alvo - corrido) + ' [' + alvo + ']');
-  out.push('');
-  return out;
-}
-
 export function gerarBuildColar(r) {
   LUTAS_COLAR = new Map();
   for (const b of r.blocos) for (const l of b.linhas) if (l.tipo === 'batalhaPvp') LUTAS_COLAR.set(l.nome, l);
@@ -417,55 +354,44 @@ export function gerarBuildColar(r) {
     });
     out.push('');
   };
-  // Um bloco do livro: título e uma linha por compra. saldoDe troca o saldo corrido entre colchetes (ordem da história).
-  const imprimirBlocos = (blocos, rsB, saldoDe) => {
-    const blocoParceiro = blocos.find((b) => b.categoria === 'origens-parceiro' && b.linhas.length);
-    for (const b0 of blocos) {
-      if (!b0.linhas.length) continue;
-      const b = saldoDe ? { ...b0, linhas: b0.linhas.map((l) => (typeof l.saldo === 'number' ? { ...l, saldo: saldoDe(l) } : l)) } : b0;
-      if (b.categoria === 'origens-parceiro' && blocoParceiro) continue; // já saiu junto da origem do contractor
-      if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') empurraEquipe();
-      out.push(SECAO[b.categoria] || b.titulo);
-      if (b.categoria === 'origens') {
-        if (rsB.tierContractor) out.push('Contractor tier: T' + rsB.tierContractor);
-        if (rsB.arquetipos && rsB.arquetipos.length) out.push('Archetypes: ' + rsB.arquetipos.join(', '));
-        if (blocoParceiro) {
-          out.push(...origensDoCasalColar(b.linhas, blocoParceiro.linhas, rsB));
-          out.push('');
-          continue;
-        }
+  const blocoParceiro = r.blocos.find((b) => b.categoria === 'origens-parceiro' && b.linhas.length);
+  for (const b of r.blocos) {
+    if (!b.linhas.length) continue;
+    if (b.categoria === 'origens-parceiro' && blocoParceiro) continue; // já saiu junto da origem do contractor
+    if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') empurraEquipe();
+    out.push(SECAO[b.categoria] || b.titulo);
+    if (b.categoria === 'origens') {
+      if (rs.tierContractor) out.push('Contractor tier: T' + rs.tierContractor);
+      if (rs.arquetipos && rs.arquetipos.length) out.push('Archetypes: ' + rs.arquetipos.join(', '));
+      if (blocoParceiro) {
+        out.push(...origensDoCasalColar(b.linhas, blocoParceiro.linhas, rs));
+        out.push('');
+        continue;
       }
-      b.linhas.forEach((l, k) => {
-        if (l.tipo === 'batalhaPvp' && k > 0) out.push('');
-        out.push(...linhasDoLivroColar(l, k, rsB));
-      });
-      if (b.categoria === 'bindings' && rsB.tempest) out.push(linhaTempestColar(rsB.tempest));
-      out.push('');
     }
-  };
-  // Com a foto do fim do chargen e missões ou lutas no diário, o texto segue a ordem da história: o que foi comprado no
-  // chargen, depois o diário, depois o que mudou depois do chargen. Assim nenhum saldo corrido fica negativo à toa.
-  const h = r.historia;
-  const ehDiario = (b) => DIARIO_COLAR.has(b.categoria) && b.linhas.length;
-  const iDiario = r.blocos.findIndex(ehDiario);
-  if (h && h.chargen && iDiario >= 0) {
-    let fimDiario = iDiario;
-    r.blocos.forEach((b, k) => { if (ehDiario(b)) fimDiario = k; });
-    const antes = r.blocos.slice(0, iDiario).filter((b) => !DIARIO_COLAR.has(b.categoria));
-    const depois = new Set(r.blocos.slice(fimDiario + 1).map((b) => b.categoria));
-    imprimirBlocos(h.chargen.blocos.filter((b) => !DIARIO_COLAR.has(b.categoria) && !depois.has(b.categoria)), h.chargen.resumo || rs);
-    const desvio = h.saldoFimDoChargen - h.saldoAntesDoDiario;
-    const diario = r.blocos.slice(iDiario, fimDiario + 1).filter((b) => DIARIO_COLAR.has(b.categoria));
-    imprimirBlocos(diario, rs, (l) => l.saldo + desvio);
-    const ultimo = [].concat(...diario.map((b) => b.linhas)).filter((l) => typeof l.saldo === 'number').pop();
-    let corrido = ultimo ? ultimo.saldo + desvio : h.saldoFimDoChargen;
-    const alvo = ultimo ? ultimo.saldo : h.saldoAntesDoDiario;
-    out.push(...depoisDoChargenColar(antes, h.chargen, rs, corrido, alvo));
-    imprimirBlocos(r.blocos.slice(fimDiario + 1).filter((b) => !DIARIO_COLAR.has(b.categoria)), rs);
-  } else imprimirBlocos(r.blocos, rs);
+    for (const l of b.linhas) {
+      if (l.tipo === 'missao') {
+        const extra = [l.ganhoImg > 0 ? '+' + l.ganhoImg + ' IMG' : ''].concat(itensDeMissaoColar(l), [l.outras]).filter(Boolean).join('; ');
+        const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
+        out.push(l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']');
+      } else if (l.tipo === 'batalhaPvp') {
+        const k = b.linhas.indexOf(l);
+        if (k > 0) out.push('');
+        out.push(...linhasBatalhaPvpColar(l, k + 1));
+      } else if (l.tipo === 'emprestimo') {
+        out.push(l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + '] (owed ' + l.devedor + ')');
+      } else if (l.tipo === 'recompra') {
+        out.push(l.nome + ' (' + l.pontos + ' point' + (l.pontos === 1 ? '' : 's') + ') -' + l.custo + ' [' + l.saldo + ']');
+      } else if (l.tipo === 'ajuste') {
+        out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
+      } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : l.tipo === 'waifuPerk' ? (l.dono ? linhaWaifuPerkDaOrigemColar(l) : linhaWaifuPerkColar(l)) : linhaOpcaoColar(l, rs));
+    }
+    if (b.categoria === 'bindings' && rs.tempest) out.push(linhaTempestColar(rs.tempest));
+    out.push('');
+  }
   empurraEquipe();
   if (rs.drx) out.push(...resumoDrxColar(r, rs), '');
-  const casal = r.blocos.some((b) => b.categoria === 'origens-parceiro' && b.linhas.length) || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
+  const casal = blocoParceiro || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
   if (casal) out.push(...resumoDoCasalColar(r, rs), '');
   out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
   const avisos = r.avisos.filter((a) => a.etiqueta !== 'INFO');
