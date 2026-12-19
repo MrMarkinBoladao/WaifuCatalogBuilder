@@ -251,9 +251,12 @@ test('motor: preço por pessoa e perk sem mudança de tier', () => {
   assert.equal(tierComWaifuPerks(cp('Konjiki no Yami', 6), dados), 6);
 });
 
-test('motor: venda de quem tem perk avisa que foi pelo tier de compra', () => {
+test('motor: venda de quem tem perk é pelo tier final, sem aviso', () => {
   const r = calcular(estadoCom(cp('Konjiki no Yami', 6, ['Darkness'], { estado: 'vendida' })), dados);
-  assert.ok(avisosDe(r, 'AVISO').some((t) => /a venda foi calculada pelo tier de compra \(6\)/.test(t)));
+  const sem = calcular(estadoCom(cp('Konjiki no Yami', 10, [], { estado: 'vendida' })), dados);
+  const venda = (x) => x.blocos.find((b) => b.categoria === 'companions').linhas.find((l) => l.nome === 'Konjiki no Yami').venda;
+  assert.equal(venda(r), venda(sem));
+  assert.ok(!avisosDe(r, 'AVISO').some((t) => /a venda foi calculada/.test(t)));
 });
 
 test('PvP: o tier do passo 1a já conta o Waifu Perk', () => {
