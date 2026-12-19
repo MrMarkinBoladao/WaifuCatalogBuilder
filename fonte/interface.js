@@ -102,6 +102,7 @@ const ICONES_SVG = {
   editar: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   carteira: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/>',
   desconto: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  bilhete: '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 6v2M14 11v2M14 16v2"/>',
   linhas: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/>',
 };
 
@@ -3237,7 +3238,10 @@ function renderBarraMovel() {
   const etapas = listaDeAbas();
   const k = busca ? -1 : etapas.findIndex((a) => a.id === aba);
   const verba = E.drx && !busca && k >= 0 ? verbaDaEtapaDrx(R.resumo.drx, aba) : null;
-  // Ícone no lugar da palavra (pedido do Marcos, como no Interactive): moedas para o saldo e chama para a Intensity.
+  // Ícone no lugar da palavra (pedido do Marcos, como no Interactive): moedas para o saldo, chama para a Intensity
+  // e bilhete para os IMG (Imaginary Tickets), este só quando a build tem IMG ganho ou gasto.
+  const img = s.c.img || { gastos: 0, ganhos: 0, saldo: 0 };
+  const temImg = img.gastos > 0 || img.ganhos > 0;
   // O nome vai no title e no aria-label do botão.
   const num = (classe, icone, rotulo, valor, extra) => '<span class="bs-num ' + classe + '" title="' + esc(rotulo) + '">' + svgIcone(icone) +
     '<strong class="numero">' + esc(valor) + '</strong>' + (extra || '') + '</span>';
@@ -3246,10 +3250,11 @@ function renderBarraMovel() {
   return botaoDeEtapa(k > 0 ? etapas[k - 1] : null, 'esquerda', 'cabeca.anterior', 'barra-nav') +
     '<button class="barra-saldo' + (s.negativo ? ' negativo' : '') + '" data-a="abrir-livro" data-foco="abrir-livro" aria-label="' +
     esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal) + '. ' + t('topo.intensity') + ': ' + R.resumo.intensity + '.' +
-      (verba ? ' ' + verba.texto + '.' : '') + (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
+      (temImg ? ' ' + t('barra.img') + ': ' + fmt(img.saldo) + '.' : '') + (verba ? ' ' + verba.texto + '.' : '') + (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
     '<span class="bs-linha">' +
     num('bs-saldo', 'moedas', t('topo.saldo'), fmt(s.c.saldoFinal), '<span class="bs-delta" id="barra-delta"></span>') +
     num('bs-intensity', 'intensity', t('topo.intensity'), R.resumo.intensity) +
+    (temImg ? num('bs-img' + (img.saldo < 0 ? ' negativo' : ''), 'bilhete', t('barra.img'), fmt(img.saldo)) : '') +
     '<span class="bs-abrir" aria-hidden="true">' + svgIcone('caderno') + '</span></span>' +
     (verba ? '<span class="bs-verba' + (verba.classe ? ' ' + verba.classe : '') + '" aria-hidden="true">' + esc(verba.texto) + '</span>' : '') +
     '<span class="mini-medidor' + (s.negativo ? ' estourado' : '') + '" aria-hidden="true"><span style="width:' + s.pct + '%"></span></span>' +

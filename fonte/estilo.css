@@ -811,12 +811,17 @@ button.chip-alerta:hover { text-decoration: underline; }
   .bs-num > .ico { width: 20px; height: 20px; flex: 0 0 auto; }
   .bs-saldo > .ico { color: var(--warning); }
   .bs-intensity > .ico { color: var(--danger); }
+  .bs-img { flex: 0 0 auto; }
+  .bs-img > .ico { color: var(--info); }
+  .bs-img.negativo strong { color: var(--danger); }
   .barra-saldo strong { font-size: 1.15rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .barra-saldo.negativo .bs-saldo strong { color: var(--danger); }
   .bs-intensity strong { border-radius: 6px; padding: 0 4px; margin-left: -4px; }
   .bs-intensity.mudou strong { animation: pisca 1.4s ease; }
   @keyframes pisca { 0%, 60% { background: var(--accent-soft); color: var(--accent); } 100% { background: transparent; } }
-  .bs-delta { font-size: .75rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0; }
+  /* A diferença do saldo flutua acima do número, para não tomar largura da linha (cabem moedas, chama e IMG a 360 px). */
+  .bs-saldo { position: relative; }
+  .bs-delta { position: absolute; left: 22px; bottom: calc(100% + 2px); padding: 0 5px; border-radius: 6px; background: var(--surface); box-shadow: 0 1px 4px rgb(20 18 40 / 18%); font-size: .75rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; }
   .bs-delta.mostrar { animation: delta 2.2s ease forwards; }
   .bs-delta.sobe { color: var(--success); }
   .bs-delta.desce { color: var(--danger); }
