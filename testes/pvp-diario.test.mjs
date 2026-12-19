@@ -160,7 +160,8 @@ test('build de colar: luta em inglês, sem as anotações', () => {
   ];
   e.companions[0].estado = 'levada';
   const txt = gerarBuildColar(calcular(e, D));
-  assert.match(txt, /PvP Rewards\nDefesa \(Invaded vs Kai in DxD\): lost \(taken: Sora Exemplo\) \[\d+\]\nArena \(Arranged match king of the hill\): won \+120, wager -20 \(clone: Akeno\(T6\) from DxD\) \[\d+\]/);
+  assert.match(txt, /PvP Rewards\nInvasion of your world by Kai in DxD: lost \(taken: Sora Exemplo\) \[\d+\]\nArena \(Arranged match, king of the hill\): won \+120, wager -20 \(clone: Akeno\(T6\) from DxD\) \[\d+\]/);
+  assert.match(txt, /Akeno\(T6\)\[clone\] from DxD free \(from PvP: Arena\) \[\d+\]/);
   assert.match(txt, /Sora Exemplo\(T5\)\[buy, Taken in PvP\]/);
   assert.ok(!txt.includes('segredo do autor'));
 });
@@ -195,4 +196,25 @@ test('em inglês, os avisos do diário de PvP saem sem português', () => {
   } finally {
     definirIdioma('pt');
   }
+});
+
+test('build de colar: "free" uma vez só, e luta de nome automático sai com o tipo em inglês', () => {
+  const e = base();
+  e.missoes = [{ nome: 'Salvar a Rias', situacao: 'concluida', creditos: 10, itens: [{ tipo: 'companion', nome: 'Rias', obra: 'DxD', tier: 7 }] }];
+  e.companions.push({ nome: 'Gratuita', obra: 'O', tier: 3, entrada: 'gratis', papel: 'companion', estado: 'no séquito' });
+  e.batalhasPvp = [
+    { nome: 'Arranged PvP (partida pelo app)', tipo: 'arranjada', resultado: 'vitoria', local: 'SCP Foundation', estilo: 'regicide', aposta: 125, creditos: 375, itens: [{ tipo: 'companion', nome: 'Argento Vampir', obra: 'Vampira', tier: 7 }] },
+    { nome: 'Defesa contra Kai', tipo: 'invadido', resultado: 'vitoria', oponente: 'Kai' },
+    { nome: 'Invasão contra Kai', tipo: 'contra-invasao', resultado: 'vitoria', oponente: 'Kai', itens: [{ tipo: 'companion', nome: 'Mina', obra: 'X', tier: 4 }] },
+  ];
+  const txt = gerarBuildColar(calcular(e, D));
+  assert.match(txt, /Argento Vampir\(T7\)\[clone\] from Vampira free \(from PvP: Arranged match\) \[\d+\]/);
+  assert.match(txt, /Mina\(T4\)\[captured\] from X free \(from PvP: Counter-invasion vs Kai\)/);
+  assert.match(txt, /Rias\(T7\)\[mission reward\] from DxD free \(from Mission: Salvar a Rias\)/);
+  assert.match(txt, /Gratuita\(T3\) from O free \[/);
+  assert.match(txt, /\nArranged match in SCP Foundation, regicide: won \+375, wager -125 \(clone: Argento Vampir\(T7\) from Vampira\) \[\d+\]/);
+  assert.match(txt, /\nInvasion of your world by Kai: won \[\d+\]/);
+  for (const linha of txt.split('\n')) assert.ok((linha.match(/\bfree\b/g) || []).length <= 1, linha);
+  const lutas = txt.slice(txt.indexOf('Companions'), txt.indexOf('Final balance'));
+  assert.ok(!/partida|pelo app|contra Kai/.test(lutas), 'nada em português nas lutas: ' + lutas);
 });

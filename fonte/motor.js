@@ -989,7 +989,7 @@ export function recompensasDePvp(estado) {
       if (!it) continue;
       if (it.tipo === 'perk' && it.id) perks.push({ id: it.id, escolha: it.escolha || '', batalha: nome });
       else if (it.tipo === 'companion' && String(it.nome || '').trim()) {
-        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_PVP + nome, daPvp: nome });
+        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_PVP + nome, daPvp: nome, comoPvp: TIPOS_PVP_COM_APOSTA.includes(b.tipo) ? 'clone' : b.tipo === 'outro' ? 'pvp' : 'captura' });
       }
     }
   }
@@ -1915,6 +1915,7 @@ export function calcular(estadoEntrada, dados) {
       desconto: 0,
       lista: 0,
       gratisDe: cp.gratisDe || '',
+      origemPvp: cp.comoPvp || '',
       perk: cp.perk || '',
     };
     if (t == null) {

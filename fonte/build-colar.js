@@ -42,9 +42,16 @@ function descontosColar(l) {
   return ' (list ' + l.lista + '; ' + ds.join('; ') + ')';
 }
 
-// "Missão: X" (gratis-de das recompensas de missão) vira "Mission: X" no texto em inglês.
+// "Missão: X" (gratis-de das recompensas de missão) vira "Mission: X" no texto em inglês; "PvP: X" de uma luta com
+// nome automático vira o tipo da luta em inglês ("PvP: Arranged match vs Kai").
+let LUTAS_COLAR = new Map(); // nome da luta -> linha do diário de PvP, preenchido por gerarBuildColar
 function deColar(de) {
-  return String(de).replace(/^Missão: /, 'Mission: ');
+  const s = String(de);
+  if (s.startsWith('PvP: ')) {
+    const l = LUTAS_COLAR.get(s.slice(5));
+    if (l) return 'PvP: ' + rotuloDaLutaColar(l);
+  }
+  return s.replace(/^Missão: /, 'Mission: ');
 }
 
 // Itens da recompensa de uma missão, em inglês.
@@ -56,14 +63,36 @@ function itensDeMissaoColar(l) {
 }
 
 // Luta do diário de PvP, em inglês. As anotações do autor ficam de fora (só no texto de salvar).
-const TIPO_PVP = { invadido: 'Invaded', invasao: 'Invasion', 'contra-invasao': 'Counter-invasion', aliado: 'Call to arms', arranjada: 'Arranged match', duelo: 'Duel', outro: 'Encounter' };
+const TIPO_PVP = { invadido: 'Invasion of your world', invasao: 'Invasion', 'contra-invasao': 'Counter-invasion', aliado: 'Call to arms', arranjada: 'Arranged match', duelo: 'Duel', outro: 'Encounter' };
 const RESULTADO_PVP = { vitoria: 'won', derrota: 'lost', andamento: 'ongoing' };
+// Nomes que o Builder dá sozinho a uma luta sem nome (os rótulos dos tipos, em português ou inglês, de agora e de antes).
+const NOMES_AUTOMATICOS_PVP = new Set([
+  'invasão sofrida', 'invasão (você foi invadido)', 'invasão (você invadiu)', 'contra-invasão', 'contra-invasão (você invadiu de volta)',
+  'chamado de ajuda (white eye orb)', 'chamado de ajuda (você ajudou quem foi invadido)', 'arranged pvp (partida)', 'arranged pvp (partida pelo app)',
+  'duelo (blue eye orb)', 'duelo (desafio com o blue eye orb)', 'encontro ou outro', 'encontro ou outro (clube, troca, encontro por acaso)',
+  'defesa', 'invasão', 'chamado de ajuda', 'ajuda', 'arranged pvp', 'duelo', 'encontro',
+  'invaded', 'invasion (you invaded)', 'invasion (you were invaded)', 'counter-invasion', 'counter-invasion (you invaded back)', 'call to arms (white eye orb)',
+  'call to arms (you helped someone invaded)', 'arranged pvp (match)', 'arranged pvp (match through the app)', 'duel (blue eye orb)',
+  'duel (challenge with the blue eye orb)', 'encounter or other', 'encounter or other (club, trade, chance meeting)', 'defence', 'invasion', 'call to arms', 'help', 'duel', 'encounter',
+]);
+export function nomeAutomaticoDeLuta(nome) {
+  const base = String(nome || '').trim().toLowerCase().replace(/\s+\d+$/, '').replace(/\s+(?:—|-|contra|vs|against|ajudando|helping|a|com|with|by|to)\s+.*$/, '').trim();
+  return NOMES_AUTOMATICOS_PVP.has(base);
+}
+// Como a luta aparece em inglês: o nome que o autor deu, ou o tipo da luta (e o adversário) se o nome é automático.
+function rotuloDaLutaColar(l) {
+  if (!nomeAutomaticoDeLuta(l.nome)) return l.nome;
+  return (TIPO_PVP[l.tipoBatalha] || l.tipoBatalha) + (l.oponente ? (l.tipoBatalha === 'aliado' ? ' helping ' : l.tipoBatalha === 'invadido' ? ' by ' : ' vs ') + l.oponente : '');
+}
 function linhaBatalhaPvpColar(l) {
   const arranjada = l.tipoBatalha === 'arranjada' || l.tipoBatalha === 'duelo';
   const sobre = [TIPO_PVP[l.tipoBatalha] || l.tipoBatalha];
-  if (l.oponente) sobre.push((l.tipoBatalha === 'aliado' ? 'helping ' : 'vs ') + l.oponente);
+  if (l.oponente) sobre.push((l.tipoBatalha === 'aliado' ? 'helping ' : l.tipoBatalha === 'invadido' ? 'by ' : 'vs ') + l.oponente);
   if (l.local) sobre.push('in ' + l.local);
-  if (l.estilo) sobre.push(l.estilo.replace(/-/g, ' '));
+  if (l.estilo) {
+    sobre[sobre.length - 1] += ',';
+    sobre.push(l.estilo.replace(/-/g, ' '));
+  }
   const dinheiro = [l.ganho ? '+' + l.ganho : '', l.aposta ? 'wager -' + l.aposta : ''].filter(Boolean).join(', ');
   const extra = [];
   if (l.resultado === 'vitoria') {
@@ -74,7 +103,8 @@ function linhaBatalhaPvpColar(l) {
   }
   if (l.resultado === 'derrota') for (const n of l.perdas || []) extra.push('taken: ' + n);
   if (l.outras) extra.push(l.outras);
-  return l.nome + ' (' + sobre.join(' ') + '): ' + RESULTADO_PVP[l.resultado] + (dinheiro ? ' ' + dinheiro : '') + (extra.length ? ' (' + extra.join('; ') + ')' : '') + ' [' + l.saldo + ']';
+  const cabeca = nomeAutomaticoDeLuta(l.nome) ? sobre.join(' ') : l.nome + ' (' + sobre.join(' ') + ')';
+  return cabeca + ': ' + RESULTADO_PVP[l.resultado] + (dinheiro ? ' ' + dinheiro : '') + (extra.length ? ' (' + extra.join('; ') + ')' : '') + ' [' + l.saldo + ']';
 }
 
 // Origens no formato do Interactive e do WaifuCatalogBuildFix:
@@ -127,14 +157,19 @@ function linhaOpcaoColar(l, rs) {
   return s + ' ' + custoColar(l) + descontosColar(l) + ' [' + l.saldo + ']';
 }
 
+// Marca da companion que veio de graça: de onde ela veio, para não repetir o "free" do valor.
+const MARCA_PVP = { clone: 'clone', captura: 'captured', pvp: 'PvP' };
 function linhaCompanionColar(l) {
-  const marcas = [ENTRADA[l.entrada] || l.entrada];
+  const marcas = [];
+  if (l.entrada !== 'gratis') marcas.push(ENTRADA[l.entrada] || l.entrada);
+  else if (l.origemPvp) marcas.push(MARCA_PVP[l.origemPvp] || 'PvP');
+  else if (/^Missão: /.test(l.gratisDe || '')) marcas.push('mission reward');
   if (l.papel && l.papel !== 'companion') marcas.push(l.papel + (l.de ? ' of ' + l.de : ''));
   if (l.perk) marcas.push(PERK[l.perk] || l.perk);
   const SITUACAO = { morta: 'Dead', exilada: 'Exile', trocada: 'Traded Away', levada: 'Taken in PvP' };
   if (l.estado === 'vendida') marcas.push('sold');
   else if (SITUACAO[l.estado]) marcas.push(SITUACAO[l.estado]);
-  let s = l.nome + '(T' + (l.tier == null ? '?' : l.tier) + ')[' + marcas.join(', ') + ']';
+  let s = l.nome + '(T' + (l.tier == null ? '?' : l.tier) + ')' + (marcas.length ? '[' + marcas.join(', ') + ']' : '');
   if (l.obra && l.obra !== '-') s += ' from ' + l.obra;
   // Com Waifu Perk, como no Interactive e no WaifuCatalogBuildFix: "with Specific Waifu Perk Darkness [T10]".
   if (l.waifuPerks && l.waifuPerks.length) s += ' with Specific Waifu Perk ' + l.waifuPerks.join(', ') + ' [T' + (l.tierFinal != null ? l.tierFinal : l.tier) + ']';
@@ -274,6 +309,8 @@ export function linhaTempestColar(tp) {
 }
 
 export function gerarBuildColar(r) {
+  LUTAS_COLAR = new Map();
+  for (const b of r.blocos) for (const l of b.linhas) if (l.tipo === 'batalhaPvp') LUTAS_COLAR.set(l.nome, l);
   const rs = r.resumo;
   const c = r.conferencia;
   const out = [];
