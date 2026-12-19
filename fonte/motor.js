@@ -794,7 +794,7 @@ export function contadorTempest(contagem, companions, estadoTempest, parceiro, c
     vistos.add(chave);
     const padrao = usaJoiaPorPadrao(l, nFormas);
     const usa = legado ? pessoas.length < u.sequito : chave in u.quem ? u.quem[chave] : padrao;
-    pessoas.push({ nome: l.nome, chave, entrada: l.entrada, papel: l.papel || 'companion', padrao, usa, manual: !legado && chave in u.quem });
+    pessoas.push({ nome: l.nome, chave, entrada: l.entrada, papel: l.papel || 'companion', origemPvp: l.origemPvp || '', padrao, usa, manual: !legado && chave in u.quem });
   }
   const sequito = pessoas.filter((p) => p.usa).length;
   const contractor = u.contractor ? 1 : 0;

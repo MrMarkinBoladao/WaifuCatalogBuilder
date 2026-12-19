@@ -299,6 +299,45 @@ function companionsDaBuild() {
   return E.companions.concat(recompensasDeMissoes(E).companions, recompensasDePvp(E).companions);
 }
 
+// Companions ganhas em missão concluída ou em luta de PvP vencida, na mesma ordem em que o motor as põe depois de
+// E.companions (recompensasDeMissoes e recompensasDePvp). Cada uma aponta para o item que a guarda.
+function companionsGanhas() {
+  const out = [];
+  (E.missoes || []).forEach((m, i) => {
+    const nome = m && String(m.nome || '').trim();
+    if (!nome || (m.situacao || 'concluida') !== 'concluida') return;
+    (m.itens || []).forEach((it, k) => {
+      if (it && !it.recusado && it.tipo === 'companion' && String(it.nome || '').trim()) out.push({ c: it, de: 'missao', i, k, origem: nome });
+    });
+  });
+  (E.batalhasPvp || []).forEach((b, i) => {
+    const nome = b && String(b.nome || '').trim();
+    if (!nome || b.resultado !== 'vitoria' || !TIPOS_PVP_COM_ITENS.includes(b.tipo)) return;
+    const como = TIPOS_PVP_COM_APOSTA.includes(b.tipo) ? 'clone' : b.tipo === 'outro' ? 'pvp' : 'captura';
+    (b.itens || []).forEach((it, k) => {
+      if (it && it.tipo === 'companion' && String(it.nome || '').trim()) out.push({ c: it, de: 'pvp', i, k, origem: nome, como });
+    });
+  });
+  return out;
+}
+
+function itemDaCompanionGanha(e, de, i, k) {
+  const lista = de === 'missao' ? e.missoes : e.batalhasPvp;
+  const dono = lista && lista[i];
+  const it = dono && dono.itens && dono.itens[k];
+  return it && it.tipo === 'companion' ? it : null;
+}
+
+function rotuloDeCompanionGanha(g) {
+  return g.de === 'missao' ? t('cp.ganhoMissao', g.origem) : t('cp.ganho.' + g.como, g.origem);
+}
+
+// Seletor da situação de uma companion ganha: muda o item da missão ou da luta (vender, morrer, exilar...).
+function seletorDeSituacaoGanha(g, extra) {
+  return '<select data-a="ganho-situacao" data-de="' + g.de + '" data-i="' + g.i + '" data-k="' + g.k + '" aria-label="' + esc(t('cp.estado') + ': ' + g.c.nome) + '"' + (extra || '') + '>' +
+    ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((g.c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select>';
+}
+
 // Defense Rebates automáticos: em cada Defense com desconto por pessoa, marca quem tem a tag dela
 // (banco de personagens, Meus personagens ou ajuste à mão em Pessoas e tags). Quem o usuário desmarcou
 // fica em rebatesTirados e não volta sozinho.
@@ -444,7 +483,7 @@ function contagemDaAba(id) {
   if (id === 'contrato') return 0;
   if (id === 'intensity') return E.intensity.length;
   if (id === 'origens') return E.origem && E.origem.id ? 1 : 0;
-  if (id === 'companions') return E.companions.length;
+  if (id === 'companions') return companionsDaBuild().length;
   let n = 0;
   for (const c of E.compras) {
     const op = IX.porId.get(c.id);
@@ -1059,7 +1098,7 @@ function painelTempest(tp) {
   h += '<fieldset class="grupo-campos tempest-pessoas"><legend>' + esc(t('tj.sequito')) + '</legend>';
   if (!u.pessoas.length) h += '<p class="dica">' + esc(t('tj.pessoasVazio')) + '</p>';
   for (const p of u.pessoas) {
-    const tipo = p.papel === 'familiar' ? t('tj.familiar') : p.entrada === 'captura' ? t('tj.capturada') : p.entrada === 'compra' ? t('tj.comprada') : p.entrada === 'gratis' ? t('tj.missao') : '';
+    const tipo = p.papel === 'familiar' ? t('tj.familiar') : p.entrada === 'captura' ? t('tj.capturada') : p.entrada === 'compra' ? t('tj.comprada') : p.entrada === 'gratis' ? (p.origemPvp ? t('tj.pvp.' + p.origemPvp) : t('tj.missao')) : '';
     h += '<label class="check"><input type="checkbox" data-a="tempest-pessoa" data-k="' + esc(p.chave) + '" data-foco="tempest-pessoa:' + esc(p.chave) + '"' + (p.usa ? ' checked' : '') + '> ' +
       esc(p.nome) + (tipo ? ' <span class="tempest-tipo">(' + esc(tipo) + ')</span>' : '') + '</label>';
   }
@@ -1757,6 +1796,8 @@ function renderCompanions() {
   };
   const sel = (valor, atual) => (String(valor) === String(atual) ? ' selected' : '');
   const linhas = R.blocos.find((b) => b.categoria === 'companions');
+  const ganhas = companionsGanhas();
+  const total = E.companions.length + ganhas.length;
   const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
   return (
     '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(t('cp.dica')) + '</p>' +
@@ -1787,8 +1828,8 @@ function renderCompanions() {
     (soYeet ? faixaDeBloqueio(soYeet, false, 'intensity.soYeet') : '') +
     (mensagemCompanion ? '<p class="mensagem erro" role="alert">' + esc(mensagemCompanion) + '</p>' : '') +
     guiaDeTier() + '</section>' +
-    '<h2 class="titulo-secao">' + svgIcone('companions') + esc(t('cp.sequitoTitulo')) + (E.companions.length ? '<span class="conta">' + E.companions.length + '</span>' : '') + '</h2>' +
-    (E.companions.length
+    '<h2 class="titulo-secao">' + svgIcone('companions') + esc(t('cp.sequitoTitulo')) + (total ? '<span class="conta">' + total + '</span>' : '') + '</h2>' +
+    (total
       ? '<div class="sequito-grade">' +
         E.companions
           .map((c, i) => {
@@ -1812,12 +1853,31 @@ function renderCompanions() {
               '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '" aria-label="' + esc(t('op.remover') + ': ' + c.nome) + '">' + svgIcone('lixeira') + esc(t('op.remover')) + '</button></div></div></article>'
             );
           })
-          .join('') + '</div>'
+          .join('') +
+        ganhas.map((g, n) => cartaoDeCompanionGanha(g, linhas ? linhas.linhas[E.companions.length + n] : null, iniciais)).join('') + '</div>'
       : '<div class="vazio">' + svgIcone('companions', 'ico-grande') + '<p>' + esc(t('cp.vazio')) + '</p></div>') +
     '<p class="dica">' + esc(t('meus.atalho', meus.length)) + ' <button class="btn mini link" data-a="aba" data-id="meus" data-topo="1">' + esc(t('aba.meus')) + ' →</button></p>'
   );
 }
 let mensagemCompanion = '';
+
+// Cartão de uma companion ganha em missão ou PvP: aparece no séquito, com a situação (para vender) e o atalho para a
+// missão ou a luta, onde ela é editada ou tirada da build.
+function cartaoDeCompanionGanha(g, l, iniciais) {
+  const c = g.c;
+  const fora = c.estado && c.estado !== 'no séquito';
+  const papel = c.papel || 'companion';
+  return '<article class="cartao-cp ganha' + (fora ? ' fora' : '') + '">' +
+    '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
+    '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
+    '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span></div>' +
+    '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(g)) + '</span><span class="marca">' + esc(t('cp.papel.' + papel)) + '</span>' +
+    (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') + '</div>' +
+    '<p class="resumo">' + esc(t(g.de === 'pvp' ? 'cp.ganhoDicaPvp' : 'cp.ganhoDica')) + '</p>' +
+    '<div class="cp-rodape"><span class="preco numero">' + esc(l ? valorDaLinhaCompanion(l) : '') + '</span><div class="controles">' +
+    seletorDeSituacaoGanha(g) +
+    '<button class="btn mini" data-a="ganho-abrir" data-de="' + g.de + '" data-i="' + g.i + '">' + esc(t(g.de === 'missao' ? 'cp.abrirMissao' : 'cp.abrirLuta')) + '</button></div></div></article>';
+}
 
 // ---------------------------------------------------------------------------
 // Caderno: missões, chargen, mundos, empréstimos, ajustes e séquito
@@ -2135,13 +2195,15 @@ function renderCaderno() {
 
   // Séquito
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.sequito')) + '</h2><p class="dica">' + esc(t('caderno.sequitoDica')) + '</p>';
-  if (E.companions.length) {
+  const ganhasC = companionsGanhas();
+  if (E.companions.length || ganhasC.length) {
     const cont = {};
-    for (const c of E.companions) cont[c.estado || 'no séquito'] = (cont[c.estado || 'no séquito'] || 0) + 1;
+    for (const c of E.companions.concat(ganhasC.map((g) => g.c))) cont[c.estado || 'no séquito'] = (cont[c.estado || 'no séquito'] || 0) + 1;
     h += '<div class="numeros">' + ESTADOS_COMPANION.filter((s) => cont[s]).map((s) => '<span><b>' + cont[s] + '</b> ' + esc(t('cp.estado.' + s)) + '</span>').join('') + '</div>' +
       '<table class="sequito"><thead><tr><th>' + esc(t('cp.nome')) + '</th><th>Tier</th><th>' + esc(t('cp.entrada')) + '</th><th>' + esc(t('cp.estado')) + '</th></tr></thead><tbody>' +
       E.companions.map((c, i) => '<tr><td><b>' + esc(c.nome) + '</b><br><span class="dica">' + esc(c.obra || '') + (c.papel && c.papel !== 'companion' ? ' · ' + t('cp.papel.' + c.papel) : '') + '</span></td><td>T' + esc(c.tier) + '</td><td>' + esc(t('cp.entrada.' + (c.entrada || 'compra'))) + '</td><td><select data-a="cp-situacao" data-i="' + i + '" aria-label="' + esc(t('cp.estado')) + '">' +
-        ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select></td></tr>').join('') + '</tbody></table>';
+        ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select></td></tr>').join('') +
+      ganhasC.map((g) => '<tr><td><b>' + esc(g.c.nome) + '</b><br><span class="dica">' + esc(g.c.obra || '') + ((g.c.papel || 'companion') !== 'companion' ? ' · ' + t('cp.papel.' + g.c.papel) : '') + '</span></td><td>T' + esc(g.c.tier) + '</td><td>' + esc(rotuloDeCompanionGanha(g)) + '</td><td>' + seletorDeSituacaoGanha(g) + '</td></tr>').join('') + '</tbody></table>';
   } else h += '<p class="vazio">' + esc(t('cp.vazio')) + '</p>';
   h += '<div class="linha-botoes"><button class="btn" data-a="aba" data-id="companions" data-topo="1">' + esc(t('caderno.irCompanions')) + '</button></div></div>';
   return h;
@@ -3063,7 +3125,7 @@ function renderCabeca() {
       if (quem) rotulo += ': ' + quem + (E.origem.obra ? ' (' + E.origem.obra + ')' : '');
     }
     nums.push(op ? t('cabeca.escolhida', rotulo) : t('cabeca.semOrigem'));
-  } else if (aba === 'companions') nums.push(t('cabeca.sequito', E.companions.length));
+  } else if (aba === 'companions') nums.push(t('cabeca.sequito', companionsDaBuild().length));
   else if (D.categorias[aba]) {
     nums.push(t('cabeca.opcoes', D.categorias[aba].opcoes.length));
     const n = contagemDaAba(aba);
@@ -3767,6 +3829,15 @@ function aoClicar(ev) {
   const i = el.hasAttribute('data-i') ? parseInt(el.getAttribute('data-i'), 10) : null;
   switch (a) {
     case 'ir-requisito': ev.preventDefault(); irParaOpcao(id); break;
+    case 'ganho-abrir': {
+      const de = el.getAttribute('data-de');
+      aba = de === 'missao' ? 'missoes' : 'pvp';
+      busca = ''; $('#busca').value = ''; companionEmEdicao = null;
+      if (de === 'missao') { abrirEditorDeMissao(i); mensagemItemMissao = ''; } else { pvpVista = 'diario'; abrirEditorDeBatalha(i); }
+      renderizarTudo();
+      window.scrollTo(0, 0);
+      break;
+    }
     case 'aba': aba = id; busca = ''; $('#busca').value = ''; companionEmEdicao = null; renderizarTudo(); if (el.hasAttribute('data-topo')) window.scrollTo(0, 0); break;
     case 'ler-tudo': if (textosAbertos.has(id)) textosAbertos.delete(id); else textosAbertos.add(id); renderizarTudo(); break;
     case 'grupo-alternar': {
@@ -4362,6 +4433,16 @@ function aoMudar(ev) {
     }
     case 'missao-situacao': aplicar((e) => { e.missoes[i].situacao = v; }); break;
     case 'cp-situacao': aplicar((e) => { e.companions[i].estado = v; }); break;
+    case 'ganho-situacao': {
+      const de = el.getAttribute('data-de');
+      const k = parseInt(el.getAttribute('data-k'), 10);
+      aplicar((e) => {
+        const it = itemDaCompanionGanha(e, de, i, k);
+        if (!it) return;
+        if (v === 'no séquito') delete it.estado; else it.estado = v;
+      });
+      break;
+    }
     case 'wp-adicionar': {
       const perk = acharWaifuPerk(D, v);
       if (!perk) break;

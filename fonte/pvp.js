@@ -14,7 +14,7 @@
 //    o multiplicador da força (1 a 9), também arredondado para o múltiplo de 5. Quem vence leva todas as apostas mais
 //    50% (arredondado para baixo). Em dívida não se entra em Arranged PvP.
 
-import { normalizarNome, normalizarTier, ehTierImaginario, precoDoTier, tierComWaifuPerks } from './motor.js';
+import { normalizarNome, normalizarTier, ehTierImaginario, precoDoTier, tierComWaifuPerks, recompensasDeMissoes, recompensasDePvp } from './motor.js';
 
 export const ORBS_PVP = {
   'servicos-e-missoes/green-eye-orb': { nome: 'Green Eye Orb', custo: 10 },
@@ -97,7 +97,9 @@ export function calcularValoresPvp(r, estado, dados) {
     conta: op.contractor && tierCEf != null, naForca: op.contractor && !op.fora.contractor, mexido: op.tiers.contractor != null,
   });
   const vistas = {};
-  for (const cp of estado.companions || []) {
+  // O séquito todo: as companions da build e as ganhas em missão e em PvP (clones e capturas), na ordem do motor.
+  const sequito = (estado.companions || []).concat(recompensasDeMissoes(estado).companions, recompensasDePvp(estado).companions);
+  for (const cp of sequito) {
     if (!cp || !String(cp.nome || '').trim()) continue;
     const chave = chaveMembroPvp(cp.nome, vistas);
     const ativo = (cp.estado || 'no séquito') === 'no séquito' && cp.entrada !== 'yeet';
