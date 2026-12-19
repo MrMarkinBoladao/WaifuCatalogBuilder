@@ -254,6 +254,13 @@ export function ehTierImaginario(t) {
   return t === 'X' || t === 'Y' || t === 'Z';
 }
 
+// Tier de uma companion ganha em missão ou PvP: "T9", ou "T9 → T10" quando a história mudou o tier com que ela veio.
+export function rotuloTierGanho(it) {
+  const atual = 'T' + (it && it.tier != null ? it.tier : '?');
+  const orig = it && it.tierOriginal != null ? normalizarTier(it.tierOriginal) : null;
+  return orig != null && String(orig) !== String(normalizarTier(it.tier)) ? 'T' + orig + ' → ' + atual : atual;
+}
+
 export function normalizarTier(t) {
   if (t == null) return null;
   const s = String(t).trim().toUpperCase();
@@ -2334,6 +2341,7 @@ export function calcular(estadoEntrada, dados) {
           item.papel = it.papel || 'companion';
           item.estado = it.estado || 'no séquito';
           if (it.de) item.de = String(it.de);
+          if (it.tierOriginal != null) item.tierOriginal = normalizarTier(it.tierOriginal);
           if (item.tier != null) preco = precoDoTier(eco, item.tier);
         } else continue;
         if (item.recusado && preco) {
@@ -2394,7 +2402,7 @@ export function calcular(estadoEntrada, dados) {
           const op = ix.porId.get(it.id);
           itens.push({ tipo: 'perk', id: it.id, nome: op ? op.nome : String(it.id || ''), escolha: it.escolha || '' });
         } else if (it.tipo === 'companion' && txtInt(it.nome)) {
-          itens.push({ tipo: 'companion', nome: txtInt(it.nome), obra: it.obra || '', tier: normalizarTier(it.tier), papel: it.papel || 'companion', estado: it.estado || 'no séquito', ...(it.de ? { de: String(it.de) } : {}) });
+          itens.push({ tipo: 'companion', nome: txtInt(it.nome), obra: it.obra || '', tier: normalizarTier(it.tier), papel: it.papel || 'companion', estado: it.estado || 'no séquito', ...(it.de ? { de: String(it.de) } : {}), ...(it.tierOriginal != null ? { tierOriginal: normalizarTier(it.tierOriginal) } : {}) });
         }
       }
       if (itens.length && !TIPOS_PVP_COM_ITENS.includes(tipoB)) aviso('AVISO', 'PvP ' + nome + ': ' + (tipoB === 'aliado' ? 'fantasmas aliados não capturam ninguém' : 'quem defende não ganha capturas') + '; os itens desta luta não entram na build.');

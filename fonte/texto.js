@@ -133,7 +133,7 @@ function campoDeItemDeMissao(it) {
   const p = (x) => limparTexto(x).replace(/;/g, ',');
   let txt = it.tipo === 'perk'
     ? 'perk ' + p(it.nome) + (it.escolha ? ' [' + p(it.escolha).replace(/\]/g, ')') + ']' : '')
-    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].concat(it.de ? ['de ' + p(it.de)] : []).join('; ');
+    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].concat(it.de ? ['de ' + p(it.de)] : []).concat(it.tierOriginal != null ? ['original T' + it.tierOriginal] : []).join('; ');
   if (it.recusado) txt += '; recusado +' + (it.valor || 0) + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : '');
   return txt;
 }
@@ -159,6 +159,8 @@ export function lerItemDeMissao(tipo, v, buscarPerk) {
     if (estado && estado !== 'no séquito') item.estado = estado;
     const mestre = resto.map((x) => /^de\s+(.+)$/.exec(x)).find(Boolean);
     if (mestre) item.de = mestre[1].trim();
+    const orig = resto.map((x) => /^original\s+T?(\S+)$/i.exec(x)).find(Boolean);
+    if (orig && normalizarTier(orig[1]) != null) item.tierOriginal = normalizarTier(orig[1]);
   }
   if (recusa) item.recusado = true;
   return { item, valor, valorImg };

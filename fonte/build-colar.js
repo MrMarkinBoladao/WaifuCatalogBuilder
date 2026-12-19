@@ -57,7 +57,7 @@ function deColar(de) {
 // Itens da recompensa de uma missão, em inglês.
 function itensDeMissaoColar(l) {
   return (l.itens || []).map((it) => {
-    const nome = it.tipo === 'companion' ? it.nome + '(T' + (it.tier == null ? '?' : it.tier) + ')' + (it.obra ? ' from ' + it.obra : '') : it.nome + (it.escolha ? ': ' + it.escolha : '');
+    const nome = it.tipo === 'companion' ? it.nome + '(' + tierGanhoColar(it) + ')' + (it.obra ? ' from ' + it.obra : '') : it.nome + (it.escolha ? ': ' + it.escolha : '');
     return it.recusado ? nome + ' refused for +' + it.valor + (it.valorImg ? ' +' + it.valorImg + ' IMG' : '') : nome;
   });
 }
@@ -89,6 +89,12 @@ function rotuloDaLutaColar(l) {
 // Cada luta é um bloco curto: a linha de cima com o número, a luta, o resultado e o saldo, e embaixo, recuadas, uma
 // linha para cada coisa (onde, créditos, clone ou captura, quem foi levado, outros prêmios). Uma linha em branco
 // separa uma luta da outra, para não virar um bloco só com muitas lutas.
+// "T9", ou "T9 → T10" quando a história mudou o tier com que a companion veio da missão ou da luta.
+function tierGanhoColar(it) {
+  const atual = 'T' + (it.tier == null ? '?' : it.tier);
+  return it.tierOriginal != null && String(it.tierOriginal) !== String(it.tier) ? 'T' + it.tierOriginal + ' → ' + atual : atual;
+}
+
 function linhasBatalhaPvpColar(l, n) {
   const arranjada = l.tipoBatalha === 'arranjada' || l.tipoBatalha === 'duelo';
   const quem = tipoDaLutaColar(l);
@@ -101,7 +107,7 @@ function linhasBatalhaPvpColar(l, n) {
   if (l.resultado === 'vitoria') {
     for (const it of l.itens || []) {
       if (it.tipo === 'perk') out.push('  Heritage: ' + it.nome);
-      else out.push('  ' + (arranjada ? 'Clone' : l.tipoBatalha === 'outro' ? 'Joined' : 'Captured') + ': ' + it.nome + '(T' + (it.tier == null ? '?' : it.tier) + ')' + (it.obra ? ' from ' + it.obra : ''));
+      else out.push('  ' + (arranjada ? 'Clone' : l.tipoBatalha === 'outro' ? 'Joined' : 'Captured') + ': ' + it.nome + '(' + tierGanhoColar(it) + ')' + (it.obra ? ' from ' + it.obra : ''));
     }
   }
   if (l.resultado === 'derrota' && (l.perdas || []).length) out.push('  Taken from you: ' + l.perdas.join(', '));
