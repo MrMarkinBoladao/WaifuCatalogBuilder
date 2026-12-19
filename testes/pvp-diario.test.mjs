@@ -342,3 +342,26 @@ test('dívida no Arranged PvP segue a ordem da história: compras depois do char
   f.batalhasPvp = [{ nome: 'Perdida', tipo: 'arranjada', resultado: 'derrota', aposta: saldoChargen + 50 }, { nome: 'Depois', tipo: 'arranjada', resultado: 'vitoria', creditos: 100, aposta: 10 }];
   assert.ok(textos(calcular(f, D)).some((x) => /^PvP Depois: em dívida não se entra em Arranged PvP \(saldo -50 /.test(x)), textos(calcular(f, D)).join(' | '));
 });
+
+test('build de colar na ordem da história: chargen, lutas, depois o que mudou depois do chargen, sem saldo negativo à toa', () => {
+  const e = base();
+  e.foto = JSON.parse(JSON.stringify(e));
+  for (const id of ['outros-perks/warranty-plan', 'outros-perks/inexhaustible', 'servicos-e-missoes/red-eye-orb']) e.compras.push({ id, quantidade: 1 });
+  e.batalhasPvp = [
+    { nome: 'Arena', tipo: 'arranjada', resultado: 'vitoria', local: 'SCP', creditos: 315, aposta: 25, itens: [{ tipo: 'companion', nome: 'Tatsumaki', obra: 'One Punch Man', tier: 8, estado: 'vendida' }] },
+    { nome: 'Jonas', tipo: 'invasao', resultado: 'vitoria', local: 'SCP', creditos: 1163 },
+  ];
+  const r = calcular(e, D);
+  const txt = gerarBuildColar(r);
+  const pos = (x) => txt.indexOf(x);
+  assert.ok(pos('PvP Rewards') < pos('After chargen') && pos('After chargen') < pos('Warranty Plan'), txt);
+  assert.ok(pos('Warranty Plan') > pos('#2 Jonas'), 'compra depois do chargen sai depois das lutas');
+  const corpo = txt.slice(0, pos('Final balance'));
+  const saldos = [...corpo.matchAll(/\[(-?\d+)\]/g)].map((m) => Number(m[1]));
+  assert.ok(saldos.every((x) => x >= 0), 'nenhum saldo negativo: ' + saldos.join(', '));
+  assert.equal(saldos[saldos.length - 1], r.conferencia.saldoFinal);
+  assert.match(txt, /Tatsumaki\(T8\)\[clone, sold\].*sold \+\d+ \[\d+\]/);
+  // sem foto, o texto fica na ordem do livro, como antes
+  delete e.foto;
+  assert.ok(!gerarBuildColar(calcular(e, D)).includes('After chargen'));
+});
