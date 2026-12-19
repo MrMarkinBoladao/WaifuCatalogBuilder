@@ -598,6 +598,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .notas-pvp dd { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .caixas-perda { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .sugestao-pvp summary { cursor: pointer; font-weight: 650; }
+.sugestao-pvp .dica-campo { display: block; margin: 0; font-weight: 400; }
+.sugestao-pvp .dica-campo .btn { margin-left: 4px; }
+.conta-pvp { font-variant-numeric: tabular-nums; margin: 8px 0 4px; }
 .campo textarea { resize: vertical; min-height: 72px; }
 .categorias-missao dt { font-weight: 700; margin-top: 8px; }
 .categorias-missao dd { margin: 2px 0 0; }

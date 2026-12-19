@@ -2524,15 +2524,37 @@ function sugestaoDePremioPvp(r, p) {
       '<label class="campo">' + esc(t('pvpd.sugVenc')) + '<select id="pv-sug-venc" data-a="pv-sug" data-foco="pv-sug-venc">' + [1, 2, 3, 4, 5, 6].map((n) => '<option' + (n === pvpSug.venc ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>' +
       (pr.total ? '<p>' + esc(t('pvpd.sugArranjadaRes', fmt(pr.total), fmt(pr.cada))) + ' ' + usar(pr.cada) + '</p>' : '');
   } else {
+    // Cada campo diz de quem é o valor, conforme o seu papel na luta.
     const contra = tipo === 'contra-invasao';
-    const pr = premioDeInvasao({ invasor: intOuNada(pvpSug.inv), aliados: intOuNada(pvpSug.ali), defensor: intOuNada(pvpSug.def), nAliados: contra ? 0 : pvpSug.n });
-    const seu = tipo === 'invasao' || contra ? pr.pote : pr.cadaDefensor;
-    h += '<p class="dica">' + esc(t('pvpd.sugInvasao')) + '</p><div class="formulario">' + num('inv', t('pvp.ativoInvasor')) +
-      (contra ? '' : num('ali', t('pvp.ativoAliados')) + '<label class="campo">' + esc(t('pvp.nAliados')) + '<select id="pv-sug-n" data-a="pv-sug" data-foco="pv-sug-n">' + [0, 1, 2, 3].map((n) => '<option' + (n === pvpSug.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>') +
-      num('def', t('pvp.cvDefensor')) + '</div>' +
-      (contra ? '<p class="dica">' + esc(t('pvpd.sugContra')) + '</p>' : '') +
-      (pr.pote ? '<p>' + esc(t(tipo === 'invasao' || contra ? 'pvpd.sugInvasorRes' : 'pvpd.sugDefensorRes', fmt(pr.pote), fmt(pr.cadaDefensor))) + ' ' + usar(seu) + '</p>' : '') +
-      (tipo === 'invadido' || tipo === 'aliado' ? '<p class="dica">' + esc(t('pvpd.sugSuaForca', fmt(p.ativoForca), fmt(p.creditValue))) + '</p>' : '');
+    const papel = tipo === 'invadido' ? 'defensor' : tipo === 'aliado' ? 'aliado' : contra ? 'contra' : 'invasor';
+    const seuValor = { inv: papel === 'invasor' || papel === 'contra' ? p.ativoForca : 0, ali: papel === 'aliado' ? p.ativoForca : 0, def: papel === 'defensor' ? p.creditValue : 0 };
+    const nAli = contra ? 0 : pvpSug.n;
+    const v = { inv: intOuNada(pvpSug.inv) || 0, ali: nAli > 0 ? intOuNada(pvpSug.ali) || 0 : 0, def: intOuNada(pvpSug.def) || 0 };
+    const campo = (k) => {
+      const meu = seuValor[k] > 0 && String(seuValor[k]) !== String(pvpSug[k]).trim()
+        ? ' <button class="btn mini" data-a="pv-sug-seu" data-k="' + k + '" data-v="' + seuValor[k] + '">' + esc(t('pvpd.sugUsarSeu', fmt(seuValor[k]))) + '</button>' : '';
+      return '<label class="campo largo">' + esc(t('pvpd.sug.' + papel + '.' + k)) +
+        '<input type="number" inputmode="numeric" min="0" id="pv-sug-' + k + '" data-a="pv-sug" data-foco="pv-sug-' + k + '" value="' + esc(pvpSug[k]) + '">' +
+        '<span class="dica dica-campo">' + esc(t('pvpd.sug.' + papel + '.' + k + 'Dica')) + meu + '</span></label>';
+    };
+    const pr = premioDeInvasao({ invasor: v.inv, aliados: v.ali, defensor: v.def, nAliados: nAli });
+    h += '<p class="dica">' + esc(t('pvpd.sugInvasao')) + '</p><div class="formulario">' + campo('inv') +
+      (contra ? '' : '<label class="campo largo">' + esc(t('pvpd.sug.' + papel + '.n')) + '<select id="pv-sug-n" data-a="pv-sug" data-foco="pv-sug-n">' + [0, 1, 2, 3].map((n) => '<option' + (n === pvpSug.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+        '<span class="dica dica-campo">' + esc(t('pvpd.sug.nDica')) + '</span></label>' + (nAli > 0 ? campo('ali') : '')) +
+      campo('def') + '</div>' +
+      (contra ? '<p class="dica">' + esc(t('pvpd.sugContra')) + '</p>' : '');
+    if (pr.pote) {
+      const partes = [v.inv, v.ali, v.def].filter((x) => x > 0);
+      const soma = v.inv + v.ali + v.def;
+      h += '<p class="conta-pvp">' + esc(t('pvpd.sugConta', partes.map(fmt).join(' + '), fmt(soma), fmt(pr.pote))) + '</p>';
+      const seu = papel === 'invasor' || papel === 'contra' ? pr.pote : pr.cadaDefensor;
+      h += '<p>' + esc(t('pvpd.sugRes.' + papel, fmt(pr.pote), fmt(pr.cadaDefensor), String(1 + nAli))) + ' ' + usar(seu) + '</p>';
+      if (!v.inv || !v.def) h += '<p class="dica">' + esc(t('pvpd.sugFalta')) + '</p>';
+      else if (!dentroDe25(v.inv, v.def)) {
+        const f = faixaDeInvasao(v.inv);
+        h += '<p class="dica aviso-suave">' + esc(t('pvpd.sugForaFaixa', fmt(f.min), fmt(f.max))) + '</p>';
+      }
+    }
   }
   return h + '</details>';
 }
@@ -4055,6 +4077,7 @@ function aoClicar(ev) {
     case 'pv-salvar': salvarBatalha(); break;
     case 'pv-remover': batalhaEmEdicao = null; batalhaRascunho = null; aplicar((e) => { const [b] = e.batalhasPvp.splice(i, 1); if (perdeuDefesa(b)) desmarcarLevadas(e, b.perdas); }); break;
     case 'pv-subir': case 'pv-descer': moverBatalha(i, a === 'pv-subir' ? -1 : 1); break;
+    case 'pv-sug-seu': lerFormularioDeBatalha(); { const k = el.getAttribute('data-k'); if (['inv', 'ali', 'def'].includes(k)) pvpSug[k] = el.getAttribute('data-v') || ''; } renderizarTudo(); break;
     case 'pv-usar-premio': lerFormularioDeBatalha(); if (batalhaRascunho) batalhaRascunho.creditos = parseInt(el.getAttribute('data-v'), 10) || 0; renderizarTudo(); { const f = $('#pv-creditos'); if (f) f.focus(); } break;
     case 'pv-usar-aposta': lerFormularioDeBatalha(); if (batalhaRascunho) batalhaRascunho.aposta = parseInt(el.getAttribute('data-v'), 10) || 0; renderizarTudo(); { const f = $('#pv-aposta'); if (f) f.focus(); } break;
     case 'pv-item-remover': lerFormularioDeBatalha(); batalhaRascunho.itens.splice(i, 1); renderizarTudo(); break;
