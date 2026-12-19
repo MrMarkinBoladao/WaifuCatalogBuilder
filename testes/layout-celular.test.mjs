@@ -98,3 +98,13 @@ test('no DR X a barra mostra quanto resta da verba da etapa atual', () => {
   assert.equal(verbaDaEtapaDrx({ ...drx, livreRestante: -30 }, 'defenses').classe, 'ruim');
   assert.equal(verbaDaEtapaDrx(null, 'heritages'), null);
 });
+
+test('os IMG Tickets aparecem na barra do celular, com ícone, só quando a build tem IMG', () => {
+  const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  const barra = fonte.slice(fonte.indexOf('function renderBarraMovel()'), fonte.indexOf('function navegacaoDePassos()'));
+  assert.match(barra, /const temImg = img\.gastos > 0 \|\| img\.ganhos > 0/);
+  assert.match(barra, /temImg \? num\('bs-img'[^\n]*'bilhete', t\('barra\.img'\)/);
+  assert.match(barra, /temImg \? ' ' \+ t\('barra\.img'\)/, 'IMG no nome do botão para leitor de tela');
+  // A diferença do saldo não toma largura da linha.
+  assert.match(regras(media('@media (max-width: 960px)'), '.bs-delta'), /position:\s*absolute/);
+});
