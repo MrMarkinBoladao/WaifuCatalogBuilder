@@ -160,7 +160,7 @@ test('build de colar: luta em inglês, sem as anotações', () => {
   ];
   e.companions[0].estado = 'levada';
   const txt = gerarBuildColar(calcular(e, D));
-  assert.match(txt, /PvP Rewards\nInvasion of your world by Kai in DxD: lost \(taken: Sora Exemplo\) \[\d+\]\nArena \(Arranged match, king of the hill\): won \+120, wager -20 \(clone: Akeno\(T6\) from DxD\) \[\d+\]/);
+  assert.match(txt, /PvP Rewards\n#1 Invasion of your world by Kai: lost \[\d+\]\n  World: DxD\n  Taken from you: Sora Exemplo\n\n#2 Arena \(Arranged match\): won \[\d+\]\n  Mode: king of the hill\n  Credits: \+120 prize, -20 wager\n  Clone: Akeno\(T6\) from DxD\n/);
   assert.match(txt, /Akeno\(T6\)\[clone\] from DxD free \(from PvP: Arena\) \[\d+\]/);
   assert.match(txt, /Sora Exemplo\(T5\)\[buy, Taken in PvP\]/);
   assert.ok(!txt.includes('segredo do autor'));
@@ -212,8 +212,8 @@ test('build de colar: "free" uma vez só, e luta de nome automático sai com o t
   assert.match(txt, /Mina\(T4\)\[captured\] from X free \(from PvP: Counter-invasion vs Kai\)/);
   assert.match(txt, /Rias\(T7\)\[mission reward\] from DxD free \(from Mission: Salvar a Rias\)/);
   assert.match(txt, /Gratuita\(T3\) from O free \[/);
-  assert.match(txt, /\nArranged match in SCP Foundation, regicide: won \+375, wager -125 \(clone: Argento Vampir\(T7\) from Vampira\) \[\d+\]/);
-  assert.match(txt, /\nInvasion of your world by Kai: won \[\d+\]/);
+  assert.match(txt, /\n#1 Arranged match: won \[\d+\]\n  World: SCP Foundation \(regicide\)\n  Credits: \+375 prize, -125 wager\n  Clone: Argento Vampir\(T7\) from Vampira\n/);
+  assert.match(txt, /\n#2 Invasion of your world by Kai: won \[\d+\]\n/);
   for (const linha of txt.split('\n')) assert.ok((linha.match(/\bfree\b/g) || []).length <= 1, linha);
   const lutas = txt.slice(txt.indexOf('Companions'), txt.indexOf('Final balance'));
   assert.ok(!/partida|pelo app|contra Kai/.test(lutas), 'nada em português nas lutas: ' + lutas);
@@ -270,4 +270,17 @@ test('vender, levar ou soltar quem estava nos descontos de Defense não gera avi
   }
   delete e.batalhasPvp[0].itens[0].estado;
   assert.equal(custo(calcular(e, D)), comDesconto, 'de volta ao séquito, o desconto volta');
+});
+
+test('build de colar: muitas lutas ficam em blocos curtos, uma linha em branco entre elas', () => {
+  const e = base();
+  e.batalhasPvp = Array.from({ length: 10 }, (_, k) => ({ nome: 'Luta ' + (k + 1), tipo: 'arranjada', resultado: k % 2 ? 'derrota' : 'vitoria', local: 'SCP', aposta: 10, creditos: 30 }));
+  const txt = gerarBuildColar(calcular(e, D));
+  const bloco = txt.slice(txt.indexOf('PvP Rewards\n'), txt.indexOf('\n\nFinal balance'));
+  const lutas = bloco.split('\n\n');
+  assert.equal(lutas.length, 10);
+  for (const [k, l] of lutas.entries()) {
+    assert.match(l, new RegExp('#' + (k + 1) + ' Luta ' + (k + 1) + ' \\(Arranged match\\): (won|lost) \\[-?\\d+\\]'));
+    for (const linha of l.split('\n')) assert.ok(linha.length <= 70, linha);
+  }
 });

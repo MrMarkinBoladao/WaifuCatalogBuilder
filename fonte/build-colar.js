@@ -80,31 +80,33 @@ export function nomeAutomaticoDeLuta(nome) {
   return NOMES_AUTOMATICOS_PVP.has(base);
 }
 // Como a luta aparece em inglês: o nome que o autor deu, ou o tipo da luta (e o adversário) se o nome é automático.
-function rotuloDaLutaColar(l) {
-  if (!nomeAutomaticoDeLuta(l.nome)) return l.nome;
+function tipoDaLutaColar(l) {
   return (TIPO_PVP[l.tipoBatalha] || l.tipoBatalha) + (l.oponente ? (l.tipoBatalha === 'aliado' ? ' helping ' : l.tipoBatalha === 'invadido' ? ' by ' : ' vs ') + l.oponente : '');
 }
-function linhaBatalhaPvpColar(l) {
+function rotuloDaLutaColar(l) {
+  return nomeAutomaticoDeLuta(l.nome) ? tipoDaLutaColar(l) : l.nome;
+}
+// Cada luta é um bloco curto: a linha de cima com o número, a luta, o resultado e o saldo, e embaixo, recuadas, uma
+// linha para cada coisa (onde, créditos, clone ou captura, quem foi levado, outros prêmios). Uma linha em branco
+// separa uma luta da outra, para não virar um bloco só com muitas lutas.
+function linhasBatalhaPvpColar(l, n) {
   const arranjada = l.tipoBatalha === 'arranjada' || l.tipoBatalha === 'duelo';
-  const sobre = [TIPO_PVP[l.tipoBatalha] || l.tipoBatalha];
-  if (l.oponente) sobre.push((l.tipoBatalha === 'aliado' ? 'helping ' : l.tipoBatalha === 'invadido' ? 'by ' : 'vs ') + l.oponente);
-  if (l.local) sobre.push('in ' + l.local);
-  if (l.estilo) {
-    sobre[sobre.length - 1] += ',';
-    sobre.push(l.estilo.replace(/-/g, ' '));
-  }
-  const dinheiro = [l.ganho ? '+' + l.ganho : '', l.aposta ? 'wager -' + l.aposta : ''].filter(Boolean).join(', ');
-  const extra = [];
+  const quem = tipoDaLutaColar(l);
+  const titulo = nomeAutomaticoDeLuta(l.nome) ? quem : l.nome + ' (' + quem + ')';
+  const out = ['#' + n + ' ' + titulo + ': ' + RESULTADO_PVP[l.resultado] + ' [' + l.saldo + ']'];
+  const onde = [l.local, l.estilo ? l.estilo.replace(/-/g, ' ') : ''].filter(Boolean);
+  if (onde.length) out.push('  ' + (l.local ? 'World: ' : 'Mode: ') + (l.local && l.estilo ? l.local + ' (' + onde[1] + ')' : onde[0]));
+  const dinheiro = [l.ganho ? '+' + l.ganho + ' prize' : '', l.aposta ? '-' + l.aposta + ' wager' : ''].filter(Boolean);
+  if (dinheiro.length) out.push('  Credits: ' + dinheiro.join(', '));
   if (l.resultado === 'vitoria') {
     for (const it of l.itens || []) {
-      if (it.tipo === 'perk') extra.push('Heritage: ' + it.nome);
-      else extra.push((arranjada ? 'clone: ' : l.tipoBatalha === 'outro' ? 'joined: ' : 'captured: ') + it.nome + '(T' + (it.tier == null ? '?' : it.tier) + ')' + (it.obra ? ' from ' + it.obra : ''));
+      if (it.tipo === 'perk') out.push('  Heritage: ' + it.nome);
+      else out.push('  ' + (arranjada ? 'Clone' : l.tipoBatalha === 'outro' ? 'Joined' : 'Captured') + ': ' + it.nome + '(T' + (it.tier == null ? '?' : it.tier) + ')' + (it.obra ? ' from ' + it.obra : ''));
     }
   }
-  if (l.resultado === 'derrota') for (const n of l.perdas || []) extra.push('taken: ' + n);
-  if (l.outras) extra.push(l.outras);
-  const cabeca = nomeAutomaticoDeLuta(l.nome) ? sobre.join(' ') : l.nome + ' (' + sobre.join(' ') + ')';
-  return cabeca + ': ' + RESULTADO_PVP[l.resultado] + (dinheiro ? ' ' + dinheiro : '') + (extra.length ? ' (' + extra.join('; ') + ')' : '') + ' [' + l.saldo + ']';
+  if (l.resultado === 'derrota' && (l.perdas || []).length) out.push('  Taken from you: ' + l.perdas.join(', '));
+  if (l.outras) out.push('  Other: ' + l.outras);
+  return out;
 }
 
 // Origens no formato do Interactive e do WaifuCatalogBuildFix:
@@ -367,7 +369,9 @@ export function gerarBuildColar(r) {
         const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
         out.push(l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']');
       } else if (l.tipo === 'batalhaPvp') {
-        out.push(linhaBatalhaPvpColar(l));
+        const k = b.linhas.indexOf(l);
+        if (k > 0) out.push('');
+        out.push(...linhasBatalhaPvpColar(l, k + 1));
       } else if (l.tipo === 'emprestimo') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + '] (owed ' + l.devedor + ')');
       } else if (l.tipo === 'recompra') {
