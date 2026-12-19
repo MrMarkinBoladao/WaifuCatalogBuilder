@@ -3,6 +3,7 @@
 import { BLOCOS, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
+import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
@@ -19,6 +20,7 @@ const CHAVE_PREFS = 'wcb:prefs';
 const CHAVE_MEUS = 'wcb:meus';
 const CHAVE_RECENTES = 'wcb:recentes'; // personagens escolhidos por último nas buscas: [{ nome, obra }]
 const CHAVE_SAVE_EM_USO = 'wcb:saveEmUso';
+const CHAVE_ROLAGEM = 'wcb:rolagem'; // sessionStorage: posição da rolagem de cada aba, para o F5 voltar ao mesmo ponto
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
 let doc = null;
@@ -151,6 +153,75 @@ function gravarLocal(chave, valor) {
   } catch (e) {
     return false;
   }
+}
+
+function lerSessao(chave) {
+  try {
+    return window.sessionStorage.getItem(chave);
+  } catch (e) {
+    return null;
+  }
+}
+
+function gravarSessao(chave, valor) {
+  try {
+    window.sessionStorage.setItem(chave, valor);
+  } catch (e) { /* navegador sem sessionStorage: só não lembra a rolagem */ }
+}
+
+// ---------------------------------------------------------------------------
+// Endereço da aba no link (#defenses, #caderno, #pvp/calculadora) e rolagem de cada aba (fonte/endereco.js)
+
+let rolagens = {}; // endereço -> posição da rolagem
+let timerRolagem = null;
+
+function abasValidas() {
+  return listaDeAbas().map((a) => a.id).concat(abasDoCaderno().map((a) => a.id));
+}
+
+function enderecoAtual() {
+  return enderecoDaAba(aba, pvpVista);
+}
+
+// Põe a aba atual no link. Trocar de aba cria uma entrada no histórico (o voltar do celular volta para a aba anterior);
+// substituir = true só corrige o link sem criar entrada (abertura da página, endereço desconhecido).
+function sincronizarEndereco(substituir) {
+  const alvo = enderecoAtual();
+  if (window.location.hash === alvo) return;
+  try {
+    if (substituir) window.history.replaceState(null, '', alvo);
+    else window.history.pushState(null, '', alvo);
+  } catch (e) { /* página aberta de um arquivo local em alguns navegadores: segue sem mudar o link */ }
+}
+
+// chave: o endereço da aba em que a rolagem aconteceu (a aba pode ter mudado nos 200 ms do temporizador).
+function guardarRolagem(chave) {
+  if (timerRolagem) clearTimeout(timerRolagem);
+  timerRolagem = null;
+  rolagens[chave || enderecoAtual()] = Math.max(0, Math.round(window.scrollY || 0));
+  gravarSessao(CHAVE_ROLAGEM, JSON.stringify(rolagens));
+}
+
+function voltarARolagem(endereco) {
+  const y = rolagens[endereco] || 0;
+  window.scrollTo(0, y);
+  // Num segundo quadro, caso algo (fonte, barra do navegador) tenha mudado a altura da página.
+  if (y && window.requestAnimationFrame) window.requestAnimationFrame(() => { if (enderecoAtual() === endereco) window.scrollTo(0, y); });
+}
+
+// Voltar e avançar do navegador, ou endereço digitado no link.
+function aoMudarEndereco() {
+  const lido = lerEndereco(window.location.hash, abasValidas());
+  if (!lido) { sincronizarEndereco(true); return; } // #conteudo, #op-..., aba que não existe: o link volta a mostrar a aba atual
+  if (lido.aba === aba && lido.vistaPvp === pvpVista) return;
+  aba = lido.aba;
+  pvpVista = lido.vistaPvp;
+  busca = '';
+  const campo = $('#busca');
+  if (campo) campo.value = '';
+  companionEmEdicao = null;
+  renderizarTudo();
+  voltarARolagem(enderecoAtual());
 }
 
 function normalizarEstado(e) {
@@ -3389,6 +3460,7 @@ function renderizarTudo() {
     if (el && !el.disabled) el.focus({ preventScroll: true });
   }
   window.scrollTo(0, y);
+  sincronizarEndereco(false);
 }
 
 // Trilha de etapas, cabeçalho da etapa e barra do celular: mudam juntos com a aba e com a busca.
@@ -4449,6 +4521,12 @@ export function iniciar(documento) {
     }
   }
   recalcular();
+  // A aba vem do link (#defenses...). Sem # ou com aba desconhecida, abre no Contrato, como antes.
+  const lido = lerEndereco(window.location.hash, abasValidas());
+  if (lido) { aba = lido.aba; pvpVista = lido.vistaPvp; }
+  rolagens = lerRolagens(lerSessao(CHAVE_ROLAGEM));
+  try { if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'; } catch (e) { /* segue com a do navegador */ }
+  sincronizarEndereco(true);
   montarEstrutura();
   const app = $('#app');
   app.addEventListener('click', aoClicar);
@@ -4485,7 +4563,14 @@ export function iniciar(documento) {
   subir.title = t('topo.voltar');
   subir.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   doc.body.appendChild(subir);
-  window.addEventListener('scroll', () => subir.classList.toggle('visivel', window.scrollY > 900), { passive: true });
+  window.addEventListener('scroll', () => {
+    subir.classList.toggle('visivel', window.scrollY > 900);
+    if (!timerRolagem) { const chave = enderecoAtual(); timerRolagem = setTimeout(() => guardarRolagem(chave), 200); }
+  }, { passive: true });
+  window.addEventListener('pagehide', () => guardarRolagem()); // F5 logo depois de rolar
+  window.addEventListener('hashchange', aoMudarEndereco);
+  window.addEventListener('popstate', aoMudarEndereco); // o mesmo; o segundo aviso não muda nada
   ligarBusca();
   renderizarTudo();
+  if (lido) voltarARolagem(enderecoAtual()); // F5: volta ao mesmo ponto da aba
 }
