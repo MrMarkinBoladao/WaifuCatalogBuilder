@@ -318,3 +318,27 @@ test('tier com que a companion ganha veio: guardado no item, vai e volta pelo te
   assert.equal(estado.batalhasPvp[0].itens[0].tierOriginal, 9);
   assert.equal(estado.batalhasPvp[0].itens[0].tier, 10);
 });
+
+test('dívida no Arranged PvP segue a ordem da história: compras depois do chargen ficam depois das lutas', () => {
+  const e = base();
+  e.foto = JSON.parse(JSON.stringify(e)); // fim do chargen
+  const saldoChargen = calcular(e, D).conferencia.saldoFinal;
+  // depois das lutas, compras que levariam o livro a negativo antes delas
+  e.compras = e.compras.concat([{ id: 'servicos-e-missoes/red-eye-orb', quantidade: 1 }]);
+  e.batalhasPvp = [
+    { nome: 'Arena 1', tipo: 'arranjada', resultado: 'vitoria', creditos: 300, aposta: 10 },
+    { nome: 'Arena 2', tipo: 'arranjada', resultado: 'vitoria', creditos: 300, aposta: 10 },
+  ];
+  // muita compra depois do chargen: o livro fica negativo antes das lutas, mas a história não
+  e.emprestimo = 0;
+  for (const id of ['outros-perks/warranty-plan', 'outros-perks/inexhaustible', 'outros-perks/pursued-by-a-bear']) if (!e.compras.some((c) => c.id === id)) e.compras.push({ id, quantidade: 1 });
+  const r = calcular(e, D);
+  const antes = r.blocos.filter((b) => b.categoria !== 'batalhas-pvp');
+  assert.ok(saldoChargen < 340, 'o exemplo precisa ficar negativo no livro: ' + saldoChargen);
+  assert.ok(!textos(r).some((x) => /em dívida não se entra/.test(x)), textos(r).join(' | '));
+  // na história de verdade: o chargen terminou sem saldo e a primeira partida perdeu a aposta
+  const f = base();
+  f.foto = JSON.parse(JSON.stringify(f));
+  f.batalhasPvp = [{ nome: 'Perdida', tipo: 'arranjada', resultado: 'derrota', aposta: saldoChargen + 50 }, { nome: 'Depois', tipo: 'arranjada', resultado: 'vitoria', creditos: 100, aposta: 10 }];
+  assert.ok(textos(calcular(f, D)).some((x) => /^PvP Depois: em dívida não se entra em Arranged PvP \(saldo -50 /.test(x)), textos(calcular(f, D)).join(' | '));
+});
