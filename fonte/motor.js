@@ -227,7 +227,12 @@ export function indiceComIntensity(ix, idsIntensity, eco) {
         } else if (op.custo.tipo === 'fixo' || op.custo.tipo === 'dobraPorPessoa') nova.custo = { ...op.custo, valor: Math.ceil(op.custo.valor * m.fator) };
       }
       if (m.semLimite) nova.repeticao = { ...(op.repeticao || {}), max: null };
-      if (m.porPessoa) nova.porPessoa = true;
+      if (m.porPessoa) {
+        // À la carte e Expiring Warranty: uma cópia de Warranty Plan por pessoa, marcada na caixa da pessoa. No
+        // Expiring cada cópia vale uma vez só, então a mesma pessoa pode ter várias.
+        nova.porPessoa = true;
+        nova.paraPessoa = m.repetePorPessoa ? { repete: true } : {};
+      }
       muda.set(m.id, nova);
     }
   }
@@ -1537,7 +1542,7 @@ export function calcular(estadoEntrada, dados) {
       porPessoaResumo[op.id] = r;
       for (const p of r.pessoas) {
         if (!nomesNaBuild.has(normalizarNome(p.chave))) aviso('AVISO', op.nome + ': ' + p.chave + ' não está na build.');
-        if (p.n > 1) aviso('AVISO', op.nome + ': ' + p.chave + ' tem ' + p.n + ' cópias; uma por pessoa basta.');
+        if (p.n > 1 && !op.paraPessoa.repete) aviso('AVISO', op.nome + ': ' + p.chave + ' tem ' + p.n + ' cópias; uma por pessoa basta.');
       }
       if (r.todosCom && r.total > r.todosCom) aviso('AVISO', op.nome + ': com ' + r.todosCom + ' cópias já vale para todo o séquito; as ' + (r.total - r.todosCom) + ' cópias a mais não mudam nada.');
       else if (!r.todos && r.semPessoa) aviso('AVISO', op.nome + ': ' + r.semPessoa + ' cópia(s) sem pessoa. Diga para quem é cada uma.');
