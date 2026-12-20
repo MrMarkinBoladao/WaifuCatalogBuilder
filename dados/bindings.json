@@ -21,6 +21,7 @@
       "grupo": "bindings-regras-gerais",
       "custo": {"tipo": "fixo", "valor": 1},
       "repeticao": {"max": 10},
+      "paraPessoa": {"todosCom": 10},
       "requisitos": {
         "qualquerDe": [
           {"id": "bindings/empty-hand"},
