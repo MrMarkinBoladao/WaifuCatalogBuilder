@@ -26,6 +26,15 @@ const SECAO = {
 const ENTRADA = { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin', yeet: 'yeeted', drx: 'Danger Rating X contract partner' };
 const PERK = { yeet: 'Yeet', 'slightly-used': 'Slightly Used', yoink: 'Yoink', 'yoink-gratis': 'Yoink (free)' };
 
+// Com o site em inglês, o que vem do motor em português (motivos dos descontos, avisos, valores de escolha dos
+// dados) passa pelas traduções da interface, que gerarBuildColar recebe em `opcoes`. Em português fica como está.
+const SEM_TRADUCAO = { en: false, tm: (x) => x, exato: (x) => x };
+let TR = SEM_TRADUCAO;
+const ETIQUETA_EN = { ERRO: 'ERROR', AVISO: 'WARNING', 'NÃO CONFIRMADO': 'UNCONFIRMED', 'NÃO IMPLEMENTADA': 'NOT IMPLEMENTED' };
+const PAPEL_EN = { figurante: 'extra' };
+const papelColar = (p) => (TR.en && PAPEL_EN[p]) || p;
+const escolhaColar = (x) => String(x).split(', ').map((v) => TR.exato(v)).join(', ');
+
 const comSinalColar = (n) => (n > 0 ? '+' + n : String(n));
 
 // Custo como no Interactive: "free", "-25", ou "-10 -2 IMG".
@@ -37,7 +46,7 @@ function custoColar(l) {
 }
 
 function descontosColar(l) {
-  const ds = (l.descontos || []).map((d) => d.motivo + ' -' + d.valor).concat((l.acrescimos || []).map((d) => d.motivo + ' +' + d.valor));
+  const ds = (l.descontos || []).map((d) => TR.tm(d.motivo) + ' -' + d.valor).concat((l.acrescimos || []).map((d) => TR.tm(d.motivo) + ' +' + d.valor));
   if (!ds.length) return '';
   return ' (list ' + l.lista + '; ' + ds.join('; ') + ')';
 }
@@ -57,7 +66,7 @@ function deColar(de) {
 // Itens da recompensa de uma missão, em inglês.
 function itensDeMissaoColar(l) {
   return (l.itens || []).map((it) => {
-    const nome = it.tipo === 'companion' ? it.nome + '(' + tierGanhoColar(it) + ')' + (it.obra ? ' from ' + it.obra : '') : it.nome + (it.escolha ? ': ' + it.escolha : '');
+    const nome = it.tipo === 'companion' ? it.nome + '(' + tierGanhoColar(it) + ')' + (it.obra ? ' from ' + it.obra : '') : it.nome + (it.escolha ? ': ' + escolhaColar(it.escolha) : '');
     return it.recusado ? nome + ' refused for +' + it.valor + (it.valorImg ? ' +' + it.valorImg + ' IMG' : '') : nome;
   });
 }
@@ -152,7 +161,7 @@ function linhaOpcaoColar(l, rs) {
     if (s) return s;
   }
   let s = l.nome;
-  if (l.escolha && l.escolha.length) s += ': ' + l.escolha.join(', ');
+  if (l.escolha && l.escolha.length) s += ': ' + l.escolha.map((x) => TR.exato(x)).join(', ');
   // Template Stacking: para quem é o template ("Template Stacking I: Saiyan (for Ana)").
   if (l.pessoa) s += ' (for ' + (l.pessoa === 'contractor' ? (rs && (rs.contractorQuem || rs.contractor)) || 'you' : l.pessoa === 'parceiro' ? 'your SO' : l.pessoa) + ')';
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
@@ -172,7 +181,7 @@ function linhaCompanionColar(l) {
   if (l.entrada !== 'gratis') marcas.push(ENTRADA[l.entrada] || l.entrada);
   else if (l.origemPvp) marcas.push(MARCA_PVP[l.origemPvp] || 'PvP');
   else if (/^Missão: /.test(l.gratisDe || '')) marcas.push('mission reward');
-  if (l.papel && l.papel !== 'companion') marcas.push(l.papel + (l.de ? ' of ' + l.de : ''));
+  if (l.papel && l.papel !== 'companion') marcas.push(papelColar(l.papel) + (l.de ? ' of ' + l.de : ''));
   if (l.perk) marcas.push(PERK[l.perk] || l.perk);
   const SITUACAO = { morta: 'Dead', exilada: 'Exile', trocada: 'Traded Away', levada: 'Taken in PvP' };
   if (l.estado === 'vendida') marcas.push('sold');
@@ -316,7 +325,9 @@ export function linhaTempestColar(tp) {
   return 'Tempest Jewelry stock: ' + tp.porDia + ' new piece' + (tp.porDia === 1 ? '' : 's') + ' per day (' + partes.join(' + ') + '); up to ' + tp.limite + ' unused pieces (' + lim.join(' + ') + ')';
 }
 
-export function gerarBuildColar(r) {
+// opcoes: { idioma: 'en', tm, tmExato } com o site em inglês (funções de idiomas.js).
+export function gerarBuildColar(r, opcoes = {}) {
+  TR = opcoes.idioma === 'en' ? { en: true, tm: opcoes.tm || ((x) => x), exato: opcoes.tmExato || ((x) => x) } : SEM_TRADUCAO;
   LUTAS_COLAR = new Map();
   for (const b of r.blocos) for (const l of b.linhas) if (l.tipo === 'batalhaPvp') LUTAS_COLAR.set(l.nome, l);
   const rs = r.resumo;
@@ -398,7 +409,7 @@ export function gerarBuildColar(r) {
   if (avisos.length) {
     out.push('');
     out.push('Warnings');
-    for (const a of avisos) out.push('[' + a.etiqueta + '] ' + a.texto);
+    for (const a of avisos) out.push('[' + ((TR.en && ETIQUETA_EN[a.etiqueta]) || a.etiqueta) + '] ' + TR.tm(a.texto));
   }
   return out.join('\n') + '\n';
 }

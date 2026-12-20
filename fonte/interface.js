@@ -8,7 +8,7 @@ import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
-import { t, tm, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
+import { t, tm, tmExato, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, atualizarSalvamento, renomearSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
   mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup, codigoDaBuild, lerCodigoDaBuild, pareceCodigoDaBuild,
@@ -3547,7 +3547,7 @@ function renderLivro() {
   } else if (subLivro === 'saves') {
     corpo += renderSalvamentos();
   } else if (subLivro === 'prompt') {
-    const texto = gerarBuildColar(R);
+    const texto = buildColarNoIdioma();
     corpo +=
       '<p class="dica">' + esc(t('prompt.dica')) + '</p>' +
       '<div class="linha-botoes"><button class="btn primario" data-a="copiar" data-foco="copiar">' + esc(t('prompt.copiar')) + '</button>' +
@@ -3555,7 +3555,7 @@ function renderLivro() {
       '<p class="mensagem" id="msg-copia" role="status"></p>' +
       '<textarea class="texto-build" readonly id="texto-build" aria-label="' + esc(t('prompt.rotulo')) + '">' + esc(texto) + '</textarea>';
   } else {
-    const texto = renderizar(R, D);
+    const texto = textoNoIdioma();
     corpo +=
       '<p class="dica">' + esc(t('texto.dica')) + '</p>' +
       '<div class="linha-botoes"><button class="btn primario" data-a="copiar" data-foco="copiar">' + esc(t('texto.copiar')) + '</button>' +
@@ -3877,7 +3877,7 @@ function copiarBuildDoTopo() {
     if (m) m.textContent = txt;
     setTimeout(() => { const n = msg(); if (n) n.textContent = ''; }, 2500);
   };
-  const texto = gerarBuildColar(R);
+  const texto = buildColarNoIdioma();
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(texto).then(() => aviso(t('texto.copiado')), () => { subLivro = 'prompt'; livroAberto = true; renderizarTudo(); });
   } else {
@@ -3927,6 +3927,14 @@ function importarInteractive(texto) {
   renderizarTudo();
 }
 
+// A build para colar e o texto completo no idioma do site. Os salvamentos guardam sempre o texto em português.
+function buildColarNoIdioma() {
+  return gerarBuildColar(R, { idioma: idiomaAtual(), tm, tmExato });
+}
+function textoNoIdioma() {
+  return renderizar(R, D, { idioma: idiomaAtual() });
+}
+
 function importar(texto) {
   if (pareceTextoDoInteractive(texto)) return importarInteractive(texto);
   try {
@@ -3938,7 +3946,7 @@ function importar(texto) {
     });
     mensagemImportacao = { erro: false, textos: [t('importar.ok')].concat(r.avisos.map((a) => tm(a.texto))) };
   } catch (err) {
-    mensagemImportacao = { erro: true, textos: [err instanceof ErroDeImportacao ? err.message : t('importar.falhou')] };
+    mensagemImportacao = { erro: true, textos: [err instanceof ErroDeImportacao ? tm(err.message) : t('importar.falhou')] };
   }
   renderizarTudo();
 }
@@ -4023,7 +4031,7 @@ function carregarVersao(id) {
     definirSaveEmUso(s.id);
     mensagemSaves = { erro: false, textos: [t('saves.carregado', s.nome)].concat(r.avisos.map((a) => tm(a.texto))) };
   } catch (err) {
-    mensagemSaves = { erro: true, textos: [err instanceof ErroDeImportacao ? err.message : t('importar.falhou')] };
+    mensagemSaves = { erro: true, textos: [err instanceof ErroDeImportacao ? tm(err.message) : t('importar.falhou')] };
   }
   renderizarTudo();
 }
@@ -4208,8 +4216,8 @@ function aoClicar(ev) {
       break;
     }
     case 'salvar-topo': salvarDoTopo(); break;
-    case 'baixar': baixar(nomeDeArquivo(), renderizar(R, D)); break;
-    case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-build.txt', gerarBuildColar(R), 'text/plain'); break;
+    case 'baixar': baixar(nomeDeArquivo(), textoNoIdioma()); break;
+    case 'baixar-prompt': baixar(nomeDeArquivo().replace(/\.txt$/, '') + '-build.txt', buildColarNoIdioma(), 'text/plain'); break;
     case 'importar': importar(($('#texto-importar') || { value: '' }).value); break;
     case 'cp-salvar': if (companionGanhaEmEdicao) salvarCompanionGanha(); else salvarCompanion(); break;
     case 'origem-personagem': {
