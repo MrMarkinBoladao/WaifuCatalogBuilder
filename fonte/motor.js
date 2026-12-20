@@ -2388,6 +2388,7 @@ export function calcular(estadoEntrada, dados) {
       const bonus = objetivos.reduce((a, x) => a + (x.feito && x.extra > 0 ? x.extra : 0), 0);
       const ganho = paga ? Math.max(0, Math.trunc(Number(m.creditos) || 0)) + recusaCred + bonus : 0;
       const img = paga ? Math.max(0, Math.trunc(Number(m.img) || 0)) + recusaImg : 0;
+      if (m.gerada && !(Array.isArray(m.condicoes) && m.condicoes.some((x) => String(x || '').trim()))) aviso('AVISO', 'A missão ' + String(m.nome).trim() + ' ficou sem condição: pelo documento, toda missão tem pelo menos uma.');
       saldo += ganho;
       ganhos += ganho;
       sn += ganho;
