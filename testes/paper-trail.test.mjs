@@ -154,3 +154,20 @@ test('Power Swap: dá para comprar para mais de uma pessoa, e o texto leva a pes
   const volta = importarTexto(exportarTexto(e, D), D);
   assert.deepEqual((volta.estado || volta).compras.filter((c) => c.id === PS).map((c) => c.pessoa), ['contractor', 'Ana']);
 });
+
+test('Warranty Plan no À la carte e no Expiring Warranty: uma cópia por pessoa, e no Expiring a mesma pessoa pode ter várias', () => {
+  const WP = 'outros-perks/warranty-plan';
+  const e = base();
+  e.intensity = ['intensity/a-la-carte'];
+  e.compras = [{ id: WP, pessoa: 'Ana' }, { id: WP, pessoa: 'Ana' }, { id: WP, quantidade: 2 }];
+  let R = calcular(e, D);
+  const r = R.porPessoa[WP];
+  assert.deepEqual([r.total, r.semPessoa, r.todosCom], [4, 2, null]);
+  assert.ok(R.avisos.some((a) => a.texto === 'Warranty Plan: Ana tem 2 cópias; uma por pessoa basta.'));
+  assert.deepEqual(R.blocos.flatMap((b) => b.linhas).filter((l) => l.op && l.op.id === WP).map((l) => l.custo), [40, 40, 80]);
+  e.intensity = ['intensity/expiring-warranty'];
+  R = calcular(e, D);
+  assert.ok(!R.avisos.some((a) => /uma por pessoa basta/.test(a.texto)));
+  const volta = importarTexto(exportarTexto(e, D), D);
+  assert.deepEqual((volta.estado || volta).compras.filter((c) => c.id === WP), e.compras);
+});

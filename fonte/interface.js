@@ -1239,7 +1239,8 @@ function painelParaPessoa(op, bloq) {
     const foco = 'pp:' + op.id + ':' + normalizarNome(chave);
     let fichas = '';
     if (fora) fichas += '<span class="marca falta">' + esc(t('pp.foraDaBuild')) + '</span>';
-    if (p && p.n > 1) fichas += '<span class="marca falta">' + esc(t('pp.repetida', p.n)) + '</span>';
+    if (p && p.n > 1) fichas += op.paraPessoa.repete ? '<span class="ficha">' + esc(t('pp.copias', p.n)) + '</span>' : '<span class="marca falta">' + esc(t('pp.repetida', p.n)) + '</span>';
+    if (p && op.paraPessoa.repete) fichas += '<button class="btn mini" data-a="pp-mais" data-id="' + esc(op.id) + '" data-k="' + esc(chave) + '" data-foco="pp-mais:' + esc(op.id) + ':' + esc(normalizarNome(chave)) + '">' + esc(t('pp.maisUma')) + '</button>';
     if (!p && r.todos) fichas += '<span class="ficha bom">' + esc(t('pp.coberta')) + '</span>';
     return '<li class="tsh-item' + (p ? ' sel' : '') + (fora ? ' falta' : '') + '"><label class="check"><input type="checkbox" data-a="pp-pessoa" data-id="' + esc(op.id) + '" data-k="' + esc(chave) + '" data-foco="' + esc(foco) + '"' + (p ? ' checked' : '') + (p ? '' : desligado) + '> ' + esc(rotulo) + '</label>' +
       (fichas ? '<span class="tsh-estado">' + fichas + '</span>' : '') + '</li>';
@@ -4246,6 +4247,7 @@ function aoClicar(ev) {
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
     case 'adicionar': adicionarCompra(id); break;
+    case 'pp-mais': { const k = el.getAttribute('data-k'); destaqueOpcao = id; aplicar((e) => e.compras.push({ id, pessoa: k })); break; }
     case 'pp-solta-menos': destaqueOpcao = id; aplicar((e) => tirarCopiaSolta(e, id)); break;
     case 'pp-completar': destaqueOpcao = id; aplicar((e) => completarCopias(e, id)); break;
     case 'adicionar-escolha': {

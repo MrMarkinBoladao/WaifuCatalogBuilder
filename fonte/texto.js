@@ -558,7 +558,8 @@ export function importarTexto(texto, dados) {
         estado.compras.push(compra);
         continue;
       }
-      if (op.paraPessoa && campos.pessoa && campos.pessoa.trim()) {
+      // (também a linha com pessoa de opção que só vira cópia por pessoa com uma Intensity, como o Warranty Plan no À la carte)
+      if (campos.pessoa && campos.pessoa.trim()) {
         // Cópia por pessoa (Paper Trail): cada linha com "pessoa" é uma cópia dessa pessoa; não junta com outra.
         for (let i = 0; i < (compra.quantidade || 1); i++) estado.compras.push({ id: op.id, pessoa: campos.pessoa.trim() });
         continue;

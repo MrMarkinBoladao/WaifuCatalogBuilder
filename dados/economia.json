@@ -1120,7 +1120,8 @@
      "id": "outros-perks/warranty-plan",
      "custo": 20,
      "semLimite": true,
-     "porPessoa": true
+     "porPessoa": true,
+     "repetePorPessoa": true
     }
    ],
    "intensity/no-skill-framework": [
