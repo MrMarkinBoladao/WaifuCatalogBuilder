@@ -251,6 +251,9 @@ Limite de empréstimo atual: 300
 - **Mission Rewards:** `local`, `escopo` (`quick`, `standard`, `grand`), `categoria`, `situacao` (só quando não é `concluida`: `andamento` ou `falhou`), `recompensa` e `recompensa-img` (o que a missão promete), `perk` e `companion` (itens da recompensa, um campo por item, antes de `ganho`), `ganho` e `ganho-img` (o que entrou no saldo: só missão concluída paga, já com as recusas) e `outras` (outra recompensa, em texto).
   - `perk Nome [escolha]`: perk do catálogo recebido de graça. Na missão concluída, ele aparece no bloco da categoria com `custo 0 | gratis-de Missão: <nome da missão>`. Recompensa de missão pula requisitos, menos perk de Heritage (regra de Mantling): esse dá `[ERRO]` se faltar o requisito; os outros dão `[AVISO]`.
   - `companion Nome; Obra; tier N; papel; estado`: companion recebida de graça. Aparece no bloco `Companions` com `entrada gratis | gratis-de Missão: <nome>`; na importação, só a linha da missão conta.
+  - `obrigatoria sim`: missão obrigatória de devedor (gerador de missões).
+  - `objetivo Texto`: objetivo principal (um campo por objetivo). `extra +N [feito] Texto`: objetivo extra; `N` é o bônus em créditos (0 quando é só pista) e `feito` marca o que foi cumprido. O bônus dos extras feitos já está no `ganho` da missão concluída.
+  - `condicao Texto`: condição da missão (uma por campo).
   - `; recusado +N` (e `+ M IMG`) no fim do item: o item foi recusado e virou 80% do preço de lista em créditos (ou IMG), somados ao `ganho`.
 - **PvP Rewards:** uma linha por luta do diário de PvP, na ordem do diário. Exemplo:
   `- Arena | tipo arranjada | resultado vitoria | estilo domination | premio 120 | aposta 20 | companion Akeno; DxD; tier 6; companion; no séquito | conheceu Mina | ganho 120 | saldo 116`.

@@ -1511,7 +1511,9 @@ export function calcular(estadoEntrada, dados) {
     }
   }
   if (origemOp) opsCompradas.push(origemOp);
-  for (const g of gifts) if (!vistos.has(g.op.id)) opsCompradas.push(g.op);
+  // No Templates: "Templates are still available as rewards for missions" — o template ganho em missão não conflita.
+  const templateDeMissao = (g) => (g.op.id === ID_TEMPLATE_I || g.op.id === ID_TEMPLATE_II) && g.de && String(g.de.nome || '').startsWith(PREFIXO_MISSAO);
+  for (const g of gifts) if (!vistos.has(g.op.id) && !templateDeMissao(g)) opsCompradas.push(g.op);
   // exclusões entre opções de Intensity e entre estas e as compras (Nomad, Twilight Zone, No Templates etc.)
   checarExclusoes([...intensityLinhas.map((l) => l.op), ...opsCompradas], ix, aviso, liberados);
 
@@ -2380,7 +2382,11 @@ export function calcular(estadoEntrada, dados) {
         }
         itens.push(item);
       }
-      const ganho = paga ? Math.max(0, Math.trunc(Number(m.creditos) || 0)) + recusaCred : 0;
+      // Objetivos extras (gerador de missões): o bônus dos que foram feitos entra com a missão concluída.
+      const objetivos = (Array.isArray(m.objetivos) ? m.objetivos : []).filter((x) => x && String(x.texto || '').trim())
+        .map((x) => ({ texto: String(x.texto).trim(), ...(x.extra != null ? { extra: Math.max(0, Math.trunc(Number(x.extra) || 0)), feito: !!x.feito } : {}) }));
+      const bonus = objetivos.reduce((a, x) => a + (x.feito && x.extra > 0 ? x.extra : 0), 0);
+      const ganho = paga ? Math.max(0, Math.trunc(Number(m.creditos) || 0)) + recusaCred + bonus : 0;
       const img = paga ? Math.max(0, Math.trunc(Number(m.img) || 0)) + recusaImg : 0;
       saldo += ganho;
       ganhos += ganho;
@@ -2391,6 +2397,8 @@ export function calcular(estadoEntrada, dados) {
         escopo: ESCOPOS_MISSAO.includes(m.escopo) ? m.escopo : '', categoria: String(m.categoria || '').trim(), situacao,
         recompensa: Math.max(0, Math.trunc(Number(m.creditos) || 0)), recompensaImg: Math.max(0, Math.trunc(Number(m.img) || 0)),
         ganho, ganhoImg: img, itens, outras: String(m.outras || '').trim(), saldo,
+        objetivos, bonus: paga ? bonus : 0, condicoes: (Array.isArray(m.condicoes) ? m.condicoes : []).map((x) => String(x || '').trim()).filter(Boolean),
+        obrigatoria: !!m.obrigatoria,
       };
     });
     blocos.push({ categoria: 'missoes', titulo: 'Mission Rewards', linhas: ls, subtotal: { gastos: 0, ganhos: sn } });
