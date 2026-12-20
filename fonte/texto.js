@@ -105,6 +105,10 @@ export function linhaDeMissao(l) {
   if (l.categoria) campos.push('categoria ' + limparTexto(l.categoria));
   if (l.situacao !== 'concluida') campos.push('situacao ' + l.situacao, 'recompensa ' + l.recompensa + (l.recompensaImg ? ' + ' + l.recompensaImg + ' IMG' : ''));
   for (const it of l.itens || []) campos.push(campoDeItemDeMissao(it));
+  if (l.obrigatoria) campos.push('obrigatoria sim');
+  // Objetivos e condições (gerador de missões). Extra: "extra +N [feito] texto"; o bônus dos feitos está no ganho.
+  for (const o of l.objetivos || []) campos.push(o.extra != null ? 'extra +' + o.extra + (o.feito ? ' feito' : '') + ' ' + limparTexto(o.texto) : 'objetivo ' + limparTexto(o.texto));
+  for (const c of l.condicoes || []) campos.push('condicao ' + limparTexto(c));
   campos.push('ganho ' + l.ganho);
   if (l.ganhoImg > 0) campos.push('ganho-img ' + l.ganhoImg);
   if (l.outras) campos.push('outras ' + limparTexto(l.outras));
@@ -600,7 +604,21 @@ export function importarTexto(texto, dados) {
     const itens = [];
     let recusaCred = 0;
     let recusaImg = 0;
+    const objetivos = [];
+    const condicoes = [];
+    let bonusFeito = 0;
     for (const p of partirCampos(l.slice(2)).slice(1)) {
+      const mo = /^objetivo\s+(.+)$/.exec(p);
+      if (mo) { objetivos.push({ texto: mo[1].trim() }); continue; }
+      const mx = /^extra\s+\+(\d+)(\s+feito)?\s+(.+)$/.exec(p);
+      if (mx) {
+        const o = { texto: mx[3].trim(), extra: Number(mx[1]) };
+        if (mx[2]) { o.feito = true; bonusFeito += o.extra; }
+        objetivos.push(o);
+        continue;
+      }
+      const mc = /^condicao\s+(.+)$/.exec(p);
+      if (mc) { condicoes.push(mc[1].trim()); continue; }
       const mi = /^(perk|companion)\s+(.*)$/.exec(p);
       if (!mi) continue;
       const r = lerItemDeMissao(mi[1], mi[2], buscarPerk);
@@ -609,8 +627,11 @@ export function importarTexto(texto, dados) {
       recusaCred += r.valor;
       recusaImg += r.valorImg;
     }
-    const m = { nome: c.nome, creditos: Math.max(0, (numero(c.ganho) || 0) - recusaCred) };
+    const m = { nome: c.nome, creditos: Math.max(0, (numero(c.ganho) || 0) - recusaCred - bonusFeito) };
     if (itens.length) m.itens = itens;
+    if (objetivos.length) m.objetivos = objetivos;
+    if (condicoes.length) m.condicoes = condicoes;
+    if (c.obrigatoria != null) m.obrigatoria = true;
     if (c.local) m.local = c.local;
     if (c.escopo) m.escopo = c.escopo;
     if (c.categoria) m.categoria = c.categoria;

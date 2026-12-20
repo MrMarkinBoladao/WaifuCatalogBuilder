@@ -1016,3 +1016,20 @@ button.chip-alerta:hover { text-decoration: underline; }
   .tsh-nome { min-width: 0; flex: 1 1 100%; }
   .tsh-estado { margin-left: 0; }
 }
+
+/* Gerador de missões: lista do app da Company */
+.gerador-missoes .ofertas-missao { margin-top: 8px; }
+.cartao-missao.oferta { border-left-color: var(--accent); }
+.cartao-missao.oferta.obrigatoria { border-left-color: var(--danger); }
+.mg-rotulo { margin: 8px 0 2px; font-size: .8rem; font-weight: 650; color: var(--text-2); text-transform: uppercase; letter-spacing: .03em; }
+.mg-lista { margin: 0 0 4px; padding-left: 1.2em; }
+.mg-lista li { margin: 2px 0; overflow-wrap: anywhere; }
+.mg-lista.extras { list-style: circle; }
+.mg-lista.condicoes li::marker { color: var(--warning); }
+.mg-lista.notas { list-style: none; padding-left: 0; font-size: .9rem; color: var(--text-2); }
+.mg-recompensa { margin: 0; font-weight: 600; }
+.ficha.dificuldade.medio { background: var(--warning-soft); }
+.ficha.dificuldade.muito { background: var(--danger-soft); color: var(--danger); }
+.mg-detalhes { margin: 4px 0; }
+.mg-detalhes summary { cursor: pointer; font-size: .9rem; color: var(--text-2); }
+.mg-lista.extras .check { display: inline; }

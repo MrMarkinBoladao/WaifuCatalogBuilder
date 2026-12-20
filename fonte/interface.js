@@ -3,6 +3,7 @@
 import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
+import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
@@ -2027,6 +2028,7 @@ function renderMissoes() {
       '<div class="linha-botoes"><button class="btn primario" data-a="missao-salvar">' + esc(t('missoes.salvar')) + '</button><button class="btn" data-a="missao-cancelar">' + esc(t('cp.cancelar')) + '</button></div></div>';
   }
   h += '</div>';
+  if (!ed) h += renderQuadroDeMissoes();
   if (E.missoes.length) {
     h += '<div class="opcoes">' + E.missoes.map((m, i) => {
       const l = linhas[i];
@@ -2037,6 +2039,8 @@ function renderMissoes() {
       return '<article class="opcao cartao-missao ' + sit + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3>' + setas + '<span class="preco">' +
         esc(sit === 'concluida' ? '+' + (l ? l.ganho : m.creditos) + (m.img ? ' + ' + m.img + ' IMG' : '') : t('missoes.vale', m.creditos || 0)) + '</span></div>' +
         '<p class="resumo">' + esc([m.local, m.escopo ? t('missoes.escopo.' + m.escopo) : '', m.categoria, m.outras].filter(Boolean).join(' · ')) + '</p>' +
+        (m.obrigatoria ? '<p><span class="ficha ruim">' + esc(t('mg.obrigatoria')) + '</span></p>' : '') +
+        objetivosDaMissaoAceita(m, i) +
         (l && l.itens && l.itens.length ? '<p class="itens-recompensa">' + l.itens.map((it) => '<span class="ficha' + (it.recusado ? '' : ' bom') + '">' + esc(it.tipo === 'companion' ? it.nome + ' (' + rotuloTierGanho(it) + ')' : it.nome + (it.escolha ? ' [' + it.escolha + ']' : '')) + (it.recusado ? ' · ' + esc(t('missoes.recusadoPor', it.valor + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : ''))) : '') + '</span>').join(' ') + '</p>' : '') +
         '<div class="controles"><select data-a="missao-situacao" data-i="' + i + '" aria-label="' + esc(t('missoes.situacao')) + '">' +
         SITUACOES_MISSAO.map((x) => '<option value="' + x + '"' + (x === sit ? ' selected' : '') + '>' + esc(t('missoes.sit.' + x)) + '</option>').join('') + '</select>' +
@@ -2045,6 +2049,142 @@ function renderMissoes() {
     }).join('') + '</div>';
   } else h += '<p class="vazio">' + esc(t('missoes.vazio')) + '</p>';
   return h + regrasDasMissoes();
+}
+
+// ---------------------------------------------------------------------------
+// Gerador de missões: a lista do app da Company (até 9), feita a partir do mundo e da build.
+
+function contextoMissoesAgora() {
+  return contextoDasMissoes(E, R, D);
+}
+
+function quadroAtual() {
+  const q = E.quadroMissoes;
+  return q && typeof q === 'object' && Array.isArray(q.ofertas) ? q : null;
+}
+
+function novaSemente() {
+  return (Math.floor(Math.random() * 2147483646) + 1) >>> 0;
+}
+
+// Monta uma lista nova (sem gastar troca). Quem chama decide se conta como troca.
+function quadroNovo(e, trocas) {
+  const ctx = contextoDasMissoes(e, calcular(e, D), D);
+  const semente = novaSemente();
+  return { semente, trocas: Math.max(0, trocas || 0), ofertas: gerarOfertas(ctx, { semente, idioma: idiomaAtual() }) };
+}
+
+function precoRecusaDoItem(it) {
+  if (it.tipo === 'companion') {
+    const p = precoDoTier(D.economia, it.tier);
+    return p ? { c: Math.floor(p.creditos * 0.8 + 1e-9), i: Math.floor(p.img * 0.8 + 1e-9) } : null;
+  }
+  const op = IX.porId.get(it.id);
+  if (!op) return null;
+  const p = precoDaCompra(op, ((R.posse || {})[op.id] || 0) + 1, it.escolha ? [it.escolha] : []);
+  return p && p.ok ? { c: Math.floor(p.creditos * 0.8 + 1e-9), i: Math.floor(p.img * 0.8 + 1e-9) } : null;
+}
+
+function nomeDoItemDeOferta(it) {
+  if (it.tipo === 'companion') return it.nome + (it.obra ? ' (' + it.obra + ')' : '') + ' · T' + it.tier;
+  const op = IX.porId.get(it.id);
+  return (op ? op.nome : it.id) + (it.escolha ? ' [' + it.escolha + ']' : '');
+}
+
+function renderQuadroDeMissoes() {
+  const ctx = contextoMissoesAgora();
+  const q = quadroAtual();
+  const sit = situacaoDasMissoes(ctx, q);
+  let h = '<div class="painel-bloco gerador-missoes"><h2>' + esc(t('mg.titulo')) + '</h2><p class="dica">' + esc(t('mg.dica')) + '</p>';
+  if (sit.motivo === 'chargen') return h + '<p class="dica">' + esc(t('mg.semChargen')) + '</p></div>';
+  if (sit.motivo === 'invasao') return h + '<div class="mensagem alerta"><p>' + esc(t('mg.invasao')) + '</p></div></div>';
+  if (ctx.divida) h += '<div class="mensagem alerta"><p>' + esc(t('mg.divida')) + '</p></div>';
+  if (!q) return h + '<div class="linha-botoes"><button class="btn primario" data-a="mg-gerar" data-foco="mg-gerar">' + esc(t('mg.gerar')) + '</button></div></div>';
+  const motivoTroca = sit.vagas === 0 ? t('mg.trocaSemVaga') : sit.trocasRestantes === 0 ? t('mg.trocaSemTroca') : '';
+  h += '<div class="numeros"><span><b>' + ctx.aceitas + '/' + LIMITES_MISSAO.aceitas + '</b> ' + esc(t('mg.aceitas')) + '</span>' +
+    '<span><b>' + sit.trocas + '/' + LIMITES_MISSAO.trocasPorDia + '</b> ' + esc(t('mg.trocasHoje')) + '</span>' +
+    '<span><b>' + q.ofertas.length + '</b> ' + esc(t('mg.disponiveis')) + '</span></div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="mg-trocar" data-foco="mg-trocar"' + (sit.podeTrocar ? '' : ' disabled') + '>' + esc(t('mg.trocar')) + '</button>' +
+    '<button class="btn" data-a="mg-novo-dia" data-foco="mg-novo-dia"' + (sit.trocas ? '' : ' disabled') + '>' + esc(t('mg.novoDia')) + '</button></div>' +
+    (motivoTroca ? '<p class="dica">' + esc(motivoTroca) + '</p>' : '');
+  if (!q.ofertas.length) return h + '<p class="vazio">' + esc(t('mg.vazio')) + '</p></div>';
+  h += '<div class="opcoes ofertas-missao">' + q.ofertas.map((o, i) => cartaoDeOferta(ctx, o, i)).join('') + '</div>';
+  return h + '</div>';
+}
+
+function cartaoDeOferta(ctx, o, i) {
+  const pode = podeAceitarOferta(ctx, o);
+  const fichas = [
+    '<span class="ficha">' + esc(t('missoes.escopo.' + o.escopo)) + '</span>',
+    '<span class="ficha">' + esc(o.categoria) + '</span>',
+    '<span class="ficha dr">DR ' + esc(o.dr) + '</span>',
+    o.obrigatoria ? '<span class="ficha ruim">' + esc(t('mg.obrigatoria')) + '</span>' : '',
+    o.mundoNovo ? '<span class="ficha bom">' + esc(t('mg.mundoNovo')) + '</span>' : '',
+    o.paralelo ? '<span class="ficha">' + esc(t('mg.paralelo')) + '</span>' : '',
+    '<span class="ficha dificuldade ' + esc(o.dificuldade) + '">' + esc(t('mg.dif.' + o.dificuldade)) + '</span>',
+  ].filter(Boolean).join(' ');
+  const principais = o.objetivos.filter((x) => x.extra == null);
+  const extras = o.objetivos.filter((x) => x.extra != null);
+  const lista = (titulo, itens, cls) => itens.length ? '<p class="mg-rotulo">' + esc(titulo) + '</p><ul class="mg-lista ' + cls + '">' + itens.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
+  const it = o.itens && o.itens[0];
+  let recompensa;
+  if (it) {
+    const rec = precoRecusaDoItem(it);
+    recompensa = t('mg.recItem', nomeDoItemDeOferta(it)) + (rec ? ' ' + t('mg.recRecusa', rec.c + (rec.i ? ' + ' + rec.i + ' IMG' : '')) : '');
+  } else recompensa = t('mg.recCreditos', fmt(o.creditos));
+  const notas = [
+    o.img ? t('mg.recImg', o.img) : '',
+    o.bonusMaximo ? t('mg.recExtras', fmt(o.bonusMaximo)) : '',
+    o.abreMundo ? t('mg.abreMundo') : '',
+    o.mundoNovo ? t('mg.coordenadas') : '',
+    o.saidaDoInicial ? t('mg.saidaDelayed') : '',
+  ].filter(Boolean);
+  const motivo = pode.ok ? '' : t('mg.naoAceita.' + pode.motivo);
+  return '<article class="opcao cartao-missao oferta' + (o.obrigatoria ? ' obrigatoria' : '') + '"><div class="opcao-cabeca"><h3>' + esc(o.nome) + '</h3><span class="preco">' +
+    esc(it ? t('mg.item') : '+' + fmt(o.creditos)) + '</span></div>' +
+    '<p class="resumo">' + esc(o.local) + '</p><p class="itens-recompensa">' + fichas + '</p>' +
+    lista(principais.length > 1 ? t('mg.objetivos') : t('mg.objetivo'), principais.map((x) => x.texto), 'principais') +
+    lista(t('mg.extras'), extras.map((x) => x.texto), 'extras') +
+    lista(t('mg.condicoes'), o.condicoes, 'condicoes') +
+    '<p class="mg-rotulo">' + esc(t('mg.recompensa')) + '</p><p class="mg-recompensa">' + esc(recompensa) + '</p>' +
+    (notas.length ? '<ul class="mg-lista notas">' + notas.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
+    (o.recomendada ? '<p class="dica">' + esc(t('mg.recomendada', o.recomendada.nome, fmt(o.recomendada.custo))) + '</p>' : '') +
+    '<div class="controles"><button class="btn mini primario" data-a="mg-aceitar" data-i="' + i + '" data-foco="mg-aceitar:' + i + '"' + (pode.ok ? '' : ' disabled') + '>' + esc(t('mg.aceitar')) + '</button>' +
+    (motivo ? '<span class="dica">' + esc(motivo) + '</span>' : '') + '</div></article>';
+}
+
+// Objetivos e condições de uma missão aceita (do gerador). Os extras têm caixa para marcar o que você fez.
+function objetivosDaMissaoAceita(m, i) {
+  const obj = Array.isArray(m.objetivos) ? m.objetivos : [];
+  const cond = Array.isArray(m.condicoes) ? m.condicoes : [];
+  if (!obj.length && !cond.length) return '';
+  const principais = obj.map((x, k) => ({ x, k })).filter(({ x }) => x.extra == null);
+  const extras = obj.map((x, k) => ({ x, k })).filter(({ x }) => x.extra != null);
+  let h = '<details class="mg-detalhes"><summary>' + esc(t('mg.verObjetivos', principais.length, extras.length, cond.length)) + '</summary>';
+  if (principais.length) h += '<p class="mg-rotulo">' + esc(principais.length > 1 ? t('mg.objetivos') : t('mg.objetivo')) + '</p><ul class="mg-lista principais">' + principais.map(({ x }) => '<li>' + esc(x.texto) + '</li>').join('') + '</ul>';
+  if (extras.length) {
+    h += '<p class="mg-rotulo">' + esc(t('mg.extras')) + '</p><p class="dica">' + esc(t('mg.extrasDica')) + '</p><ul class="mg-lista extras">' + extras.map(({ x, k }) =>
+      '<li><label class="check"><input type="checkbox" data-a="mg-extra-feito" data-i="' + i + '" data-k="' + k + '"' + (x.feito ? ' checked' : '') + '> ' + esc(x.texto) +
+      (x.feito && x.extra > 0 ? ' <span class="ficha bom">+' + fmt(x.extra) + '</span>' : '') + '</label></li>').join('') + '</ul>';
+  }
+  if (cond.length) h += '<p class="mg-rotulo">' + esc(t('mg.condicoes')) + '</p><ul class="mg-lista condicoes">' + cond.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>';
+  return h + '</details>';
+}
+
+function aceitarOferta(i) {
+  const q = quadroAtual();
+  const o = q && q.ofertas[i];
+  if (!o) return;
+  if (!podeAceitarOferta(contextoMissoesAgora(), o).ok) return;
+  aplicar((e) => {
+    e.missoes.push(missaoDaOferta(o));
+    const resto = e.quadroMissoes.ofertas.filter((_, k) => k !== i);
+    const aceitas = e.missoes.filter((m) => m && m.situacao === 'andamento').length;
+    // Ao aceitar a 3ª, as que você deixou de lado não ficam necessariamente na lista: vem uma lista nova.
+    if (aceitas >= LIMITES_MISSAO.aceitas) e.quadroMissoes = quadroNovo(e, e.quadroMissoes.trocas);
+    else e.quadroMissoes = { ...e.quadroMissoes, ofertas: resto };
+  });
+  avisarNoTopo(t('mg.aceitou', o.nome));
 }
 
 function chaveCategoria(c) {
@@ -2073,6 +2213,11 @@ function salvarMissao() {
     return x;
   });
   if (r.outras) m.outras = r.outras;
+  // Campos do gerador de missões ficam como estavam (o editor não mexe neles).
+  if (Array.isArray(r.objetivos) && r.objetivos.length) m.objetivos = r.objetivos;
+  if (Array.isArray(r.condicoes) && r.condicoes.length) m.condicoes = r.condicoes;
+  if (r.obrigatoria) m.obrigatoria = true;
+  if (r.gerada) m.gerada = true;
   const idx = missaoEmEdicao;
   missaoEmEdicao = null;
   missaoRascunho = null;
@@ -2085,6 +2230,7 @@ function salvarMissao() {
 function fotoDoEstado(e) {
   const f = JSON.parse(JSON.stringify(e));
   delete f.foto;
+  delete f.quadroMissoes;
   delete f.desconhecidas;
   return f;
 }
@@ -4172,6 +4318,15 @@ function aoClicar(ev) {
       break;
     }
     case 'missao-salvar': salvarMissao(); break;
+    case 'mg-gerar': aplicar((e) => { e.quadroMissoes = quadroNovo(e, 0); }); break;
+    case 'mg-trocar': {
+      const sit = situacaoDasMissoes(contextoMissoesAgora(), quadroAtual());
+      if (!sit.podeTrocar) break;
+      aplicar((e) => { e.quadroMissoes = quadroNovo(e, sit.trocas + 1); });
+      break;
+    }
+    case 'mg-novo-dia': aplicar((e) => { if (e.quadroMissoes) e.quadroMissoes = { ...e.quadroMissoes, trocas: 0 }; }); break;
+    case 'mg-aceitar': aceitarOferta(i); break;
     case 'missao-remover': missaoEmEdicao = null; aplicar((e) => e.missoes.splice(i, 1)); break;
     case 'missao-subir': case 'missao-descer': moverMissao(i, a === 'missao-subir' ? -1 : 1); break;
     case 'refazer-foto': aplicar((e) => { e.foto = fotoDoEstado(e); }); break;
@@ -4508,6 +4663,11 @@ function aoMudar(ev) {
       break;
     }
     case 'missao-situacao': aplicar((e) => { e.missoes[i].situacao = v; }); break;
+    case 'mg-extra-feito': {
+      const k = parseInt(el.getAttribute('data-k'), 10);
+      aplicar((e) => { const o = e.missoes[i] && e.missoes[i].objetivos && e.missoes[i].objetivos[k]; if (o) { if (el.checked) o.feito = true; else delete o.feito; } });
+      break;
+    }
     case 'cp-situacao': aplicar((e) => { e.companions[i].estado = v; }); break;
     case 'ganho-situacao': {
       const de = el.getAttribute('data-de');
