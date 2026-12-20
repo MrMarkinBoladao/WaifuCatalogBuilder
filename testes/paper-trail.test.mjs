@@ -1,0 +1,107 @@
+// Paper Trail: cada cópia vale para uma pessoa da build (1/subject); com 10 cópias vale para todo o séquito.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { calcular, estadoVazio, copiasPorPessoa } from '../fonte/motor.js';
+import { exportarTexto, importarTexto } from '../fonte/texto.js';
+import { gerarBuildColar } from '../fonte/build-colar.js';
+import { definirIdioma, tm } from '../fonte/idiomas.js';
+import { carregarDados } from '../ferramentas/montar.mjs';
+
+const D = carregarDados();
+const PT = 'outros-perks/paper-trail';
+const linhas = (R) => R.blocos.flatMap((b) => b.linhas).filter((l) => l.op && l.op.id === PT);
+const avisos = (R) => R.avisos.filter((a) => /Paper Trail/.test(a.texto)).map((a) => a.texto);
+
+function base() {
+  const e = estadoVazio();
+  e.dr = 5;
+  e.origem = { id: 'origens/drop-in', escolha: '' };
+  e.companions = [
+    { nome: 'Ana', obra: 'Obra', tier: 3, entrada: 'compra', papel: 'companion', estado: 'no séquito' },
+    { nome: 'Bia', obra: 'Obra', tier: 2, entrada: 'captura', papel: 'companion', estado: 'no séquito' },
+  ];
+  return e;
+}
+
+test('os dados marcam o Paper Trail como cópia por pessoa, com 10 cópias para todo o séquito', () => {
+  const op = JSON.parse(readFileSync(new URL('../dados/outros-perks.json', import.meta.url), 'utf8')).opcoes.find((o) => o.id === PT);
+  assert.deepEqual(op.paraPessoa, { todosCom: 10 });
+  assert.equal(calcular({ ...base(), compras: [{ id: PT }] }, D).porPessoa[PT].todosCom, 10);
+});
+
+test('cada cópia custa 1 e diz para quem é', () => {
+  const e = base();
+  e.compras = [{ id: PT, pessoa: 'contractor' }, { id: PT, pessoa: 'Ana' }];
+  const R = calcular(e, D);
+  assert.deepEqual(linhas(R).map((l) => [l.pessoa, l.custo]), [['contractor', 1], ['Ana', 1]]);
+  assert.deepEqual(avisos(R), []);
+  assert.deepEqual(R.porPessoa[PT].pessoas, [{ chave: 'contractor', n: 1 }, { chave: 'Ana', n: 1 }]);
+});
+
+test('cópias sem pessoa (saves de antes) contam no total e pedem dono', () => {
+  const e = base();
+  e.compras = [{ id: PT, quantidade: 3 }, { id: PT, pessoa: 'Ana' }];
+  const R = calcular(e, D);
+  const r = R.porPessoa[PT];
+  assert.equal(r.total, 4);
+  assert.equal(r.semPessoa, 3);
+  assert.equal(r.todos, false);
+  assert.deepEqual(avisos(R), ['Paper Trail: 3 cópia(s) sem pessoa. Diga para quem é cada uma.']);
+  assert.equal(linhas(R).reduce((a, l) => a + l.custo, 0), 4);
+});
+
+test('com 10 cópias vale para todos; sem pessoa não pede dono, e o que passa de 10 é avisado', () => {
+  const e = base();
+  e.compras = [{ id: PT, quantidade: 10 }];
+  let R = calcular(e, D);
+  assert.equal(R.porPessoa[PT].todos, true);
+  assert.deepEqual(avisos(R), []);
+  e.compras = [{ id: PT, quantidade: 15 }];
+  R = calcular(e, D);
+  assert.deepEqual(avisos(R), ['Paper Trail: com 10 cópias já vale para todo o séquito; as 5 cópias a mais não mudam nada.']);
+});
+
+test('pessoa repetida e pessoa fora da build são avisadas', () => {
+  const e = base();
+  e.compras = [{ id: PT, pessoa: 'Ana' }, { id: PT, pessoa: 'ana' }, { id: PT, pessoa: 'Zoe' }];
+  const R = calcular(e, D);
+  assert.ok(avisos(R).includes('Paper Trail: Ana tem 2 cópias; uma por pessoa basta.'), avisos(R).join('\n'));
+  assert.ok(avisos(R).includes('Paper Trail: Zoe não está na build.'));
+});
+
+test('copiasPorPessoa junta as cópias de cada pessoa e ignora outras opções', () => {
+  const op = { id: PT, nome: 'Paper Trail', paraPessoa: { todosCom: 10 } };
+  const r = copiasPorPessoa([{ id: PT, pessoa: 'Ana' }, { id: PT, quantidade: 2 }, { id: 'outros-perks/adoption' }, { id: PT, pessoa: 'ANA' }], op);
+  assert.deepEqual([r.total, r.semPessoa, r.pessoas], [4, 2, [{ chave: 'Ana', n: 2 }]]);
+});
+
+test('o texto da build leva a pessoa de cada cópia e volta igual', () => {
+  const e = base();
+  e.compras = [{ id: PT, quantidade: 2 }, { id: PT, pessoa: 'Ana' }, { id: PT, pessoa: 'contractor' }];
+  const txt = exportarTexto(e, D);
+  assert.ok(/- Paper Trail x2 \|/.test(txt), txt);
+  assert.ok(/- Paper Trail \| pessoa Ana \|/.test(txt));
+  const volta = importarTexto(txt, D);
+  const est = volta.estado || volta;
+  assert.deepEqual(est.compras.filter((c) => c.id === PT), e.compras);
+});
+
+test('a build para colar diz para quem é cada cópia', () => {
+  const e = base();
+  e.compras = [{ id: PT, pessoa: 'Ana' }];
+  const s = gerarBuildColar(calcular(e, D));
+  assert.ok(/Paper Trail \(for Ana\)/.test(s), s);
+});
+
+test('avisos do Paper Trail em inglês', () => {
+  definirIdioma('en');
+  try {
+    assert.equal(tm('Paper Trail: 3 cópia(s) sem pessoa. Diga para quem é cada uma.'), 'Paper Trail: 3 copy(ies) with no person. Say who each one is for.');
+    assert.equal(tm('Paper Trail: Ana tem 2 cópias; uma por pessoa basta.'), 'Paper Trail: Ana has 2 copies; one per person is enough.');
+    assert.equal(tm('Paper Trail: com 10 cópias já vale para todo o séquito; as 5 cópias a mais não mudam nada.'), 'Paper Trail: with 10 copies it already covers the whole retinue; the 5 extra copies change nothing.');
+    assert.equal(tm('Paper Trail: Zoe não está na build.'), 'Paper Trail: Zoe is not in the build.');
+  } finally {
+    definirIdioma('pt');
+  }
+});

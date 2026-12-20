@@ -10,7 +10,7 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const CAMPOS_OPCAO = new Set([
   'id', 'nome', 'categoria', 'grupo', 'custo', 'repeticao', 'requisitos', 'gratis', 'exclusoes', 'grupoExclusivo',
-  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem', 'compraPorPessoa', 'compartilhaTalents',
+  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem', 'compraPorPessoa', 'paraPessoa', 'compartilhaTalents',
 ]);
 const OBRIGATORIOS = ['id', 'nome', 'categoria', 'custo', 'resumo', 'verificado'];
 const TIPOS_CUSTO = new Set(['fixo', 'gratis', 'sequencia', 'porCompra', 'percentualDoTier', 'diferencaDeTier', 'precoDoTier', 'porEscolha', 'formula', 'dobraPorPessoa']);
@@ -186,6 +186,16 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
 
   if (op.compraPorPessoa !== undefined && op.compraPorPessoa !== true) erro(op, 'compraPorPessoa só pode ser true');
   if (op.compartilhaTalents !== undefined && op.compartilhaTalents !== true) erro(op, 'compartilhaTalents só pode ser true');
+  if (op.paraPessoa !== undefined) {
+    const pp = op.paraPessoa;
+    if (!objeto(pp)) erro(op, 'paraPessoa precisa ser objeto');
+    else {
+      for (const k of Object.keys(pp)) if (k !== 'todosCom') erro(op, 'paraPessoa.' + k + ' desconhecido');
+      if (pp.todosCom !== undefined && !(inteiro(pp.todosCom) && pp.todosCom >= 1)) erro(op, 'paraPessoa.todosCom precisa ser inteiro a partir de 1');
+      if (op.compraPorPessoa) erro(op, 'paraPessoa e compraPorPessoa não andam juntos');
+      if (op.escolha) erro(op, 'paraPessoa não aceita escolha (a pessoa já é a escolha)');
+    }
+  }
   if (op.repeticao !== undefined) {
     const r = op.repeticao;
     if (!objeto(r)) erro(op, 'repeticao precisa ser objeto');

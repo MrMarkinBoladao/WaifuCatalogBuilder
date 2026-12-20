@@ -32,7 +32,7 @@ export function linhaDeOpcao(l) {
   if (l.escolha && l.escolha.length) s += ' [' + l.escolha.map(limparEscolha).join(', ') + ']';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   const campos = [];
-  // Template Stacking: para quem é o template ('contractor', 'parceiro' ou o nome da companion).
+  // Template Stacking e cópias por pessoa (Paper Trail): para quem é ('contractor', 'parceiro' ou o nome da companion).
   if (l.pessoa) campos.push('pessoa ' + limparTexto(l.pessoa));
   if (l.parceiro) campos.push('parceiro ' + limparTexto(l.parceiro));
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) campos.push('obra ' + limparTexto(l.obra));
@@ -554,6 +554,11 @@ export function importarTexto(texto, dados) {
         if (Array.isArray(compra.escolha) && !(campos.pessoa === undefined && compra.escolha.every((x) => /^\d+\s*ª\s*cópia\s+na\s+pessoa$/i.test(x)))) compra.escolha = compra.escolha.join(', ');
         if (campos.pessoa === undefined && Array.isArray(compra.escolha)) delete compra.pessoa;
         estado.compras.push(compra);
+        continue;
+      }
+      if (op.paraPessoa && campos.pessoa && campos.pessoa.trim()) {
+        // Cópia por pessoa (Paper Trail): cada linha com "pessoa" é uma cópia dessa pessoa; não junta com outra.
+        for (let i = 0; i < (compra.quantidade || 1); i++) estado.compras.push({ id: op.id, pessoa: campos.pessoa.trim() });
         continue;
       }
       const chave = JSON.stringify([compra.id, compra.escolha || null, compra.custoManual || 0, compra.swap || null]);
