@@ -1939,6 +1939,24 @@ function lerFormularioDeMissao() {
   for (const [k, id] of Object.entries(campos)) { const x = v(id); if (x !== null) missaoRascunho[k] = x; }
   const cr = v('mi-creditos'); if (cr !== null) missaoRascunho.creditos = Math.max(0, parseInt(cr, 10) || 0);
   const im = v('mi-img'); if (im !== null) missaoRascunho.img = Math.max(0, parseInt(im, 10) || 0);
+  // Objetivos, extras e condições: um por linha. Extra com bônus termina em "(+N)"; o "feito" fica pelo texto.
+  const linhas = (id) => { const x = v(id); return x === null ? null : x.split(/\n/).map((l) => l.trim()).filter(Boolean); };
+  const ob = linhas('mi-obj');
+  const ex = linhas('mi-extras');
+  if (ob !== null || ex !== null) {
+    const antes = Array.isArray(missaoRascunho.objetivos) ? missaoRascunho.objetivos : [];
+    const principais = ob !== null ? ob.map((texto) => ({ texto })) : antes.filter((x) => x.extra == null);
+    const extras = ex !== null ? ex.map((l) => {
+      const m = /^(.*?)\s*\(\+\s*(\d+)\)$/.exec(l);
+      const texto = (m ? m[1] : l).trim();
+      const velho = antes.find((x) => x.extra != null && x.texto === texto);
+      const o = { texto, extra: m ? Number(m[2]) : 0 };
+      if (velho && velho.feito) o.feito = true;
+      return o;
+    }).filter((x) => x.texto) : antes.filter((x) => x.extra != null);
+    missaoRascunho.objetivos = principais.concat(extras);
+  }
+  const co = linhas('mi-cond'); if (co !== null) missaoRascunho.condicoes = co;
   for (const [i, it] of missaoRascunho.itens.entries()) {
     const rec = $('#mi-it-rec-' + i); if (rec) it.recusado = rec.checked;
     const est = $('#mi-it-est-' + i); if (est) it.estado = est.value;
@@ -2024,6 +2042,8 @@ function renderMissoes() {
       campoNumero('mi-img', t('missoes.img'), ed.img || 0) +
       campoTexto('mi-outras', t('missoes.outras'), ed.outras, ' largo') +
       '</div><p class="dica">' + esc(t('missoes.recompensaDica')) + '</p>' +
+      tetoDaMissaoEmEdicao(ed) +
+      editorDeObjetivosDaMissao(ed) +
       editorDeItensDaMissao() +
       '<div class="linha-botoes"><button class="btn primario" data-a="missao-salvar">' + esc(t('missoes.salvar')) + '</button><button class="btn" data-a="missao-cancelar">' + esc(t('cp.cancelar')) + '</button></div></div>';
   }
@@ -2150,6 +2170,7 @@ function cartaoDeOferta(ctx, o, i) {
     (notas.length ? '<ul class="mg-lista notas">' + notas.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
     (o.recomendada ? '<p class="dica">' + esc(t('mg.recomendada', o.recomendada.nome, fmt(o.recomendada.custo))) + '</p>' : '') +
     '<div class="controles"><button class="btn mini primario" data-a="mg-aceitar" data-i="' + i + '" data-foco="mg-aceitar:' + i + '"' + (pode.ok ? '' : ' disabled') + '>' + esc(t('mg.aceitar')) + '</button>' +
+    '<button class="btn mini" data-a="mg-aceitar-editar" data-i="' + i + '" data-foco="mg-aceitar-editar:' + i + '"' + (pode.ok ? '' : ' disabled') + '>' + esc(t('mg.aceitarEditar')) + '</button>' +
     (motivo ? '<span class="dica">' + esc(motivo) + '</span>' : '') + '</div></article>';
 }
 
@@ -2171,7 +2192,27 @@ function objetivosDaMissaoAceita(m, i) {
   return h + '</details>';
 }
 
-function aceitarOferta(i) {
+// Teto do escopo (Quick 100, Standard 500), contando o bônus dos extras. O documento chama de guia, não regra fixa.
+function tetoDaMissaoEmEdicao(ed) {
+  const teto = LIMITES_MISSAO.teto[ed.escopo || 'quick'];
+  if (teto == null) return '';
+  const bonus = (Array.isArray(ed.objetivos) ? ed.objetivos : []).reduce((a, x) => a + (x && x.extra > 0 ? x.extra : 0), 0);
+  const total = (Number(ed.creditos) || 0) + bonus;
+  return total > teto ? '<div class="mensagem alerta"><p>' + esc(t('mg.passaTeto', fmt(total), t('missoes.escopo.' + (ed.escopo || 'quick')), fmt(teto))) + '</p></div>' : '';
+}
+
+function editorDeObjetivosDaMissao(ed) {
+  const obj = Array.isArray(ed.objetivos) ? ed.objetivos : [];
+  const principais = obj.filter((x) => x.extra == null).map((x) => x.texto).join('\n');
+  const extras = obj.filter((x) => x.extra != null).map((x) => x.texto + (x.extra > 0 ? ' (+' + x.extra + ')' : '')).join('\n');
+  const cond = (Array.isArray(ed.condicoes) ? ed.condicoes : []).join('\n');
+  const area = (id, rotulo, valor, linhas) => '<label class="campo largo">' + esc(rotulo) + '<textarea id="' + id + '" rows="' + linhas + '">' + esc(valor) + '</textarea></label>';
+  return '<fieldset class="painel-itens"><legend>' + esc(t('mg.editorTitulo')) + '</legend><p class="dica">' + esc(t('mg.editorDica')) + '</p><div class="formulario">' +
+    area('mi-obj', t('mg.objetivos'), principais, 3) + area('mi-extras', t('mg.extras'), extras, 3) + area('mi-cond', t('mg.condicoes'), cond, 2) +
+    '</div></fieldset>';
+}
+
+function aceitarOferta(i, editar) {
   const q = quadroAtual();
   const o = q && q.ofertas[i];
   if (!o) return;
@@ -2184,6 +2225,17 @@ function aceitarOferta(i) {
     if (aceitas >= LIMITES_MISSAO.aceitas) e.quadroMissoes = quadroNovo(e, e.quadroMissoes.trocas);
     else e.quadroMissoes = { ...e.quadroMissoes, ofertas: resto };
   });
+  if (editar) {
+    // Aceitar e editar: abre a missão no editor, com os objetivos, extras e condições para mudar.
+    const k = E.missoes.length - 1;
+    abrirEditorDeMissao(k);
+    mensagemItemMissao = '';
+    renderizarTudo();
+    const f = $('#mi-nome');
+    if (f) { f.focus(); if (f.scrollIntoView) f.scrollIntoView({ block: 'center' }); }
+    avisarNoTopo(t('mg.aceitouEditar', o.nome));
+    return;
+  }
   avisarNoTopo(t('mg.aceitou', o.nome));
 }
 
@@ -4327,6 +4379,7 @@ function aoClicar(ev) {
     }
     case 'mg-novo-dia': aplicar((e) => { if (e.quadroMissoes) e.quadroMissoes = { ...e.quadroMissoes, trocas: 0 }; }); break;
     case 'mg-aceitar': aceitarOferta(i); break;
+    case 'mg-aceitar-editar': aceitarOferta(i, true); break;
     case 'missao-remover': missaoEmEdicao = null; aplicar((e) => e.missoes.splice(i, 1)); break;
     case 'missao-subir': case 'missao-descer': moverMissao(i, a === 'missao-subir' ? -1 : 1); break;
     case 'refazer-foto': aplicar((e) => { e.foto = fotoDoEstado(e); }); break;

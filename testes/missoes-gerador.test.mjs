@@ -212,3 +212,46 @@ test('gerador: personagens do mundo da missão viram alvos, sem repetir quem já
   assert.ok(ofertas.every((o) => !o.itens.some((it) => it.tipo === 'companion' && normalizarNome(it.nome) === normalizarNome('Artoria Pendragon'))));
   assert.ok(doFate.some((o) => o.objetivos.some((x) => /Tohsaka|Matou|Emiya|Sakura|Rin|Saber|Illya/i.test(x.texto))) || doFate.length < 5);
 });
+
+// Build com história: companions de outras obras, missões passadas, um adversário de PvP, Talents e uma Heritage.
+function comHistoria(mudar) {
+  return base((e) => {
+    e.companions.push({ nome: 'Rias Gremory', obra: 'High School DxD', tier: 8, entrada: 'compra', papel: 'companion' });
+    e.missoes = [
+      { nome: 'Salvar a vila', local: 'Fate', escopo: 'standard', situacao: 'concluida', creditos: 200 },
+      { nome: 'O pergaminho', local: 'Fate', escopo: 'quick', situacao: 'falhou', creditos: 50 },
+    ];
+    e.batalhasPvp = [{ nome: 'Invasão', tipo: 'invadido', resultado: 'vitoria', oponente: 'Kazuma' }];
+    e.compras.push({ id: 'heritages/dragon-heart' });
+    if (mudar) mudar(e);
+  });
+}
+
+test('gerador: missões ligadas à build (companion, missão passada, PvP, Talent, Heritage)', () => {
+  const { ofertas } = muitas(comHistoria(), 40);
+  const por = (g) => ofertas.filter((o) => o.gancho === g);
+  for (const g of ['companion', 'sequencia', 'pvp', 'arvore']) assert.ok(por(g).length, 'gancho ' + g);
+  assert.ok(por('companion').some((o) => /^High School DxD\b/.test(o.local) && o.objetivos[0].texto.includes('Rias Gremory')));
+  assert.ok(por('sequencia').every((o) => /“(Salvar a vila|O pergaminho)”/.test(o.nome + o.objetivos[0].texto)));
+  assert.ok(por('pvp').every((o) => o.categoria === 'Contractor Requests' && o.objetivos[0].texto.includes('Kazuma')));
+  assert.ok(por('arvore').every((o) => o.categoria === 'Mantling'));
+  const dragao = por('arvore').flatMap((o) => o.itens).filter((it) => String(it.id || '').startsWith('heritages/'));
+  assert.ok(dragao.length, 'heritage de recompensa');
+  assert.ok(dragao.every((it) => D.categorias.heritages.opcoes.find((o) => o.id === it.id).grupo === 'heritages-dragon'));
+  // O gancho segue as regras de local: Quick nunca em mundo novo sem Open Exploration.
+  assert.ok(ofertas.filter((o) => o.escopo === 'quick').every((o) => !o.mundoNovo));
+  const lim = muitas(comHistoria((e) => { e.intensity.push('intensity/limited-exploration'); }), 40).ofertas;
+  assert.ok(lim.every((o) => !o.mundoNovo));
+  // Heritages Banned: nada de Mantling pela Heritage.
+  const banidas = muitas(comHistoria((e) => { e.intensity.push('intensity/heritages-banned'); }), 30).ofertas;
+  assert.ok(banidas.every((o) => o.gancho !== 'arvore'));
+});
+
+test('gerador: missão gerada sem condição dá aviso', () => {
+  const e = base();
+  const m = missaoDaOferta(gerarOfertas(ctxDe(e), { semente: 4 })[0]);
+  e.missoes = [{ ...m, condicoes: [] }];
+  assert.ok(calcular(e, D).avisos.some((a) => /ficou sem condição/.test(a.texto)));
+  e.missoes = [m];
+  assert.ok(!calcular(e, D).avisos.some((a) => /ficou sem condição/.test(a.texto)));
+});

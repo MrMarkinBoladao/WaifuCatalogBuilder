@@ -128,6 +128,11 @@ export function contextoDasMissoes(estado, resultado, dados) {
     idsComprados: new Set(idsComprados),
     bloqueios: bloqueiosDeIntensity([...intensity], ix, idsComprados),
     aceitas: aceitas.length,
+    // Ganchos da história para missões ligadas à build: missões passadas, adversários de PvP, Talents e Heritages.
+    passadas: missoes.filter((m) => (m.situacao || 'concluida') !== 'andamento' && String(m.local || '').trim()).map((m) => ({ nome: String(m.nome).trim(), local: String(m.local).trim(), falhou: m.situacao === 'falhou' })),
+    oponentes: [...new Set((e.batalhasPvp || []).map((b) => String((b && b.oponente) || '').trim()).filter(Boolean))],
+    talentos: idsComprados.filter((id) => id.startsWith('talents/')).map((id) => (ix.porId.get(id) || {}).nome).filter(Boolean),
+    arvores: [...new Set(idsComprados.filter((id) => id.startsWith('heritages/')).map((id) => (ix.porId.get(id) || {}).grupo).filter((g) => g && g !== 'heritages-raiz'))],
     grandAberta: aceitas.some((m) => m.escopo === 'grand'),
     nomesUsados: new Set(missoes.map((m) => normalizarNome(m.nome))),
     resultado: R,
@@ -164,7 +169,7 @@ const MG_TXT = {
     titulos: {
       Interventions: ['O coração de {alvo}', 'Salvar {alvo}', 'O destino de {alvo}', 'Um favor para {alvo}'],
       Diversions: ['Outro rumo para {mundo}', 'Virada em {mundo}', 'A história que {mundo} não contou'],
-      Retrievals: ['Encomenda em {mundo}', 'Atrás de {objeto}', 'Entrega especial'],
+      Retrievals: ['Encomenda em {mundo}', 'Busca em {mundo}', 'Entrega especial'],
       Incursions: ['Fronteira: {obra2} em {mundo}', 'Quando {obra2} chegou'],
       Mantling: ['O manto de {entidade}', 'No lugar de {entidade}'],
       'Challenge Runs': ['Desafio em {mundo}', 'Aposta do cliente'],
@@ -176,10 +181,13 @@ const MG_TXT = {
         { t: 'Curar o coração partido de {alvo}.' },
         { t: 'Ajudar {alvo} a se recuperar de um trauma recente.' },
         { t: 'Impedir o acontecimento que marcaria {alvo} para sempre.' },
-        { t: 'Eliminar {alvo}.', mata: true },
+        { t: 'Eliminar {alvo}.', mata: true, raro: true },
         { t: 'Capturar todos os interesses amorosos canônicos de {alvo} e contar a {alvo} que agora são seus.', captura: true },
         { t: 'Ajudar o grupo de {alvo} a {meta}.' },
         { t: 'Convencer {alvo} a largar o caminho que leva ao pior final da obra.' },
+        { t: 'Reunir {alvo} com alguém que a obra separou para sempre.' },
+        { t: 'Proteger {alvo} até o fim do arco atual de {mundo}.' },
+        { t: 'Fazer {alvo} confessar o que sente a quem importa.' },
       ],
       Diversions: [
         { t: 'Derrotar {alvo} em {conflito}.' },
@@ -188,6 +196,9 @@ const MG_TXT = {
         { t: 'Defender {alvo} de {ameaca}.' },
         { t: 'Virar o arco atual de {mundo} em {genero}.' },
         { t: 'Explorar um lugar de {mundo} que a obra deixou de lado e contar ao cliente o que existe lá.' },
+        { t: 'Salvar uma personagem que a obra matou cedo demais e ver o que muda em {mundo}.' },
+        { t: 'Fazer duas facções inimigas de {mundo} lutarem do mesmo lado por um arco.' },
+        { t: 'Impedir a grande tragédia do arco atual de {mundo}.' },
       ],
       Retrievals: [
         { t: 'Achar e obter {objeto}.' },
@@ -197,6 +208,8 @@ const MG_TXT = {
         { t: 'Achar e obter um exemplar de {raca}.' },
         { t: 'Achar e obter {conhecimento}.' },
         { t: 'Aprender e entregar ao cliente a técnica mais famosa de {alvo}.' },
+        { t: 'Recuperar {objeto} roubado de {alvo} e devolver ao cliente, não a {alvo}.' },
+        { t: 'Mapear {lugar} inteiro para o cliente.' },
       ],
       Incursions: [
         { t: 'Proteger {mundo} da invasão vinda de {obra2}.' },
@@ -209,12 +222,16 @@ const MG_TXT = {
         { t: 'Mover-se como {entidade}: viver uma semana seguindo o código de {entidade}.' },
         { t: 'Agir como {entidade}: repetir um feito famoso de {entidade} diante de testemunhas.' },
         { t: 'Ser como {entidade}: fazer o povo de {mundo} reconhecer em você o legado de {entidade}.' },
+        { t: 'Vestir-se, falar e lutar como {entidade} durante um mês sem ninguém desconfiar.' },
+        { t: 'Vencer um rival de {entidade} do jeito que {entidade} venceria.' },
       ],
       'Challenge Runs': [
         { t: 'Atravessar {lugar} de ponta a ponta sem voltar para descansar.' },
         { t: 'Vencer {alvo} num desafio escolhido pelo cliente.' },
         { t: 'Sobreviver 72 horas no lugar mais perigoso de {mundo}.' },
         { t: 'Fechar o arco atual de {mundo} mais rápido que o recorde do cliente.' },
+        { t: 'Passar uma semana em {mundo} sem gastar nenhum crédito nem usar nada da Company.' },
+        { t: 'Ganhar o respeito de {alvo} sem lutar.' },
       ],
       'Contractor Requests': [
         { t: 'Treinar durante uma semana o séquito de {cliente}, outro contractor.' },
@@ -226,6 +243,9 @@ const MG_TXT = {
         { t: 'Abrir um café em {mundo} e mantê-lo aberto por um mês.' },
         { t: 'Organizar um festival em {mundo} que reúna grupos rivais.' },
         { t: 'Catalogar a fauna e a flora {deLugar} para o arquivo da Company.' },
+        { t: 'Estrelar um filme, peça ou show em {mundo} que vire sucesso local.' },
+        { t: 'Entregar uma carta da Company a {alvo} e trazer a resposta.' },
+        { t: 'Cozinhar o prato mais famoso de {mundo} para um cliente exigente.' },
       ],
     },
     extras: [
@@ -264,6 +284,29 @@ const MG_TXT = {
     figurantes: ['a líder local', 'o herdeiro do trono', 'a cientista desaparecida', 'o capitão da guarda', 'a sacerdotisa do templo'],
     clientes: ['Lótus', 'Corvo', 'Âncora', 'Sakura', 'Brasa', 'Nébula'],
     entidades: ['o Rei Demônio', 'a deusa da guerra', 'o herói lendário', 'o dragão ancião'],
+    ganchos: {
+      companion: {
+        titulos: ['Volta para casa: {comp}', 'O passado de {comp}', 'Contas antigas de {comp}'],
+        obj: ['Levar {comp} de volta a {mundo} para resolver uma pendência do passado.', 'Proteger as pessoas que {comp} deixou para trás em {mundo}.', 'Ajudar {comp} a encarar {alvo}, que ainda tem contas a acertar.', 'Fazer {comp} se despedir direito de quem ficou em {mundo}.', 'Impedir que o pior final da história de {comp} aconteça nesta versão de {mundo}.'],
+      },
+      sequencia: {
+        titulos: ['Depois de “{missao}”', 'O eco de “{missao}”'],
+        tituloFalha: ['Segunda chance: {missao}', 'O que sobrou de “{missao}”'],
+        obj: ['Lidar com o que mudou em {mundo} depois de “{missao}”.', 'Proteger o que você conquistou em “{missao}” de quem quer desfazer tudo.', 'Descobrir quem está se aproveitando do que aconteceu em “{missao}”.'],
+        objFalha: ['Terminar o que ficou pela metade em “{missao}”.', 'Consertar o estrago que sobrou de “{missao}”.', 'Achar quem fez “{missao}” dar errado e acertar as contas.'],
+      },
+      pvp: {
+        titulos: ['Revanche amistosa com {cliente}', '{cliente} chama de novo'],
+        obj: ['Fazer uma luta de treino contra o séquito de {cliente}, que você já enfrentou.', 'Ajudar {cliente}, seu antigo adversário, com um problema em {mundo}.', 'Treinar o séquito de {cliente} para a próxima invasão que vier.', 'Escoltar {cliente} por {lugar} sem que ninguém saiba da trégua.'],
+      },
+      talento: {
+        titulos: ['Só no {talento}', 'Desafio do {talento}'],
+        obj: ['Vencer o maior torneio de {mundo} usando só o que o {talento} te dá.', 'Provar ao cliente, num desafio em {mundo}, que o {talento} vale mais que qualquer poder.', 'Ensinar a alguém de {mundo} o que o {talento} te ensinou, até ganhar dele uma vez.'],
+      },
+      arvore: {
+        entidades: { 'heritages-dragon': 'um dragão ancião', 'heritages-lunarian': 'a corte da Lua', 'heritages-machina': 'uma máquina divina', 'heritages-theos': 'um deus esquecido' },
+      },
+    },
     alvoGenerico: 'uma figura importante de {mundo}',
     mundoAtual: 'o seu mundo atual',
   },
@@ -271,7 +314,7 @@ const MG_TXT = {
     titulos: {
       Interventions: ['The heart of {alvo}', 'Saving {alvo}', 'The fate of {alvo}', 'A favor for {alvo}'],
       Diversions: ['A new course for {mundo}', 'Twist in {mundo}', 'The story {mundo} never told'],
-      Retrievals: ['Delivery in {mundo}', 'After {objeto}', 'Special delivery'],
+      Retrievals: ['Delivery in {mundo}', 'Search in {mundo}', 'Special delivery'],
       Incursions: ['Frontier: {obra2} in {mundo}', 'When {obra2} arrived'],
       Mantling: ['The mantle of {entidade}', 'In the place of {entidade}'],
       'Challenge Runs': ['Challenge in {mundo}', "The client's bet"],
@@ -283,10 +326,13 @@ const MG_TXT = {
         { t: "Fix {alvo}'s broken heart." },
         { t: 'Help {alvo} heal from a recent trauma.' },
         { t: 'Prevent the event that would scar {alvo} for life.' },
-        { t: 'Kill {alvo}.', mata: true },
+        { t: 'Kill {alvo}.', mata: true, raro: true },
         { t: "Capture all canon love interests of {alvo}. Let {alvo} know you've enslaved them.", captura: true },
         { t: "Help {alvo}'s faction {meta}." },
         { t: "Convince {alvo} to leave the path that leads to the work's worst ending." },
+        { t: 'Reunite {alvo} with someone the work separated for good.' },
+        { t: 'Protect {alvo} until the end of the current arc of {mundo}.' },
+        { t: 'Get {alvo} to confess their feelings to the one who matters.' },
       ],
       Diversions: [
         { t: 'Defeat {alvo} in {conflito}.' },
@@ -295,6 +341,9 @@ const MG_TXT = {
         { t: 'Defend {alvo} against {ameaca}.' },
         { t: 'Twist the current arc of {mundo} into {genero}.' },
         { t: 'Explore a place in {mundo} that the work left behind and tell the client what is there.' },
+        { t: 'Save a character the work killed too early and see what changes in {mundo}.' },
+        { t: 'Make two enemy factions of {mundo} fight on the same side for an arc.' },
+        { t: 'Stop the great tragedy of the current arc of {mundo}.' },
       ],
       Retrievals: [
         { t: 'Find and obtain {objeto}.' },
@@ -304,6 +353,8 @@ const MG_TXT = {
         { t: 'Find and obtain a specimen of {raca}.' },
         { t: 'Find and obtain {conhecimento}.' },
         { t: "Learn {alvo}'s most famous technique and deliver it to the client." },
+        { t: 'Recover {objeto} stolen from {alvo} and hand it to the client, not to {alvo}.' },
+        { t: 'Map all of {lugar} for the client.' },
       ],
       Incursions: [
         { t: 'Protect {mundo} from the invasion coming from {obra2}.' },
@@ -316,12 +367,16 @@ const MG_TXT = {
         { t: "Move like {entidade}: live a week by {entidade}'s code." },
         { t: 'Act like {entidade}: repeat a famous feat of {entidade} in front of witnesses.' },
         { t: 'Be like {entidade}: make the people of {mundo} recognize you as the heir of {entidade}.' },
+        { t: 'Dress, speak and fight like {entidade} for a month without anyone suspecting.' },
+        { t: 'Beat a rival of {entidade} the way {entidade} would.' },
       ],
       'Challenge Runs': [
         { t: 'Cross {lugar} end to end without going back to rest.' },
         { t: 'Beat {alvo} in a challenge picked by the client.' },
         { t: 'Survive 72 hours in the most dangerous place in {mundo}.' },
         { t: "Finish the current arc of {mundo} faster than the client's record." },
+        { t: 'Spend a week in {mundo} without spending credits or using anything from the Company.' },
+        { t: "Earn {alvo}'s respect without fighting." },
       ],
       'Contractor Requests': [
         { t: "Train contractor {cliente}'s retinue for a week." },
@@ -333,6 +388,9 @@ const MG_TXT = {
         { t: 'Open a café in {mundo} and keep it running for a month.' },
         { t: 'Organize a festival in {mundo} that brings rival groups together.' },
         { t: "Catalog the fauna and flora {deLugar} for the Company's archive." },
+        { t: 'Star in a film, play or show in {mundo} that becomes a local hit.' },
+        { t: 'Deliver a Company letter to {alvo} and bring back the answer.' },
+        { t: 'Cook the most famous dish of {mundo} for a picky client.' },
       ],
     },
     extras: [
@@ -371,6 +429,29 @@ const MG_TXT = {
     figurantes: ['the local leader', 'the heir to the throne', 'the missing scientist', 'the captain of the guard', 'the temple priestess'],
     clientes: ['Lotus', 'Raven', 'Anchor', 'Sakura', 'Ember', 'Nebula'],
     entidades: ['the Demon King', 'the war goddess', 'the legendary hero', 'the elder dragon'],
+    ganchos: {
+      companion: {
+        titulos: ['Homecoming: {comp}', "{comp}'s past", "{comp}'s old debts"],
+        obj: ['Take {comp} back to {mundo} to settle unfinished business.', '{comp} left people behind in {mundo}: protect them.', 'Help {comp} face {alvo}, who still has a score to settle.', 'Let {comp} say a proper goodbye to the people of {mundo}.', "Stop the worst ending of {comp}'s story from happening in this version of {mundo}."],
+      },
+      sequencia: {
+        titulos: ['After “{missao}”', 'Echoes of “{missao}”'],
+        tituloFalha: ['Second chance: {missao}', 'What was left of “{missao}”'],
+        obj: ['Deal with what changed in {mundo} after “{missao}”.', 'Protect what you won in “{missao}” from those who want to undo it.', 'Find out who is profiting from what happened in “{missao}”.'],
+        objFalha: ['Finish what was left undone in “{missao}”.', 'Fix the damage left over from “{missao}”.', 'Find who made “{missao}” go wrong and settle the score.'],
+      },
+      pvp: {
+        titulos: ['Friendly rematch with {cliente}', '{cliente} calls again'],
+        obj: ["Spar against the retinue of {cliente}, whom you have fought before.", 'Help {cliente}, your old opponent, with a problem in {mundo}.', "Train {cliente}'s retinue for the next invasion.", 'Escort {cliente} through {lugar} without anyone learning of the truce.'],
+      },
+      talento: {
+        titulos: ['Only {talento}', 'The {talento} challenge'],
+        obj: ['Win the biggest tournament in {mundo} using only what {talento} gives you.', 'Prove to the client, in a challenge in {mundo}, that {talento} beats any power.', 'Teach someone in {mundo} what {talento} taught you, until they beat you once.'],
+      },
+      arvore: {
+        entidades: { 'heritages-dragon': 'an elder dragon', 'heritages-lunarian': 'the court of the Moon', 'heritages-machina': 'a divine machine', 'heritages-theos': 'a forgotten god' },
+      },
+    },
     alvoGenerico: 'an important figure of {mundo}',
     mundoAtual: 'your current world',
   },
@@ -436,7 +517,7 @@ function mgPersonagensSemCache(ctx, mundo) {
   const out = [];
   for (const o of obras) for (const p of porObra.get(o) || []) {
     if (doSequito.has(normalizarNome(p[0]))) continue;
-    out.push({ nome: p[0], obra: ctx.banco.obras[p[1]] || '', tier: normalizarTier(p[3]) });
+    out.push({ nome: p[0], obra: ctx.banco.obras[p[1]] || '', tier: normalizarTier(p[3]), oficial: p[5] === 'o' });
   }
   return out;
 }
@@ -566,21 +647,68 @@ export function gerarOfertas(ctx, opcoes = {}) {
   return out;
 }
 
+// Gancho da história: uma missão ligada a algo da build (companion, missão passada, adversário de PvP, Talent,
+// Heritage). Devolve null quando não há gancho que caiba nas regras de local do escopo.
+function mgGancho(ctx, L, escopo, obrigatoria, s) {
+  const opcoes = [];
+  const novoPermitido = obrigatoria || (escopo === 'quick' ? ctx.intensity.has(MG_INT.aberta) : !ctx.intensity.has(MG_INT.limitada));
+  const acessaObra = (obra) => ctx.acessiveis.some((m) => mgTokens(m.mundo) === mgTokens(obra));
+  // Companion: volta ao mundo de origem dela (mundo da planilha com a mesma obra).
+  const comMundo = ctx.sequito.filter((c) => c.obra && ctx.mundos.some((m) => mgTokens(m[0]) === mgTokens(c.obra)) && (acessaObra(c.obra) || novoPermitido));
+  if (comMundo.length) opcoes.push(['companion', 5]);
+  if (ctx.passadas.length) opcoes.push(['sequencia', 4]);
+  if (ctx.oponentes.length) opcoes.push(['pvp', 3]);
+  if (ctx.talentos.length) opcoes.push(['talento', 2]);
+  if (ctx.arvores.length && !ctx.intensity.has(MG_INT.semHeritages)) opcoes.push(['arvore', 3]);
+  if (!opcoes.length) return null;
+  const tipo = s.peso(opcoes);
+  const G = L.ganchos[tipo];
+  if (tipo === 'companion') {
+    const c = s.um(comMundo);
+    const linhas = ctx.mundos.filter((m) => mgTokens(m[0]) === mgTokens(c.obra));
+    const drBase = ctx.atual ? ctx.atual.dr : 5;
+    const perto = linhas.slice().sort((a, b) => Math.abs(a[2] - drBase) - Math.abs(b[2] - drBase)).slice(0, 3);
+    const m = s.um(perto);
+    const acessivel = acessaObra(c.obra);
+    const dr = !acessivel && ctx.intensity.has(MG_INT.tempos) ? Math.max(m[2], ctx.drMaximo) : m[2];
+    return { tipo, categoria: 'Interventions', local: { mundo: m[0], condicao: m[1] || '', dr, novo: !acessivel }, titulos: G.titulos, obj: G.obj, vars: { comp: c.nome } };
+  }
+  if (tipo === 'sequencia') {
+    const pm = s.um(ctx.passadas);
+    const ac = ctx.acessiveis.find((m) => mgTokens(mgRotuloMundo(m)) === mgTokens(pm.local) || mgTokens(m.mundo) === mgTokens(pm.local));
+    const local = ac ? { mundo: ac.mundo, condicao: ac.condicao, dr: ac.dr } : { mundo: pm.local, condicao: '', dr: ctx.atual ? ctx.atual.dr : 1 };
+    return { tipo, categoria: pm.falhou ? 'Other' : 'Diversions', local, titulos: pm.falhou ? G.tituloFalha : G.titulos, obj: pm.falhou ? G.objFalha : G.obj, vars: { missao: pm.nome } };
+  }
+  if (tipo === 'pvp') return { tipo, categoria: 'Contractor Requests', titulos: G.titulos, obj: G.obj, vars: { cliente: s.um(ctx.oponentes) } };
+  if (tipo === 'talento') return { tipo, categoria: 'Challenge Runs', titulos: G.titulos, obj: G.obj, vars: { talento: s.um(ctx.talentos) } };
+  const arvore = s.um(ctx.arvores);
+  return { tipo, categoria: 'Mantling', arvore, vars: { entidade: G.entidades[arvore] || s.um(L.entidades) } };
+}
+
+// Alvo do mundo: os mais conhecidos pesam mais (planilha oficial e tier mais alto), dentro do que o séquito encara.
+function mgSortearAlvo(gente, limiteTier, s) {
+  const dentro = gente.filter((p) => mgTierNum(p.tier) <= limiteTier);
+  const lista = dentro.length ? dentro : gente;
+  if (!lista.length) return null;
+  const peso = (p) => { const tn = mgTierNum(p.tier); return (tn <= 2 ? 0.3 : tn <= 5 ? 1 : 2) * (p.oficial ? 1.5 : 1); };
+  return s.peso(lista.map((p) => [p, peso(p)]));
+}
+
 function mgUmaMissao(ctx, L, idioma, escopo, obrigatoria, s, nomes) {
-  const local = mgLocal(ctx, escopo, obrigatoria, s);
+  const gancho = s.r() < 0.4 ? mgGancho(ctx, L, escopo, obrigatoria, s) : null;
+  const local = gancho && gancho.local ? gancho.local : mgLocal(ctx, escopo, obrigatoria, s);
   const nomeMundo = local ? mgRotuloMundo(local) : L.mundoAtual;
   const mundoCurto = local ? local.mundo : L.mundoAtual;
   const dr = local ? local.dr : 1;
   // Categoria: pesos com o que a build tem. Incursion precisa de outro mundo; Mantling fica mais comum com heritages.
   const temHeritage = [...ctx.idsComprados].some((id) => id.startsWith('heritages/'));
-  const cat = s.peso([
+  const cat = gancho ? gancho.categoria : s.peso([
     ['Interventions', 18], ['Diversions', 15], ['Retrievals', 16], ['Incursions', ctx.mundos.length ? 10 : 0],
     ['Mantling', temHeritage ? 12 : 7], ['Challenge Runs', 9], ['Contractor Requests', 8], ['Other', 5],
   ]);
   const gente = mgPersonagensDoMundo(ctx, local && local.mundo);
   const limiteTier = Math.max(4, Math.min(13, (ctx.tierMaximo || 4) + 1));
-  const alvos = gente.filter((p) => mgTierNum(p.tier) <= limiteTier);
-  const escolherAlvo = () => { const p = s.um(alvos.length ? alvos : gente); return p ? p.nome : mgPreencher(s.um(L.figurantes) || L.alvoGenerico, { mundo: mundoCurto }); };
+  const escolherAlvo = () => { const p = mgSortearAlvo(gente, limiteTier, s); return p ? p.nome : mgPreencher(s.um(L.figurantes) || L.alvoGenerico, { mundo: mundoCurto }); };
   const alvo = escolherAlvo();
   let alvo2 = escolherAlvo();
   if (alvo2 === alvo) alvo2 = mgPreencher(s.um(L.figurantes), {});
@@ -593,17 +721,25 @@ function mgUmaMissao(ctx, L, idioma, escopo, obrigatoria, s, nomes) {
     meta: s.um(L.metas), conflito: s.um(L.conflitos), ameaca: s.um(L.ameacas), genero: s.um(L.generos), populacao: s.um(L.populacoes),
     objeto: s.um(L.objetos), veiculo: s.um(L.veiculos), lugar: lugar[0], emLugar: lugar[1], deLugar: lugar[2], raca: mgPreencher(s.um(L.racas), { mundo: mundoCurto }),
     conhecimento: s.um(L.conhecimentos),
+    ...(gancho ? gancho.vars : {}),
   };
-  // Objetivos principais
+  // Objetivos principais: o 1º vem do gancho, quando há; "eliminar" sai pouco (é raro um cliente pedir uma morte).
   const nPrincipais = escopo === 'quick' ? 1 : escopo === 'standard' ? s.int(1, 3) : s.int(2, 5);
   const semBindings = ctx.intensity.has(MG_INT.semBindings);
+  const valido = (x) => !(x.captura && semBindings) && !(x.raro && s.r() < 0.7);
   const daCategoria = L.obj[cat].filter((x) => !(x.captura && semBindings));
   const outras = escopo === 'grand' ? MG_CATEGORIAS.filter((c) => c !== cat && c !== 'Incursions' && c !== 'Mantling').flatMap((c) => L.obj[c]).filter((x) => !(x.captura && semBindings)) : [];
-  const principais = [s.um(daCategoria)];
+  const sortear = (pool) => { const bons = pool.filter(valido); return s.um(bons.length ? bons : pool.filter((x) => !x.raro)); };
+  // Do gancho, os objetivos seguintes vêm de preferência da mesma história.
+  const doGancho = gancho && gancho.obj ? s.alguns(gancho.obj, gancho.obj.length).map((t) => ({ t })) : [];
+  const principais = [doGancho.length ? doGancho.shift() : sortear(daCategoria)];
   while (principais.length < nPrincipais) {
+    if (doGancho.length && s.r() < 0.65) { principais.push(doGancho.shift()); continue; }
     const pool = (s.r() < 0.6 ? daCategoria : outras.length ? outras : daCategoria).filter((x) => !principais.includes(x));
     if (!pool.length) break;
-    principais.push(s.um(pool));
+    const x = sortear(pool);
+    if (!x) break;
+    principais.push(x);
   }
   const alvosExtras = [];
   for (let k = 1; k < principais.length; k++) {
@@ -611,11 +747,12 @@ function mgUmaMissao(ctx, L, idioma, escopo, obrigatoria, s, nomes) {
     for (let t = 0; t < 4 && (a === alvo || a === alvo2 || alvosExtras.includes(a)); t++) a = escolherAlvo();
     alvosExtras.push(a);
   }
+  const objetosExtras = principais.slice(1).map(() => s.um(L.objetos.filter((o) => o !== v.objeto)));
   const mata = principais.some((x) => x.mata);
   const captura = principais.some((x) => x.captura);
   // Objetivos extras: o app não diz qual é pista e qual é bônus.
   const nExtras = escopo === 'quick' ? s.int(0, 3) : escopo === 'standard' ? s.int(0, 5) : s.int(2, 8);
-  const extrasTxt = s.alguns(L.extras, nExtras).map((x) => mgPreencher(x, v));
+  const extrasTxt = s.alguns(L.extras, nExtras).map((x) => mgPreencher(x, s.r() < 0.5 ? { ...v, alvo2: alvo } : v));
   // Condições: pelo menos uma.
   const nCond = escopo === 'quick' ? 1 : escopo === 'standard' ? s.int(1, 2) : s.int(2, 3);
   const temSequito = ctx.sequito.length > 0;
@@ -670,7 +807,9 @@ function mgUmaMissao(ctx, L, idioma, escopo, obrigatoria, s, nomes) {
     if (!item) {
       const ops = mgItensDoCatalogo(ctx, cat).map((op) => ({ op, p: mgPrecoCatalogo(ctx, op) }))
         .filter(({ p }) => p && !p.img && p.creditos > 0 && p.creditos * 0.8 <= (teto == null ? Infinity : teto) && p.creditos >= creditos * 0.3 && p.creditos <= creditos * 1.6);
-      const pick = s.um(ops);
+      // Mantling ligado a uma Heritage da build: de preferência um perk da mesma árvore.
+      const daArvore = gancho && gancho.arvore ? ops.filter(({ op }) => op.grupo === gancho.arvore) : [];
+      const pick = s.um(daArvore.length ? daArvore : ops);
       if (pick) {
         item = { tipo: 'perk', id: pick.op.id };
         if (pick.op.id === ID_TEMPLATE_I) item.escolha = v.entidade;
@@ -690,7 +829,7 @@ function mgUmaMissao(ctx, L, idioma, escopo, obrigatoria, s, nomes) {
     if (pick) recomendada = { id: pick.id, nome: pick.nome, custo: mgPrecoCatalogo(ctx, pick).creditos };
   }
   // Nome
-  let nome = mgPreencher(s.um(L.titulos[cat]), { ...v, mundo: mundoCurto });
+  let nome = mgPreencher(s.um(gancho && gancho.titulos ? gancho.titulos : L.titulos[cat]), { ...v, mundo: mundoCurto });
   if (nomes.has(normalizarNome(nome))) { let k = 2; while (nomes.has(normalizarNome(nome + ' ' + k))) k++; nome = nome + ' ' + k; }
   const dificuldade = mgDificuldade(ctx, escopo, dr, nCondPesadas, local);
   return {
@@ -704,8 +843,9 @@ function mgUmaMissao(ctx, L, idioma, escopo, obrigatoria, s, nomes) {
     abreMundo: !!(local && !local.novo) && escopo !== 'quick',
     saidaDoInicial: !!(local && local.novo) && ctx.noMundoInicial && ctx.intensity.has(MG_INT.atrasada),
     obrigatoria,
+    gancho: gancho ? gancho.tipo : null,
     // O 1º objetivo usa o alvo do título; os outros, alvos novos (para não pedir "salvar" e "eliminar" a mesma pessoa).
-    objetivos: principais.map((x, k) => ({ texto: mgPreencher(x.t, k === 0 ? v : { ...v, alvo: alvosExtras[k - 1] || v.alvo }) })).concat(extrasDistribuidos.map((x) => ({ texto: x.texto, extra: x.bonus }))),
+    objetivos: principais.map((x, k) => ({ texto: mgPreencher(x.t, k === 0 ? v : { ...v, alvo: alvosExtras[k - 1] || v.alvo, objeto: objetosExtras[k - 1] || v.objeto }) })).concat(extrasDistribuidos.map((x) => ({ texto: x.texto, extra: x.bonus }))),
     condicoes: conds.map((c) => c.t),
     creditos,
     bonusMaximo: bonusTotal,
