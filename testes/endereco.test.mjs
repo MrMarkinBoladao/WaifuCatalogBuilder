@@ -7,7 +7,7 @@ import { enderecoDaAba, lerEndereco, lerRolagens } from '../fonte/endereco.js';
 import { BLOCOS } from '../fonte/motor.js';
 import { MODULOS } from '../ferramentas/montar.mjs';
 
-const ABAS = ['contrato', ...BLOCOS.map((b) => b.categoria), 'companions', 'missoes', 'caderno', 'pessoas', 'pvp', 'meus'];
+const ABAS = ['contrato', ...BLOCOS.map((b) => b.categoria), 'companions', 'caderno', 'missoes', 'pessoas', 'pvp', 'meus'];
 
 test('o endereço de cada aba volta para a mesma aba', () => {
   for (const aba of ABAS) {

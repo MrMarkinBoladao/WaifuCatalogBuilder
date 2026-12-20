@@ -537,8 +537,8 @@ function listaDeAbas() {
 // Abas do Caderno, depois dos passos da criação.
 function abasDoCaderno() {
   return [
-    { id: 'missoes', rotulo: t('aba.missoes'), n: E.missoes.length },
     { id: 'caderno', rotulo: t('aba.caderno'), n: 0 },
+    { id: 'missoes', rotulo: t('aba.missoes'), n: E.missoes.length },
     { id: 'pessoas', rotulo: t('aba.pessoas'), n: 0 },
     { id: 'pvp', rotulo: 'PvP', n: (E.batalhasPvp || []).length },
     { id: 'meus', rotulo: t('aba.meus'), n: meus.length },
