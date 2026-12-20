@@ -307,6 +307,7 @@
       "grupo": "outros-perks-global",
       "custo": {"tipo": "fixo", "valor": 1},
       "repeticao": {"max": null},
+      "paraPessoa": {},
       "resumo": "Faz a Company tratar uma criança adotada como descendente dele, pelas regras de Offspring, em vez de follower para sempre. Custa 1 por subject.",
       "verificado": true,
       "referencia": "outros-perks.md"
@@ -318,6 +319,7 @@
       "grupo": "outros-perks-global",
       "custo": {"tipo": "fixo", "valor": 15},
       "repeticao": {"max": null},
+      "paraPessoa": {"todosCom": 10},
       "requisitos": {
         "declarado": "A pessoa tem várias formas distintas, no máximo uma humanoide (transformista genérico não se qualifica)"
       },

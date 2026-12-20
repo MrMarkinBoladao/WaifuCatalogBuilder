@@ -105,3 +105,21 @@ test('avisos do Paper Trail em inglês', () => {
     definirIdioma('pt');
   }
 });
+
+test('Adoption, Bifurcation e Canvas também são cópias por pessoa', () => {
+  const e = base();
+  e.compras = [
+    { id: 'outros-perks/bifurcation', pessoa: 'Ana' },
+    { id: 'outros-perks/adoption', pessoa: 'Bia' },
+    { id: 'outros-perks/bifurcation', quantidade: 2 },
+  ];
+  const R = calcular(e, D);
+  const bif = R.porPessoa['outros-perks/bifurcation'];
+  assert.deepEqual([bif.total, bif.semPessoa, bif.todosCom], [3, 2, 10]);
+  assert.equal(R.porPessoa['outros-perks/adoption'].todosCom, null);
+  const lb = R.blocos.flatMap((b) => b.linhas).filter((l) => l.op && l.op.id === 'outros-perks/bifurcation');
+  assert.deepEqual(lb.map((l) => [l.pessoa, l.custo]).sort(), [[undefined, 30], ['Ana', 15]].sort());
+  assert.ok(R.avisos.some((a) => a.texto === 'Bifurcation: 2 cópia(s) sem pessoa. Diga para quem é cada uma.'));
+  const canvas = JSON.parse(readFileSync(new URL('../dados/bindings.json', import.meta.url), 'utf8')).opcoes.find((o) => o.id === 'bindings/canvas');
+  assert.deepEqual(canvas.paraPessoa, { todosCom: 10 });
+});

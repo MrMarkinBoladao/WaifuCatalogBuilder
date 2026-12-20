@@ -1210,14 +1210,17 @@ function painelParaPessoa(op, bloq) {
   const r = copiasPorPessoa(E.compras, op);
   const pessoas = pessoasParaTemplate();
   const temCopia = (chave) => r.pessoas.find((p) => normalizarNome(p.chave) === normalizarNome(chave));
-  const itens = [t('pp.regraCopia', fmt(v))];
-  if (r.todosCom) itens.push(t('pp.regraTodos', r.todosCom));
-  const nota = t('pp.nota.' + op.id.split('/')[1]);
-  if (nota && nota !== 'pp.nota.' + op.id.split('/')[1]) itens.push(nota);
+  // Texto próprio da opção ('pp.regraTodos.bifurcation'), quando ele existe; senão o geral.
+  const slug = op.id.split('/')[1];
+  const tOp = (chave, ...args) => (t(chave + '.' + slug, ...args) !== chave + '.' + slug ? t(chave + '.' + slug, ...args) : t(chave, ...args));
+  const itens = [tOp('pp.regraCopia', fmt(v))];
+  if (r.todosCom) itens.push(tOp('pp.regraTodos', r.todosCom));
+  const nota = t('pp.nota.' + slug);
+  if (nota !== 'pp.nota.' + slug) itens.push(nota);
   let h = '<div class="ts-regras"><p class="ts-regras-titulo">' + svgIcone('info') + '<b>' + esc(t('ts.comoFunciona')) + '</b></p>' +
     '<ul>' + itens.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
   h += '<div class="ts-lista"><p class="ts-lista-titulo"><b>' + esc(t('pp.titulo')) + '</b></p>';
-  if (r.todos) h += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('pp.todos', r.total, op.nome)) + '</span></p>';
+  if (r.todos) h += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(tOp('pp.todos', r.total, op.nome)) + '</span></p>';
   const desligado = bloq && !r.total ? ' disabled' : '';
   const linha = (chave, rotulo, fora) => {
     const p = temCopia(chave);
