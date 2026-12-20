@@ -368,6 +368,7 @@
       "grupo": "outros-perks-global",
       "custo": {"tipo": "fixo", "valor": 1},
       "repeticao": {"max": null},
+      "paraPessoa": {"todosCom": 10},
       "resumo": "Cria registros falsos retroativos que dão a um membro do séquito uma existência legal no mundo, com os documentos esperados. Custa 1 por subject; dez compras valem para todo o séquito. Ele pode aplicar a si mesmo.",
       "verificado": true,
       "referencia": "outros-perks.md"

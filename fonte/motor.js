@@ -684,6 +684,35 @@ export function mesmoTemplate(a, b) {
   return normalizarNome(pessoaDaCompra(a)) === normalizarNome(pessoaDaCompra(b)) && normalizarNome(templateDaCompra(a)) === normalizarNome(templateDaCompra(b));
 }
 
+// ---------------------------------------------------------------------------
+// Cópias por pessoa (Paper Trail): cada compra com `pessoa` é uma cópia dessa pessoa ('contractor', 'parceiro' ou o
+// nome da companion). A compra sem `pessoa` guarda em `quantidade` as cópias ainda sem dono (saves de antes, em que o
+// perk era só um contador). Com `paraPessoa.todosCom` cópias, o perk vale para todo o séquito.
+
+export function pessoaDaCopia(c) {
+  return c && typeof c.pessoa === 'string' ? c.pessoa.trim() : '';
+}
+
+// Resumo das cópias de uma opção por pessoa: total, donos (na ordem das compras, com quantas cópias cada um),
+// cópias sem dono e se já vale para todo o séquito.
+export function copiasPorPessoa(compras, op) {
+  const pessoas = [];
+  let total = 0;
+  let semPessoa = 0;
+  for (const c of compras || []) {
+    if (!c || c.id !== op.id) continue;
+    const q = Math.max(1, Math.trunc(Number(c.quantidade) || 1));
+    total += q;
+    const quem = pessoaDaCopia(c);
+    if (!quem) { semPessoa += q; continue; }
+    const p = pessoas.find((x) => normalizarNome(x.chave) === normalizarNome(quem));
+    if (p) p.n += q;
+    else pessoas.push({ chave: quem, n: q });
+  }
+  const todosCom = (op.paraPessoa && op.paraPessoa.todosCom) || null;
+  return { id: op.id, nome: op.nome, total, pessoas, semPessoa, todosCom, todos: !!todosCom && total >= todosCom };
+}
+
 // Nome da pessoa nos avisos: a chave guardada ('contractor', 'parceiro' ou o nome da companion).
 function nomeDaPessoaNoAviso(p) {
   return pessoaDaCompra({ pessoa: p });
@@ -1470,6 +1499,26 @@ export function calcular(estadoEntrada, dados) {
       jaSubidos.push(c);
     }
   }
+  // Cópias por pessoa (Paper Trail): uma cópia por pessoa da build; com todosCom cópias vale para todo o séquito, e
+  // o que passa disso não muda nada.
+  const porPessoaResumo = {};
+  {
+    const nomesNaBuild = new Set(['contractor'].concat((estado.companions || []).map((cp) => normalizarNome(cp && cp.nome))));
+    if (estado.origemParceiro) nomesNaBuild.add('parceiro');
+    const vistas = new Set();
+    for (const { op } of comprasValidas) {
+      if (!op.paraPessoa || vistas.has(op.id)) continue;
+      vistas.add(op.id);
+      const r = copiasPorPessoa(comprasValidas.map(({ c }) => c), op);
+      porPessoaResumo[op.id] = r;
+      for (const p of r.pessoas) {
+        if (!nomesNaBuild.has(normalizarNome(p.chave))) aviso('AVISO', op.nome + ': ' + p.chave + ' não está na build.');
+        if (p.n > 1) aviso('AVISO', op.nome + ': ' + p.chave + ' tem ' + p.n + ' cópias; uma por pessoa basta.');
+      }
+      if (r.todosCom && r.total > r.todosCom) aviso('AVISO', op.nome + ': com ' + r.todosCom + ' cópias já vale para todo o séquito; as ' + (r.total - r.todosCom) + ' cópias a mais não mudam nada.');
+      else if (!r.todos && r.semPessoa) aviso('AVISO', op.nome + ': ' + r.semPessoa + ' cópia(s) sem pessoa. Diga para quem é cada uma.');
+    }
+  }
   // Talent Sharing pago: um Talent por compra, um Talent que o contractor tem, e nada de pagar pelo que já vem de graça.
   const reembolsoTS = new Map(); // compra -> quem já compartilha de graça
   {
@@ -1770,6 +1819,8 @@ export function calcular(estadoEntrada, dados) {
       linha.pessoa = pessoaDaCompra(c);
       if (op.custo && op.custo.tipo === 'dobraPorPessoa') linha.ordemNaPessoa = r.ordem;
     }
+    // Compra de cópia por pessoa (Paper Trail): a cópia com dono diz de quem é; a sem dono fica sem o campo.
+    if (op.paraPessoa && pessoaDaCopia(c)) linha.pessoa = pessoaDaCopia(c);
     // Pessoas que o usuário desmarcou de propósito no Defense Rebate (a interface marca as outras pelas tags).
     if (Array.isArray(c.rebatesTirados) && c.rebatesTirados.length) linha.semRebate = c.rebatesTirados.slice();
     if (r.fatal) aviso('ERRO', op.nome + ': ' + r.fatal + '.');
@@ -2667,6 +2718,7 @@ export function calcular(estadoEntrada, dados) {
   return {
     posse: posseObj,
     talentSharing,
+    porPessoa: porPessoaResumo,
     origemSlug,
     resumo: {
       contractor: estado.contractor || '',

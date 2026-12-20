@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest } from './motor.js';
+import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -1027,6 +1027,9 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   } else if (op.id === ID_TEMPLATE_II) {
     // Template Stacking II se marca em cada template, no cartão do Template Stacking I.
     corpo = painelTemplateII(compras);
+  } else if (op.paraPessoa) {
+    // Paper Trail e afins: uma caixa por pessoa da build; cada caixa marcada é uma cópia dela.
+    corpo = painelParaPessoa(op, bloq);
   } else if (op.escolha && op.escolha.comprarPelaLista) {
     // Elemental Inkarnation: uma linha por elemento comprado e, embaixo, os elementos que ainda dá para comprar.
     const fraco = !compras.length && (estado === 'bloqueada' || estado === 'sem-saldo');
@@ -1056,7 +1059,8 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     if (f) faixa = '<p class="faixa saldo">' + svgIcone('moedas') + '<span>' + esc(f.img ? t('aviso.semImg') : t('aviso.semSaldo', fmt(f.creditos))) + '</span></p>';
   }
   if (falta && falta.declarado) faixa += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('marca.declarado', falta.declarado.map(tm).join('; '))) + '</span></p>';
-  const vezes = compras.length > 1 ? '<span class="vezes">×' + compras.length + '</span>' : '';
+  const nVezes = op.paraPessoa ? copiasPorPessoa(E.compras, op).total : compras.length;
+  const vezes = nVezes > 1 ? '<span class="vezes">×' + nVezes + '</span>' : '';
   return (
     '<article class="' + classe + '" id="op-' + esc(op.id) + '">' +
     '<div class="opcao-cabeca">' +
@@ -1194,6 +1198,85 @@ function alternarTalentSharing(e, nome, ligar) {
   const doTalent = (c) => c.id === ID_TALENT_SHARING && talentDaCompra(c) && chaveDoTalentCompartilhado(talentDaCompra(c), IX) === k;
   if (ligar && !e.compras.some(doTalent)) e.compras.push({ id: ID_TALENT_SHARING, escolha: nome });
   else if (!ligar) e.compras = e.compras.filter((c) => !doTalent(c));
+}
+
+// ---------------------------------------------------------------------------
+// Cópias por pessoa (Paper Trail): o documento cobra por pessoa ("1/subject") e, com N cópias, vale para todo o
+// séquito. O cartão lista as pessoas da build com uma caixa cada; marcar compra uma cópia para ela (ou dá a ela uma
+// cópia que estava sem dono), desmarcar devolve. Cópias sem dono vêm de saves de quando o perk era só um contador.
+
+function painelParaPessoa(op, bloq) {
+  const v = (op.custo && op.custo.valor) || 1;
+  const r = copiasPorPessoa(E.compras, op);
+  const pessoas = pessoasParaTemplate();
+  const temCopia = (chave) => r.pessoas.find((p) => normalizarNome(p.chave) === normalizarNome(chave));
+  const itens = [t('pp.regraCopia', fmt(v))];
+  if (r.todosCom) itens.push(t('pp.regraTodos', r.todosCom));
+  const nota = t('pp.nota.' + op.id.split('/')[1]);
+  if (nota && nota !== 'pp.nota.' + op.id.split('/')[1]) itens.push(nota);
+  let h = '<div class="ts-regras"><p class="ts-regras-titulo">' + svgIcone('info') + '<b>' + esc(t('ts.comoFunciona')) + '</b></p>' +
+    '<ul>' + itens.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+  h += '<div class="ts-lista"><p class="ts-lista-titulo"><b>' + esc(t('pp.titulo')) + '</b></p>';
+  if (r.todos) h += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('pp.todos', r.total, op.nome)) + '</span></p>';
+  const desligado = bloq && !r.total ? ' disabled' : '';
+  const linha = (chave, rotulo, fora) => {
+    const p = temCopia(chave);
+    const foco = 'pp:' + op.id + ':' + normalizarNome(chave);
+    let fichas = '';
+    if (fora) fichas += '<span class="marca falta">' + esc(t('pp.foraDaBuild')) + '</span>';
+    if (p && p.n > 1) fichas += '<span class="marca falta">' + esc(t('pp.repetida', p.n)) + '</span>';
+    if (!p && r.todos) fichas += '<span class="ficha bom">' + esc(t('pp.coberta')) + '</span>';
+    return '<li class="tsh-item' + (p ? ' sel' : '') + (fora ? ' falta' : '') + '"><label class="check"><input type="checkbox" data-a="pp-pessoa" data-id="' + esc(op.id) + '" data-k="' + esc(chave) + '" data-foco="' + esc(foco) + '"' + (p ? ' checked' : '') + (p ? '' : desligado) + '> ' + esc(rotulo) + '</label>' +
+      (fichas ? '<span class="tsh-estado">' + fichas + '</span>' : '') + '</li>';
+  };
+  h += '<ul class="tsh-lista">';
+  for (const p of pessoas) h += linha(p.chave, p.rotulo, false);
+  for (const p of r.pessoas) if (!pessoas.some((x) => normalizarNome(x.chave) === normalizarNome(p.chave))) h += linha(p.chave, p.chave, true);
+  h += '</ul>';
+  if (r.semPessoa) {
+    h += '<div class="controles pp-soltas"><span class="marca' + (r.todos ? '' : ' falta') + '">' + esc(t('pp.semPessoa', r.semPessoa)) + '</span> ' +
+      '<button class="btn mini perigo" data-a="pp-solta-menos" data-id="' + esc(op.id) + '" data-foco="pp-solta-menos:' + esc(op.id) + '">' + esc(t('pp.tirarUma')) + '</button></div>' +
+      '<p class="dica">' + esc(r.todos ? t('pp.semPessoaTodos') : t('pp.semPessoaDica')) + '</p>';
+  }
+  if (r.todosCom && r.total < r.todosCom && !bloq) {
+    const faltam = r.todosCom - r.total;
+    h += '<div class="controles"><button class="btn mini" data-a="pp-completar" data-id="' + esc(op.id) + '" data-foco="pp-completar:' + esc(op.id) + '">' + svgIcone('mais') + esc(t('pp.completar', r.todosCom, fmt(faltam * v))) + '</button></div>';
+  }
+  if (r.total) h += '<p class="dica numero">' + esc(t('pp.total', r.total, fmt(r.total * v))) + '</p>';
+  h += '</div>';
+  return h;
+}
+
+// Marca ou desmarca uma pessoa: marcar dá a ela uma cópia sem dono, se houver, senão compra uma; desmarcar tira as
+// cópias dela.
+function alternarParaPessoa(e, id, chave, ligar) {
+  const dela = (c) => c.id === id && normalizarNome(pessoaDaCopia(c)) === normalizarNome(chave);
+  if (!ligar) { e.compras = e.compras.filter((c) => !dela(c)); return; }
+  if (e.compras.some(dela)) return;
+  tirarCopiaSolta(e, id);
+  e.compras.push({ id, pessoa: chave });
+}
+
+// Tira uma cópia sem dono.
+function tirarCopiaSolta(e, id) {
+  const k = e.compras.findIndex((c) => c.id === id && !pessoaDaCopia(c));
+  if (k < 0) return;
+  const c = e.compras[k];
+  const q = Math.max(1, Math.trunc(Number(c.quantidade) || 1));
+  if (q <= 1) e.compras.splice(k, 1);
+  else if (q === 2) delete c.quantidade;
+  else c.quantidade = q - 1;
+}
+
+// Completa as cópias até valer para todo o séquito, com cópias sem dono.
+function completarCopias(e, id) {
+  const op = IX.porId.get(id);
+  const r = copiasPorPessoa(e.compras, op);
+  if (!r.todosCom || r.total >= r.todosCom) return;
+  const falta = r.todosCom - r.total;
+  const solta = e.compras.find((c) => c.id === id && !pessoaDaCopia(c));
+  if (solta) solta.quantidade = Math.max(1, Math.trunc(Number(solta.quantidade) || 1)) + falta;
+  else e.compras.push(falta > 1 ? { id, quantidade: falta } : { id });
 }
 
 // ---------------------------------------------------------------------------
@@ -4148,6 +4231,8 @@ function aoClicar(ev) {
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
     case 'adicionar': adicionarCompra(id); break;
+    case 'pp-solta-menos': destaqueOpcao = id; aplicar((e) => tirarCopiaSolta(e, id)); break;
+    case 'pp-completar': destaqueOpcao = id; aplicar((e) => completarCopias(e, id)); break;
     case 'adicionar-escolha': {
       adicionarCompra(id, el.getAttribute('data-v'));
       // O botão some da lista; o foco vai para o primeiro tipo que ainda dá para comprar, ou para a linha nova.
@@ -4664,6 +4749,7 @@ function aoMudar(ev) {
     case 'ts-pessoa': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'pessoa', v)); break;
     case 'ts-template': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'escolha', v.trim())); break;
     case 'ts-tier5': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => alternarTier5(e, i, el.checked)); break;
+    case 'pp-pessoa': { const pid = el.getAttribute('data-id'); destaqueOpcao = pid; aplicar((e) => alternarParaPessoa(e, pid, el.getAttribute('data-k'), el.checked)); break; }
     case 'tsh-compartilhar': destaqueOpcao = ID_TALENT_SHARING; aplicar((e) => alternarTalentSharing(e, el.getAttribute('data-v'), el.checked)); break;
     case 'escolha-multi': aplicar((e) => {
       const c = e.compras[i];

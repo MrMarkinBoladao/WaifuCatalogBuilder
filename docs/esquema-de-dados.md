@@ -72,6 +72,7 @@ Cada arquivo de categoria tem a forma:
 | `exclusoes` | lista | não | Ids que não podem coexistir com esta. Ver [Exclusões](#exclusões). |
 | `descontos` | lista | não | Descontos que valem para esta opção. Ver [Descontos](#descontos). |
 | `compraPorPessoa` | booleano | não | `true` quando cada compra é de uma pessoa da build (Template Stacking I e II). A compra guarda `pessoa` (`contractor`, `parceiro` ou o nome da companion) e o nome do template em `escolha`; cada template é uma compra própria. |
+| `paraPessoa` | objeto | não | Cada cópia vale para uma pessoa da build (Paper Trail). A compra com `pessoa` (`contractor`, `parceiro` ou o nome da companion) é uma cópia dessa pessoa; a compra sem `pessoa` guarda em `quantidade` as cópias ainda sem dono (saves antigos). `todosCom`: com esse número de cópias, o perk vale para todo o séquito. |
 | `compartilhaTalents` | booleano | não | `true` quando a opção dá de graça um Talent Sharing de cada Talent que o contractor tem (Grand Tapestry: "a free copy of Talent Sharing for all Talents you own"). O motor conta os Talents depois de todos os brindes. |
 | `escolha` | objeto | não | Decisão feita dentro da opção. Ver [Escolha dentro da opção](#escolha-dentro-da-opção). |
 | `efeitos` | lista | não | Mudanças em Intensity, budget, empréstimo ou regras gerais. Ver [Efeitos](#efeitos). |
