@@ -667,6 +667,8 @@ export function requisitoAtendido(op, resultado, dados) {
 
 export const ID_TEMPLATE_I = 'outros-perks/template-stacking-i';
 export const ID_TEMPLATE_II = 'outros-perks/template-stacking-ii';
+export const ID_ADDED_POTENTIAL = 'outros-perks/added-potential';
+export const ID_POWER_SWAP = 'outros-perks/power-swap';
 
 // Chave da pessoa de uma compra por pessoa: 'contractor', 'parceiro' ou o nome de uma companion. Sem pessoa, é o contractor.
 export function pessoaDaCompra(c) {
@@ -711,6 +713,13 @@ export function copiasPorPessoa(compras, op) {
   }
   const todosCom = (op.paraPessoa && op.paraPessoa.todosCom) || null;
   return { id: op.id, nome: op.nome, total, pessoas, semPessoa, todosCom, todos: !!todosCom && total >= todosCom };
+}
+
+// Pessoa de uma compra feita para alguém (compraPorPessoa). Template Stacking guarda o contractor quando falta a
+// pessoa (saves de antes); nas outras (Added Potential, Power Swap) a compra sem pessoa ainda não tem dono.
+export function pessoaDaCompraPorPessoa(op, c) {
+  if (op && (op.id === ID_TEMPLATE_I || op.id === ID_TEMPLATE_II)) return pessoaDaCompra(c);
+  return pessoaDaCopia(c);
 }
 
 // Nome da pessoa nos avisos: a chave guardada ('contractor', 'parceiro' ou o nome da companion).
@@ -1486,17 +1495,32 @@ export function calcular(estadoEntrada, dados) {
     if (estado.origemParceiro) nomesNaBuild.add('parceiro');
     const tsI = comprasValidas.filter(({ op }) => op.id === ID_TEMPLATE_I).map(({ c }) => c);
     const jaSubidos = [];
+    // Added Potential: o mesmo poder em 10 pessoas dá o poder de graça ao resto do séquito.
+    const potenciais = new Map(); // poder -> { nome, pessoas: Set }
     for (const { c, op } of comprasValidas) {
       if (!op.compraPorPessoa) continue;
-      const quem = pessoaDaCompra(c);
+      const quem = pessoaDaCompraPorPessoa(op, c);
       const tpl = templateDaCompra(c);
+      if (!quem) { aviso('AVISO', op.nome + ' (' + (tpl || '?') + '): falta dizer para quem é.'); continue; }
       const rotulo = (tpl || '?') + ', ' + quem;
       if (!nomesNaBuild.has(normalizarNome(quem))) aviso('AVISO', op.nome + ': a pessoa ' + quem + ' não está na build (' + (tpl || '?') + ').');
+      if (op.id === ID_ADDED_POTENTIAL && tpl) {
+        const k = normalizarNome(tpl);
+        if (!potenciais.has(k)) potenciais.set(k, { nome: tpl, pessoas: new Set(), repetidas: new Set() });
+        const pt = potenciais.get(k);
+        if (pt.pessoas.has(normalizarNome(quem))) pt.repetidas.add(quem);
+        pt.pessoas.add(normalizarNome(quem));
+      }
       if (op.id === ID_TEMPLATE_I && !tpl) aviso('AVISO', op.nome + ': falta dizer qual é o template (pessoa: ' + quem + ').');
       if (op.id !== ID_TEMPLATE_II) continue;
       if (!tsI.some((x) => mesmoTemplate(x, c))) aviso('ERRO', op.nome + ' (' + rotulo + '): falta o ' + nomeDe(ix, ID_TEMPLATE_I) + ' desse template nessa pessoa.');
       else if (jaSubidos.some((x) => mesmoTemplate(x, c))) aviso('AVISO', op.nome + ' (' + rotulo + '): esse template já sobe para tier 5 em outra compra.');
       jaSubidos.push(c);
+    }
+    const opAP = ix.porId.get(ID_ADDED_POTENTIAL);
+    for (const pt of potenciais.values()) {
+      for (const quem of pt.repetidas) aviso('AVISO', opAP.nome + ' (' + pt.nome + '): ' + quem + ' já tem esse poder em outra compra.');
+      if (pt.pessoas.size >= 10) aviso('AVISO', opAP.nome + ' (' + pt.nome + '): ' + pt.pessoas.size + ' pessoas já têm esse poder, então o resto do séquito ganha de graça.');
     }
   }
   // Cópias por pessoa (Paper Trail): uma cópia por pessoa da build; com todosCom cópias vale para todo o séquito, e
@@ -1748,7 +1772,8 @@ export function calcular(estadoEntrada, dados) {
     const linhaOrigem = (linhasPorCat.get('origens') || [])[0];
     const tierInformado = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
     const tierC = comPerksDaOrigem(tierInformado != null ? tierInformado : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null);
-    const temPowerSwap = (contagem.get('outros-perks/power-swap') || 0) > 0;
+    // Power Swap no contractor (a compra sem pessoa, de saves de antes, conta como dele).
+    const temPowerSwap = comprasValidas.some(({ c, op }) => op.id === ID_POWER_SWAP && ['', 'contractor'].includes(normalizarNome(pessoaDaCopia(c))));
     if (!origemOp) motivoSemArquetipo = 'sem origem';
     else if (['drop-in', 'walk-in'].includes(origemSlug) && !temPowerSwap) motivoSemArquetipo = origemOp.nome + ' sem Power Swap não tem desconto por arquétipo';
     else if (!arquetipos.length) motivoSemArquetipo = 'nenhum arquétipo informado';
@@ -1816,7 +1841,7 @@ export function calcular(estadoEntrada, dados) {
     };
     // Compra feita para uma pessoa (Template Stacking): quem recebe, e de quem é o template (1º, 2º...).
     if (op.compraPorPessoa) {
-      linha.pessoa = pessoaDaCompra(c);
+      if (pessoaDaCompraPorPessoa(op, c)) linha.pessoa = pessoaDaCompraPorPessoa(op, c);
       if (op.custo && op.custo.tipo === 'dobraPorPessoa') linha.ordemNaPessoa = r.ordem;
     }
     // Compra de cópia por pessoa (Paper Trail): a cópia com dono diz de quem é; a sem dono fica sem o campo.

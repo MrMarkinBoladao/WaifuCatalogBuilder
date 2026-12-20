@@ -548,7 +548,9 @@ export function importarTexto(texto, dados) {
       if (campos['sem-rebate']) compra.rebatesTirados = campos['sem-rebate'].split(';').map((x) => x.trim()).filter(Boolean);
       if (op.compraPorPessoa) {
         // Cada linha de Template Stacking é um template de uma pessoa: não junta com outra linha igual.
-        compra.pessoa = campos.pessoa && campos.pessoa.trim() ? campos.pessoa.trim() : 'contractor';
+        const ehTemplate = /^outros-perks\/template-stacking-/.test(op.id);
+        if (campos.pessoa && campos.pessoa.trim()) compra.pessoa = campos.pessoa.trim();
+        else if (ehTemplate) compra.pessoa = 'contractor';
         // O template pode ter vírgula ("Goku, Super Saiyan"); o texto antigo, com as cópias marcadas, fica em lista
         // para o motor converter (migrarTemplateStacking).
         if (Array.isArray(compra.escolha) && !(campos.pessoa === undefined && compra.escolha.every((x) => /^\d+\s*ª\s*cópia\s+na\s+pessoa$/i.test(x)))) compra.escolha = compra.escolha.join(', ');
