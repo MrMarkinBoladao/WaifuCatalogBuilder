@@ -1,7 +1,8 @@
 // Exportação e importação do texto da build (formato wcb/1, docs/formato-da-build.md).
-// Puro: sem DOM. Depende só de motor.js.
+// Puro: sem DOM. Depende de motor.js e, para o texto em inglês, das traduções de idiomas.js.
 import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier, PREFIXO_MISSAO, PREFIXO_PVP } from './motor.js';
 import { TAGS_PERSONAGEM, siglaDaTag } from './personagens.js';
+import { tmEn, nomeDeLutaEn, definirTraducaoDeDados, semTraducaoDeDados } from './idiomas.js';
 
 export const FORMATO = 'wcb/1';
 
@@ -186,12 +187,33 @@ export function linhaDeAjuste(l) {
   return campos.join(' | ');
 }
 
-export function exportarTexto(estado, dados) {
+// opcoes.idioma 'en': o texto com as palavras do formato em inglês (o site em inglês). Sem isso, em português.
+export function exportarTexto(estado, dados, opcoes = {}) {
   const r = calcular(estado, dados);
-  return renderizar(r, dados);
+  return renderizar(r, dados, opcoes);
 }
 
-export function renderizar(r, dados) {
+export function renderizar(r, dados, opcoes = {}) {
+  const pt = renderizarEmPortugues(r, dados);
+  return opcoes.idioma === 'en' ? textoParaIngles(pt, dados) : pt;
+}
+
+// Valores de escolha dos dados com tradução ("15 créditos" -> "15 credits"), nos dois sentidos.
+function escolhasTraduzidas(dados) {
+  const mapa = (dados && dados.documento && dados.documento.traducaoEn) || {};
+  const ida = {};
+  for (const c of Object.values((dados && dados.categorias) || {})) for (const op of c.opcoes || []) for (const o of (op.escolha && op.escolha.opcoes) || []) if (mapa[o.valor]) ida[o.valor] = mapa[o.valor];
+  const volta = Object.fromEntries(Object.entries(ida).map(([a, b]) => [b, a]));
+  return { ida, volta };
+}
+
+function textoParaIngles(pt, dados) {
+  if (semTraducaoDeDados() && dados && dados.documento && dados.documento.traducaoEn) definirTraducaoDeDados(dados.documento.traducaoEn);
+  const { ida } = escolhasTraduzidas(dados);
+  return traduzirTextoDaBuild(pt, 'en', { texto: tmEn, escolha: (x) => ida[x] || x, nomeDeLuta: nomeDeLutaEn });
+}
+
+function renderizarEmPortugues(r, dados) {
   const out = [];
   out.push('WAIFU CATALOG BUILD');
   out.push('Formato: ' + FORMATO);
@@ -349,6 +371,10 @@ export function lerCabecaDaLinha(txt) {
 }
 
 export function importarTexto(texto, dados) {
+  if (textoEmIngles(texto)) {
+    const { volta } = escolhasTraduzidas(dados);
+    texto = traduzirTextoDaBuild(String(texto).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), 'pt', { escolha: (x) => volta[x] || x });
+  }
   const ix = indexarDados(dados);
   const avisos = []; // { etiqueta, texto }
   const linhas = String(texto).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
@@ -746,7 +772,7 @@ function sumDescontosManuais() {
 // Importa, recalcula e compara com o texto de entrada. `diferencas` lista as linhas que mudaram.
 export function importarEConferir(texto, dados) {
   const { estado, avisos } = importarTexto(texto, dados);
-  const recalculado = exportarTexto(estado, dados);
+  const recalculado = exportarTexto(estado, dados, { idioma: textoEmIngles(texto) ? 'en' : 'pt' });
   const diferencas = [];
   const norm = (t) =>
     String(t)
@@ -769,6 +795,214 @@ export function importarEConferir(texto, dados) {
 }
 
 function secaoSemAvisos(linhas) {
-  const k = linhas.indexOf('## Avisos');
+  let k = linhas.indexOf('## Avisos');
+  if (k < 0) k = linhas.indexOf('## Warnings');
   return k < 0 ? linhas : linhas.slice(0, k);
+}
+
+// ---------------------------------------------------------------------------
+// Texto em inglês
+//
+// Com o site em inglês, o texto sai com as palavras do formato em inglês: títulos de bloco, chaves, nomes de campo,
+// valores fixos (entrada, situação, tipo de luta...), motivos dos descontos e avisos. Os nomes e as anotações que o
+// usuário escreveu ficam como estão. O texto em português continua sendo o de salvar; a importação aceita os dois
+// (ver docs/formato-da-build.md). A tradução é linha a linha, pela estrutura do formato, e tem volta para tudo o que
+// a importação lê.
+
+const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', 'Pessoas e tags': 'People and tags', 'Conferência': 'Check', Avisos: 'Warnings' };
+const TXEN_CHAVES = {
+  Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
+  'Empréstimo na criação': 'Chargen loan', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
+  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'DR X, 7 dias': 'DR X, 7 days', 'Tempest, quem usa': 'Tempest, wearing',
+  'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
+  'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
+  'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
+};
+// Valor de uma chave que também muda de língua.
+const TXEN_VALOR_DA_CHAVE = {
+  Chargen: { encerrado: 'finished' },
+  'DR X, 7 dias': { acabaram: 'over' },
+  'Dívida': { sim: 'yes', 'não': 'no' },
+  'Contractor no séquito': { 'não': 'no' },
+};
+const TXEN_VERBAS = { origem: 'origin', 'bindings e lures': 'bindings and lures', 'sanctuaries e strongholds': 'sanctuaries and strongholds', livre: 'discretionary' };
+const TXEN_CAMPOS = {
+  pessoa: 'person', parceiro: 'partner', obra: 'from', custo: 'cost', 'custo-img': 'cost-img', lista: 'list', desconto: 'discount', 'gratis-de': 'free-from',
+  'sem-rebate': 'no-rebate', saldo: 'balance', 'tier-final': 'final-tier', entrada: 'entry', papel: 'role', de: 'of', estado: 'status', acrescimo: 'surcharge',
+  ganho: 'gain', 'ganho-img': 'gain-img', venda: 'sale', 'venda-img': 'sale-img', 'preco-de': 'price-of', devolucao: 'refund', 'sem-devolucao': 'no-refund',
+  local: 'location', escopo: 'scope', categoria: 'category', situacao: 'state', recompensa: 'reward', obrigatoria: 'mandatory', objetivo: 'objective',
+  condicao: 'condition', outras: 'other', tipo: 'type', resultado: 'result', quando: 'when', oponente: 'opponent', estilo: 'style', premio: 'prize',
+  aposta: 'wager', perda: 'loss', aliados: 'allies', lutaram: 'fought', baixas: 'casualties', conheceu: 'met', notas: 'notes', valor: 'value',
+  devedor: 'owed', pontos: 'points', origem: 'origin',
+};
+const TXEN_VALORES = {
+  entrada: { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin' },
+  papel: { figurante: 'extra' },
+  estado: { 'no séquito': 'in retinue', vendida: 'sold', morta: 'dead', exilada: 'exiled', trocada: 'traded', levada: 'taken' },
+  situacao: { concluida: 'done', andamento: 'ongoing', falhou: 'failed' },
+  tipo: { invadido: 'invaded', invasao: 'invasion', 'contra-invasao': 'counter-invasion', aliado: 'ally', arranjada: 'arranged', duelo: 'duel', outro: 'other' },
+  resultado: { vitoria: 'won', derrota: 'lost', andamento: 'ongoing' },
+  obrigatoria: { sim: 'yes' },
+  pessoa: { parceiro: 'partner' },
+};
+const TXEN_SWAP = { nova: 'new', comprada: 'bought', outra: 'other' };
+const TXEN_ETIQUETAS = { ERRO: 'ERROR', AVISO: 'WARNING', 'NÃO CONFIRMADO': 'UNCONFIRMED', 'NÃO IMPLEMENTADA': 'NOT IMPLEMENTED' };
+// Motivos de desconto que a importação lê (o resto é recalculado).
+const TXEN_MOTIVOS = [['informado pelo usuário', 'entered by the user'], ['condição declarada: ', 'declared condition: ']];
+// Blocos cujas linhas "- " não são compras de opção (a escolha entre colchetes, se houver, não é valor dos dados).
+const TXEN_SEM_ESCOLHA = new Set(['Companions', 'Waifu Perks', 'Mission Rewards', 'PvP Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'Avisos', 'PvP']);
+
+function txenInverso(mapa) {
+  return Object.fromEntries(Object.entries(mapa).map(([a, b]) => [b, a]));
+}
+
+// Dicionários para um sentido ('en': português para inglês; 'pt': de volta).
+function txenDicionario(para, extra) {
+  const inv = para === 'pt';
+  const m = (x) => (inv ? txenInverso(x) : x);
+  const valores = {};
+  for (const [k, v] of Object.entries(TXEN_VALORES)) valores[inv ? TXEN_CAMPOS[k] : k] = m(v);
+  const valorDaChave = {};
+  for (const [k, v] of Object.entries(TXEN_VALOR_DA_CHAVE)) valorDaChave[inv ? TXEN_CHAVES[k] || k : k] = m(v);
+  return {
+    para,
+    blocos: m(TXEN_BLOCOS),
+    chaves: m(TXEN_CHAVES),
+    valorDaChave,
+    verbas: m(TXEN_VERBAS),
+    campos: m(TXEN_CAMPOS),
+    valores,
+    swap: m(TXEN_SWAP),
+    etiquetas: m(TXEN_ETIQUETAS),
+    escolha: extra.escolha || ((x) => x),
+    texto: extra.texto || ((x) => x),
+    nomeDeLuta: extra.nomeDeLuta || ((x) => x),
+  };
+}
+
+// "Chave: valor" fora das linhas "- ".
+function txenChave(l, d, bloco) {
+  const m = /^([^:]+):(\s*)(.*)$/.exec(l);
+  if (!m) return l;
+  const k = m[1];
+  let v = m[3];
+  const kPt = d.para === 'en' ? k : d.chaves[k] || k;
+  if (kPt === 'Subtotal') {
+    const tr = d.para === 'en' ? { gastos: 'spent', ganhos: 'gained' } : { spent: 'gastos', gained: 'ganhos' };
+    v = v.replace(/\b(gastos|ganhos|spent|gained)\b/g, (w) => tr[w] || w);
+  } else if (kPt === 'Conta') {
+    v = d.para === 'en' ? v.replace(' (vale 10 para budget e pagamentos)', ' (counts as 10 for budget and payments)') : v.replace(' (counts as 10 for budget and payments)', ' (vale 10 para budget e pagamentos)');
+  } else if (kPt === 'Verbas do DR X' || kPt === 'Verbas perdidas') {
+    v = v.split(', ').map((p) => {
+      const mm = /^(.*?) (\d+ \(|\()(.*)$/.exec(p);
+      if (!mm) return p;
+      const resto = mm[2] + mm[3];
+      return (d.verbas[mm[1]] || mm[1]) + ' ' + (d.para === 'en' ? resto.replace(/^(\d+) \(gasto /, '$1 (spent ') : resto.replace(/^(\d+) \(spent /, '$1 (gasto '));
+    }).join(', ');
+  } else if (kPt === 'Tempest, quem usa') {
+    v = v.split(' | ').map((p) => {
+      if (d.para === 'en') return p.replace(/^com joia:/, 'wearing:').replace(/^sem joia:/, 'not wearing:').replace(/^séquito (\d+)$/, 'retinue $1').replace(/\bparceiro\b/, 'partner');
+      return p.replace(/^wearing:/, 'com joia:').replace(/^not wearing:/, 'sem joia:').replace(/^retinue (\d+)$/, 'séquito $1').replace(/\bpartner\b/, 'parceiro');
+    }).join(' | ');
+  } else if (kPt === 'Documento') {
+    v = d.para === 'en' ? v.replace(/, export de (\S+)$/, ', exported on $1') : v.replace(/, exported on (\S+)$/, ', export de $1');
+  } else if (d.valorDaChave[k] && d.valorDaChave[k][v] !== undefined) v = d.valorDaChave[k][v];
+  void bloco;
+  return (d.chaves[k] || k) + ':' + m[2] + v;
+}
+
+// Escolha entre colchetes no fim da primeira parte ("Nome [a, b] x2").
+function txenCabeca(p, d) {
+  return p.replace(/\[([^\]]*)\](?=(?:\s+x\d+)?$)/, (m, e) => '[' + e.split(', ').map(d.escolha).join(', ') + ']');
+}
+
+// Item de recompensa de missão ou luta: "companion Nome; Obra; tier N; papel; estado; de X; recusado +N" ou
+// "perk Nome [escolha]; recusado +N".
+function txenItem(tipo, v, d) {
+  const partes = v.split('; ');
+  const recusado = d.para === 'en' ? ['recusado', 'refused'] : ['refused', 'recusado'];
+  return partes.map((x, i) => {
+    if (x.startsWith(recusado[0] + ' ')) return recusado[1] + x.slice(recusado[0].length);
+    if (tipo === 'perk') return i === 0 ? txenCabeca(x, d) : x;
+    if (i === 3) return (d.valores[d.para === 'en' ? 'papel' : 'role'] || {})[x] || x;
+    if (i === 4) return (d.valores[d.para === 'en' ? 'estado' : 'status'] || {})[x] || x;
+    if (i > 4) return d.para === 'en' ? x.replace(/^de /, 'of ') : x.replace(/^of /, 'de ');
+    return x;
+  }).join('; ');
+}
+
+// Uma parte "campo valor" de uma linha "- ".
+function txenCampo(p, d, bloco) {
+  if (bloco === 'Pessoas e tags') return d.para === 'en' ? p.replace(/^mais:/, 'plus:').replace(/^menos:/, 'minus:') : p.replace(/^plus:/, 'mais:').replace(/^minus:/, 'menos:');
+  if (p === 'troca de IMG' || p === 'IMG trade') return d.para === 'en' ? 'IMG trade' : 'troca de IMG';
+  const m = /^(\S+)(\s*)(.*)$/.exec(p);
+  if (!m) return p;
+  const [, k, esp, v0] = m;
+  let v = v0;
+  const kPt = d.para === 'en' ? k : d.campos[k] || k;
+  const k2 = d.campos[k] || k;
+  if ((kPt === 'companion' || kPt === 'perk') && (bloco === 'Mission Rewards' || bloco === 'PvP Rewards')) v = txenItem(kPt, v, d);
+  else if (kPt === 'origem' && bloco === 'Team') v = txenCabeca(v, d);
+  else if (kPt === 'swap') v = v.replace(/(\S+)$/, (s) => d.swap[s] || s);
+  else if (kPt === 'extra') v = d.para === 'en' ? v.replace(/^(\+\d+) feito\b/, '$1 done') : v.replace(/^(\+\d+) done\b/, '$1 feito');
+  else if (kPt === 'desconto' || kPt === 'acrescimo') {
+    const md = /^(\d+) \((.*)\)$/.exec(v);
+    if (md) {
+      let mot = md[2];
+      if (d.para === 'en') mot = d.texto(mot);
+      else for (const [pt, en] of TXEN_MOTIVOS) if (mot.startsWith(en)) mot = pt + mot.slice(en.length);
+      v = md[1] + ' (' + mot + ')';
+    }
+  } else if (kPt === 'gratis-de') v = d.para === 'en' ? d.texto(v) : v.replace(/^Mission: /, PREFIXO_MISSAO);
+  else if (kPt === 'preco-de') v = d.escolha(v);
+  else {
+    const tab = d.valores[k];
+    if (tab && tab[v] !== undefined) v = tab[v];
+  }
+  return k2 + esp + v;
+}
+
+function txenLinhaItem(l, d, bloco) {
+  const partes = l.slice(2).split(' | ');
+  let cab = partes[0];
+  if (!TXEN_SEM_ESCOLHA.has(bloco) && bloco !== 'Team') cab = txenCabeca(cab, d);
+  if (bloco === 'PvP Rewards' && d.para === 'en') cab = d.nomeDeLuta(cab);
+  return '- ' + [cab].concat(partes.slice(1).map((p) => txenCampo(p, d, bloco))).join(' | ');
+}
+
+// Traduz o texto wcb/1 inteiro. `para`: 'en' ou 'pt'. `extra`: { texto, escolha, nomeDeLuta }, funções de tradução do
+// que vem do motor e dos dados (só para 'en'; a volta usa `escolha`).
+export function traduzirTextoDaBuild(texto, para, extra = {}) {
+  const d = txenDicionario(para, extra);
+  let bloco = null; // título em português
+  const out = [];
+  for (const l of String(texto).split('\n')) {
+    const mb = /^##\s+(.+?)\s*$/.exec(l);
+    if (mb) {
+      const t = mb[1];
+      bloco = para === 'en' ? t : d.blocos[t] || t;
+      out.push('## ' + (d.blocos[t] || t));
+      continue;
+    }
+    if (!bloco || l.trim() === '' || l === 'WAIFU CATALOG BUILD') { out.push(bloco ? l : (/^[^:]+:/.test(l) ? txenChave(l, d, bloco) : l)); continue; }
+    if (bloco === 'Avisos') {
+      if (l === '- nenhum' || l === '- none') { out.push(para === 'en' ? '- none' : '- nenhum'); continue; }
+      const ma = /^- \[([^\]]+)\] (.*)$/.exec(l);
+      out.push(ma ? '- [' + (d.etiquetas[ma[1]] || ma[1]) + '] ' + (para === 'en' ? d.texto(ma[2]) : ma[2]) : l);
+      continue;
+    }
+    if (l.startsWith('- ')) {
+      if (bloco === 'Intensity') { out.push(l.replace(para === 'en' ? / \| valor (\S+)$/ : / \| value (\S+)$/, para === 'en' ? ' | value $1' : ' | valor $1')); continue; }
+      out.push(txenLinhaItem(l, d, bloco));
+      continue;
+    }
+    out.push(txenChave(l, d, bloco));
+  }
+  return out.join('\n');
+}
+
+// O texto está em inglês? (a segunda linha diz "Format:" em vez de "Formato:")
+export function textoEmIngles(texto) {
+  const ls = String(texto).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').filter((x) => x.trim() !== '');
+  return /^Format:/.test(ls[1] || '');
 }

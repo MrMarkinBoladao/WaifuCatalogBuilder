@@ -13,7 +13,7 @@ O documento de referência é o Waifu Catalog, Main Sourcebook (Current/unstable
 ## Princípios
 
 - **Um bloco por categoria**, na ordem fixa da seção [Blocos](#blocos). Bloco vazio não aparece.
-- **Nome de opção em inglês, exatamente como no documento** (inclusive maiúsculas, hífens e apóstrofo curvo `’`). Os rótulos do formato (`custo`, `saldo`, `Resumo`…) são sempre em português, qualquer que seja o idioma da interface do Builder. O texto exportado é o mesmo em PT e em EN.
+- **Nome de opção em inglês, exatamente como no documento** (inclusive maiúsculas, hífens e apóstrofo curvo `’`). Os rótulos do formato (`custo`, `saldo`, `Resumo`…) estão em português neste documento, que é o texto guardado nos salvamentos. Com o site em inglês, o texto mostrado e baixado sai em inglês (ver **Texto em inglês**, abaixo).
 - **Custo e saldo depois de cada compra.** Cada linha traz o que a compra custou de fato (já com brindes e descontos) e o saldo logo depois dela. O saldo segue a ordem dos blocos e das linhas do texto; ela não é a ordem em que o usuário clicou.
 - **Nada que o Builder não consiga recalcular.** O texto não traz hash, data de exportação, identificador interno nem resultado de rolagem. Toda linha de totais é recalculada na importação e comparada com a do texto; se não bater, a importação avisa e usa o valor recalculado.
 - **Totais explícitos**, para a LLM conferir sem refazer a conta: subtotal por bloco, e um bloco `Conferência` com a equação do saldo.
@@ -335,6 +335,30 @@ O Builder lê o texto assim:
 6. A ordem das linhas dentro de um bloco não importa para a leitura; o exportador sempre as emite na ordem do documento.
 
 **Ida e volta.** Exportar, importar e exportar de novo produz texto igual, byte a byte, com a mesma versão do Builder e dos dados. Os testes do Builder cobrem isso para os dois exemplos abaixo.
+
+## Texto em inglês
+
+Com o site em inglês, a aba Texto e o arquivo baixado trazem o mesmo texto com as palavras do formato em inglês, e a
+build para colar traz os avisos, as etiquetas e os motivos de desconto em inglês. O que o usuário escreveu (nomes,
+obras, notas, objetivos) fica como está; uma luta de PvP com o nome automático do Builder ("Invasão contra Kai") sai
+com o nome em inglês ("Invasion against Kai"). Os salvamentos continuam guardando o texto em português.
+
+O texto em inglês começa com `Format: wcb/1`, e a importação aceita os dois. A troca é palavra por palavra, sem mudar
+ordem nem layout:
+
+- blocos: `Resumo` → `Summary`, `Mundos visitados` → `Visited worlds`, `Pessoas e tags` → `People and tags`,
+  `Conferência` → `Check`, `Avisos` → `Warnings` (os outros já têm título em inglês);
+- chaves: `Mundo inicial` → `Starting world`, `Budget inicial` → `Starting budget`, `Empréstimo na criação` →
+  `Chargen loan`, `Chargen: encerrado` → `Chargen: finished`, `Saldo final` → `Final balance`, `Dívida: não` →
+  `Debt: no` e assim por diante;
+- campos: `custo` → `cost`, `saldo` → `balance`, `obra` → `from`, `entrada` → `entry`, `papel` → `role`, `estado` →
+  `status`, `gratis-de` → `free-from`, `situacao` → `state`, `ganho` → `gain`, `de` → `of`, `parceiro` → `partner`…;
+- valores fixos: `compra` → `buy`, `captura` → `capture`, `no séquito` → `in retinue`, `vendida` → `sold`, `concluida`
+  → `done`, `vitoria` → `won`, `invasao` → `invasion`, `figurante` → `extra`, `recusado` → `refused`, `feito` →
+  `done`…;
+- valores de escolha dos dados com tradução (`15 créditos` → `15 credits`), motivos de desconto e avisos.
+
+A lista completa está em `fonte/texto.js` (`TXEN_*`).
 
 ---
 

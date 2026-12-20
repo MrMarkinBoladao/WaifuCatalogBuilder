@@ -1,8 +1,8 @@
 // Textos da interface, em português e em inglês. Nomes de opção ficam sempre em inglês, como no documento.
 // t(chave, ...args): troca {0}, {1}... pelos argumentos. Um texto com "|" tem singular e plural: o primeiro
 // vale quando o primeiro argumento é 1, o segundo nos outros casos.
-// O texto exportado da build (formato wcb/1) é igual nos dois idiomas, e as frases dos avisos e dos
-// requisitos que o motor monta saem em português nos dois.
+// O motor monta as frases dos avisos e dos requisitos em português; tm() as traduz para o site em inglês. Com o site
+// em inglês, a build para colar e o texto completo (wcb/1) também saem em inglês (texto.js, build-colar.js).
 
 export const IDIOMAS = ['pt', 'en'];
 
@@ -2004,7 +2004,24 @@ function pessoaEn(p) {
   return p === 'parceiro' ? 'partner' : p;
 }
 
+// Nome automático de uma luta de PvP (o que o Builder dá a uma luta sem nome, em português) em inglês:
+// "Invasão contra Kai 2" vira "Invasion against Kai 2". Um nome dado pelo autor volta como está.
+const NOMES_DE_LUTA_EN = { Defesa: 'Defence', 'Invasão': 'Invasion', 'Contra-invasão': 'Counter-invasion', Ajuda: 'Help', 'Arranged PvP': 'Arranged PvP', Duelo: 'Duel', Encontro: 'Encounter' };
+const LIGA_LUTA_EN = { contra: 'against', a: 'to', com: 'with' };
+export function nomeDeLutaEn(nome) {
+  const m = /^(Defesa|Invasão|Contra-invasão|Ajuda|Arranged PvP|Duelo|Encontro)(?:( \d+)|\s+(contra|a|com)\s+(.+))?$/.exec(String(nome || '').trim());
+  if (!m) return nome;
+  const liga = m[1] === 'Ajuda' ? 'a' : m[1] === 'Encontro' ? 'com' : 'contra';
+  if (m[3] && m[3] !== liga) return nome;
+  return NOMES_DE_LUTA_EN[m[1]] + (m[2] || '') + (m[3] ? ' ' + LIGA_LUTA_EN[m[3]] + ' ' + m[4] : '');
+}
+
+// O que mudou depois do chargen ("Mudou depois do chargen, e só vale na criação: origem, mundo inicial").
+const MUDOU_EN = { Intensity: 'Intensity', origem: 'origin', 'empréstimo na criação': 'chargen loan', 'mundo inicial': 'starting world' };
+
 const REGRAS_EN = [
+  [/^(PvP:? )(.+?)(?=: |$)/, (m, a, n) => a + nomeDeLutaEn(n)],
+  [/^Missão: /, 'Mission: '],
   [/^Opção desconhecida em (.+?): (.+)\. O Builder não adivinha o nome mais parecido\.$/, 'Unknown option in $1: $2. The Builder does not guess the closest name.'],
   [/^Opção de Intensity desconhecida: /, 'Unknown Intensity option: '],
   [/^Danger Rating X: a sobra da criação \((.+?)\) só pode ser usada depois de 7 dias \((.+?) horas\), e os gastos depois do chargen já usam (.+?) dela\. Marque "Acabaram os 7 dias" no Caderno quando o prazo passar\.$/, 'Danger Rating X: the chargen leftover ($1) can only be used after 7 days ($2 hours), and spending after chargen already uses $3 of it. Tick "The 7 days are over" in the Notebook once that time has passed.'],
@@ -2016,11 +2033,14 @@ const REGRAS_EN = [
   [/^Opção desconhecida: /, 'Unknown option: '],
   [/^Origem desconhecida: /, 'Unknown origin: '],
   [/^Brinde de (.+?) aponta para opção desconhecida: /, 'Freebie from $1 points to an unknown option: '],
+  [/^Requisito não atendido: (.+?) \(recompensa da missão (.+?)\) exige (.+)\. Perk de Heritage ganho em missão não pula requisito\.$/, 'Requirement not met: $1 (reward of mission $2) requires $3. A Heritage perk won in a mission does not skip requirements.'],
   [/^Requisito não atendido: (.+?) exige /, 'Requirement not met: $1 requires '],
   [/^Requisito que o Builder não verifica: (.+)\. Afeta: (.+)\.$/, 'Requirement the Builder does not check: $1. Affects: $2.'],
   [/ comprado (\d+) vezes; o máximo é (\d+)\.$/, ' bought $1 times; the maximum is $2.'],
   [/^Escolha repetida em (.+?): (.+) \((\d+) vezes\)\. Cada uma vale uma vez só\.$/, 'Repeated choice in $1: $2 ($3 times). Each one counts only once.'],
   [/^(.+?) bloqueia (.+?), mas a build tem (.+)\.$/, '$1 blocks $2, but the build has $3.'],
+  [/ \(origem do parceiro(?: de ([^)]+))?\): /, (m, q) => ' (partner origin' + (q ? ' of ' + q : '') + '): '],
+  [/ \(origem(?: de ([^)]+))?\): /, (m, q) => ' (origin' + (q ? ' of ' + q : '') + '): '],
   [/: informe o nome e o tier da companion, no formato "Nome, tier N"\.$/, ': enter the companion\'s name and tier, as "Name, tier N".'],
   [/: tier inválido \(/, ': invalid tier ('],
   [/ para o Builder calcular; por enquanto vale o custo informado à mão \((.+?)\)\.$/, ' for the Builder to calculate it; for now the hand-entered cost applies ($1).'],
@@ -2058,7 +2078,6 @@ const REGRAS_EN = [
   [/^A missão (.+) ficou sem condição: pelo documento, toda missão tem pelo menos uma\.$/, 'Mission $1 has no condition left: by the Sourcebook, every mission has at least one.'],
   [/^Missões não existem durante a criação: marque "Chargen encerrado" no Caderno antes de lançar missões\.$/, 'Missions don\'t exist during chargen: mark chargen as finished in the Notebook before logging missions.'],
   [/^Empréstimo depois do chargen lançado com o chargen ainda aberto: na criação, use o campo Empréstimo na criação\.$/, 'Post-chargen loan logged while chargen is still open: during creation, use the chargen loan field.'],
-  [/^Mudou depois do chargen, e só vale na criação: (.+)\. Desfaça ou refaça a foto do chargen no Caderno\.$/, 'Changed after chargen, which is only allowed during creation: $1. Undo it or retake the chargen snapshot in the Notebook.'],
   [/^Saldo final negativo \((.+?)\): com dívida não há compras\.$/, 'Negative final balance ($1): no purchases while in debt.'],
   [/^Saldo de IMG negativo \((.+?)\): a troca usa mais IMG do que há\.$/, 'Negative IMG balance ($1): the trade uses more IMG than there is.'],
   [/^Troca de IMG "(.+?)": cada IMG vale (\d+) créditos \((.+?) IMG dariam (.+?)\)\.$/, 'IMG trade "$1": each IMG is worth $2 credits ($3 IMG would give $4).'],
@@ -2119,7 +2138,29 @@ const REGRAS_EN = [
   [/^(Talent Sharing \(.+?\)): (.+?) já compartilha esse Talent de graça; a compra volta com reembolso total e pode ser tirada\.$/, '$1: $2 already shares that Talent for free; the purchase is refunded completely and can be removed.'],
   [/^(Talent Sharing \(.+?\)): esse Talent já é compartilhado em outra compra\.$/, '$1: that Talent is already shared in another purchase.'],
   [/^Bloco desconhecido ignorado: /, 'Unknown block ignored: '],
+  [/^O texto não começa com "WAIFU CATALOG BUILD": não é uma build do Builder\.$/, 'The text does not start with "WAIFU CATALOG BUILD": it is not a Builder build.'],
+  [/^Formato não reconhecido \((.+?)\)\. Este Builder abre só (.+)\.$/, (m, f, x) => 'Unknown format (' + (f === 'ausente' ? 'missing' : f) + '). This Builder only opens ' + x + '.'],
+  [/^Bloco repetido: (.+)\.$/, 'Repeated block: $1.'],
   [/^Linha diferente do recalculado: "(.*)" passou a "(.*)"\. O Builder usa o recalculado\.$/, 'Line differs from the recalculation: "$1" became "$2". The Builder uses the recalculated one.'],
+  // Missões, origem do parceiro, equipe e avisos derivados.
+  [/^Recompensa da missão (.+?) aponta para opção desconhecida: /, 'Reward of mission $1 points to an unknown option: '],
+  [/^(.+?) veio da missão (.+?) sem o requisito \((.+)\): recompensa de missão pula requisitos\.$/, '$1 came from mission $2 without its requirement ($3): mission rewards skip requirements.'],
+  [/^Origem do parceiro desconhecida: /, 'Unknown partner origin: '],
+  [/^Origem do parceiro ignorada: no Danger Rating X a outra metade da conta é a companion do contrato\.$/, 'Partner origin ignored: in Danger Rating X the other half of the account is the contract companion.'],
+  [/^Origem do parceiro ignorada: ela só vale com (.+?) marcada em Intensity\.$/, 'Partner origin ignored: it only applies with $1 ticked in Intensity.'],
+  [/^Couple’s Account: uma origem custa IMG e a outra créditos; o Builder cobrou a de mais créditos \((.+?)\)\. Confira qual é a mais cara\.$/, 'Couple’s Account: one origin costs IMG and the other costs credits; the Builder charged the one with more credits ($1). Check which one is more expensive.'],
+  [/^Equipe ignorada: ela só vale com (.+?) marcada em Intensity\.$/, 'Team ignored: it only applies with $1 ticked in Intensity.'],
+  [/^Equipe: origem desconhecida para (.+?): (.+)\.$/, (m, q, id) => 'Team: unknown origin for ' + q.replace(/^o membro (\d+)$/, 'member $1') + ': ' + id + '.'],
+  [/^(?:Preço|Price) por tier \((.+?)\): a tabela do documento é uma imagem e não vem no texto exportado\.(?: Afeta: (.+)\.)?$/, (m, l, a) => 'Price per tier (' + l + '): the Sourcebook table is an image and is not in the exported text.' + (a ? ' Affects: ' + a + '.' : '')],
+  [/^(.+?): custo ou requisito vieram da referência sem conferência no documento \(ver docs\/pendencias-de-dados\.md\)\.$/, '$1: the cost or requirement came from the reference and was not checked against the Sourcebook.'],
+  [/^(.+?): regra desconhecida do motor\. Afeta: (.+)\.$/, '$1: rule unknown to the Builder. Affects: $2.'],
+  [/^Custo descrito em texto: o custo desta opção depende de uma regra que o Builder não calcula; informe o custo à mão\. Afeta: (.+)\.$/, 'Cost described in text: this option\'s cost depends on a rule the Builder does not calculate; enter the cost by hand. Affects: $1.'],
+  [/^Requisito descrito em texto: o requisito desta opção é uma condição que o Builder não verifica\. Afeta: (.+)\.$/, 'Requirement described in text: this option\'s requirement is a condition the Builder does not check. Affects: $1.'],
+  [/^(?:Diferença|Difference) de tier \(Power Swap\): o Builder não calcula o preço pela diferença de tier; informe o custo à mão\. Afeta: (.+)\.$/, 'Tier difference (Power Swap): the Builder does not calculate the price from the tier difference; enter the cost by hand. Affects: $1.'],
+  [/^Defense Rebates: o Builder não calcula o desconto de Defenses por traços da origem do séquito\. Afeta: (.+)\.$/, 'Defense Rebates: the Builder does not calculate the Defense discount from the traits of the retinue\'s origin. Affects: $1.'],
+  [/^Desconto por arquétipo: o Builder não calcula o desconto de heritage por arquétipo compartilhado\. Afeta: (.+)\.$/, 'Archetype discount: the Builder does not calculate the heritage discount for a shared archetype. Affects: $1.'],
+  [/^Divisão entre captura e venda: o Builder calcula o ganho e a venda de cada companion pela divisão padrão; com esta cláusula, informe os valores à mão\. Afeta: (.+)\.$/, 'Capture and sale split: the Builder works out each companion\'s capture and sale with the standard split; with this clause, enter the values by hand. Affects: $1.'],
+  [/^Mudou depois do chargen, e só vale na criação: (.+)\. Desfaça ou refaça a foto do chargen no Caderno\.$/, (m, l) => 'Changed after chargen, which is only allowed during creation: ' + l.split(', ').map((x) => MUDOU_EN[x] || x).join(', ') + '. Undo it or retake the chargen snapshot in the Notebook.'],
   // Motivos (descontos, Power Swap, arquétipo, Defense Rebates).
   [/informe o tier antigo e o tier novo/g, 'enter the old tier and the new tier'],
   [/tier imaginário: o Builder não calcula, informe o custo à mão/g, 'imaginary tier: the Builder does not calculate it, enter the cost by hand'],
@@ -2144,6 +2185,12 @@ const REGRAS_EN = [
   [/^50% do mestre /, '50% from master '],
   // Requisitos (descreverRequisito).
   [/ comprado (\d+) vezes/g, ' bought $1 times'],
+  [/\bnão ter \(/g, 'not having ('],
+  [/\b(\d+) do grupo (\S+)/g, '$1 from group $2'],
+  [/\borigem (possess|substitute|walk-in|drop-in)\b/g, 'origin $1'],
+  [/\bIntensity mínima (\S+)/g, 'Intensity at least $1'],
+  [/ máxima (\S+)/g, ' at most $1'],
+  [/ Afeta: /g, ' Affects: '],
   [/ e /g, ' and '],
   [/ ou /g, ' or '],
 ];
@@ -2151,9 +2198,27 @@ const REGRAS_EN = [
 // Texto do motor ou dos dados no idioma atual.
 export function tm(texto) {
   if (atual !== 'en' || texto == null || texto === '') return texto;
+  return tmEn(texto);
+}
+
+// A mesma tradução, com qualquer idioma na interface: serve para o texto da build em inglês.
+export function tmEn(texto) {
+  if (texto == null || texto === '') return texto;
   let s = String(texto);
   if (traducaoDeDados[s]) return traducaoDeDados[s];
   for (const [pt, en] of frasesDeDados) if (s.includes(pt)) s = s.split(pt).join(en);
   for (const [re, en] of REGRAS_EN) s = s.replace(re, en);
   return s;
+}
+
+// Só a tradução exata de uma frase dos dados (um valor de escolha, como "15 créditos"), sem trocar pedaços: serve para
+// o que pode ser texto do usuário, como a escolha de uma compra.
+export function tmExato(texto) {
+  if (atual !== 'en' || texto == null || texto === '') return texto;
+  return traducaoDeDados[String(texto)] || texto;
+}
+
+// O mapa das frases dos dados ainda não foi carregado (o texto da build em inglês carrega na primeira vez).
+export function semTraducaoDeDados() {
+  return frasesDeDados.length === 0;
 }
