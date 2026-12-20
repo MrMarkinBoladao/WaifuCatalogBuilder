@@ -123,3 +123,34 @@ test('Adoption, Bifurcation e Canvas também são cópias por pessoa', () => {
   const canvas = JSON.parse(readFileSync(new URL('../dados/bindings.json', import.meta.url), 'utf8')).opcoes.find((o) => o.id === 'bindings/canvas');
   assert.deepEqual(canvas.paraPessoa, { todosCom: 10 });
 });
+
+test('Added Potential: cada compra é de uma pessoa, e o mesmo poder em 10 pessoas vale para o resto do séquito', () => {
+  const AP = 'outros-perks/added-potential';
+  const e = base();
+  e.compras = [{ id: AP, escolha: 'Quirk' }, { id: AP, pessoa: 'Ana', escolha: 'Magecraft' }, { id: AP, pessoa: 'ana', escolha: 'magecraft' }];
+  let R = calcular(e, D);
+  const av = R.avisos.map((a) => a.texto);
+  assert.ok(av.includes('Added Potential (Quirk): falta dizer para quem é.'), av.join('\n'));
+  assert.ok(av.some((x) => /Added Potential \(Magecraft\): ana já tem esse poder em outra compra/.test(x)), av.join('\n'));
+  const nomes = Array.from({ length: 10 }, (_, i) => 'P' + i);
+  e.companions = nomes.map((nome) => ({ nome, obra: 'O', tier: 1, entrada: 'captura', papel: 'companion', estado: 'no séquito' }));
+  e.compras = nomes.map((pessoa) => ({ id: AP, pessoa, escolha: 'Ki' }));
+  R = calcular(e, D);
+  assert.ok(R.avisos.some((a) => a.texto === 'Added Potential (Ki): 10 pessoas já têm esse poder, então o resto do séquito ganha de graça.'));
+  assert.deepEqual(R.blocos.flatMap((b) => b.linhas).filter((l) => l.op && l.op.id === AP).map((l) => l.pessoa), nomes);
+});
+
+test('Power Swap: dá para comprar para mais de uma pessoa, e o texto leva a pessoa', () => {
+  const PS = 'outros-perks/power-swap';
+  const e = base();
+  e.compras = [
+    { id: PS, pessoa: 'contractor', escolha: 'Goku, tier 9', swap: { de: 2, para: 9, situacao: 'nova' } },
+    { id: PS, pessoa: 'Ana', escolha: 'Rias, tier 7', swap: { de: 3, para: 7, situacao: 'comprada' } },
+  ];
+  const R = calcular(e, D);
+  const ls = R.blocos.flatMap((b) => b.linhas).filter((l) => l.op && l.op.id === PS);
+  assert.deepEqual(ls.map((l) => l.pessoa), ['contractor', 'Ana']);
+  assert.ok(!R.avisos.some((a) => a.etiqueta === 'ERRO' && /Power Swap/.test(a.texto)), R.avisos.map((a) => a.texto).join('\n'));
+  const volta = importarTexto(exportarTexto(e, D), D);
+  assert.deepEqual((volta.estado || volta).compras.filter((c) => c.id === PS).map((c) => c.pessoa), ['contractor', 'Ana']);
+});

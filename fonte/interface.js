@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa } from './motor.js';
+import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -680,7 +680,19 @@ function controlesDaCompra(op, c, idx) {
   const tomadas = escolhasTomadas(op, idx);
   // Com escolha que não se repete (Luxury Goods), cada compra é uma linha com o seu tipo: sem contador, a não
   // ser num save antigo que já tem mais de uma na mesma linha (para poder baixar).
-  const semContador = tomadas && (c.quantidade || 1) <= 1;
+  // Compra feita para uma pessoa (Added Potential, Power Swap): uma compra por pessoa, sem contador, a não ser num
+  // save antigo que já tem mais de uma na mesma linha.
+  const porPessoa = op.compraPorPessoa && op.id !== ID_TEMPLATE_I && op.id !== ID_TEMPLATE_II;
+  const semContador = (tomadas || porPessoa) && (c.quantidade || 1) <= 1;
+  if (porPessoa) {
+    const quem = pessoaDaCompraPorPessoa(op, c);
+    const pessoas = pessoasParaTemplate();
+    const conhecida = !quem || pessoas.some((p) => normalizarNome(p.chave) === normalizarNome(quem));
+    const lista = conhecida ? pessoas : pessoas.concat([{ chave: quem, rotulo: t('ts.foraDaBuild', quem) }]);
+    h.push('<label class="campo">' + esc(t('ts.pessoa')) + '<select data-a="compra-pessoa" data-i="' + idx + '" data-foco="compra-pessoa:' + idx + '">' +
+      '<option value=""' + (quem ? '' : ' selected') + '>' + esc(t('op.escolherPessoa')) + '</option>' +
+      lista.map((p) => '<option value="' + esc(p.chave) + '"' + (quem && normalizarNome(p.chave) === normalizarNome(quem) ? ' selected' : '') + '>' + esc(p.rotulo) + '</option>').join('') + '</select></label>');
+  }
   if (!multipla && !semContador && (max === null || max > 1)) {
     const q = c.quantidade || 1;
     h.push(
@@ -3930,7 +3942,7 @@ function adicionarCompra(id, valor) {
   destaqueOpcao = id;
   aplicar((e) => {
     const c = { id };
-    if (op.compraPorPessoa) c.pessoa = 'contractor';
+    if (op.compraPorPessoa && (id === ID_TEMPLATE_I || id === ID_TEMPLATE_II)) c.pessoa = 'contractor';
     if (op.escolha && op.escolha.tipo === 'lista' && !op.escolha.multipla) c.escolha = v ? v.valor : '';
     e.compras.push(c);
   });
@@ -4752,6 +4764,7 @@ function aoMudar(ev) {
     case 'ts-pessoa': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'pessoa', v)); break;
     case 'ts-template': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => mudarTemplate(e, i, 'escolha', v.trim())); break;
     case 'ts-tier5': destaqueOpcao = ID_TEMPLATE_I; aplicar((e) => alternarTier5(e, i, el.checked)); break;
+    case 'compra-pessoa': aplicar((e) => { if (v) e.compras[i].pessoa = v; else delete e.compras[i].pessoa; }); break;
     case 'pp-pessoa': { const pid = el.getAttribute('data-id'); destaqueOpcao = pid; aplicar((e) => alternarParaPessoa(e, pid, el.getAttribute('data-k'), el.checked)); break; }
     case 'tsh-compartilhar': destaqueOpcao = ID_TALENT_SHARING; aplicar((e) => alternarTalentSharing(e, el.getAttribute('data-v'), el.checked)); break;
     case 'escolha-multi': aplicar((e) => {

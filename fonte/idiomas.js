@@ -115,6 +115,7 @@ export const TEXTOS = {
     'tsh.gratisSemTalent': 'Também compartilhados de graça, para quando você tiver o Talent: {0}.',
     'tsh.total': 'Comprado: {0} Talent, {1} créditos.|Comprado: {0} Talents, {1} créditos.',
     'pp.titulo': 'Para quem',
+    'op.escolherPessoa': 'Escolha a pessoa',
     'pp.regraCopia': 'Cada cópia custa {0} e vale para uma pessoa: marque abaixo quem tem. Você também pode comprar para si mesmo.',
     'pp.regraTodos': 'Com {0} cópias, vale para todo o séquito, inclusive quem entrar depois.',
     'pp.regraCopia.adoption': 'Cada cópia custa {0} e vale para uma criança adotada: marque abaixo quem é.',
@@ -1109,6 +1110,7 @@ export const TEXTOS = {
     'tsh.gratisSemTalent': 'Also shared for free, for when you have the Talent: {0}.',
     'tsh.total': 'Bought: {0} Talent, {1} credits.|Bought: {0} Talents, {1} credits.',
     'pp.titulo': 'For whom',
+    'op.escolherPessoa': 'Choose the person',
     'pp.regraCopia': 'Each copy costs {0} and covers one person: tick below who has it. You can also buy it for yourself.',
     'pp.regraTodos': 'With {0} copies, it covers the whole retinue, including anyone who joins later.',
     'pp.regraCopia.adoption': 'Each copy costs {0} and covers one adopted child: tick below who it is.',
@@ -2240,6 +2242,9 @@ const REGRAS_EN = [
   [/^(.+?): (.+?) tem (\d+) cópias; uma por pessoa basta\.$/, '$1: $2 has $3 copies; one per person is enough.'],
   [/^(.+?): com (\d+) cópias já vale para todo o séquito; as (\d+) cópias a mais não mudam nada\.$/, '$1: with $2 copies it already covers the whole retinue; the $3 extra copies change nothing.'],
   [/^(.+?): (\d+) cópia\(s\) sem pessoa\. Diga para quem é cada uma\.$/, '$1: $2 copy(ies) with no person. Say who each one is for.'],
+  [/^(.+?) \((.+?)\): falta dizer para quem é\.$/, '$1 ($2): say who it is for.'],
+  [/^(.+?) \((.+?)\): (.+?) já tem esse poder em outra compra\.$/, '$1 ($2): $3 already has this power in another purchase.'],
+  [/^(.+?) \((.+?)\): (\d+) pessoas já têm esse poder, então o resto do séquito ganha de graça\.$/, '$1 ($2): $3 people already have this power, so the rest of the retinue gets it free.'],
 ];
 
 // Texto do motor ou dos dados no idioma atual.

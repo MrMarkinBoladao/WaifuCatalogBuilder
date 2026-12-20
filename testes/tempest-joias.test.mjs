@@ -65,7 +65,7 @@ test('o aviso tem tradução em inglês', () => {
 
 test('interface: a lista esconde o que outra compra do grupo já escolheu e o Luxury Goods perde o contador', () => {
   assert.match(fonte, /function escolhasTomadas\(op, idx\)/);
-  assert.match(fonte, /const semContador = tomadas && \(c\.quantidade \|\| 1\) <= 1;/);
+  assert.match(fonte, /const semContador = \(tomadas \|\| porPessoa\) && \(c\.quantidade \|\| 1\) <= 1;/);
   assert.match(fonte, /const visiveis = \(e\.opcoes \|\| \[\]\)\.filter\(\(o\) => !tomadas \|\| !tomadas\.has/);
   assert.match(fonte, /t\('op\.repetidaDica'\)/);
 });
