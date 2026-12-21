@@ -70,3 +70,17 @@ test('id repetido de outra pessoa ganha id novo e nada é sobrescrito', () => {
   assert.equal(r.lista[0].tier, 4);
   assert.equal(new Set(r.lista.map((x) => x.id)).size, r.lista.length);
 });
+
+test('só os que já existem com outros dados viram conflito, para a pessoa decidir depois', () => {
+  const aqui = [registroMeu({ id: 'm:velha', nome: 'Ana', obra: 'Obra', tier: 2 }), cleo];
+  const r = importarMeusSemConflito(aqui, [ana, cleo, bia]);
+  assert.equal(r.conflitos.length, 1);
+  assert.deepEqual([r.conflitos[0].importado.nome, r.conflitos[0].importado.tier, r.conflitos[0].atual.tier], ['Ana', 7, 2]);
+  assert.equal(r.iguais, 1);
+  assert.equal(r.adicionados, 1);
+  const sem = importarMeusSemConflito([], [ana, bia]);
+  assert.equal(sem.conflitos.length, 0, 'sem conflito, nada para decidir');
+  const resolvido = importarMeusSemConflito(r.lista, r.conflitos.map((c) => c.importado), 'substituir');
+  assert.equal(resolvido.substituidos, 1);
+  assert.equal(resolvido.lista.find((x) => x.nome === 'Ana').tier, 7);
+});
