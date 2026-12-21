@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa } from './motor.js';
+import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -1837,7 +1837,7 @@ function renderContrato() {
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('contrato.emprestimo')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="emprestimo" value="' + esc(E.emprestimo) + '"></label>' +
     '</div>' +
-    '<p class="dica">' + esc(t('contrato.limite', emprestimoMax == null ? '?' : emprestimoMax)) + '</p></div>' +
+    '<p class="dica">' + esc(t('contrato.limite', emprestimoMax == null ? '?' : emprestimoMax)) + ' ' + esc(t('contrato.ondePagar')) + ' <button class="btn mini link" data-a="aba" data-id="caderno" data-topo="1">' + esc(t('aba.caderno')) + ' →</button></p></div>' +
     renderVerbasDrx() +
     renderMundos() +
     '<div class="painel-bloco"><h2>' + esc(t('contrato.proximos')) + '</h2><p class="dica">' + esc(t('contrato.proximosDica')) + '</p></div>'
@@ -2466,16 +2466,31 @@ function renderCaderno() {
     campoLista('vm-dr', t('contrato.dr'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [n, n]), 1) + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="visita-manual">' + esc(t('caderno.adicionarMundo')) + '</button></div></div>';
 
-  // Empréstimos
+  // Empréstimos: um saldo só (Loans). O empréstimo na criação e o signing bonus gasto com Cash Still Rules
+  // entram nele e aparecem na lista, sem botão de remover (mudam na aba Contrato ou nas compras).
   const taxa = temIntensity('intensity/cash-still-rules') ? 20 : 12.5;
-  const juros = Math.ceil((Math.max(0, rs.saldoDevedor) * taxa) / 100);
+  const devedor = Math.max(0, rs.saldoDevedor || 0);
+  const saldoCreditos = R.conferencia.saldoFinal || 0;
+  const juros = Math.ceil((devedor * taxa) / 100);
+  const divJuros = dividirJuros(juros, saldoCreditos, devedor, rs.limiteEmprestimoAtual);
+  const pagarTudo = Math.min(devedor, Math.max(0, saldoCreditos));
+  const fixas = [];
+  if (rs.emprestimo > 0) {
+    fixas.push('<li>' + esc(t('caderno.emprestimoCriacao')) + ' <b>' + esc(comSinal(rs.emprestimo)) + '</b> <button class="btn mini link" data-a="aba" data-id="contrato" data-topo="1">' + esc(t('caderno.mudarNaCriacao')) + '</button></li>');
+  }
+  if (rs.bonusEmprestado > 0) fixas.push('<li>' + esc(t('caderno.bonusEmprestado')) + ' <b>' + esc(comSinal(rs.bonusEmprestado)) + '</b></li>');
+  const itens = fixas.concat(E.emprestimos.map((a, i) => '<li>' + esc(a.descricao || '-') + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>'));
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.emprestimos')) + '</h2>' +
     '<div class="numeros"><span>' + esc(t('caderno.devedor')) + ' <b>' + fmt(rs.saldoDevedor) + '</b></span><span>' + esc(t('caderno.limite')) + ' <b>' + (rs.limiteEmprestimoAtual == null ? '?' : fmt(rs.limiteEmprestimoAtual)) + '</b></span></div>' +
-    '<p class="dica">' + esc(t('caderno.emprestimosDica', String(taxa).replace('.', ','))) + '</p>' +
-    (E.emprestimos.length ? '<ul class="lista-meus">' + E.emprestimos.map((a, i) => '<li>' + esc(a.descricao || '-') + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>').join('') + '</ul>' : '') +
+    '<p class="dica">' + esc(t('caderno.emprestimosDica', String(taxa).replace('.', ','))) + (fixas.length ? ' ' + esc(t('caderno.umSaldoSo')) : '') + '</p>' +
+    (itens.length ? '<ul class="lista-meus">' + itens.join('') + '</ul>' : '') +
+    (devedor > 0 && !E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.pagarDepois')) + '</p>' : '') +
     '<div class="formulario">' + campoTexto('em-desc', t('caderno.descricao'), '') + campoNumero('em-valor', t('caderno.valor'), '') + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="emprestimo-pegar">' + esc(t('caderno.pegar')) + '</button><button class="btn" data-a="emprestimo-pagar">' + esc(t('caderno.pagar')) + '</button>' +
-    (juros > 0 ? '<button class="btn" data-a="juros" data-id="' + juros + '">' + esc(t('caderno.juros', fmt(juros))) + '</button>' : '') + '</div></div>';
+    (E.chargenEncerrado && pagarTudo > 0 ? '<button class="btn" data-a="emprestimo-quitar" data-id="' + pagarTudo + '">' + esc(t(pagarTudo >= devedor ? 'caderno.quitar' : 'caderno.pagarQuanto', fmt(pagarTudo))) + '</button>' : '') +
+    (E.chargenEncerrado && juros > 0 ? '<button class="btn" data-a="juros" data-id="' + divJuros.credito + ':' + divJuros.emprestimo + ':' + divJuros.divida + '">' + esc(t('caderno.juros', fmt(juros))) + '</button>' : '') + '</div>' +
+    (E.chargenEncerrado && juros > 0 && divJuros.credito < juros ? '<p class="dica">' + esc(t('caderno.jurosSemCredito', fmt(divJuros.credito), fmt(divJuros.emprestimo), fmt(divJuros.divida))) + '</p>' : '') +
+    '</div>';
 
   // Ajustes (créditos e IMG)
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.ajustes')) + '</h2><p class="dica">' + esc(t('caderno.ajustesDica')) + '</p>' +
@@ -4513,7 +4528,21 @@ function aoClicar(ev) {
       break;
     }
     case 'emprestimo-remover': aplicar((e) => e.emprestimos.splice(i, 1)); break;
-    case 'juros': aplicar((e) => e.ajustes.push({ descricao: t('caderno.jurosDesc'), valor: -Math.abs(parseInt(id, 10) || 0) })); break;
+    case 'emprestimo-quitar': {
+      const v = Math.abs(parseInt(id, 10) || 0);
+      if (v) aplicar((e) => e.emprestimos.push({ descricao: t('caderno.pagar'), valor: -v }));
+      break;
+    }
+    case 'juros': {
+      // "credito:emprestimo:divida" (dividirJuros); um número só, de saves de tela antiga, sai todo do crédito.
+      const [c, em, d] = String(id || '').split(':').map((x) => Math.abs(parseInt(x, 10) || 0));
+      aplicar((e) => {
+        if (c) e.ajustes.push({ descricao: t('caderno.jurosDesc'), valor: -c });
+        if (em) e.emprestimos.push({ descricao: t('caderno.jurosNoEmprestimo'), valor: em });
+        if (d) e.ajustes.push({ descricao: t('caderno.jurosDivida'), valor: -d });
+      });
+      break;
+    }
     case 'ajuste-adicionar': {
       const v = parseInt(($('#aj-valor') || {}).value, 10) || 0;
       const im = parseInt(($('#aj-img') || {}).value, 10) || 0;

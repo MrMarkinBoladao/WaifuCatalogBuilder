@@ -1093,6 +1093,17 @@ export const SITUACOES_MISSAO = ['concluida', 'andamento', 'falhou'];
 export const CATEGORIAS_MISSAO = ['Interventions', 'Diversions', 'Retrievals', 'Incursions', 'Mantling', 'Challenge Runs', 'Contractor Requests', 'Other'];
 // Limite de empréstimo: +100 por mundo novo visitado, até 5.000 (Company Services, Empréstimo).
 export const LIMITE_EMPRESTIMO_MAXIMO = 5000;
+
+// Juros do empréstimo (Loans): saem do saldo de créditos; o que faltar entra no empréstimo até o limite atual,
+// e o que passar do limite (ou tudo, se já está acima dele) vira dívida (saldo de créditos negativo).
+export function dividirJuros(juros, saldoCreditos, devedor, limite) {
+  const j = Math.max(0, Math.trunc(Number(juros) || 0));
+  const credito = Math.min(j, Math.max(0, Math.trunc(Number(saldoCreditos) || 0)));
+  const resto = j - credito;
+  const cabe = limite == null ? resto : Math.max(0, Math.trunc(Number(limite)) - Math.max(0, Math.trunc(Number(devedor) || 0)));
+  const emprestimo = Math.min(resto, cabe);
+  return { credito, emprestimo, divida: resto - emprestimo };
+}
 export const LIMITE_POR_MUNDO = 100;
 const MOTIVO_SEM_REBATE = {
   vendida: 'vendida: o desconto se perde',
@@ -2646,7 +2657,8 @@ export function calcular(estadoEntrada, dados) {
   if (!estado.chargenEncerrado) {
     if (missoes.length) aviso('AVISO', 'Missões não existem durante a criação: marque "Chargen encerrado" no Caderno antes de lançar missões.');
     if (batalhas.length) aviso('AVISO', 'PvP acontece depois da criação: marque "Chargen encerrado" no Caderno antes de lançar lutas no diário de PvP.');
-    if (emprestimos.length) aviso('AVISO', 'Empréstimo depois do chargen lançado com o chargen ainda aberto: na criação, use o campo Empréstimo na criação.');
+    if (emprestimos.some((a) => Math.trunc(Number(a.valor)) > 0)) aviso('AVISO', 'Empréstimo depois do chargen lançado com o chargen ainda aberto: na criação, use o campo Empréstimo na criação.');
+    if (emprestimos.some((a) => Math.trunc(Number(a.valor)) < 0)) aviso('AVISO', 'Pagamento de empréstimo lançado com o chargen ainda aberto: na criação, diminua o Empréstimo na criação.');
   } else if (estado.foto && typeof estado.foto === 'object') {
     const f = estado.foto;
     const mudou = [];
