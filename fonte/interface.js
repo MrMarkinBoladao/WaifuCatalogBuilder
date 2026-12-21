@@ -54,7 +54,7 @@ let mensagemMeus = null; // { erro, texto }
 let meusMarcados = new Set(); // ids marcados para exportar
 let codigoMeus = ''; // último código gerado em Meus personagens
 let codigoMeusQtd = 0;
-let modoImportarMeus = 'manter'; // o que fazer com um personagem que já existe com outros dados
+let conflitosMeus = []; // [{ importado, atual }] da última importação, esperando a pessoa escolher
 // texto: 'completo' (documento + resumo) ou 'resumo'; filtro: 'todas', 'disponiveis' ou 'compradas'.
 // esconderBloqueadas é o nome antigo do filtro 'disponiveis' e continua gravado para quem volta a uma versão anterior.
 let prefs = { texto: 'completo', esconderBloqueadas: false, filtro: 'todas' };
@@ -3168,7 +3168,7 @@ async function importarMeus(conteudo) {
   if (pareceCodigoDaBuild(txt)) return falha('meus.erro.build');
   const lido = pareceCodigoDosMeus(txt) ? await lerCodigoDosMeus(txt) : lerImportacaoMeus(txt);
   if (lido.erro) return falha('meus.erro.' + lido.erro);
-  const m = importarMeusSemConflito(meus, lido.registros, modoImportarMeus);
+  const m = importarMeusSemConflito(meus, lido.registros, 'manter');
   meus = m.lista;
   gravarMeus();
   const novos = m.adicionados + m.copias;
@@ -3176,11 +3176,28 @@ async function importarMeus(conteudo) {
   if (m.substituidos) partes.push(t('meus.substituidos', m.substituidos));
   if (m.copias) partes.push(t('meus.copias', m.copias));
   if (m.iguais) partes.push(t('meus.iguais', m.iguais));
-  if (m.mantidos) partes.push(t('meus.mantidos', m.mantidos));
   if (lido.ignorados) partes.push(t('meus.ignorados', lido.ignorados));
+  conflitosMeus = m.conflitos;
   mensagemMeus = { erro: false, texto: partes.join(' ') };
   const campo = $('#meus-texto');
   if (campo) campo.value = '';
+  recalcular();
+  renderizarTudo();
+}
+
+// A pessoa decide o que fazer com os importados que já existiam aqui com outros dados.
+function resolverConflitosMeus(modo) {
+  const pendentes = conflitosMeus.map((c) => c.importado);
+  conflitosMeus = [];
+  if (!MODOS_IMPORTAR_MEUS.includes(modo) || modo === 'manter' || !pendentes.length) {
+    mensagemMeus = { erro: false, texto: t('meus.conflitoMantidos', pendentes.length) };
+    renderizarTudo();
+    return;
+  }
+  const m = importarMeusSemConflito(meus, pendentes, modo);
+  meus = m.lista;
+  gravarMeus();
+  mensagemMeus = { erro: false, texto: t(modo === 'substituir' ? 'meus.substituidos' : 'meus.copiasFeitas', modo === 'substituir' ? m.substituidos : m.copias) };
   recalcular();
   renderizarTudo();
 }
@@ -3259,11 +3276,20 @@ function renderMeus() {
         : '') +
       '</div>'
     : '';
-  const radio = (modo) => '<label class="check"><input type="radio" name="meus-modo" data-a="meus-modo" value="' + modo + '"' + (modoImportarMeus === modo ? ' checked' : '') + '> ' + esc(t('meus.modo.' + modo)) + '</label>';
+  conflitosMeus = conflitosMeus.filter((c) => c.importado && c.importado.nome);
+  const conflitos = conflitosMeus.length
+    ? '<div class="conflito-meus mensagem" role="group" aria-label="' + esc(t('meus.conflitoTitulo', conflitosMeus.length)) + '"><p><b>' + esc(t('meus.conflitoTitulo', conflitosMeus.length)) + '</b></p>' +
+      '<ul>' + conflitosMeus.map((c) => '<li>' + esc(c.importado.nome + (c.importado.obra ? ' (' + c.importado.obra + ')' : '')) + ' <span class="dica">' +
+        esc(t('meus.conflitoLinha', c.atual ? 'T' + c.atual.tier : '-', 'T' + c.importado.tier)) + '</span></li>').join('') + '</ul>' +
+      '<p class="dica">' + esc(t('meus.conflitoDica')) + '</p><div class="linha-botoes">' +
+      MODOS_IMPORTAR_MEUS.map((modo) => '<button class="btn' + (modo === 'manter' ? ' primario' : '') + '" data-a="meus-conflito" data-id="' + modo + '" data-foco="meus-conflito:' + modo + '">' + esc(t('meus.modo.' + modo)) + '</button>').join('') +
+      '</div></div>'
+    : '';
   return '<div class="painel-bloco meus" id="meus"><h2>' + esc(t('meus.titulo', meus.length)) + '</h2>' +
     '<p class="dica">' + esc(t('meus.dica')) + '</p>' +
     '<div class="linha-botoes"><button class="btn" data-a="meu-novo" data-foco="meu-novo">' + esc(t('meus.novo')) + '</button></div>' +
     (mensagemMeus ? '<p class="mensagem' + (mensagemMeus.erro ? ' erro' : '') + '" role="status">' + esc(mensagemMeus.texto) + '</p>' : '') +
+    conflitos +
     (meuEmEdicao ? editorMeu() : '') +
     (lista.length ? '<ul class="lista-meus">' + lista.map((m) =>
       '<li><label class="check marca-meu"><input type="checkbox" data-a="meu-marcar" data-id="' + esc(m.id) + '" data-foco="meu-marcar:' + esc(m.id) + '"' + (meusMarcados.has(m.id) ? ' checked' : '') +
@@ -3275,7 +3301,6 @@ function renderMeus() {
     '<details class="importar-meus"' + (meus.length ? '' : ' open') + '><summary>' + esc(t('meus.importarTitulo')) + '</summary>' +
     '<p class="dica">' + esc(t('meus.importarDica')) + '</p>' +
     '<textarea class="texto-build codigo-build" style="min-height:6rem" id="meus-texto" placeholder="WCP1.…" aria-label="' + esc(t('meus.importarTitulo')) + '"></textarea>' +
-    '<fieldset class="modo-meus"><legend>' + esc(t('meus.modoTitulo')) + '</legend>' + MODOS_IMPORTAR_MEUS.map(radio).join('') + '</fieldset>' +
     '<div class="linha-botoes"><button class="btn primario" data-a="meus-importar" data-foco="meus-importar">' + esc(t('meus.importarBtn')) + '</button>' +
     '<button class="btn" data-a="meus-colar" data-foco="meus-colar">' + esc(t('codigo.colar')) + '</button>' +
     '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('importar.arquivo')) + '<input type="file" accept=".json,.txt,application/json,text/plain" data-a="meus-arquivo" class="visualmente-oculto"></label></div></details>' +
@@ -4696,6 +4721,7 @@ function aoClicar(ev) {
     case 'meus-exportar-marcados': exportarMeus(false); break;
     case 'meus-exportar-todos': exportarMeus(true); break;
     case 'meus-copiar-codigo': copiarCodigoMeus(); break;
+    case 'meus-conflito': resolverConflitosMeus(id); break;
     case 'meus-colar':
       if (navigator.clipboard && navigator.clipboard.readText) {
         navigator.clipboard.readText().then((x) => { const c = $('#meus-texto'); if (c) { c.value = x; c.focus(); } }, () => { mensagemMeus = { erro: true, texto: t('codigo.colarFalhou') }; renderizarTudo(); });
@@ -5020,7 +5046,6 @@ function aoMudar(ev) {
       if (el.checked) meusMarcados.add(id); else meusMarcados.delete(id);
       renderizarTudo();
       break;
-    case 'meus-modo': if (MODOS_IMPORTAR_MEUS.includes(v)) modoImportarMeus = v; break;
     case 'meus-arquivo': {
       const f = el.files && el.files[0];
       if (!f) break;

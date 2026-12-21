@@ -141,7 +141,8 @@ export function importarMeusSemConflito(atuais, novos, modo = 'manter') {
     ids.add(novo);
     return novo;
   };
-  const r = { lista, adicionados: 0, iguais: 0, mantidos: 0, substituidos: 0, copias: 0 };
+  // conflitos: os importados que já existiam aqui com outros dados e ficaram de fora (modo 'manter'), para a pessoa decidir depois.
+  const r = { lista, adicionados: 0, iguais: 0, mantidos: 0, substituidos: 0, copias: 0, conflitos: [] };
   for (const n0 of novos || []) {
     if (!n0 || !n0.nome) continue;
     const n = { ...n0, tags: (n0.tags || []).slice() };
@@ -161,6 +162,7 @@ export function importarMeusSemConflito(atuais, novos, modo = 'manter') {
       r.copias++;
     } else {
       r.mantidos++;
+      r.conflitos.push({ importado: n, atual: lista[i] });
     }
   }
   return r;
