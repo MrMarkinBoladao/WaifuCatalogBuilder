@@ -172,7 +172,7 @@ export function lerItemDeMissao(tipo, v, buscarPerk) {
 }
 
 export function linhaDeEmprestimo(l) {
-  return ['- ' + limparTexto(l.nome), 'valor ' + sinalTxt(l.valor), 'devedor ' + l.devedor, 'saldo ' + l.saldo].join(' | ');
+  return ['- ' + limparTexto(l.nome), 'valor ' + sinalTxt(l.valor)].concat(l.paga ? ['paga ' + limparTexto(l.paga)] : [], ['devedor ' + l.devedor, 'saldo ' + l.saldo]).join(' | ');
 }
 
 export function linhaDeRecompra(l) {
@@ -231,6 +231,7 @@ function renderizarEmPortugues(r, dados) {
   out.push('Intensity: ' + rs.intensity);
   out.push('Budget inicial: ' + (rs.budgetInicial == null ? 0 : rs.budgetInicial));
   out.push('Empréstimo na criação: ' + rs.emprestimo);
+  if (rs.emprestimoNome) out.push('Nome do empréstimo na criação: ' + limparTexto(rs.emprestimoNome));
   out.push('Limite de empréstimo: ' + (rs.limiteEmprestimo == null ? 0 : rs.limiteEmprestimo));
   if (rs.drx) {
     const v = rs.drx.verbas;
@@ -422,6 +423,7 @@ export function importarTexto(texto, dados) {
       else estado.dr = numero(v) == null ? 1 : numero(v);
     } else if (m[1] === 'DR do mundo') estado.dr = numero(v) == null ? 1 : numero(v);
     else if (m[1] === 'Empréstimo na criação') estado.emprestimo = numero(v) || 0;
+    else if (m[1] === 'Nome do empréstimo na criação') estado.emprestimoNome = v;
     else if (m[1] === 'Arquétipos da origem') estado.arquetipos = v.split(',').map((x) => x.trim()).filter(Boolean);
     else if (m[1] === 'Tier do contractor') estado.tierContractor = v;
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
@@ -711,7 +713,9 @@ export function importarTexto(texto, dados) {
   for (const l of blocos.get('Loans') || []) {
     if (!l.startsWith('- ')) continue;
     const c = camposDe(l);
-    estado.emprestimos.push({ descricao: c.nome, valor: numero(c.valor) || 0 });
+    const em = { descricao: c.nome, valor: numero(c.valor) || 0 };
+    if (c.paga) em.paga = c.paga;
+    estado.emprestimos.push(em);
   }
   for (const l of blocos.get('Mundos visitados') || []) {
     if (!l.startsWith('- ')) continue;
@@ -820,7 +824,7 @@ function secaoSemAvisos(linhas) {
 const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', 'Pessoas e tags': 'People and tags', 'Conferência': 'Check', Avisos: 'Warnings' };
 const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
-  'Empréstimo na criação': 'Chargen loan', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
+  'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
   'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'DR X, 7 dias': 'DR X, 7 days', 'Tempest, quem usa': 'Tempest, wearing',
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
@@ -841,7 +845,7 @@ const TXEN_CAMPOS = {
   local: 'location', escopo: 'scope', categoria: 'category', situacao: 'state', recompensa: 'reward', obrigatoria: 'mandatory', objetivo: 'objective',
   condicao: 'condition', outras: 'other', tipo: 'type', resultado: 'result', quando: 'when', oponente: 'opponent', estilo: 'style', premio: 'prize',
   aposta: 'wager', perda: 'loss', aliados: 'allies', lutaram: 'fought', baixas: 'casualties', conheceu: 'met', notas: 'notes', valor: 'value',
-  devedor: 'owed', pontos: 'points', origem: 'origin',
+  devedor: 'owed', pontos: 'points', origem: 'origin', paga: 'pays',
 };
 const TXEN_VALORES = {
   entrada: { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin' },
