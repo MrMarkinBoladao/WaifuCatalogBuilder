@@ -112,6 +112,82 @@ export function mesclarMeus(atuais, novos) {
   return { lista, adicionados, atualizados };
 }
 
+// Importar sem conflito: nada que já existe é apagado por engano.
+// - Personagem novo entra (com id novo se o id já estiver em uso).
+// - O mesmo personagem (mesmo nome e obra, mesmo uid do Interactive, ou mesmo id com o nome ou a obra iguais) com os mesmos dados é pulado.
+// - O mesmo personagem com dados diferentes segue o modo: 'manter' (fica o que você já tem), 'substituir' (fica o importado,
+//   com o id de antes) ou 'ambos' (o importado entra como outro personagem, com id novo).
+export const MODOS_IMPORTAR_MEUS = ['manter', 'substituir', 'ambos'];
+
+const assinaturaMeu = (r) => JSON.stringify([
+  chaveMeu(r.nome), chaveMeu(r.obra), chaveMeu(r.sub), String(r.tier), (r.tags || []).slice().sort(),
+  r.uid == null ? null : String(r.uid), String(r.nota || '').trim(),
+]);
+
+// O id só conta quando o nome ou a obra também batem: um id igual com nome e obra diferentes é outro personagem.
+const mesmoMeu = (r, n) => {
+  const nome = chaveMeu(r.nome) === chaveMeu(n.nome);
+  const obra = chaveMeu(r.obra) === chaveMeu(n.obra);
+  return (nome && obra) || (r.id === n.id && (nome || obra)) || (n.uid != null && r.uid != null && String(r.uid) === String(n.uid));
+};
+
+export function importarMeusSemConflito(atuais, novos, modo = 'manter') {
+  if (!MODOS_IMPORTAR_MEUS.includes(modo)) modo = 'manter';
+  const lista = (atuais || []).map((r) => ({ ...r }));
+  const ids = new Set(lista.map((r) => r.id));
+  const idLivre = (id) => {
+    let novo = id;
+    while (!novo || ids.has(novo)) novo = novoIdMeu();
+    ids.add(novo);
+    return novo;
+  };
+  const r = { lista, adicionados: 0, iguais: 0, mantidos: 0, substituidos: 0, copias: 0 };
+  for (const n0 of novos || []) {
+    if (!n0 || !n0.nome) continue;
+    const n = { ...n0, tags: (n0.tags || []).slice() };
+    const i = lista.findIndex((x) => mesmoMeu(x, n));
+    if (i < 0) {
+      n.id = idLivre(n.id);
+      lista.push(n);
+      r.adicionados++;
+    } else if (assinaturaMeu(lista[i]) === assinaturaMeu(n)) {
+      r.iguais++;
+    } else if (modo === 'substituir') {
+      lista[i] = { ...n, id: lista[i].id };
+      r.substituidos++;
+    } else if (modo === 'ambos') {
+      n.id = idLivre(null);
+      lista.push(n);
+      r.copias++;
+    } else {
+      r.mantidos++;
+    }
+  }
+  return r;
+}
+
+// Os personagens marcados, na ordem da lista guardada. Sem nada marcado, a lista fica vazia.
+export function meusSelecionados(lista, marcados) {
+  const set = marcados instanceof Set ? marcados : new Set(marcados || []);
+  return (lista || []).filter((p) => set.has(p.id));
+}
+
+// Forma curta de um personagem para o código (WCP): só o que tem valor.
+export function meuCurto(r) {
+  const o = { i: r.id, n: r.nome, t: r.tier };
+  if (r.obra) o.o = r.obra;
+  if (r.sub) o.s = r.sub;
+  if (r.tags && r.tags.length) o.b = r.tags.slice();
+  if (r.uid != null) o.u = r.uid;
+  if (r.nota) o.x = r.nota;
+  return o;
+}
+
+export function meuDoCurto(o) {
+  if (!o || typeof o !== 'object') return null;
+  return registroMeu({ id: o.i, nome: o.n, obra: o.o, sub: o.s, tier: o.t, tags: o.b, uid: o.u, nota: o.x });
+}
+
 export function backupMeus(lista) {
   return JSON.stringify({ formato: FORMATO_MEUS, personagens: lista || [] }, null, 2);
 }

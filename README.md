@@ -41,7 +41,7 @@ The language selector at the top (with flags, like in the BuildFix) switches bet
 - **Intensity rules.** À la carte and Expiring Warranty (Warranty Plan per person, at 40 and 20), No Skill Framework (Template Stacking at 10), Submissive and Yeetable (buy only with Yeet), Snail Mail, Only One Heritage, Ancestral Diversity (one more root per fully bought Heritage), Cash Still Rules (spending the starting budget becomes a loan at 20%) and Intensity Buybacks in the Notebook (500, 1,000, 1,500... per point).
 - **Notebook.** Tick *Chargen finished* and the app keeps a snapshot of the build, then lists what changed since. It tracks worlds visited (each one raising the loan limit), loans and interest, credit adjustments, power swaps and the status of each retinue member (in retinue, sold, dead, exiled, traded away).
 - **People and tags.** Each person gets their Defense tags from the character bank or from *My characters*; tags can be changed by hand and saved.
-- **My characters.** Your own character bank, with tags, to reuse in any build.
+- **My characters.** Your own character bank, with tags, to reuse in any build. Tick some characters (or all of them) to make a short code, send it by chat and import it on another device: nothing you already have there is overwritten, identical characters are skipped, and you choose whether a character that differs keeps your version, takes the imported one or keeps both.
 - **PvP.** PvP Asset Value and PvP Credit Value following the Other Contractors rules, plus calculators for Invasion, allies and Arranged PvP wagers and prizes.
 
 ### The side panel
