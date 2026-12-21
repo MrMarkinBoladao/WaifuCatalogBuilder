@@ -241,6 +241,7 @@ function normalizarEstado(e) {
   out.drxSeteDias = out.drxSeteDias === true;
   out.tempest = normalizarTempest(out.tempest);
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
+  out.emprestimoNome = typeof out.emprestimoNome === 'string' ? out.emprestimoNome : '';
   out.compras = migrarCompraPelaLista(migrarTalentSharing(migrarTemplateStacking(out.compras)), D ? idsCompradosPelaLista(D) : null);
   return out;
 }
@@ -1836,6 +1837,7 @@ function renderContrato() {
     '<label class="campo">' + esc(t(E.drx ? 'contrato.drMundo' : 'contrato.dr')) + '<select data-a="campo-num" data-k="dr">' +
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('contrato.emprestimo')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="emprestimo" value="' + esc(E.emprestimo) + '"></label>' +
+    '<label class="campo">' + esc(t('contrato.emprestimoNome')) + '<input type="text" maxlength="200" data-a="campo" data-k="emprestimoNome" value="' + esc(E.emprestimoNome || '') + '" placeholder="' + esc(t('caderno.emprestimoCriacao')) + '"></label>' +
     '</div>' +
     '<p class="dica">' + esc(t('contrato.limite', emprestimoMax == null ? '?' : emprestimoMax)) + ' ' + esc(t('contrato.ondePagar')) + ' <button class="btn mini link" data-a="aba" data-id="caderno" data-topo="1">' + esc(t('aba.caderno')) + ' →</button></p></div>' +
     renderVerbasDrx() +
@@ -2474,17 +2476,37 @@ function renderCaderno() {
   const juros = Math.ceil((devedor * taxa) / 100);
   const divJuros = dividirJuros(juros, saldoCreditos, devedor, rs.limiteEmprestimoAtual);
   const pagarTudo = Math.min(devedor, Math.max(0, saldoCreditos));
-  const fixas = [];
-  if (rs.emprestimo > 0) {
-    fixas.push('<li>' + esc(t('caderno.emprestimoCriacao')) + ' <b>' + esc(comSinal(rs.emprestimo)) + '</b> <button class="btn mini link" data-a="aba" data-id="contrato" data-topo="1">' + esc(t('caderno.mudarNaCriacao')) + '</button></li>');
-  }
-  if (rs.bonusEmprestado > 0) fixas.push('<li>' + esc(t('caderno.bonusEmprestado')) + ' <b>' + esc(comSinal(rs.bonusEmprestado)) + '</b></li>');
-  const itens = fixas.concat(E.emprestimos.map((a, i) => '<li>' + esc(a.descricao || '-') + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>'));
+  // Cada empréstimo com o nome dele, quanto falta e um botão Pagar; os pagamentos aparecem depois, com Remover.
+  const abertos = rs.emprestimosAbertos || [];
+  const temFixas = abertos.some((l) => l.chave === 'criacao' || l.chave === 'bonus');
+  const creditos = Math.max(0, saldoCreditos);
+  const nomeDaLinha = (l) => (l.chave === 'criacao' ? l.nome || t('caderno.emprestimoCriacao') : l.chave === 'bonus' ? t('caderno.bonusEmprestado') : l.nome || t('caderno.pegar'));
+  let semCreditoParaPagar = false;
+  const linhaAberta = (l) => {
+    const nome = nomeDaLinha(l);
+    const quanto = Math.min(l.resta, creditos);
+    let pagar = '';
+    if (E.chargenEncerrado && l.resta > 0) {
+      if (quanto > 0) pagar = ' <button class="btn mini" data-a="emprestimo-pagar-linha" data-id="' + quanto + '" data-k="' + esc(l.ref) + '" data-nome="' + esc(nome) + '" aria-label="' + esc(t('caderno.pagarEste', nome)) + '">' + esc(quanto >= l.resta ? t('caderno.pagarLinha', fmt(quanto)) : t('caderno.pagarParte', fmt(quanto))) + '</button>';
+      else {
+        semCreditoParaPagar = true;
+        pagar = ' <button class="btn mini" disabled title="' + esc(t('caderno.semCreditoParaPagar')) + '">' + esc(t('caderno.pagarLinha', fmt(l.resta))) + '</button>';
+      }
+    }
+    const resta = l.resta <= 0 ? ' <span class="selo-estado gratis">' + esc(t('caderno.quitado')) + '</span>' : l.resta < l.valor ? ' <span class="dica">' + esc(t('caderno.falta', fmt(l.resta))) + '</span>' : '';
+    const extra = l.chave === 'criacao' ? ' <button class="btn mini link" data-a="aba" data-id="contrato" data-topo="1">' + esc(t('caderno.mudarNaCriacao')) + '</button>'
+      : typeof l.chave === 'number' ? ' <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + l.chave + '">' + esc(t('op.remover')) + '</button>' : '';
+    return '<li><b>' + esc(nome) + '</b> ' + esc(comSinal(l.valor)) + resta + pagar + extra + '</li>';
+  };
+  const pagamentos = E.emprestimos.map((a, i) => [a, i]).filter(([a]) => Math.trunc(Number(a && a.valor) || 0) < 0)
+    .map(([a, i]) => '<li>' + esc(a.descricao || '-') + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>');
+  const itens = abertos.map(linhaAberta).concat(pagamentos);
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.emprestimos')) + '</h2>' +
     '<div class="numeros"><span>' + esc(t('caderno.devedor')) + ' <b>' + fmt(rs.saldoDevedor) + '</b></span><span>' + esc(t('caderno.limite')) + ' <b>' + (rs.limiteEmprestimoAtual == null ? '?' : fmt(rs.limiteEmprestimoAtual)) + '</b></span></div>' +
-    '<p class="dica">' + esc(t('caderno.emprestimosDica', String(taxa).replace('.', ','))) + (fixas.length ? ' ' + esc(t('caderno.umSaldoSo')) : '') + '</p>' +
+    '<p class="dica">' + esc(t('caderno.emprestimosDica', String(taxa).replace('.', ','))) + (temFixas ? ' ' + esc(t('caderno.umSaldoSo')) : '') + '</p>' +
     (itens.length ? '<ul class="lista-meus">' + itens.join('') + '</ul>' : '') +
     (devedor > 0 && !E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.pagarDepois')) + '</p>' : '') +
+    (semCreditoParaPagar ? '<p class="dica">' + esc(t('caderno.semCreditoParaPagar')) + '</p>' : '') +
     '<div class="formulario">' + campoTexto('em-desc', t('caderno.descricao'), '') + campoNumero('em-valor', t('caderno.valor'), '') + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="emprestimo-pegar">' + esc(t('caderno.pegar')) + '</button><button class="btn" data-a="emprestimo-pagar">' + esc(t('caderno.pagar')) + '</button>' +
     (E.chargenEncerrado && pagarTudo > 0 ? '<button class="btn" data-a="emprestimo-quitar" data-id="' + pagarTudo + '">' + esc(t(pagarTudo >= devedor ? 'caderno.quitar' : 'caderno.pagarQuanto', fmt(pagarTudo))) + '</button>' : '') +
@@ -4528,6 +4550,13 @@ function aoClicar(ev) {
       break;
     }
     case 'emprestimo-remover': aplicar((e) => e.emprestimos.splice(i, 1)); break;
+    case 'emprestimo-pagar-linha': {
+      const v = Math.abs(parseInt(id, 10) || 0);
+      const ref = el.getAttribute('data-k') || '';
+      const nome = el.getAttribute('data-nome') || ref;
+      if (v) aplicar((e) => e.emprestimos.push({ descricao: t('caderno.pagamentoDe', nome), valor: -v, paga: ref }));
+      break;
+    }
     case 'emprestimo-quitar': {
       const v = Math.abs(parseInt(id, 10) || 0);
       if (v) aplicar((e) => e.emprestimos.push({ descricao: t('caderno.pagar'), valor: -v }));

@@ -974,6 +974,7 @@ export function estadoVazio() {
     dr: 1,
     drx: false, // Danger Rating X: o modo de criação em que a companion de tier X ou Y faz o contrato (Basic Rules)
     emprestimo: 0,
+    emprestimoNome: '', // nome que o usuário dá ao empréstimo na criação (opcional)
     intensity: [],
     origem: null, // { id, escolha, obra? }
     origemParceiro: null, // Couple's Account: { nome, id, escolha, obra?, custoManual? } — só a mais cara das duas origens é paga
@@ -992,7 +993,7 @@ export function estadoVazio() {
     // { nome, local, escopo, categoria, situacao, creditos, img, itens, outras } — só as concluídas pagam.
     // itens: [{ tipo: 'perk', id, escolha, recusado }] ou [{ tipo: 'companion', nome, obra, tier, papel, estado, recusado }]
     missoes: [],
-    emprestimos: [], // { descricao, valor } — empréstimo depois do chargen (valor > 0) ou pagamento da dívida (valor < 0)
+    emprestimos: [], // { descricao, valor, paga? } — empréstimo depois do chargen (valor > 0) ou pagamento da dívida (valor < 0); `paga` é o nome do empréstimo que o pagamento quita
     ajustes: [], // { descricao, valor } — créditos ganhos ou gastos fora do catálogo (Specific credit modifiers)
     recompras: [], // { id, pontos } — Intensity Buybacks, depois de 180 dias de contrato
     mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
@@ -1093,6 +1094,38 @@ export const SITUACOES_MISSAO = ['concluida', 'andamento', 'falhou'];
 export const CATEGORIAS_MISSAO = ['Interventions', 'Diversions', 'Retrievals', 'Incursions', 'Mantling', 'Challenge Runs', 'Contractor Requests', 'Other'];
 // Limite de empréstimo: +100 por mundo novo visitado, até 5.000 (Company Services, Empréstimo).
 export const LIMITE_EMPRESTIMO_MAXIMO = 5000;
+
+// Cada empréstimo do saldo devedor e quanto ainda falta dele. O documento trata todos como um saldo só (Loans);
+// isto só reparte os pagamentos para a tela: o pagamento com `paga` vai para o empréstimo com esse nome, e o resto
+// quita os mais antigos primeiro. `chave`: 'criacao', 'bonus' ou o índice em estado.emprestimos.
+export function emprestimosAbertos(estado, emprestimo, bonusEmprestado) {
+  const ls = [];
+  const nomeCriacao = String((estado && estado.emprestimoNome) || '').trim();
+  // `ref` é o que vai no `paga` do pagamento (não muda com o idioma da tela).
+  if (emprestimo > 0) ls.push({ chave: 'criacao', nome: nomeCriacao, ref: nomeCriacao || 'Empréstimo na criação', valor: emprestimo, resta: emprestimo });
+  if (bonusEmprestado > 0) ls.push({ chave: 'bonus', nome: '', ref: 'Cash Still Rules', valor: bonusEmprestado, resta: bonusEmprestado });
+  const lista = (estado && estado.emprestimos) || [];
+  const pagamentos = [];
+  lista.forEach((a, i) => {
+    const v = Math.trunc(Number(a && a.valor) || 0);
+    if (v > 0) ls.push({ chave: i, nome: String(a.descricao || '').trim(), ref: String(a.descricao || '').trim(), valor: v, resta: v });
+    else if (v < 0) pagamentos.push({ v: -v, paga: String(a.paga || '').trim() });
+  });
+  for (const p of pagamentos) {
+    let falta = p.v;
+    if (p.paga) {
+      const alvo = ls.find((l) => l.resta > 0 && l.ref && normalizarNome(l.ref) === normalizarNome(p.paga));
+      if (alvo) { const x = Math.min(falta, alvo.resta); alvo.resta -= x; falta -= x; }
+    }
+    for (const l of ls) {
+      if (falta <= 0) break;
+      const x = Math.min(falta, l.resta);
+      l.resta -= x;
+      falta -= x;
+    }
+  }
+  return ls;
+}
 
 // Juros do empréstimo (Loans): saem do saldo de créditos; o que faltar entra no empréstimo até o limite atual,
 // e o que passar do limite (ou tudo, se já está acima dele) vira dívida (saldo de créditos negativo).
@@ -2570,7 +2603,8 @@ export function calcular(estadoEntrada, dados) {
       const v = Math.trunc(Number(a.valor));
       saldo += v;
       devedor += v;
-      return { tipo: 'emprestimo', nome: String(a.descricao || '').trim() || (v > 0 ? 'Loan' : 'Loan payment'), valor: v, saldo, devedor };
+      const paga = v < 0 && String(a.paga || '').trim() ? String(a.paga).trim() : null;
+      return { tipo: 'emprestimo', nome: String(a.descricao || '').trim() || (v > 0 ? 'Loan' : 'Loan payment'), valor: v, saldo, devedor, ...(paga ? { paga } : {}) };
     });
     blocos.push({ categoria: 'emprestimos', titulo: 'Loans', linhas: ls, subtotal: { gastos: 0, ganhos: 0 } });
   }
@@ -2781,6 +2815,8 @@ export function calcular(estadoEntrada, dados) {
       mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
       limiteEmprestimoAtual: limiteAtual,
       saldoDevedor: devedor,
+      emprestimoNome: String(estado.emprestimoNome || '').trim(),
+      emprestimosAbertos: emprestimosAbertos(estado, emprestimo, bonusEmprestado),
       bonusEmprestado,
       jurosPor30Dias: bonusEmprestado || (cfgRI.bonusViraEmprestimo && idsIntensity.includes(cfgRI.bonusViraEmprestimo)) ? cfgRI.jurosBonusViraEmprestimo || 20 : (eco.emprestimo && eco.emprestimo.jurosPor30Dias) || null,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
