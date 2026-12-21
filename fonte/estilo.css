@@ -620,6 +620,13 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .lista-verbas li { margin: 4px 0; }
 .lista-meus li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .lista-meus .btn.mini { margin-left: 6px; }
+.lista-meus .marca-meu { align-items: center; }
+.lista-meus .marca-meu input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
+.exportar-meus { margin: 14px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.exportar-meus h3 { margin: 0 0 4px; font-size: 1rem; }
+.exportar-meus .codigo-build { margin-top: 10px; }
+.modo-meus { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.modo-meus legend { font-size: .9rem; padding: 0 4px; }
 .editor-meu { border: 1px solid var(--accent); border-radius: var(--raio); background: var(--surface-2); padding: 12px 14px; margin: 10px 0; }
 .editor-meu h3 { margin: 0 0 8px; font-size: 1rem; }
 .importar-meus summary { margin-top: 10px; }

@@ -2,6 +2,8 @@
 // Um salvamento guarda o texto exportado da build (formato wcb/1): é o mesmo texto que o app importa e que a LLM lê.
 // O backup é um JSON com todos os salvamentos, o rascunho atual e o idioma.
 
+import { FORMATO_MEUS, meuCurto, meuDoCurto } from './personagens.js';
+
 export const FORMATO_BACKUP = 'wcb-backup/1';
 export const MAX_SALVAMENTOS = 60;
 const CABECALHO = 'WAIFU CATALOG BUILD';
@@ -253,5 +255,49 @@ export async function lerCodigoDaBuild(txt) {
   } catch (err) {
     if (err instanceof ErroDeBackup) throw err;
     throw new ErroDeBackup('O código está incompleto ou foi alterado. Copie de novo o código inteiro.');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Código de Meus personagens: os marcados (ou todos) num texto curto para colar no chat e importar em outro aparelho.
+// "WCP1." + base64url(deflate-raw(JSON)); sem CompressionStream, "WCP0." + base64url(JSON).
+// O JSON é { f: 'wcb-personagens/1', p: [ { i, n, o, s, t, b, u, x } ] } (id, nome, obra, sub, tier, tags, uid, nota).
+
+const PREFIXO_MEUS = /^WCP([01])\.([A-Za-z0-9_-]+)$/;
+
+export function pareceCodigoDosMeus(txt) {
+  return PREFIXO_MEUS.test(String(txt || '').replace(/\s+/g, ''));
+}
+
+export async function codigoDosMeus(lista) {
+  const bytes = new TextEncoder().encode(JSON.stringify({ f: FORMATO_MEUS, p: (lista || []).map(meuCurto) }));
+  if (typeof CompressionStream === 'function') {
+    try { return 'WCP1.' + paraBase64Url(await passarPorStream(bytes, new CompressionStream('deflate-raw'))); } catch (err) { /* sem compressão */ }
+  }
+  return 'WCP0.' + paraBase64Url(bytes);
+}
+
+// Devolve { registros, ignorados } ou { erro: 'codigo' | 'navegador' }.
+export async function lerCodigoDosMeus(txt) {
+  const m = PREFIXO_MEUS.exec(String(txt || '').replace(/\s+/g, ''));
+  if (!m) return { erro: 'codigo' };
+  try {
+    let bytes = deBase64Url(m[2]);
+    if (m[1] === '1') {
+      if (typeof DecompressionStream !== 'function') return { erro: 'navegador' };
+      bytes = await passarPorStream(bytes, new DecompressionStream('deflate-raw'));
+    }
+    const d = JSON.parse(new TextDecoder().decode(bytes));
+    if (!d || !Array.isArray(d.p)) return { erro: 'codigo' };
+    const registros = [];
+    let ignorados = 0;
+    for (const o of d.p) {
+      const r = meuDoCurto(o);
+      if (r) registros.push(r);
+      else ignorados++;
+    }
+    return { registros, ignorados };
+  } catch (err) {
+    return { erro: 'codigo' };
   }
 }

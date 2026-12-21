@@ -6,12 +6,13 @@ import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
-import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus } from './personagens.js';
+import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
 import { t, tm, tmExato, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
 import {
   ErroDeBackup, criarSalvamento, atualizarSalvamento, renomearSalvamento, apagarSalvamento, acharSalvamento, lerListaGuardada, guardarLista, montarBackup, lerBackup,
   mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup, codigoDaBuild, lerCodigoDaBuild, pareceCodigoDaBuild,
+  codigoDosMeus, lerCodigoDosMeus, pareceCodigoDosMeus,
 } from './saves.js';
 
 const CHAVE_RASCUNHO = 'wcb:rascunho';
@@ -50,6 +51,10 @@ let companionGanhaEmEdicao = null; // { de, i, k } da companion ganha em missão
 let meus = []; // Meus personagens (fonte/personagens.js)
 let meuEmEdicao = null; // registro em edição (cópia) ou null
 let mensagemMeus = null; // { erro, texto }
+let meusMarcados = new Set(); // ids marcados para exportar
+let codigoMeus = ''; // último código gerado em Meus personagens
+let codigoMeusQtd = 0;
+let modoImportarMeus = 'manter'; // o que fazer com um personagem que já existe com outros dados
 // texto: 'completo' (documento + resumo) ou 'resumo'; filtro: 'todas', 'disponiveis' ou 'compradas'.
 // esconderBloqueadas é o nome antigo do filtro 'disponiveis' e continua gravado para quem volta a uma versão anterior.
 let prefs = { texto: 'completo', esconderBloqueadas: false, filtro: 'todas' };
@@ -3151,15 +3156,63 @@ function salvarMeu() {
   renderizarTudo();
 }
 
-function importarMeus(conteudo) {
-  const lido = lerImportacaoMeus(conteudo);
-  if (lido.erro) { mensagemMeus = { erro: true, texto: t('meus.erro.' + lido.erro) }; renderizarTudo(); return; }
-  const m = mesclarMeus(meus, lido.registros);
+async function importarMeus(conteudo) {
+  const txt = String(conteudo || '');
+  const falha = (chave) => {
+    mensagemMeus = { erro: true, texto: t(chave) };
+    renderizarTudo();
+    const c = $('#meus-texto');
+    if (c) c.value = txt; // quem colou não perde o texto
+  };
+  if (!txt.trim()) return falha('meus.vazio');
+  if (pareceCodigoDaBuild(txt)) return falha('meus.erro.build');
+  const lido = pareceCodigoDosMeus(txt) ? await lerCodigoDosMeus(txt) : lerImportacaoMeus(txt);
+  if (lido.erro) return falha('meus.erro.' + lido.erro);
+  const m = importarMeusSemConflito(meus, lido.registros, modoImportarMeus);
   meus = m.lista;
   gravarMeus();
-  mensagemMeus = { erro: false, texto: t('meus.importados', m.adicionados, m.atualizados) + (lido.ignorados ? ' ' + t('meus.ignorados', lido.ignorados) : '') };
+  const novos = m.adicionados + m.copias;
+  const partes = novos || !(m.substituidos || m.iguais || m.mantidos) ? [t('meus.importados', novos)] : [];
+  if (m.substituidos) partes.push(t('meus.substituidos', m.substituidos));
+  if (m.copias) partes.push(t('meus.copias', m.copias));
+  if (m.iguais) partes.push(t('meus.iguais', m.iguais));
+  if (m.mantidos) partes.push(t('meus.mantidos', m.mantidos));
+  if (lido.ignorados) partes.push(t('meus.ignorados', lido.ignorados));
+  mensagemMeus = { erro: false, texto: partes.join(' ') };
+  const campo = $('#meus-texto');
+  if (campo) campo.value = '';
   recalcular();
   renderizarTudo();
+}
+
+async function exportarMeus(todos) {
+  const lista = todos ? meus.slice() : meusSelecionados(meus, meusMarcados);
+  if (!lista.length) { mensagemMeus = { erro: true, texto: t('meus.nadaMarcado') }; renderizarTudo(); return; }
+  try {
+    codigoMeus = await codigoDosMeus(lista);
+    codigoMeusQtd = lista.length;
+  } catch (err) {
+    codigoMeus = '';
+    mensagemMeus = { erro: true, texto: t('codigo.falhou') };
+    renderizarTudo();
+    return;
+  }
+  mensagemMeus = null;
+  renderizarTudo();
+  copiarCodigoMeus();
+}
+
+function copiarCodigoMeus() {
+  if (!codigoMeus) return;
+  const ok = () => { mensagemMeus = { erro: false, texto: t('meus.codigoCopiado', codigoMeusQtd) }; renderizarTudo(); };
+  const manual = () => {
+    mensagemMeus = { erro: false, texto: t('codigo.copieManual') };
+    renderizarTudo();
+    const ta = $('#meus-codigo');
+    if (ta) { ta.focus(); ta.select(); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(codigoMeus).then(ok, manual);
+  else manual();
 }
 
 function rotuloDaTag(s) {
@@ -3189,21 +3242,42 @@ function editorMeu() {
 
 function renderMeus() {
   const lista = meus.slice().sort((a, z) => a.nome.localeCompare(z.nome));
+  for (const id of [...meusMarcados]) if (!meus.some((x) => x.id === id)) meusMarcados.delete(id);
+  const nMarcados = meusMarcados.size;
+  const todosMarcados = meus.length > 0 && nMarcados === meus.length;
+  const exportar = meus.length
+    ? '<div class="exportar-meus"><h3>' + esc(t('meus.exportarTitulo')) + '</h3>' +
+      '<p class="dica">' + esc(t('meus.exportarDica')) + '</p>' +
+      '<div class="linha-botoes">' +
+      '<button class="btn" data-a="meus-marcar-todos" data-foco="meus-marcar-todos">' + esc(t(todosMarcados ? 'meus.desmarcarTodos' : 'meus.marcarTodos')) + '</button>' +
+      '<button class="btn primario" data-a="meus-exportar-marcados" data-foco="meus-exportar-marcados"' + (nMarcados ? '' : ' disabled') + '>' + esc(t('meus.exportarMarcados', nMarcados)) + '</button>' +
+      '<button class="btn" data-a="meus-exportar-todos" data-foco="meus-exportar-todos">' + esc(t('meus.exportarTodos', meus.length)) + '</button>' +
+      '<button class="btn" data-a="meus-baixar" data-foco="meus-baixar">' + esc(t('meus.baixar')) + '</button></div>' +
+      (codigoMeus
+        ? '<textarea class="texto-build codigo-build" readonly id="meus-codigo" aria-label="' + esc(t('meus.codigoRotulo')) + '">' + esc(codigoMeus) + '</textarea>' +
+          '<p class="dica">' + esc(t('meus.codigoTamanho', codigoMeusQtd, codigoMeus.length)) + ' <button class="btn mini" data-a="meus-copiar-codigo" data-foco="meus-copiar-codigo">' + esc(t('meus.copiarCodigo')) + '</button></p>'
+        : '') +
+      '</div>'
+    : '';
+  const radio = (modo) => '<label class="check"><input type="radio" name="meus-modo" data-a="meus-modo" value="' + modo + '"' + (modoImportarMeus === modo ? ' checked' : '') + '> ' + esc(t('meus.modo.' + modo)) + '</label>';
   return '<div class="painel-bloco meus" id="meus"><h2>' + esc(t('meus.titulo', meus.length)) + '</h2>' +
     '<p class="dica">' + esc(t('meus.dica')) + '</p>' +
-    '<div class="linha-botoes"><button class="btn" data-a="meu-novo" data-foco="meu-novo">' + esc(t('meus.novo')) + '</button>' +
-    '<button class="btn" data-a="meus-baixar"' + (meus.length ? '' : ' disabled') + '>' + esc(t('meus.baixar')) + '</button></div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="meu-novo" data-foco="meu-novo">' + esc(t('meus.novo')) + '</button></div>' +
     (mensagemMeus ? '<p class="mensagem' + (mensagemMeus.erro ? ' erro' : '') + '" role="status">' + esc(mensagemMeus.texto) + '</p>' : '') +
     (meuEmEdicao ? editorMeu() : '') +
     (lista.length ? '<ul class="lista-meus">' + lista.map((m) =>
-      '<li><b>' + esc(m.nome) + '</b> <span class="dica">' + esc((m.obra || '-') + (m.sub ? ' · ' + m.sub : '')) + '</span> <span class="ficha">T' + esc(m.tier) + '</span>' +
+      '<li><label class="check marca-meu"><input type="checkbox" data-a="meu-marcar" data-id="' + esc(m.id) + '" data-foco="meu-marcar:' + esc(m.id) + '"' + (meusMarcados.has(m.id) ? ' checked' : '') +
+      ' aria-label="' + esc(t('meus.marcar', m.nome)) + '"><b>' + esc(m.nome) + '</b></label> <span class="dica">' + esc((m.obra || '-') + (m.sub ? ' · ' + m.sub : '')) + '</span> <span class="ficha">T' + esc(m.tier) + '</span>' +
       (m.tags.length ? ' <span class="dica">' + esc(m.tags.map(rotuloDaTag).join(', ')) + '</span>' : '') +
       ' <button class="btn mini" data-a="meu-usar" data-id="' + esc(m.id) + '">' + esc(t('meus.usar')) + '</button>' +
       '<button class="btn mini" data-a="meu-editar" data-id="' + esc(m.id) + '">' + esc(t('cp.editar')) + '</button></li>').join('') + '</ul>' : '') +
-    '<details class="importar-meus"><summary>' + esc(t('meus.importarTitulo')) + '</summary>' +
+    exportar +
+    '<details class="importar-meus"' + (meus.length ? '' : ' open') + '><summary>' + esc(t('meus.importarTitulo')) + '</summary>' +
     '<p class="dica">' + esc(t('meus.importarDica')) + '</p>' +
-    '<textarea class="texto-build" style="min-height:6rem" id="meus-texto" aria-label="' + esc(t('meus.importarTitulo')) + '"></textarea>' +
-    '<div class="linha-botoes"><button class="btn primario" data-a="meus-importar">' + esc(t('meus.importarBtn')) + '</button>' +
+    '<textarea class="texto-build codigo-build" style="min-height:6rem" id="meus-texto" placeholder="WCP1.…" aria-label="' + esc(t('meus.importarTitulo')) + '"></textarea>' +
+    '<fieldset class="modo-meus"><legend>' + esc(t('meus.modoTitulo')) + '</legend>' + MODOS_IMPORTAR_MEUS.map(radio).join('') + '</fieldset>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="meus-importar" data-foco="meus-importar">' + esc(t('meus.importarBtn')) + '</button>' +
+    '<button class="btn" data-a="meus-colar" data-foco="meus-colar">' + esc(t('codigo.colar')) + '</button>' +
     '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('importar.arquivo')) + '<input type="file" accept=".json,.txt,application/json,text/plain" data-a="meus-arquivo" class="visualmente-oculto"></label></div></details>' +
     '</div>';
 }
@@ -3752,6 +3826,7 @@ async function importarCodigo() {
   const campo = $('#codigo-importar');
   const txt = campo ? campo.value : '';
   if (!txt.trim()) { mensagemCodigo = { erro: true, texto: t('codigo.vazio') }; renderizarTudo(); return; }
+  if (pareceCodigoDosMeus(txt)) { mensagemCodigo = { erro: true, texto: t('codigo.ehPersonagens') }; renderizarTudo(); const c = $('#codigo-importar'); if (c) c.value = txt; return; }
   if (!pareceCodigoDaBuild(txt)) {
     // Também aceita o texto wcb/1 ou o do Interactive.
     importar(txt);
@@ -4599,7 +4674,7 @@ function aoClicar(ev) {
       break;
     }
     case 'meu-cancelar': meuEmEdicao = null; renderizarTudo(); break;
-    case 'meu-apagar': meus = meus.filter((x) => x.id !== id); gravarMeus(); meuEmEdicao = null; renderizarTudo(); break;
+    case 'meu-apagar': meus = meus.filter((x) => x.id !== id); meusMarcados.delete(id); gravarMeus(); meuEmEdicao = null; renderizarTudo(); break;
     case 'meu-usar': {
       const m = meus.find((x) => x.id === id);
       if (!m) break;
@@ -4613,6 +4688,19 @@ function aoClicar(ev) {
     }
     case 'meus-importar': importarMeus(($('#meus-texto') || { value: '' }).value); break;
     case 'meus-baixar': baixar('meus-personagens-waifu-catalog.json', backupMeus(meus), 'application/json'); break;
+    case 'meus-marcar-todos':
+      if (meus.length && meusMarcados.size === meus.length) meusMarcados.clear();
+      else meusMarcados = new Set(meus.map((x) => x.id));
+      renderizarTudo();
+      break;
+    case 'meus-exportar-marcados': exportarMeus(false); break;
+    case 'meus-exportar-todos': exportarMeus(true); break;
+    case 'meus-copiar-codigo': copiarCodigoMeus(); break;
+    case 'meus-colar':
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then((x) => { const c = $('#meus-texto'); if (c) { c.value = x; c.focus(); } }, () => { mensagemMeus = { erro: true, texto: t('codigo.colarFalhou') }; renderizarTudo(); });
+      } else { mensagemMeus = { erro: true, texto: t('codigo.colarFalhou') }; renderizarTudo(); }
+      break;
     case 'cp-cancelar': companionEmEdicao = null; companionGanhaEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
     case 'cp-editar': companionEmEdicao = i; companionGanhaEmEdicao = null; renderizarTudo(); break;
     case 'ganho-editar': companionEmEdicao = null; mensagemCompanion = ''; companionGanhaEmEdicao = { de: el.getAttribute('data-de'), i, k: parseInt(el.getAttribute('data-k'), 10) }; renderizarTudo(); window.scrollTo(0, 0); break;
@@ -4928,6 +5016,11 @@ function aoMudar(ev) {
       renderizarTudo();
       break;
     }
+    case 'meu-marcar':
+      if (el.checked) meusMarcados.add(id); else meusMarcados.delete(id);
+      renderizarTudo();
+      break;
+    case 'meus-modo': if (MODOS_IMPORTAR_MEUS.includes(v)) modoImportarMeus = v; break;
     case 'meus-arquivo': {
       const f = el.files && el.files[0];
       if (!f) break;
