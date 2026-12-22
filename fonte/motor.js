@@ -272,13 +272,14 @@ export function rotuloDeTiers(...tiers) {
 }
 
 // Tier de uma companion ganha em missão ou PvP: "T9", ou "T9 → T10" quando a história mudou o tier com que ela veio.
-// O tier atual de Pessoas e tags (tierAtual) entra no fim; ele só aparece, não muda valor nenhum.
+// O tier atual de Pessoas e tags (tierAtual) entra no fim; ele só muda a venda.
 export function rotuloTierGanho(it) {
   if (!it) return 'T?';
   return it.tierOriginal != null ? rotuloDeTiers(it.tierOriginal, it.tier == null ? '?' : it.tier, it.tierAtual) : rotuloDeTiers(it.tier, it.tierAtual);
 }
 
-// Tier atual de uma companion já no séquito (Pessoas e tags): só para mostrar, nunca muda captura, compra ou venda.
+// Tier atual de uma companion já no séquito (Pessoas e tags): o tier efetivo no passo 3 (treino e equipamento). Vale
+// para a venda (Sales); a captura e a compra seguem o tier do cadastro.
 // Sem tier atual, ou igual ao tier de referência, devolve null.
 export function tierAtualValido(cp, referencia) {
   const a = cp && cp.tierAtual != null ? normalizarTier(cp.tierAtual) : null;
@@ -2110,7 +2111,7 @@ export function calcular(estadoEntrada, dados) {
       origemPvp: cp.comoPvp || '',
       perk: cp.perk || '',
     };
-    // Só para mostrar: o tier com que a companion ganha veio e o tier atual de Pessoas e tags. Os valores seguem o tier.
+    // O tier com que a companion ganha veio (só para mostrar) e o tier atual de Pessoas e tags (vale na venda).
     if (cp.tierOriginal != null && normalizarTier(cp.tierOriginal) != null && String(normalizarTier(cp.tierOriginal)) !== String(t)) linha.tierOriginal = normalizarTier(cp.tierOriginal);
     { const ta = tierAtualValido(cp, t); if (ta != null) linha.tierAtual = ta; }
     if (t == null) {
@@ -2178,8 +2179,12 @@ export function calcular(estadoEntrada, dados) {
       aviso('ERRO', 'Companion ' + cp.nome + ': entrada desconhecida (' + linha.entrada + ').');
     }
     if (linha.estado === 'vendida') {
-      const pg = pagamento(eco, 'venda', t, intensity, figurante, parteCaptura);
-      if (!pg) aviso('ERRO', 'Companion ' + cp.nome + ': sem valor de venda para o tier ' + t + '.');
+      // Sales: a venda paga pelo tier efetivo no passo 3 (treino e equipamento contam; Binding, Talents, Defenses e
+      // outros perks não), mesmo que o passo 1a seja maior. Com tier atual em Pessoas e tags, vale ele; a captura e a
+      // compra seguem o tier do cadastro.
+      const tVenda = linha.tierAtual != null ? linha.tierAtual : t;
+      const pg = pagamento(eco, 'venda', tVenda, intensity, figurante, parteCaptura);
+      if (!pg) aviso('ERRO', 'Companion ' + cp.nome + ': sem valor de venda para o tier ' + tVenda + '.');
       else {
         linha.venda = pg.creditos;
         linha.vendaImg = pg.img;
@@ -2232,8 +2237,9 @@ export function calcular(estadoEntrada, dados) {
       if (linha) {
         linha.waifuPerks = r.linhas.map((l) => l.nome);
         if (r.tierFinal != null && r.tierFinal !== linha.tier) linha.tierFinal = r.tierFinal;
-        // A venda é pelo tier efetivo: com os Waifu Perks, vale o tier final.
-        if (linha.estado === 'vendida' && linha.tierFinal != null) {
+        // A venda é pelo tier efetivo: com os Waifu Perks, vale o tier final. O tier atual de Pessoas e tags, quando
+        // existe, já é o do passo 3 e fica valendo.
+        if (linha.estado === 'vendida' && linha.tierFinal != null && linha.tierAtual == null) {
           const pg = pagamento(eco, 'venda', linha.tierFinal, intensity, linha.papel === 'figurante', parteCaptura);
           if (pg) { linha.venda = pg.creditos; linha.vendaImg = pg.img; }
         }

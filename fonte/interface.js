@@ -2637,8 +2637,9 @@ function companionDaPessoa(e, ref) {
   return itemDaCompanionGanha(e, ref.de, ref.i, ref.k);
 }
 
-// Tier atual (Pessoas e tags): só para mostrar na build e no texto ("T1 → T5"). Não mexe no tier da compra ou da
-// captura, então os créditos, a venda e os Waifu Perks seguem como estavam. Vazio ou igual ao tier dela apaga.
+// Tier atual (Pessoas e tags): o tier efetivo no passo 3, mostrado na build e no texto ("T1 → T5"). A venda paga por
+// ele (Sales); o tier da compra ou da captura não muda, então esses créditos e os Waifu Perks seguem como estavam.
+// Vazio ou igual ao tier dela apaga.
 function mudarTierAtual(idx, v) {
   const p = pessoasDaBuild()[idx];
   if (!p || !p.ref) return;
