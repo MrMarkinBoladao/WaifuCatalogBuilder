@@ -1053,3 +1053,18 @@ button.chip-alerta:hover { text-decoration: underline; }
 .mg-detalhes { margin: 4px 0; }
 .mg-detalhes summary { cursor: pointer; font-size: .9rem; color: var(--text-2); }
 .mg-lista.extras .check { display: inline; }
+
+/* Sincronização com a conta Google: ícone da nuvem no topo e caixa no painel de salvamentos. */
+.nuvem-topo { position: relative; }
+.nuvem-topo.ok { color: var(--success); }
+.nuvem-topo.erro { color: var(--danger); }
+.nuvem-topo.precisa::after {
+  content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--warning); box-shadow: 0 0 0 2px var(--surface);
+}
+.nuvem-topo.sincronizando .ico { animation: nuvem-pulsar 1.1s ease-in-out infinite; }
+@keyframes nuvem-pulsar { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .nuvem-topo.sincronizando .ico { animation: none; opacity: .6; } }
+.secao-nuvem { border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px 10px; }
+.secao-nuvem > h2 { display: flex; align-items: center; gap: 6px; }
+.estado-nuvem.precisa, .estado-nuvem.erro { color: var(--warning); }

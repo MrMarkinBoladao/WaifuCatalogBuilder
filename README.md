@@ -4,7 +4,7 @@
 
 A build creator and contractor notebook for Waifu Catalog, based on the [Main Sourcebook (Current/unstable ver.)](https://docs.google.com/document/d/1ILzH_MYYTsS40Dx4YnnqbGiFaHiqVRZD-yJBEz4CnEg/edit). You pick options, the app keeps the balance, and it gives you a text of the build to paste into a conversation with an LLM, which turns it into a roleplay prompt. After chargen, the same page keeps track of the story: missions, worlds, loans, swaps and the fate of every retinue member.
 
-The app is a single HTML page. It runs in the browser, works offline once it is open, and has no server, no account and no tracking.
+The app is a single HTML page. It runs in the browser, works offline once it is open, and has no server and no tracking. An account is optional: signing in with Google only syncs your saved builds across devices.
 
 **Use it online:** <https://mrmarkinboladao.github.io/WaifuCatalogBuilder/>
 
@@ -55,6 +55,7 @@ The language selector at the top (with flags, like in the BuildFix) switches bet
   - Rename, load, delete or download any version as `.txt`.
   - **Take it to another device:** export a compact code with the exact build (purchases, companions, notebook, missions, tags, PvP), send it by chat and import it on the other device. The import box also accepts the `wcb/1` text and builds copied from the Waifu Catalog Interactive, which are converted to Sourcebook options and re-priced.
   - **Full backup:** one `.json` file with every version. Loading a backup adds its versions to yours and never deletes anything.
+  - **Sync across devices:** sign in with Google and your saved builds are the same on your phone, tablet and computer. They are kept in a hidden app folder of your own Google Drive (the `drive.appdata` scope, which cannot see the rest of your Drive). On the first sign-in on each device, the builds already saved there go up and join the others, nothing is deleted and identical builds are not repeated; a build edited on two devices keeps the newest version and saves the other as a copy. See [`docs/sincronizacao.md`](docs/sincronizacao.md).
 
 ## Running it yourself
 

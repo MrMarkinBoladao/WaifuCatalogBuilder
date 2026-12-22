@@ -1,0 +1,9 @@
+// Configuração do login com Google (sincronização das builds pelo Google Drive).
+//
+// GOOGLE_CLIENT_ID é o "ID do cliente OAuth" do projeto no Google Cloud, do tipo "Aplicativo da Web",
+// com a origem https://mrmarkinboladao.github.io autorizada. Ele termina em .apps.googleusercontent.com
+// e não é segredo: o navegador precisa dele para abrir a tela de login do Google.
+//
+// Vazio = o site funciona como sempre, sem o botão "Entrar com Google".
+// O passo a passo para criar o ID está em docs/sincronizacao.md.
+export const GOOGLE_CLIENT_ID = '';
