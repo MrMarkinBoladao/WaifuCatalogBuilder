@@ -48,6 +48,8 @@ export function linhaDeOpcao(l) {
   if (l.semRebate && l.semRebate.length) campos.push('sem-rebate ' + l.semRebate.map((x) => limparTexto(x).replace(/;/g, ',')).join('; '));
   if (!soImg) campos.push('saldo ' + l.saldo);
   if (l.tierFinal != null) campos.push('tier-final ' + l.tierFinal);
+  // Origem do parceiro da Couple's Account com tier atual (Pessoas e tags): só aparece.
+  if (l.tierAtual != null) campos.push('tier-atual ' + l.tierAtual);
   return [s].concat(campos).join(' | ');
 }
 
@@ -245,6 +247,8 @@ function renderizarEmPortugues(r, dados) {
   }
   if (rs.arquetipos && rs.arquetipos.length) out.push('Arquétipos da origem: ' + rs.arquetipos.join(', '));
   if (rs.tierContractor) out.push('Tier do contractor: ' + rs.tierContractor);
+  // Tier atual do contractor (Pessoas e tags, passo 3): só aparece, não muda valor nenhum.
+  if (rs.tiersDosContractors && rs.tiersDosContractors.contractor && rs.tiersDosContractors.contractor.atual != null) out.push('Tier atual do contractor: ' + rs.tiersDosContractors.contractor.atual);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
   // Tempest Jewelry: quem usa joia. Só sai o que foge do padrão: contractor e parceiro marcados, e as pessoas do
@@ -292,6 +296,7 @@ function renderizarEmPortugues(r, dados) {
       const campos = ['- ' + (limparTexto(m.nome) || '-')];
       if (m.origem) campos.push('origem ' + limparTexto(m.origem) + (m.escolha ? ' [' + limparEscolha(m.escolha) + ']' : ''));
       if (m.obra) campos.push('obra ' + limparTexto(m.obra));
+      if (m.tierAtual != null) campos.push('tier-atual ' + m.tierAtual);
       out.push(campos.join(' | '));
     }
     out.push('');
@@ -430,6 +435,7 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Nome do empréstimo na criação') estado.emprestimoNome = v;
     else if (m[1] === 'Arquétipos da origem') estado.arquetipos = v.split(',').map((x) => x.trim()).filter(Boolean);
     else if (m[1] === 'Tier do contractor') estado.tierContractor = v;
+    else if (m[1] === 'Tier atual do contractor') { if (normalizarTier(v) != null) estado.tierAtualContractor = normalizarTier(v); }
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
     else if (m[1] === 'DR X, 7 dias') estado.drxSeteDias = /acabaram/i.test(v);
     else if (m[1] === 'Tempest, quem usa') {
@@ -485,6 +491,7 @@ export function importarTexto(texto, dados) {
     estado.origemParceiro = { nome: (campos.parceiro || '').trim(), id: op.id, escolha: cab.escolha.join(', ') };
     if (campos.obra && campos.obra.trim() && ((op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semPreco')) estado.origemParceiro.obra = campos.obra.trim();
     if (campos.custo !== undefined && op.custo && op.custo.tipo === 'formula') estado.origemParceiro.custoManual = numero(campos.custo) || 0;
+    if (normalizarTier(campos['tier-atual']) != null) estado.origemParceiro.tierAtual = normalizarTier(campos['tier-atual']);
   }
   for (const l of blocos.get('Team') || []) {
     if (!l.startsWith('- ')) continue;
@@ -501,6 +508,7 @@ export function importarTexto(texto, dados) {
       }
     }
     if (campos.obra && campos.obra.trim()) membro.obra = campos.obra.trim();
+    if (normalizarTier(campos['tier-atual']) != null) membro.tierAtual = normalizarTier(campos['tier-atual']);
     estado.equipe.push(membro);
   }
 
@@ -830,7 +838,7 @@ const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', '
 const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
   'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
-  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'DR X, 7 dias': 'DR X, 7 days', 'Tempest, quem usa': 'Tempest, wearing',
+  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', 'Tempest, quem usa': 'Tempest, wearing',
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
   'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',

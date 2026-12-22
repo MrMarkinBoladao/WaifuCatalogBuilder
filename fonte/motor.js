@@ -1815,11 +1815,13 @@ export function calcular(estadoEntrada, dados) {
       const escolha = String(mb.escolha || '').trim();
       const obra = String(mb.obra || '').trim();
       if (!nome && !opM) return;
-      const item = { nome, id: opM ? opM.id : '', origem: opM ? opM.nome : '', escolha, obra };
+      const item = { nome, id: opM ? opM.id : '', origem: opM ? opM.nome : '', escolha, obra, indice: k };
       if (opM && opM.custo && opM.custo.tipo === 'precoDoTier') {
         const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(escolha);
         if (m) item.companion = { nome: m[1].trim(), tier: normalizarTier(m[2]) };
       }
+      // Tier atual (Pessoas e tags): só aparece; o jogo dele é dele, nada aqui muda de valor.
+      { const ta = tierAtualValido(mb, item.companion ? item.companion.tier : null); if (ta != null) item.tierAtual = ta; }
       equipe.push(item);
     });
   }
@@ -2816,6 +2818,24 @@ export function calcular(estadoEntrada, dados) {
   // já são compartilhados de graça.
   const talentsDoContractor = (ix.porCategoria.get('talents') || []).filter((o) => contagem.get(o.id) > 0).map((o) => ({ id: o.id, nome: o.nome }));
   if (contagem.get(ID_STICKY_FINGERS) > 0) talentsDoContractor.push({ id: ID_STICKY_FINGERS, nome: NOME_TANTRIC });
+  // Tier atual (Pessoas e tags) do contractor e do parceiro da Couple's Account: o tier efetivo no passo 3, só para
+  // mostrar. Pela regra, o desconto por arquétipo e os Defense Rebates usam o passo 1a e o PvP o passo 4, então
+  // nenhum valor muda. A base é o passo 1a (tier informado ou o do personagem da origem, com os Waifu Perks).
+  const tiersDosContractors = {};
+  {
+    const lo = (linhasPorCat.get('origens') || [])[0];
+    const inf = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
+    const base = comPerksDaOrigem(inf != null ? inf : lo && lo.companion ? lo.companion.tier : null);
+    const atual = tierAtualValido({ tierAtual: estado.tierAtualContractor }, base);
+    tiersDosContractors.contractor = { base: base == null ? null : normalizarTier(base), atual };
+    const lp = (linhasPorCat.get('origens-parceiro') || [])[0];
+    if (lp && estado.origemParceiro) {
+      const baseP = lp.tierFinal != null ? lp.tierFinal : lp.companion ? lp.companion.tier : null;
+      const atualP = tierAtualValido(estado.origemParceiro, baseP);
+      tiersDosContractors.parceiro = { base: baseP == null ? null : normalizarTier(baseP), atual: atualP };
+      if (atualP != null) lp.tierAtual = atualP;
+    }
+  }
   const talentSharing = {
     talents: talentsDoContractor,
     gratis: [...partilhaGratis].map(([chave, v]) => ({ chave, nome: v.nome, de: v.de })),
@@ -2840,6 +2860,7 @@ export function calcular(estadoEntrada, dados) {
       limiteEmprestimo: limite,
       arquetipos,
       tierContractor: estado.tierContractor === undefined || estado.tierContractor === null ? '' : String(estado.tierContractor),
+      tiersDosContractors,
       chargenEncerrado: !!estado.chargenEncerrado,
       mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
       limiteEmprestimoAtual: limiteAtual,
