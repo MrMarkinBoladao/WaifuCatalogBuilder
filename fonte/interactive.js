@@ -53,6 +53,19 @@ export function pareceTextoDoInteractive(texto) {
   return !/^\s*WAIFU CATALOG BUILD/.test(s) && /^\s*Starting (World|budget)/m.test(s);
 }
 
+// Build do Builder com tier atual (Pessoas e tags): "Ana(T1 → T5)". O primeiro tier é o da compra ou da captura;
+// o último volta como tier atual. O Interactive não tem seta, então a linha dele passa igual.
+const RX_SETA_TIER = /\(T([0-9]+|[XYZxyz])((?:\s*→\s*T(?:[0-9]+|[XYZxyz]))+)\)/;
+function semSetaDeTier(t) {
+  return t.replace(RX_SETA_TIER, '(T$1)');
+}
+function tierAtualDaSeta(t) {
+  const m = RX_SETA_TIER.exec(t);
+  if (!m) return null;
+  const ultimo = /T([0-9]+|[XYZxyz])\s*$/.exec(m[2]);
+  return ultimo ? tierInteractive(ultimo[1]) : null;
+}
+
 function tierInteractive(t) {
   const s = String(t).toUpperCase();
   if (['X', 'Y', 'Z'].includes(s)) return s;
@@ -166,7 +179,7 @@ export function importarDoInteractive(texto, dados) {
         else fora.push({ secao: 'Intensity', texto: t, motivo: 'semPar' });
         continue;
       }
-      if ((modo === 'comprados' || modo === 'capturados') && ((m = t.match(RX_INT.membro)) || (m = t.match(RX_INT.capturado)))) {
+      if ((modo === 'comprados' || modo === 'capturados') && ((m = semSetaDeTier(t).match(RX_INT.membro)) || (m = semSetaDeTier(t).match(RX_INT.capturado)))) {
         const comMetodo = m.length === 6;
         const nome = m[1].trim();
         const tier = tierInteractive(m[2]);
@@ -181,6 +194,8 @@ export function importarDoInteractive(texto, dados) {
         if (['dead', 'traded away', 'exile'].includes(marca)) { fora.push({ secao: 'Companions', texto: t, motivo: 'situacao' }); continue; }
         const cp = { nome, obra: cauda, tier, entrada: met.entrada, papel: PAPEL[marca] || 'companion', estado: vendida ? 'vendida' : 'no séquito' };
         if (met.perk) cp.perk = met.perk;
+        const tAtual = tierAtualDaSeta(t);
+        if (tAtual != null && String(tAtual) !== String(tier)) cp.tierAtual = tAtual;
         if (mwp) {
           for (const titulo of mwp[1].split(/\s*,\s*(?=[A-Z0-9「])/)) {
             const perk = acharWaifuPerk(dados, titulo);

@@ -3,6 +3,8 @@
 // e o saldo corrido entre colchetes. É o texto que vai para a conversa com a LLM.
 // Os nomes de opção são os do documento (em inglês), como no Interactive.
 
+import { rotuloTierGanho } from './motor.js';
+
 const SECAO = {
   origens: 'Origin',
   heritages: 'Heritage',
@@ -98,10 +100,10 @@ function rotuloDaLutaColar(l) {
 // Cada luta é um bloco curto: a linha de cima com o número, a luta, o resultado e o saldo, e embaixo, recuadas, uma
 // linha para cada coisa (onde, créditos, clone ou captura, quem foi levado, outros prêmios). Uma linha em branco
 // separa uma luta da outra, para não virar um bloco só com muitas lutas.
-// "T9", ou "T9 → T10" quando a história mudou o tier com que a companion veio da missão ou da luta.
+// "T9", ou "T9 → T10" quando a história mudou o tier com que a companion veio da missão ou da luta; o tier atual de
+// Pessoas e tags entra no fim ("T1 → T5").
 function tierGanhoColar(it) {
-  const atual = 'T' + (it.tier == null ? '?' : it.tier);
-  return it.tierOriginal != null && String(it.tierOriginal) !== String(it.tier) ? 'T' + it.tierOriginal + ' → ' + atual : atual;
+  return rotuloTierGanho(it);
 }
 
 function linhasBatalhaPvpColar(l, n) {
@@ -186,7 +188,8 @@ function linhaCompanionColar(l) {
   const SITUACAO = { morta: 'Dead', exilada: 'Exile', trocada: 'Traded Away', levada: 'Taken in PvP' };
   if (l.estado === 'vendida') marcas.push('sold');
   else if (SITUACAO[l.estado]) marcas.push(SITUACAO[l.estado]);
-  let s = l.nome + '(T' + (l.tier == null ? '?' : l.tier) + ')' + (marcas.length ? '[' + marcas.join(', ') + ']' : '');
+  // Tier da build e, quando Pessoas e tags tem outro, o tier atual: "Ana(T1 → T5)". Os valores seguem o primeiro.
+  let s = l.nome + '(' + rotuloTierGanho(l) + ')' + (marcas.length ? '[' + marcas.join(', ') + ']' : '');
   if (l.obra && l.obra !== '-') s += ' from ' + l.obra;
   // Com Waifu Perk, como no Interactive e no WaifuCatalogBuildFix: "with Specific Waifu Perk Darkness [T10]".
   if (l.waifuPerks && l.waifuPerks.length) s += ' with Specific Waifu Perk ' + l.waifuPerks.join(', ') + ' [T' + (l.tierFinal != null ? l.tierFinal : l.tier) + ']';
