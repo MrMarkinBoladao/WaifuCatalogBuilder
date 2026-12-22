@@ -81,6 +81,8 @@ export function linhaDeCompanion(l) {
   }
   if (l.gratisDe) campos.push('gratis-de ' + l.gratisDe);
   if (l.tierFinal != null) campos.push('tier-final ' + l.tierFinal);
+  // Tier atual de Pessoas e tags: só aparece; os valores da linha seguem o tier acima.
+  if (l.tierAtual != null) campos.push('tier-atual ' + l.tierAtual);
   campos.push('saldo ' + l.saldo);
   return campos.join(' | ');
 }
@@ -138,7 +140,7 @@ function campoDeItemDeMissao(it) {
   const p = (x) => limparTexto(x).replace(/;/g, ',');
   let txt = it.tipo === 'perk'
     ? 'perk ' + p(it.nome) + (it.escolha ? ' [' + p(it.escolha).replace(/\]/g, ')') + ']' : '')
-    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].concat(it.de ? ['de ' + p(it.de)] : []).concat(it.tierOriginal != null ? ['original T' + it.tierOriginal] : []).join('; ');
+    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].concat(it.de ? ['de ' + p(it.de)] : []).concat(it.tierOriginal != null ? ['original T' + it.tierOriginal] : []).concat(it.tierAtual != null ? ['atual T' + it.tierAtual] : []).join('; ');
   if (it.recusado) txt += '; recusado +' + (it.valor || 0) + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : '');
   return txt;
 }
@@ -166,6 +168,8 @@ export function lerItemDeMissao(tipo, v, buscarPerk) {
     if (mestre) item.de = mestre[1].trim();
     const orig = resto.map((x) => /^original\s+T?(\S+)$/i.exec(x)).find(Boolean);
     if (orig && normalizarTier(orig[1]) != null) item.tierOriginal = normalizarTier(orig[1]);
+    const atual = resto.map((x) => /^(?:atual|current)\s+T?(\S+)$/i.exec(x)).find(Boolean);
+    if (atual && normalizarTier(atual[1]) != null) item.tierAtual = normalizarTier(atual[1]);
   }
   if (recusa) item.recusado = true;
   return { item, valor, valorImg };
@@ -595,6 +599,7 @@ export function importarTexto(texto, dados) {
         case 'perk': c.perk = v; break;
         case 'estado': c.estado = v; break;
         case 'gratis-de': c.gratisDe = v; break;
+        case 'tier-atual': if (normalizarTier(v) != null) c.tierAtual = normalizarTier(v); break;
         default: break;
       }
     }
@@ -840,7 +845,7 @@ const TXEN_VALOR_DA_CHAVE = {
 const TXEN_VERBAS = { origem: 'origin', 'bindings e lures': 'bindings and lures', 'sanctuaries e strongholds': 'sanctuaries and strongholds', livre: 'discretionary' };
 const TXEN_CAMPOS = {
   pessoa: 'person', parceiro: 'partner', obra: 'from', custo: 'cost', 'custo-img': 'cost-img', lista: 'list', desconto: 'discount', 'gratis-de': 'free-from',
-  'sem-rebate': 'no-rebate', saldo: 'balance', 'tier-final': 'final-tier', entrada: 'entry', papel: 'role', de: 'of', estado: 'status', acrescimo: 'surcharge',
+  'sem-rebate': 'no-rebate', saldo: 'balance', 'tier-final': 'final-tier', 'tier-atual': 'current-tier', entrada: 'entry', papel: 'role', de: 'of', estado: 'status', acrescimo: 'surcharge',
   ganho: 'gain', 'ganho-img': 'gain-img', venda: 'sale', 'venda-img': 'sale-img', 'preco-de': 'price-of', devolucao: 'refund', 'sem-devolucao': 'no-refund',
   local: 'location', escopo: 'scope', categoria: 'category', situacao: 'state', recompensa: 'reward', obrigatoria: 'mandatory', objetivo: 'objective',
   condicao: 'condition', outras: 'other', tipo: 'type', resultado: 'result', quando: 'when', oponente: 'opponent', estilo: 'style', premio: 'prize',
@@ -938,7 +943,7 @@ function txenItem(tipo, v, d) {
     if (tipo === 'perk') return i === 0 ? txenCabeca(x, d) : x;
     if (i === 3) return (d.valores[d.para === 'en' ? 'papel' : 'role'] || {})[x] || x;
     if (i === 4) return (d.valores[d.para === 'en' ? 'estado' : 'status'] || {})[x] || x;
-    if (i > 4) return d.para === 'en' ? x.replace(/^de /, 'of ') : x.replace(/^of /, 'de ');
+    if (i > 4) return d.para === 'en' ? x.replace(/^de /, 'of ').replace(/^atual T/, 'current T') : x.replace(/^of /, 'de ').replace(/^current T/, 'atual T');
     return x;
   }).join('; ');
 }

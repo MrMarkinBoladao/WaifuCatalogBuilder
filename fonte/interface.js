@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -1956,6 +1956,7 @@ function renderCompanions() {
                 ? '<span class="selo-tier tier-' + esc(String(l.tierFinal).toLowerCase()) + '" title="' + esc(t('wp.tierFinal', c.tier, l.tierFinal)) + '">T' + esc(c.tier) + ' → T' + esc(l.tierFinal) + '</span></div>'
                 : '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span></div>') +
               '<div class="marcas"><span class="marca">' + esc(t('cp.entrada.' + c.entrada)) + '</span><span class="marca">' + esc(t('cp.papel.' + c.papel)) + '</span>' +
+              (tierAtualValido(c, c.tier) != null ? '<span class="marca">' + esc(t('cp.tierAtual', tierAtualValido(c, c.tier))) + '</span>' : '') +
               (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') +
               (c.perk ? '<span class="marca grat">' + esc(t('cp.perk.' + c.perk)) + '</span>' : '') + '</div>' +
               '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), t('cp.papel.' + c.papel))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.perk ? ' ' + esc(t('cp.comPerk', t('cp.perk.' + c.perk))) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
@@ -1998,7 +1999,8 @@ function cartaoDeCompanionGanha(g, l, iniciais) {
     '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
     seloDeTierGanho(c, l) + '</div>' +
     '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(g)) + '</span>' +
-    (c.tierOriginal != null && String(c.tierOriginal) !== String(c.tier) ? '<span class="marca">' + esc(t('cp.veioComo', c.tierOriginal)) + '</span>' : '') + '<span class="marca">' + esc(t('cp.papel.' + papel)) + '</span>' +
+    (c.tierOriginal != null && String(c.tierOriginal) !== String(c.tier) ? '<span class="marca">' + esc(t('cp.veioComo', c.tierOriginal)) + '</span>' : '') +
+    (tierAtualValido(c, c.tier) != null ? '<span class="marca">' + esc(t('cp.tierAtual', tierAtualValido(c, c.tier))) + '</span>' : '') + '<span class="marca">' + esc(t('cp.papel.' + papel)) + '</span>' +
     (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') + '</div>' +
     '<p class="resumo">' + esc(t(g.de === 'pvp' ? 'cp.ganhoDicaPvp' : 'cp.ganhoDica')) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + '</p>' +
     perksNoCartao(c, null, chave) +
@@ -2614,12 +2616,39 @@ function pessoasDaBuild() {
   const opOrigem = E.origem && E.origem.id && IX ? IX.porId.get(E.origem.id) : null;
   const nomeC = corigem ? corigem[1].trim() : (opOrigem && opOrigem.personagem === 'semPreco' ? String(E.origem.escolha || '').trim() : '');
   const lista = [{ rebate: 'contractor', nome: nomeC || E.contractor || 'Contractor', obra: (nomeC && E.origem && E.origem.obra) || '', personagem: nomeC, papel: t('rebate.contractor'), ativo: true, tier: E.tierContractor || '' }];
-  for (const cp of companionsDaBuild()) {
-    if (!cp || !String(cp.nome || '').trim()) continue;
+  // Cada companion aponta para onde fica guardada (E.companions ou o item da missão ou da luta), para o tier atual.
+  const ganhas = companionsGanhas();
+  companionsDaBuild().forEach((cp, n) => {
+    if (!cp || !String(cp.nome || '').trim()) return;
     const ativo = cp.papel !== 'figurante' && (cp.estado || 'no séquito') === 'no séquito';
-    lista.push({ rebate: cp.nome, nome: cp.nome, obra: cp.obra || '', personagem: cp.nome, papel: t('cp.papel.' + (cp.papel || 'companion')) + ((cp.estado || 'no séquito') !== 'no séquito' ? ' · ' + t('cp.estado.' + cp.estado) : ''), ativo, tier: cp.tier });
-  }
+    const g = n < E.companions.length ? null : ganhas[n - E.companions.length];
+    const ref = g ? { de: g.de, i: g.i, k: g.k } : { de: 'compra', i: n };
+    const guardada = g ? g.c : E.companions[n];
+    lista.push({ rebate: cp.nome, nome: cp.nome, obra: cp.obra || '', personagem: cp.nome, papel: t('cp.papel.' + (cp.papel || 'companion')) + ((cp.estado || 'no séquito') !== 'no séquito' ? ' · ' + t('cp.estado.' + cp.estado) : ''), ativo, tier: cp.tier, ref,
+      tierOriginal: guardada && guardada.tierOriginal != null ? guardada.tierOriginal : null, tierAtual: tierAtualValido(guardada, cp.tier) });
+  });
   return lista;
+}
+
+// Onde a companion da linha de Pessoas e tags está guardada no estado e (cópia).
+function companionDaPessoa(e, ref) {
+  if (!ref) return null;
+  if (ref.de === 'compra') return (e.companions || [])[ref.i] || null;
+  return itemDaCompanionGanha(e, ref.de, ref.i, ref.k);
+}
+
+// Tier atual (Pessoas e tags): só para mostrar na build e no texto ("T1 → T5"). Não mexe no tier da compra ou da
+// captura, então os créditos, a venda e os Waifu Perks seguem como estavam. Vazio ou igual ao tier dela apaga.
+function mudarTierAtual(idx, v) {
+  const p = pessoasDaBuild()[idx];
+  if (!p || !p.ref) return;
+  aplicar((e) => {
+    const cp = companionDaPessoa(e, p.ref);
+    if (!cp) return;
+    const n = normalizarTier(v);
+    if (n == null || String(n) === String(normalizarTier(cp.tier))) delete cp.tierAtual;
+    else cp.tierAtual = n;
+  });
 }
 
 function tagsDaPessoa(p) {
@@ -2731,12 +2760,20 @@ function renderPessoas() {
     }).join('');
     const tiradas = tg.menos.filter((s) => tg.base.includes(s)).map((s) => '<button class="tag-chip tirada" data-a="tag-voltar" data-i="' + idx + '" data-id="' + s + '" title="' + esc(t('pessoas.voltarTag')) + '">' + esc(rotuloDaTag(s)) + '</button>').join('');
     const outras = Object.keys(TAGS_PERSONAGEM).filter((s) => !tg.efetivas.includes(s));
-    return '<article class="opcao' + (p.ativo ? '' : ' falta') + '"><div class="opcao-cabeca"><h3>' + esc(p.nome) + '</h3><span class="dica">' + esc(p.papel) + (p.tier ? ' · T' + esc(p.tier) : '') + '</span></div>' +
+    const rotTier = p.ref ? (p.tierOriginal != null ? rotuloDeTiers(p.tierOriginal, p.tier, p.tierAtual) : rotuloDeTiers(p.tier, p.tierAtual)) : p.tier ? 'T' + p.tier : '';
+    const seletorTier = p.ref
+      ? '<label class="campo tier-atual">' + esc(t('pessoas.tierAtual')) + '<select data-a="pessoa-tier" data-i="' + idx + '" data-foco="pessoa-tier:' + idx + '">' +
+        '<option value="">' + esc(t('pessoas.tierIgual', p.tier == null ? '?' : p.tier)) + '</option>' +
+        TIERS_PVP.filter((x) => String(x) !== String(normalizarTier(p.tier))).map((x) => '<option value="' + x + '"' + (String(p.tierAtual) === x ? ' selected' : '') + '>T' + x + '</option>').join('') +
+        '</select></label><p class="dica">' + esc(t('pessoas.tierDica')) + '</p>'
+      : '';
+    return '<article class="opcao' + (p.ativo ? '' : ' falta') + '"><div class="opcao-cabeca"><h3>' + esc(p.nome) + '</h3><span class="dica">' + esc(p.papel) + (rotTier ? ' · ' + esc(rotTier) : '') + '</span></div>' +
       '<p class="resumo">' + (tg.achado ? '<span class="ficha bom">' + esc(fonte) + '</span> ' + esc(t('pessoas.achado', tg.achado.nome + (tg.achado.obra ? ' (' + tg.achado.obra + ')' : ''))) : esc(p.personagem ? t('pessoas.naoAchado') : t('pessoas.semPersonagem'))) +
       (!p.ativo ? ' · ' + esc(t('pessoas.naoDa')) : '') + '</p>' +
       '<div class="tags-pessoa">' + (chips || '<span class="dica">' + esc(t('pessoas.semTags')) + '</span>') + tiradas +
       '<select class="mais-tag" data-a="tag-por" data-i="' + idx + '" aria-label="' + esc(t('pessoas.maisTag')) + '"><option value="">' + esc(t('pessoas.maisTag')) + '</option>' +
       outras.map((s) => '<option value="' + s + '">' + esc(rotuloDaTag(s)) + '</option>').join('') + '</select></div>' +
+      seletorTier +
       (tg.adj ? '<div class="controles"><span class="ficha">' + esc(t('pessoas.mao')) + '</span><button class="btn mini" data-a="tag-gravar" data-i="' + idx + '">' + esc(t('pessoas.gravar')) + '</button><button class="btn mini" data-a="tag-limpar" data-i="' + idx + '">' + esc(t('pessoas.limpar')) + '</button></div>' : '') +
       '</article>';
   }).join('') + '</div>';
@@ -4823,6 +4860,8 @@ function salvarCompanion() {
   const idx = companionEmEdicao;
   const antigo = idx != null ? E.companions[idx] : null;
   if (antigo && Array.isArray(antigo.waifuPerks) && antigo.waifuPerks.length) novo.waifuPerks = antigo.waifuPerks.slice();
+  // O tier atual de Pessoas e tags fica, a não ser que o tier novo seja ele.
+  if (antigo && tierAtualValido(antigo, tier) != null) novo.tierAtual = tierAtualValido(antigo, tier);
   companionEmEdicao = null; companionGanhaEmEdicao = null;
   aplicar((e) => {
     if (idx != null && e.companions[idx]) e.companions[idx] = novo;
@@ -4849,6 +4888,7 @@ function salvarCompanionGanha() {
     it.nome = v.nome; it.obra = v.obra; it.tier = tier; it.papel = v.papel || 'companion';
     if (v.de) it.de = v.de; else delete it.de;
     if (!v.estado || v.estado === 'no séquito') delete it.estado; else it.estado = v.estado;
+    if (it.tierAtual != null && tierAtualValido(it, it.tier) == null) delete it.tierAtual;
   });
   renderizarTudo();
 }
@@ -4887,6 +4927,7 @@ function aoMudar(ev) {
       break;
     }
     case 'tag-por': { const p = pessoasDaBuild()[i]; if (p && v) mexerTag(p.nome, v, true); break; }
+    case 'pessoa-tier': mudarTierAtual(i, v); break;
     case 'pvp-fora': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); if (el.checked) delete e.pvp.fora[id]; else e.pvp.fora[id] = true; }); break;
     case 'pvp-tier': aplicar((e) => {
       e.pvp = limparPvpEstado(e.pvp);

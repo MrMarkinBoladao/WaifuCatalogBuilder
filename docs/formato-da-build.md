@@ -181,6 +181,7 @@ O documento guarda a lista de personagens numa planilha externa, que não está 
 | `venda` / `venda-img` | Quando `estado vendida`: o crédito (e os IMG) pagos pela venda. |
 | `saldo` | Saldo depois de todas as linhas dessa pessoa (compra, ou captura e venda juntas). |
 | `tier-final` | Só quando a pessoa (companion, ou a origem do contractor ou do parceiro) tem Waifu Perk que muda o tier: o tier depois dos perks, que vale no PvP. O `tier` continua sendo o de compra, que dá o preço e a venda. |
+| `tier-atual` | Só quando o tier atual foi mudado em Pessoas e tags (alguém que subiu de tier na história). Só aparece: o `tier` continua sendo o da compra ou da captura, que dá os créditos, a venda e os Waifu Perks. A build de colar mostra `(T1 → T5)`. Em inglês: `current-tier`. |
 
 Uma pessoa capturada e vendida é **uma linha só**, com `ganho` (captura) e `venda`. O `saldo` dela inclui os dois.
 
@@ -265,6 +266,7 @@ Limite de empréstimo atual: 300
   - `aliados`, `lutaram`, `baixas`, `conheceu`, `notas` e `outras`: anotações do autor, em texto. Quebra de linha vira ` ¶ `. Não vão para a build de colar.
   - Ordem da história: o livro soma as compras antes das lutas, mas a regra de dívida do Arranged PvP começa do saldo no fim do chargen (a foto do Caderno, sem missões, lutas nem empréstimos) e põe as compras feitas depois do chargen depois do diário. A build de colar continua na ordem do livro.
   - `original T9` (opcional, numa companion ganha): o tier com que ela veio, guardado quando a história muda o tier. A build de colar mostra `(T9 → T10)`. `de Nome`: o mestre de um familiar.
+  - `atual T5` (opcional, numa companion ganha): o tier atual de Pessoas e tags, só para mostrar. A build de colar mostra o tier com que ela veio, o da missão ou da luta e o atual, sem repetir: `(T2 → T4)`. Em inglês: `current T5`.
 - **Intensity Buybacks:** depois do chargen, cada linha paga `pontos` de uma opção de Intensity que soma (até +0 nela). O `custo` é 500 por ponto, mais 500 por ponto já pago antes, contando as linhas de cima (500, 1000, 1500...). A Intensity da build não muda.
 - **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
 - **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui). `img` (opcional) é IMG ganho (positivo) ou gasto (negativo), e entra no saldo de IMG da `Conferência`. `troca de IMG` marca a troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois do chargen, `valor` tem de ser `img` × 1000 (o câmbio de `economia.json`), e a troca não pode deixar o saldo de IMG negativo; senão, `[ERRO]`.

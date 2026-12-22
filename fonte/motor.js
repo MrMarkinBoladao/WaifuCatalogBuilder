@@ -259,11 +259,30 @@ export function ehTierImaginario(t) {
   return t === 'X' || t === 'Y' || t === 'Z';
 }
 
+// Tiers de uma pessoa em sequência, sem repetir: "T1", "T1 → T5" ou "T9 → T10 → T11". O primeiro é o tier do
+// cadastro (com ? quando falta); os vazios e os iguais ao anterior saem.
+export function rotuloDeTiers(...tiers) {
+  const out = [];
+  tiers.forEach((x, i) => {
+    const n = x == null ? null : normalizarTier(x);
+    const v = n != null ? String(n) : i === 0 ? '?' : null;
+    if (v != null && out[out.length - 1] !== v) out.push(v);
+  });
+  return out.length ? out.map((v) => 'T' + v).join(' → ') : 'T?';
+}
+
 // Tier de uma companion ganha em missão ou PvP: "T9", ou "T9 → T10" quando a história mudou o tier com que ela veio.
+// O tier atual de Pessoas e tags (tierAtual) entra no fim; ele só aparece, não muda valor nenhum.
 export function rotuloTierGanho(it) {
-  const atual = 'T' + (it && it.tier != null ? it.tier : '?');
-  const orig = it && it.tierOriginal != null ? normalizarTier(it.tierOriginal) : null;
-  return orig != null && String(orig) !== String(normalizarTier(it.tier)) ? 'T' + orig + ' → ' + atual : atual;
+  if (!it) return 'T?';
+  return it.tierOriginal != null ? rotuloDeTiers(it.tierOriginal, it.tier == null ? '?' : it.tier, it.tierAtual) : rotuloDeTiers(it.tier, it.tierAtual);
+}
+
+// Tier atual de uma companion já no séquito (Pessoas e tags): só para mostrar, nunca muda captura, compra ou venda.
+// Sem tier atual, ou igual ao tier de referência, devolve null.
+export function tierAtualValido(cp, referencia) {
+  const a = cp && cp.tierAtual != null ? normalizarTier(cp.tierAtual) : null;
+  return a != null && String(a) !== String(normalizarTier(referencia)) ? a : null;
 }
 
 export function normalizarTier(t) {
@@ -1020,7 +1039,7 @@ export function recompensasDeMissoes(estado) {
       if (!it || it.recusado) continue;
       if (it.tipo === 'perk' && it.id) perks.push({ id: it.id, escolha: it.escolha || '', missao: nome });
       else if (it.tipo === 'companion' && String(it.nome || '').trim()) {
-        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_MISSAO + nome, daMissao: nome, ...(it.de ? { de: String(it.de) } : {}), ...(Array.isArray(it.waifuPerks) && it.waifuPerks.length ? { waifuPerks: it.waifuPerks.slice() } : {}) });
+        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_MISSAO + nome, daMissao: nome, ...(it.de ? { de: String(it.de) } : {}), ...(it.tierOriginal != null ? { tierOriginal: it.tierOriginal } : {}), ...(it.tierAtual != null ? { tierAtual: it.tierAtual } : {}), ...(Array.isArray(it.waifuPerks) && it.waifuPerks.length ? { waifuPerks: it.waifuPerks.slice() } : {}) });
       }
     }
   }
@@ -1061,7 +1080,7 @@ export function recompensasDePvp(estado) {
       if (!it) continue;
       if (it.tipo === 'perk' && it.id) perks.push({ id: it.id, escolha: it.escolha || '', batalha: nome });
       else if (it.tipo === 'companion' && String(it.nome || '').trim()) {
-        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_PVP + nome, daPvp: nome, comoPvp: TIPOS_PVP_COM_APOSTA.includes(b.tipo) ? 'clone' : b.tipo === 'outro' ? 'pvp' : 'captura', ...(it.de ? { de: String(it.de) } : {}), ...(Array.isArray(it.waifuPerks) && it.waifuPerks.length ? { waifuPerks: it.waifuPerks.slice() } : {}) });
+        companions.push({ nome: String(it.nome).trim(), obra: it.obra || '', tier: it.tier, entrada: 'gratis', papel: it.papel || 'companion', estado: it.estado || 'no séquito', gratisDe: PREFIXO_PVP + nome, daPvp: nome, comoPvp: TIPOS_PVP_COM_APOSTA.includes(b.tipo) ? 'clone' : b.tipo === 'outro' ? 'pvp' : 'captura', ...(it.de ? { de: String(it.de) } : {}), ...(it.tierOriginal != null ? { tierOriginal: it.tierOriginal } : {}), ...(it.tierAtual != null ? { tierAtual: it.tierAtual } : {}), ...(Array.isArray(it.waifuPerks) && it.waifuPerks.length ? { waifuPerks: it.waifuPerks.slice() } : {}) });
       }
     }
   }
@@ -2091,6 +2110,9 @@ export function calcular(estadoEntrada, dados) {
       origemPvp: cp.comoPvp || '',
       perk: cp.perk || '',
     };
+    // Só para mostrar: o tier com que a companion ganha veio e o tier atual de Pessoas e tags. Os valores seguem o tier.
+    if (cp.tierOriginal != null && normalizarTier(cp.tierOriginal) != null && String(normalizarTier(cp.tierOriginal)) !== String(t)) linha.tierOriginal = normalizarTier(cp.tierOriginal);
+    { const ta = tierAtualValido(cp, t); if (ta != null) linha.tierAtual = ta; }
     if (t == null) {
       aviso('ERRO', 'Companion ' + cp.nome + ': tier inválido (' + cp.tier + ').');
       companions.push(linha);
@@ -2498,6 +2520,7 @@ export function calcular(estadoEntrada, dados) {
           item.estado = it.estado || 'no séquito';
           if (it.de) item.de = String(it.de);
           if (it.tierOriginal != null) item.tierOriginal = normalizarTier(it.tierOriginal);
+          if (it.tierAtual != null && normalizarTier(it.tierAtual) != null) item.tierAtual = normalizarTier(it.tierAtual);
           if (item.tier != null) preco = precoDoTier(eco, item.tier);
         } else continue;
         if (item.recusado && preco) {
@@ -2566,7 +2589,7 @@ export function calcular(estadoEntrada, dados) {
           const op = ix.porId.get(it.id);
           itens.push({ tipo: 'perk', id: it.id, nome: op ? op.nome : String(it.id || ''), escolha: it.escolha || '' });
         } else if (it.tipo === 'companion' && txtInt(it.nome)) {
-          itens.push({ tipo: 'companion', nome: txtInt(it.nome), obra: it.obra || '', tier: normalizarTier(it.tier), papel: it.papel || 'companion', estado: it.estado || 'no séquito', ...(it.de ? { de: String(it.de) } : {}), ...(it.tierOriginal != null ? { tierOriginal: normalizarTier(it.tierOriginal) } : {}) });
+          itens.push({ tipo: 'companion', nome: txtInt(it.nome), obra: it.obra || '', tier: normalizarTier(it.tier), papel: it.papel || 'companion', estado: it.estado || 'no séquito', ...(it.de ? { de: String(it.de) } : {}), ...(it.tierOriginal != null ? { tierOriginal: normalizarTier(it.tierOriginal) } : {}), ...(it.tierAtual != null && normalizarTier(it.tierAtual) != null ? { tierAtual: normalizarTier(it.tierAtual) } : {}) });
         }
       }
       if (itens.length && !TIPOS_PVP_COM_ITENS.includes(tipoB)) aviso('AVISO', 'PvP ' + nome + ': ' + (tipoB === 'aliado' ? 'fantasmas aliados não capturam ninguém' : 'quem defende não ganha capturas') + '; os itens desta luta não entram na build.');
