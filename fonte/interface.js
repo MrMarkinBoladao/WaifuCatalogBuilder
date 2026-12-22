@@ -2162,7 +2162,7 @@ function renderMissoes() {
       const setas = E.missoes.length > 1 ? '<span class="ordem-missao">' +
         '<button class="btn seta" data-a="missao-subir" data-i="' + i + '" data-foco="missao-subir:' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + esc(t('missoes.subir')) + '" aria-label="' + esc(t('missoes.subir') + ': ' + m.nome) + '">↑</button>' +
         '<button class="btn seta" data-a="missao-descer" data-i="' + i + '" data-foco="missao-descer:' + i + '"' + (i === E.missoes.length - 1 ? ' disabled' : '') + ' title="' + esc(t('missoes.descer')) + '" aria-label="' + esc(t('missoes.descer') + ': ' + m.nome) + '">↓</button></span>' : '';
-      return '<article class="opcao cartao-missao ' + sit + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3>' + setas + '<span class="preco">' +
+      return '<article class="opcao cartao-missao ' + sit + '" id="missao-' + i + '"><div class="opcao-cabeca"><h3>' + esc(m.nome) + '</h3>' + setas + '<span class="preco">' +
         esc(sit === 'concluida' ? '+' + (l ? l.ganho : m.creditos) + (m.img ? ' + ' + m.img + ' IMG' : '') : t('missoes.vale', m.creditos || 0)) + '</span></div>' +
         '<p class="resumo">' + esc([m.local, m.escopo ? t('missoes.escopo.' + m.escopo) : '', m.categoria, m.outras].filter(Boolean).join(' · ')) + '</p>' +
         (m.obrigatoria ? '<p><span class="ficha ruim">' + esc(t('mg.obrigatoria')) + '</span></p>' : '') +
@@ -2221,7 +2221,17 @@ function renderQuadroDeMissoes() {
   const ctx = contextoMissoesAgora();
   const q = quadroAtual();
   const sit = situacaoDasMissoes(ctx, q);
-  let h = '<div class="painel-bloco gerador-missoes"><h2>' + esc(t('mg.titulo')) + '</h2><p class="dica">' + esc(t('mg.dica')) + '</p>';
+  // A lista pode ser recolhida (fica nas preferências), para não empurrar as suas missões para baixo.
+  const recolhido = !!prefs.quadroMissoesRecolhido;
+  let h = '<div class="painel-bloco gerador-missoes' + (recolhido ? ' recolhido' : '') + '" id="quadro-missoes"><h2 class="mg-titulo">' +
+    '<button class="mg-alternar" data-a="mg-alternar" data-foco="mg-alternar" aria-expanded="' + (recolhido ? 'false' : 'true') + '">' +
+    '<span class="seta" aria-hidden="true">' + (recolhido ? '▸' : '▾') + '</span><span class="mg-titulo-texto">' + esc(t('mg.titulo')) + '</span>' +
+    '<span class="mg-alternar-rot">' + esc(recolhido ? t('mg.mostrar') : t('mg.recolher')) + '</span></button></h2>';
+  if (recolhido) {
+    const resumo = sit.motivo ? '' : q ? t('mg.resumoRecolhido', q.ofertas.length, ctx.aceitas, LIMITES_MISSAO.aceitas) : '';
+    return h + (resumo ? '<p class="dica mg-resumo">' + esc(resumo) + '</p>' : '') + '</div>';
+  }
+  h += '<p class="dica">' + esc(t('mg.dica')) + '</p>';
   if (sit.motivo === 'chargen') return h + '<p class="dica">' + esc(t('mg.semChargen')) + '</p></div>';
   if (sit.motivo === 'invasao') return h + '<div class="mensagem alerta"><p>' + esc(t('mg.invasao')) + '</p></div></div>';
   if (ctx.divida) h += '<div class="mensagem alerta"><p>' + esc(t('mg.divida')) + '</p></div>';
@@ -2382,6 +2392,22 @@ function salvarMissao() {
   mensagemItemMissao = '';
   aplicar((e) => { if (idx === -1 || idx == null) e.missoes.push(m); else e.missoes[idx] = m; });
   renderizarTudo();
+  // Depois de salvar, a tela vai até a missão salva (e não fica perdida acima da lista de missões geradas).
+  irParaMissao(idx === -1 || idx == null ? E.missoes.length - 1 : idx);
+}
+
+// Rola até o cartão de uma das suas missões, pisca e dá o foco nele.
+function irParaMissao(i) {
+  const el = doc.getElementById('missao-' + i);
+  if (!el) return;
+  const suave = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  el.setAttribute('tabindex', '-1');
+  el.classList.remove('alvo');
+  void el.offsetWidth;
+  el.classList.add('alvo');
+  el.addEventListener('animationend', () => el.classList.remove('alvo'), { once: true });
+  if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
+  el.focus({ preventScroll: true });
 }
 
 // Foto do chargen: o estado da build no fim da criação, sem a própria foto.
@@ -4585,7 +4611,12 @@ function aoClicar(ev) {
     }
     case 'missao-nova': abrirEditorDeMissao(-1); mensagemItemMissao = ''; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
     case 'missao-editar': abrirEditorDeMissao(i); mensagemItemMissao = ''; renderizarTudo(); break;
-    case 'missao-cancelar': missaoEmEdicao = null; missaoRascunho = null; mensagemItemMissao = ''; renderizarTudo(); break;
+    case 'missao-cancelar': {
+      const k = missaoEmEdicao;
+      missaoEmEdicao = null; missaoRascunho = null; mensagemItemMissao = ''; renderizarTudo();
+      if (k != null && k >= 0) irParaMissao(k);
+      break;
+    }
     case 'mi-item-remover': lerFormularioDeMissao(); missaoRascunho.itens.splice(i, 1); renderizarTudo(); break;
     case 'mi-item-perk': {
       lerFormularioDeMissao();
@@ -4624,6 +4655,11 @@ function aoClicar(ev) {
       aplicar((e) => { e.quadroMissoes = quadroNovo(e, sit.trocas + 1); });
       break;
     }
+    case 'mg-alternar':
+      prefs.quadroMissoesRecolhido = !prefs.quadroMissoesRecolhido;
+      gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+      renderizarTudo();
+      break;
     case 'mg-novo-dia': aplicar((e) => { if (e.quadroMissoes) e.quadroMissoes = { ...e.quadroMissoes, trocas: 0 }; }); break;
     case 'mg-aceitar': aceitarOferta(i); break;
     case 'mg-aceitar-editar': aceitarOferta(i, true); break;
