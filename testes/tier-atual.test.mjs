@@ -1,5 +1,6 @@
-// Tier atual (Pessoas e tags): quem subiu de tier na história aparece como "T1 → T5" na build e no texto, sem mudar
-// créditos de captura, compra ou venda. Saves antigos, sem tier atual, mostram só o tier de antes.
+// Tier atual (Pessoas e tags): quem subiu de tier na história aparece como "T1 → T5" na build e no texto. É o tier
+// efetivo no passo 3, que dá a venda (Sales); captura e compra seguem o tier do cadastro. Saves antigos, sem tier
+// atual, mostram só o tier de antes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcular, rotuloDeTiers, rotuloTierGanho, tierAtualValido } from '../fonte/motor.js';
@@ -33,7 +34,7 @@ test('rotuloDeTiers junta os tiers sem repetir', () => {
   assert.equal(tierAtualValido({ tierAtual: '5' }, 1), 5);
 });
 
-test('o tier atual não muda créditos nem saldo', () => {
+test('sem venda, o tier atual não muda créditos nem saldo', () => {
   const sem = calcular(estado(null), D);
   const com = calcular(estado(5), D);
   assert.deepEqual(com.conferencia, sem.conferencia);
@@ -86,3 +87,34 @@ test('no texto do Interactive, "Nome(T1 → T5)" volta com tier 1 e tier atual 5
   assert.equal(e.companions[1].tier, 2);
   assert.equal(e.companions[1].tierAtual, undefined);
 });
+
+test('a venda paga pelo tier atual (passo 3); a captura segue o tier do cadastro', () => {
+  const vendida = (tierAtual) => {
+    const e = estado(null);
+    e.companions = [{ nome: 'Sora', obra: 'Kanon', tier: 1, entrada: 'captura', papel: 'companion', estado: 'vendida', ...(tierAtual != null ? { tierAtual } : {}) }];
+    e.missoes[0].itens[0].estado = 'vendida';
+    if (tierAtual != null) e.missoes[0].itens[0].tierAtual = 6;
+    return e;
+  };
+  const sem = calcular(vendida(null), D);
+  const com = calcular(vendida(10), D);
+  const cps = (r) => r.blocos.find((b) => b.categoria === 'companions').linhas;
+  const [sora, yuki] = cps(com);
+  const [sora0, yuki0] = cps(sem);
+  assert.equal(sora.ganho, sora0.ganho, 'captura igual');
+  assert.equal(sora.tier, 1);
+  const base = sora0.venda;
+  assert.ok(sora.venda > base, 'venda maior pelo T10: ' + sora.venda + ' > ' + base);
+  // Mesma conta que uma companion de tier 10 vendida, sem tier atual.
+  const e10 = vendida(null);
+  e10.companions[0].tier = 10;
+  e10.missoes[0].itens[0].tier = 6;
+  const [sora10, yuki6] = cps(calcular(e10, D));
+  assert.equal(sora.venda, sora10.venda);
+  assert.equal(sora.vendaImg, sora10.vendaImg);
+  assert.equal(yuki.venda, yuki6.venda);
+  assert.ok(yuki.venda > yuki0.venda);
+  assert.equal(com.conferencia.ganhos - sem.conferencia.ganhos, (sora.venda - sora0.venda) + (yuki.venda - yuki0.venda));
+  assert.match(gerarBuildColar(com), new RegExp('Sora\\(T1 → T10\\)\\[capture, sold\\] from Kanon \\+' + sora.ganho + ', sold \\+' + sora.venda));
+});
+
