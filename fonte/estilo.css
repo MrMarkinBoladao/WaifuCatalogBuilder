@@ -1068,3 +1068,14 @@ button.chip-alerta:hover { text-decoration: underline; }
 .secao-nuvem { border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px 10px; }
 .secao-nuvem > h2 { display: flex; align-items: center; gap: 6px; }
 .estado-nuvem.precisa, .estado-nuvem.erro { color: var(--warning); }
+
+/* Aba Salvamentos: build aberta em destaque, lista com busca, extras recolhidos. */
+.secao-aberta { border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px 10px; background: var(--surface); }
+.secao-aberta.pendente { border-color: var(--warning); }
+.nome-aberta { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; font-size: 1.05rem; }
+.secao-saves > h2 .contagem { font-size: .8rem; font-weight: 600; color: var(--text-2); background: var(--surface-2); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+.busca-saves { display: flex; margin: 4px 0 10px; }
+.salvar-como { margin-top: 8px; }
+.salvar-como > summary { cursor: pointer; color: var(--text-2); font-size: .92rem; }
+.secao-extras .sanfona { display: inline-flex; align-items: center; gap: 6px; }
+.extras-saves h3 { font-size: .98rem; margin: 14px 0 4px; }

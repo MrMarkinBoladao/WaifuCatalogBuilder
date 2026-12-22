@@ -15,7 +15,7 @@ import {
   codigoDosMeus, lerCodigoDosMeus, pareceCodigoDosMeus,
 } from './saves.js';
 import { GOOGLE_CLIENT_ID } from './nuvem-config.js';
-import { ESCOPO_DRIVE, ErroDeNuvem, clienteDoDrive, sincronizarComNuvem, revDoSave, temPendenciaParaNuvem } from './nuvem.js';
+import { ESCOPO_DRIVE, ErroDeNuvem, clienteDoDrive, sincronizarComNuvem, revDoSave, temPendenciaParaNuvem, assinaturaDosArquivos } from './nuvem.js';
 
 const CHAVE_RASCUNHO = 'wcb:rascunho';
 const CHAVE_IDIOMA = 'wcb:idioma';
@@ -28,6 +28,7 @@ const CHAVE_NUVEM = 'wcb:nuvem'; // login com Google: { ligado, email, ultimo }
 const CHAVE_NUVEM_TOKEN = 'wcb:nuvemToken'; // acesso ao Drive (vale uma hora): { token, expira }
 const CHAVE_NUVEM_BASE = 'wcb:nuvemBase'; // id -> versão de cada build vista na conta da última vez
 const CHAVE_NUVEM_APAGADOS = 'wcb:nuvemApagados'; // id -> quando foi apagada aqui
+const CHAVE_APARELHO = 'wcb:aparelho'; // nome deste aparelho, que vai nas builds que ele muda
 const CHAVE_ROLAGEM = 'wcb:rolagem'; // sessionStorage: posição da rolagem de cada aba, para o F5 voltar ao mesmo ponto
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
@@ -389,6 +390,7 @@ function limparRebatesDeQuemSaiu() {
 
 function guardarRascunho() {
   gravarLocal(CHAVE_RASCUNHO, JSON.stringify(E));
+  agendarAutoSalvar();
 }
 
 function aplicar(mutador) {
@@ -3944,16 +3946,49 @@ async function importarCodigo() {
   if (c && mensagemCodigo.erro) c.value = txt;
 }
 
-function renderSalvamentos() {
-  const emUso = saveEmUso ? acharSalvamento(salvamentos, saveEmUso) : null;
-  const mudou = temMudancaNaoSalva();
-  const lista = salvamentos
+// Aba Salvamentos: conta Google (se houver), a build aberta, a lista de builds e, recolhidos, o código e o backup.
+let buscaSaves = ''; // filtro da lista de builds
+let extrasSavesAbertos = false; // seção "Sem conta: código e backup" aberta
+
+function quandoESonde(s) {
+  const quando = dataLegivel(revDoSave(s));
+  return s.editadoPor ? t('saves.mudouEm', s.editadoPor, quando) : quando;
+}
+
+function filtrarSaves(lista) {
+  const q = semAcento(buscaSaves.trim().toLowerCase());
+  if (!q) return lista;
+  return lista.filter((s) => {
+    const r = s.resumo || {};
+    return [s.nome, r.contractor, r.mundo].some((x) => x && semAcento(String(x).toLowerCase()).includes(q));
+  });
+}
+
+function cartoesDeSaves() {
+  const lista = filtrarSaves(salvamentos);
+  if (!salvamentos.length) return '<p class="vazio">' + esc(t('saves.vazio')) + '</p>';
+  if (!lista.length) return '<p class="vazio">' + esc(t('saves.nenhumaAchada')) + '</p>';
+  return lista
     .map((s) => {
       const r = s.resumo || {};
       const fatos = [r.contractor, r.mundo, r.intensity != null ? t('topo.intensity') + ' ' + r.intensity : '', r.saldo != null ? t('topo.saldo') + ' ' + fmt(r.saldo) : ''].filter(Boolean).join(' · ');
       const apagando = confirmandoApagar === s.id;
-      const usa = emUso && emUso.id === s.id;
-      const quando = s.atualizadoEm ? t('saves.atualizadoEm', dataLegivel(s.atualizadoEm)) : t('saves.criadoEm', dataLegivel(s.criadoEm));
+      const usa = saveEmUso === s.id;
+      const idA = esc(s.id);
+      const botao = (acao, rotulo, classe) => '<button class="btn mini' + (classe ? ' ' + classe : '') + '" data-a="' + acao + '" data-id="' + idA + '" data-foco="' + acao + ':' + idA + '">' + esc(rotulo) + '</button>';
+      let controles;
+      if (renomeando === s.id) {
+        controles = botao('save-renomear-ok', t('saves.renomearOk'), 'primario') + '<button class="btn mini" data-a="save-renomear" data-id="' + idA + '">' + esc(t('cp.cancelar')) + '</button>';
+      } else if (apagando) {
+        controles = botao('save-apagar-sim', t('saves.apagarSim'), 'perigo') + '<button class="btn mini" data-a="save-apagar-nao" data-foco="save-apagar-nao">' + esc(t('saves.apagarNao')) + '</button>';
+      } else {
+        controles =
+          (usa ? '' : botao('save-carregar', t('saves.abrir'), 'primario')) +
+          botao('save-renomear', t('saves.renomear')) +
+          botao('save-duplicar', t('saves.duplicar')) +
+          botao('save-baixar', t('saves.baixar')) +
+          botao('save-apagar', t('saves.apagar'), 'perigo');
+      }
       return (
         '<article class="opcao cartao-save' + (usa ? ' em-uso' : '') + '"><div class="opcao-cabeca">' +
         (renomeando === s.id
@@ -3961,45 +3996,64 @@ function renderSalvamentos() {
           : '<h3>' + esc(s.nome) + '</h3>') +
         (usa ? '<span class="ficha bom">' + esc(t('saves.emUso')) + '</span>' : '') + '</div>' +
         (fatos ? '<p class="resumo">' + esc(fatos) + '</p>' : '') +
-        '<p class="dica">' + esc(quando) + (usa && mudou ? ' · <b>' + esc(t('saves.naoSalvo')) + '</b>' : '') + '</p>' +
-        '<div class="controles">' +
-        (renomeando === s.id
-          ? '<button class="btn mini primario" data-a="save-renomear-ok" data-id="' + esc(s.id) + '">' + esc(t('saves.renomearOk')) + '</button><button class="btn mini" data-a="save-renomear" data-id="' + esc(s.id) + '">' + esc(t('cp.cancelar')) + '</button>'
-          : (usa
-            ? '<button class="btn mini primario" data-a="save-atualizar" data-id="' + esc(s.id) + '" data-foco="save-atualizar:' + esc(s.id) + '"' + (mudou ? '' : ' disabled') + '>' + esc(t('saves.atualizar')) + '</button>'
-            : '<button class="btn mini primario" data-a="save-carregar" data-id="' + esc(s.id) + '" data-foco="save-carregar:' + esc(s.id) + '">' + esc(t('saves.carregar')) + '</button>') +
-            '<button class="btn mini" data-a="save-renomear" data-id="' + esc(s.id) + '" data-foco="save-renomear:' + esc(s.id) + '">' + esc(t('saves.renomear')) + '</button>' +
-            '<button class="btn mini" data-a="save-baixar" data-id="' + esc(s.id) + '" data-foco="save-baixar:' + esc(s.id) + '">' + esc(t('saves.baixar')) + '</button>' +
-            (apagando
-              ? '<button class="btn mini perigo" data-a="save-apagar-sim" data-id="' + esc(s.id) + '" data-foco="save-apagar-sim:' + esc(s.id) + '">' + esc(t('saves.apagarSim')) + '</button>' +
-                '<button class="btn mini" data-a="save-apagar-nao" data-foco="save-apagar-nao">' + esc(t('saves.apagarNao')) + '</button>'
-              : '<button class="btn mini perigo" data-a="save-apagar" data-id="' + esc(s.id) + '" data-foco="save-apagar:' + esc(s.id) + '">' + esc(t('saves.apagar')) + '</button>')) +
-        '</div></article>'
+        '<p class="dica">' + esc(quandoESonde(s)) + '</p>' +
+        '<div class="controles">' + controles + '</div></article>'
       );
     })
     .join('');
-  const estado = emUso
-    ? '<div class="estado-save' + (mudou ? ' pendente' : '') + '"><p>' + esc(t(mudou ? 'saves.estadoMudou' : 'saves.estadoOk', emUso.nome)) + '</p>' +
-      '<button class="btn mini" data-a="save-desvincular">' + esc(t('saves.desvincular')) + '</button></div>'
-    : '<div class="estado-save' + (mudou ? ' pendente' : '') + '"><p>' + esc(t('saves.estadoNenhum')) + '</p></div>';
+}
+
+function renderBuildAberta() {
+  const emUso = saveEmUso ? acharSalvamento(salvamentos, saveEmUso) : null;
+  const mudou = temMudancaNaoSalva();
+  const auto = nuvemDisponivel() && nuvem.ligado;
+  const campoNome = '<div class="formulario"><label class="campo largo">' + esc(t('saves.nome')) + '<input type="text" id="save-nome" maxlength="80" placeholder="' + esc(t('saves.nomePlaceholder')) + '"></label></div>';
+  if (!emUso) {
+    return (
+      '<section class="secao-saves secao-aberta' + (mudou ? ' pendente' : '') + '"><h2>' + esc(t('saves.abertaTitulo')) + '</h2>' +
+      '<p class="dica">' + esc(t(auto ? 'saves.abertaSemNomeConta' : 'saves.abertaSemNome')) + '</p>' + campoNome +
+      '<div class="linha-botoes"><button class="btn primario" data-a="save-criar" data-foco="save-criar">' + esc(t('saves.salvarComNome')) + '</button></div></section>'
+    );
+  }
+  const estado = auto ? (mudou ? t('saves.autoSalvando') : t('saves.autoOk')) : mudou ? t('saves.naoSalvoLongo') : t('saves.tudoSalvo');
+  return (
+    '<section class="secao-saves secao-aberta' + (mudou && !auto ? ' pendente' : '') + '"><h2>' + esc(t('saves.abertaTitulo')) + '</h2>' +
+    '<p class="nome-aberta">' + svgIcone('salvar') + ' <b>' + esc(emUso.nome) + '</b></p>' +
+    '<p class="dica" id="estado-aberta">' + esc(estado) + ' ' + esc(t('saves.ultimaMudanca', quandoESonde(emUso))) + '</p>' +
+    '<div class="linha-botoes">' +
+    (auto ? '' : '<button class="btn primario" data-a="save-atualizar" data-id="' + esc(emUso.id) + '" data-foco="save-atualizar:' + esc(emUso.id) + '"' + (mudou ? '' : ' disabled') + '>' + esc(t('saves.salvarAgora')) + '</button>') +
+    '<button class="btn" data-a="save-desvincular" data-foco="save-desvincular">' + esc(t('saves.desvincular')) + '</button></div>' +
+    '<details class="salvar-como"><summary>' + esc(t('saves.salvarComoNova')) + '</summary>' + campoNome +
+    '<div class="linha-botoes"><button class="btn" data-a="save-criar" data-foco="save-criar">' + esc(t('saves.salvar')) + '</button></div></details></section>'
+  );
+}
+
+function renderSalvamentos() {
+  const mensagem = mensagemSaves ? '<div class="mensagem' + (mensagemSaves.erro ? ' erro' : '') + '" role="status">' + mensagemSaves.textos.map((x) => '<p style="margin:2px 0">' + esc(x) + '</p>').join('') + '</div>' : '';
+  const busca = salvamentos.length > 5
+    ? '<label class="campo largo busca-saves">' + esc(t('saves.buscar')) + '<input type="search" id="save-busca" value="' + esc(buscaSaves) + '" autocomplete="off"></label>'
+    : '';
+  const extrasAbertos = extrasSavesAbertos || !!codigoGerado || !!mensagemCodigo;
   return (
     renderNuvem() +
-    '<section class="secao-saves"><h2>' + esc(t('saves.titulo')) + '</h2>' +
-    '<p class="dica">' + esc(t('saves.dica')) + '</p>' + estado +
-    (mensagemSaves ? '<div class="mensagem' + (mensagemSaves.erro ? ' erro' : '') + '" role="status">' + mensagemSaves.textos.map((x) => '<p style="margin:2px 0">' + esc(x) + '</p>').join('') + '</div>' : '') +
-    '<div class="formulario"><label class="campo largo">' + esc(t('saves.nome')) + '<input type="text" id="save-nome" maxlength="80" placeholder="' + esc(t('saves.nomePlaceholder')) + '"></label></div>' +
-    '<div class="linha-botoes"><button class="btn" data-a="save-criar" data-foco="save-criar">' + esc(t('saves.salvar')) + '</button></div>' +
-    '<div class="opcoes">' + (lista || '<p class="vazio">' + esc(t('saves.vazio')) + '</p>') + '</div></section>' +
-    '<section class="secao-saves"><h2>' + esc(t('codigo.titulo')) + '</h2><p class="dica">' + esc(t('codigo.dica')) + '</p>' +
-    '<div class="linha-botoes"><button class="btn primario" data-a="codigo-exportar" data-foco="codigo-exportar">' + esc(t('codigo.exportar')) + '</button></div>' +
-    (codigoGerado ? '<textarea class="texto-build codigo-build" readonly id="codigo-gerado" aria-label="' + esc(t('codigo.gerado')) + '">' + esc(codigoGerado) + '</textarea><p class="dica">' + esc(t('codigo.tamanho', codigoGerado.length)) + '</p>' : '') +
-    '<label class="campo largo" style="display:flex;margin-top:10px">' + esc(t('codigo.colarRotulo')) + '<textarea class="texto-build codigo-build" id="codigo-importar" placeholder="WCB1.…"></textarea></label>' +
-    '<div class="linha-botoes"><button class="btn primario" data-a="codigo-importar" data-foco="codigo-importar">' + esc(t('codigo.importar')) + '</button>' +
-    '<button class="btn" data-a="codigo-colar" data-foco="codigo-colar">' + esc(t('codigo.colar')) + '</button></div>' +
-    (mensagemCodigo ? '<div class="mensagem' + (mensagemCodigo.erro ? ' erro' : '') + '" role="status"><p style="margin:2px 0">' + esc(mensagemCodigo.texto) + '</p></div>' : '') +
-    '</section><section class="secao-saves"><h2>' + esc(t('saves.backupTitulo')) + '</h2><p class="dica">' + esc(t('saves.backupDica')) + '</p>' +
-    '<div class="linha-botoes"><button class="btn" data-a="backup-baixar" data-foco="backup-baixar">' + esc(t('saves.backupBaixar')) + '</button>' +
-    '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('saves.backupCarregar')) + '<input type="file" accept=".json,application/json" data-a="backup-arquivo" class="visualmente-oculto"></label></div></section>'
+    renderBuildAberta() + mensagem +
+    '<section class="secao-saves"><h2>' + esc(t('saves.lista')) + (salvamentos.length ? ' <span class="contagem">' + salvamentos.length + '</span>' : '') + '</h2>' + busca +
+    '<div class="opcoes" id="lista-saves">' + cartoesDeSaves() + '</div></section>' +
+    '<section class="secao-saves secao-extras"><button class="btn sanfona" data-a="saves-extras" data-foco="saves-extras" aria-expanded="' + (extrasAbertos ? 'true' : 'false') + '">' + svgIcone(extrasAbertos ? 'esquerda' : 'direita') + ' ' + esc(t('saves.semConta')) + '</button>' +
+    (extrasAbertos
+      ? '<div class="extras-saves"><p class="dica">' + esc(t('saves.dica')) + '</p>' +
+        '<h3>' + esc(t('codigo.titulo')) + '</h3><p class="dica">' + esc(t('codigo.dica')) + '</p>' +
+        '<div class="linha-botoes"><button class="btn primario" data-a="codigo-exportar" data-foco="codigo-exportar">' + esc(t('codigo.exportar')) + '</button></div>' +
+        (codigoGerado ? '<textarea class="texto-build codigo-build" readonly id="codigo-gerado" aria-label="' + esc(t('codigo.gerado')) + '">' + esc(codigoGerado) + '</textarea><p class="dica">' + esc(t('codigo.tamanho', codigoGerado.length)) + '</p>' : '') +
+        '<label class="campo largo" style="display:flex;margin-top:10px">' + esc(t('codigo.colarRotulo')) + '<textarea class="texto-build codigo-build" id="codigo-importar" placeholder="WCB1.…"></textarea></label>' +
+        '<div class="linha-botoes"><button class="btn primario" data-a="codigo-importar" data-foco="codigo-importar">' + esc(t('codigo.importar')) + '</button>' +
+        '<button class="btn" data-a="codigo-colar" data-foco="codigo-colar">' + esc(t('codigo.colar')) + '</button></div>' +
+        (mensagemCodigo ? '<div class="mensagem' + (mensagemCodigo.erro ? ' erro' : '') + '" role="status"><p style="margin:2px 0">' + esc(mensagemCodigo.texto) + '</p></div>' : '') +
+        '<h3>' + esc(t('saves.backupTitulo')) + '</h3><p class="dica">' + esc(t('saves.backupDica')) + '</p>' +
+        '<div class="linha-botoes"><button class="btn" data-a="backup-baixar" data-foco="backup-baixar">' + esc(t('saves.backupBaixar')) + '</button>' +
+        '<label class="btn" style="display:inline-flex;align-items:center">' + esc(t('saves.backupCarregar')) + '<input type="file" accept=".json,application/json" data-a="backup-arquivo" class="visualmente-oculto"></label></div></div>'
+      : '') +
+    '</section>'
   );
 }
 
@@ -4295,7 +4349,7 @@ function criarVersao(nomeDado) {
   const campo = $('#save-nome');
   const nome = nomeDado != null ? nomeDado : campo ? campo.value : '';
   try {
-    salvamentos = criarSalvamento(salvamentos, { nome, texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined });
+    salvamentos = criarSalvamento(salvamentos, { nome, texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined, aparelho: nomeDoAparelho() });
     definirSaveEmUso(salvamentos[0].id);
     mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.salvoComo', salvamentos[0].nome)] } : { erro: true, textos: [t('saves.naoGuardou')] };
   } catch (err) {
@@ -4309,7 +4363,7 @@ function criarVersao(nomeDado) {
 function atualizarVersao(id) {
   try {
     guardarVersaoDeOutroAparelho(id);
-    salvamentos = atualizarSalvamento(salvamentos, id, { texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined });
+    salvamentos = atualizarSalvamento(salvamentos, id, { texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined, aparelho: nomeDoAparelho() });
     const s = acharSalvamento(salvamentos, id);
     mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.atualizado', s.nome)] } : { erro: true, textos: [t('saves.naoGuardou')] };
   } catch (err) {
@@ -4440,7 +4494,7 @@ function aoClicar(ev) {
     case 'save-renomear': renomeando = renomeando === id ? null : id; renderizarTudo(); { const c = $('#save-renome'); if (c) { c.focus(); c.select(); } } break;
     case 'save-renomear-ok': {
       const c = $('#save-renome');
-      if (c && c.value.trim()) { salvamentos = renomearSalvamento(salvamentos, id, c.value); guardarSalvamentos(); }
+      if (c && c.value.trim()) { salvamentos = renomearSalvamento(salvamentos, id, c.value, new Date(), nomeDoAparelho()); guardarSalvamentos(); }
       renomeando = null;
       renderizarTudo();
       break;
@@ -4463,6 +4517,19 @@ function aoClicar(ev) {
     case 'nuvem-sincronizar': sincronizarComToque(); break;
     case 'nuvem-topo': if (nuvem.ligado) sincronizarComToque(); else { subLivro = 'saves'; livroAberto = true; renderizarTudo(); focarSeVisivel('[data-a="nuvem-entrar"]'); } break;
     case 'nuvem-sair': sairDaNuvem(); break;
+    case 'saves-extras': extrasSavesAbertos = !(extrasSavesAbertos || !!codigoGerado || !!mensagemCodigo); if (!extrasSavesAbertos) { codigoGerado = ''; mensagemCodigo = null; } renderizarTudo(); break;
+    case 'save-duplicar': {
+      const s = acharSalvamento(salvamentos, id);
+      if (!s) break;
+      try {
+        salvamentos = criarSalvamento(salvamentos, { nome: t('saves.copiaDe', s.nome), texto: s.texto, resumo: s.resumo, foto: s.foto, aparelho: nomeDoAparelho() });
+        mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.duplicada', salvamentos[0].nome)] } : { erro: true, textos: [t('saves.naoGuardou')] };
+      } catch (err) {
+        mensagemSaves = { erro: true, textos: [err instanceof ErroDeBackup ? err.message : t('saves.falhou')] };
+      }
+      renderizarTudo();
+      break;
+    }
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
     case 'adicionar': adicionarCompra(id); break;
@@ -4920,6 +4987,7 @@ function aoMudar(ev) {
   const i = el.hasAttribute('data-i') ? parseInt(el.getAttribute('data-i'), 10) : null;
   const v = el.value;
   switch (a) {
+    case 'aparelho-nome': definirNomeDoAparelho(v); renderizarTudo(); break;
     case 'campo': aplicar((e) => { e[el.getAttribute('data-k')] = v.trim(); }); break;
     case 'campo-num': {
       const k = el.getAttribute('data-k');
@@ -5264,6 +5332,82 @@ let clienteGoogle = null; // cliente de token do Google Identity Services
 let timerNuvem = null;
 let desenhoAdiado = false; // a sincronização trouxe mudanças enquanto a pessoa digitava: desenha quando ela sair do campo
 let nuvemLigada = false; // ouvintes de visibilidade e o relógio já foram ligados
+let timerAutoSalvar = null;
+let recarregarAdiado = null; // { id, estado }: a build aberta mudou em outro aparelho enquanto a pessoa digitava
+const CONFERIR_A_CADA = 5000; // com a página aberta, confere a conta a cada 5 s (uma listagem leve, sem baixar nada)
+
+// Nome deste aparelho. Na primeira vez sai do navegador (celular, tablet ou computador); a pessoa pode trocar.
+function nomeDoAparelho() {
+  const guardado = (lerLocal(CHAVE_APARELHO) || '').trim();
+  if (guardado) return guardado.slice(0, 40);
+  const ua = (window.navigator && window.navigator.userAgent) || '';
+  const tablet = /iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/i.test(ua) && window.navigator.maxTouchPoints > 1);
+  const celular = !tablet && /Mobi|iPhone|iPod|Android/i.test(ua);
+  const nome = t(tablet ? 'aparelho.tablet' : celular ? 'aparelho.celular' : 'aparelho.computador');
+  gravarLocal(CHAVE_APARELHO, nome);
+  return nome;
+}
+
+function definirNomeDoAparelho(nome) {
+  const n = String(nome || '').trim().slice(0, 40);
+  if (n) gravarLocal(CHAVE_APARELHO, n);
+}
+
+// Com a conta conectada, a build aberta (que tem nome) é salva sozinha logo depois de cada mudança
+// e vai para a conta, para os outros aparelhos acompanharem.
+function agendarAutoSalvar() {
+  if (!nuvemDisponivel() || !nuvem.ligado || !saveEmUso) return;
+  clearTimeout(timerAutoSalvar);
+  timerAutoSalvar = setTimeout(autoSalvar, 800);
+}
+
+function autoSalvar() {
+  timerAutoSalvar = null;
+  if (!nuvem.ligado || !saveEmUso) return;
+  const s = acharSalvamento(salvamentos, saveEmUso);
+  if (!s || !temMudancaNaoSalva()) return;
+  try {
+    guardarVersaoDeOutroAparelho(s.id);
+    salvamentos = atualizarSalvamento(salvamentos, s.id, { texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined, aparelho: nomeDoAparelho() });
+  } catch (e) {
+    return;
+  }
+  guardarSalvamentos();
+  const b = doc.querySelector('[data-a="salvar-topo"]');
+  if (b) b.classList.remove('pendente');
+  const est = doc.getElementById('estado-aberta');
+  if (est) est.textContent = t('saves.autoOk') + ' ' + t('saves.ultimaMudanca', quandoESonde(acharSalvamento(salvamentos, saveEmUso)));
+  atualizarNuvemNaTela();
+}
+
+// Confere, sem baixar nada, se outro aparelho gravou na conta; se gravou, sincroniza.
+async function conferirNuvem() {
+  if (!nuvemDisponivel() || !nuvem.ligado || nuvem.rodando || nuvem.conferindo || doc.visibilityState === 'hidden') return;
+  if (!acessoValido()) return;
+  if (nuvem.esperarAte && Date.now() < nuvem.esperarAte) return;
+  if (temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados) && !timerNuvem) { sincronizarNuvem(); return; }
+  nuvem.conferindo = true;
+  try {
+    const arqs = await clienteDoDrive(nuvem.token).listar();
+    if (assinaturaDosArquivos(arqs) !== nuvem.versaoVista) sincronizarNuvem();
+  } catch (e) {
+    if (e instanceof ErroDeNuvem && e.codigo === 'login') { nuvem.token = ''; nuvem.expira = 0; nuvem.estado = 'precisaToque'; guardarNuvem(); atualizarNuvemNaTela(); }
+    else nuvem.esperarAte = Date.now() + 30000; // sem rede ou Drive ocupado: tenta de novo daqui a pouco
+  } finally {
+    nuvem.conferindo = false;
+  }
+}
+
+// O acesso do Google vale uma hora. Perto de vencer (ou vencido), o próximo toque na página pede outro:
+// o navegador só abre a janela do Google dentro de um toque.
+function renovarNoToque(ev) {
+  if (!nuvem.ligado || !clienteGoogle) return;
+  if (ev && ev.target && ev.target.closest && ev.target.closest('[data-a="nuvem-topo"], [data-a="nuvem-sincronizar"], [data-a="nuvem-entrar"], [data-a="nuvem-sair"]')) return;
+  if (nuvem.expira - Date.now() > 3 * 60000) return;
+  if (nuvem.ultimoPedido && Date.now() - nuvem.ultimoPedido < 120000) return;
+  nuvem.ultimoPedido = Date.now();
+  pedirAcessoGoogle(false);
+}
 
 const nuvemDisponivel = () => !!GOOGLE_CLIENT_ID;
 const acessoValido = () => !!nuvem.token && Date.now() < nuvem.expira - 60000;
@@ -5376,10 +5520,12 @@ function nuvemMudou() {
   if (!nuvemDisponivel() || !nuvem.ligado) return;
   if (acessoValido()) {
     clearTimeout(timerNuvem);
-    timerNuvem = setTimeout(sincronizarNuvem, 1200);
+    timerNuvem = setTimeout(() => { timerNuvem = null; sincronizarNuvem(); }, 300);
   } else {
     nuvem.estado = 'precisaToque';
-    pedirAcessoGoogle(false);
+    const ativo = window.navigator && window.navigator.userActivation;
+    if (!ativo || ativo.isActive) pedirAcessoGoogle(false); // dentro de um toque: pede o acesso de novo
+    else atualizarNuvemNaTela();
   }
 }
 
@@ -5397,7 +5543,7 @@ function guardarVersaoDeOutroAparelho(id) {
   const s = acharSalvamento(salvamentos, id);
   nuvem.emUsoMudouFora = null;
   if (!s) return;
-  salvamentos = criarSalvamento(salvamentos, { nome: t('nuvem.copiaNome', s.nome, dataLegivel(revDoSave(s))), texto: s.texto, resumo: s.resumo, foto: s.foto });
+  salvamentos = criarSalvamento(salvamentos, { nome: t('nuvem.copiaNome', s.nome, dataLegivel(revDoSave(s))), texto: s.texto, resumo: s.resumo, foto: s.foto, aparelho: s.editadoPor });
 }
 
 async function sincronizarNuvem() {
@@ -5405,6 +5551,7 @@ async function sincronizarNuvem() {
   if (!acessoValido()) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
   if (nuvem.rodando) { nuvem.deNovo = true; return; }
   clearTimeout(timerNuvem);
+  timerNuvem = null;
   nuvem.rodando = true;
   nuvem.estado = 'sincronizando';
   atualizarNuvemNaTela();
@@ -5424,19 +5571,22 @@ async function sincronizarNuvem() {
     if (!nuvem.ligado) return; // saiu da conta no meio
     if (salvamentos !== antes) nuvem.deNovo = true; // a pessoa salvou no meio: junta de novo com a lista nova
     else desenhar = aplicarResultadoDaNuvem(r, mudouAntes);
+    nuvem.versaoVista = r.versao;
+    nuvem.esperarAte = 0;
     nuvem.estado = 'ok';
     nuvem.erro = '';
     nuvem.ultimo = new Date().toISOString();
   } catch (e) {
     const codigo = e instanceof ErroDeNuvem ? e.codigo : 'drive';
     if (codigo === 'login') { nuvem.token = ''; nuvem.expira = 0; nuvem.estado = 'precisaToque'; nuvem.erro = ''; }
-    else { nuvem.estado = 'erro'; nuvem.erro = t(codigo === 'rede' ? 'nuvem.semRede' : 'nuvem.erroDrive'); }
+    else { nuvem.estado = 'erro'; nuvem.erro = t(codigo === 'rede' ? 'nuvem.semRede' : 'nuvem.erroDrive'); nuvem.esperarAte = Date.now() + 30000; }
   } finally {
     nuvem.rodando = false;
     if (nuvem.ligado) guardarNuvem();
   }
   if (desenhar) desenharDepoisDaNuvem();
   else atualizarNuvemNaTela();
+  if (nuvem.avisoTopo) { avisarNoTopo(nuvem.avisoTopo); nuvem.avisoTopo = ''; }
   if (nuvem.deNovo) { nuvem.deNovo = false; setTimeout(sincronizarNuvem, 300); }
 }
 
@@ -5455,11 +5605,15 @@ function aplicarResultadoDaNuvem(r, mudouAntes) {
   }
   if (r.emUsoMudou && saveEmUso) {
     const s = acharSalvamento(salvamentos, saveEmUso);
-    if (!mudouAntes) {
+    if (!mudouAntes && editando()) {
+      // A pessoa está digitando: acompanha a mudança quando ela sair do campo, se não mexer em nada antes.
+      recarregarAdiado = { id: saveEmUso, estado: JSON.stringify(E) };
+      nuvem.emUsoMudouFora = saveEmUso;
+    } else if (!mudouAntes) {
       const guardaMsg = mensagemSaves;
       carregarVersao(saveEmUso);
       mensagemSaves = guardaMsg;
-      if (s) avisos.push(t('nuvem.emUsoAtualizada', s.nome));
+      if (s) { nuvem.avisoTopo = t('nuvem.emUsoAtualizada', s.nome, s.editadoPor || t('nuvem.outroAparelho')); avisos.push(nuvem.avisoTopo); }
     } else if (s) {
       nuvem.emUsoMudouFora = saveEmUso;
       avisos.push(t('nuvem.emUsoMudouFora', s.nome));
@@ -5485,7 +5639,8 @@ function desenharDepoisDaNuvem() {
 function sairDaNuvem() {
   // Não revoga o acesso no Google: isso desligaria também os outros aparelhos. Só esquece a conta aqui.
   clearTimeout(timerNuvem);
-  nuvem = { ...nuvem, ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: t('nuvem.saiu'), base: {}, apagados: {}, emUsoMudouFora: null };
+  nuvem = { ...nuvem, ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: t('nuvem.saiu'), base: {}, apagados: {}, emUsoMudouFora: null, versaoVista: '' };
+  recarregarAdiado = null;
   guardarNuvem();
   renderizarTudo();
 }
@@ -5526,10 +5681,13 @@ function renderNuvem() {
       erro + aviso + '</section>'
     );
   }
+  const ultima = salvamentos.reduce((m, s) => (!m || Date.parse(revDoSave(s)) > Date.parse(revDoSave(m)) ? s : m), null);
   return (
     '<section class="secao-saves secao-nuvem" id="nuvem-caixa">' + titulo +
     '<p>' + esc(nuvem.email ? t('nuvem.conectado', nuvem.email) : t('nuvem.conectadoSemEmail')) + '</p>' +
     '<p class="dica estado-nuvem ' + classeDaNuvem() + '" id="nuvem-estado" role="status" aria-live="polite">' + esc(textoDoEstadoDaNuvem()) + '</p>' +
+    (ultima ? '<p class="dica">' + esc(t('nuvem.ultimaNaConta', ultima.nome, quandoESonde(ultima))) + '</p>' : '') +
+    '<div class="formulario"><label class="campo">' + esc(t('nuvem.aparelho')) + '<input type="text" maxlength="40" data-a="aparelho-nome" value="' + esc(nomeDoAparelho()) + '"></label></div>' +
     '<div class="linha-botoes"><button class="btn primario" data-a="nuvem-sincronizar" data-foco="nuvem-sincronizar">' + esc(t('nuvem.sincronizar')) + '</button>' +
     '<button class="btn" data-a="nuvem-sair" data-foco="nuvem-sair">' + esc(t('nuvem.sair')) + '</button></div>' +
     '<p class="dica">' + esc(t('nuvem.soBuilds')) + '</p>' +
@@ -5570,16 +5728,33 @@ function ligarNuvem() {
   doc.addEventListener('visibilitychange', () => {
     if (doc.visibilityState !== 'visible' || !nuvem.ligado) return;
     if (!acessoValido()) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
-    if (!nuvem.ultimo || Date.now() - Date.parse(nuvem.ultimo) > 20000) sincronizarNuvem();
+    conferirNuvem();
   });
   setInterval(() => {
     if (!nuvem.ligado) return;
-    if (doc.visibilityState === 'visible' && acessoValido()) sincronizarNuvem();
-    else atualizarNuvemNaTela();
-  }, 120000);
+    if (acessoValido()) conferirNuvem();
+    else if (nuvem.estado !== 'precisaToque') { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); }
+  }, CONFERIR_A_CADA);
   doc.addEventListener('focusout', () => {
-    setTimeout(() => { if (desenhoAdiado && !editando()) { desenhoAdiado = false; renderizarTudo(); } }, 0);
+    setTimeout(() => {
+      if (editando()) return;
+      if (recarregarAdiado) {
+        const r = recarregarAdiado;
+        recarregarAdiado = null;
+        if (saveEmUso === r.id && JSON.stringify(E) === r.estado) {
+          nuvem.emUsoMudouFora = null;
+          carregarVersao(r.id);
+          const s = acharSalvamento(salvamentos, r.id);
+          if (s) avisarNoTopo(t('nuvem.emUsoAtualizada', s.nome, s.editadoPor || t('nuvem.outroAparelho')));
+          desenhoAdiado = false;
+          return;
+        }
+      }
+      if (desenhoAdiado) { desenhoAdiado = false; renderizarTudo(); }
+    }, 0);
   });
+  doc.addEventListener('click', renovarNoToque, true);
+  window.addEventListener('focus', () => conferirNuvem());
 }
 
 export function iniciar(documento) {
@@ -5627,6 +5802,11 @@ export function iniciar(documento) {
       filtroVisita.q = ev.target.value;
       const r = $('#visita-resultados');
       if (r) r.innerHTML = resultadosDeVisita();
+    }
+    if (ev.target && ev.target.id === 'save-busca') {
+      buscaSaves = ev.target.value;
+      const l = $('#lista-saves');
+      if (l) l.innerHTML = cartoesDeSaves();
     }
     if (ev.target && ev.target.id === 'mundo-busca') {
       filtroMundos.q = ev.target.value;

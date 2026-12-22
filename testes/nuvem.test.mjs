@@ -1,7 +1,7 @@
 // Sincronização das builds pela conta Google (fonte/nuvem.js): junção entre aparelhos e o cliente do Drive com um Drive falso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { juntarComNuvem, sincronizarComNuvem, clienteDoDrive, arquivoDaNuvem, lerArquivoDaNuvem, temPendenciaParaNuvem, revDoSave, juntarApagados, FORMATO_NUVEM, ESCOPO_DRIVE, ErroDeNuvem } from '../fonte/nuvem.js';
+import { juntarComNuvem, sincronizarComNuvem, assinaturaDosArquivos, clienteDoDrive, arquivoDaNuvem, lerArquivoDaNuvem, temPendenciaParaNuvem, revDoSave, juntarApagados, FORMATO_NUVEM, ESCOPO_DRIVE, ErroDeNuvem } from '../fonte/nuvem.js';
 import { criarSalvamento, atualizarSalvamento, renomearSalvamento, apagarSalvamento } from '../fonte/saves.js';
 
 const txt = (n) => 'WAIFU CATALOG BUILD\nFormato: wcb/1\n# ' + n + '\n';
@@ -227,4 +227,27 @@ test('token vencido vira erro de login; rede fora vira erro de rede', async () =
   await assert.rejects(sincronizarComNuvem({ drive: clienteDoDrive('vencido', falso.buscar), local: [], base: {}, apagadosLocal: {} }), (e) => e instanceof ErroDeNuvem && e.codigo === 'login');
   const semRede = clienteDoDrive('tok', async () => { throw new TypeError('Failed to fetch'); });
   await assert.rejects(semRede.listar(), (e) => e instanceof ErroDeNuvem && e.codigo === 'rede');
+});
+
+test('cada mudança guarda o nome do aparelho onde foi feita', () => {
+  let l = criarSalvamento([], { nome: 'A', texto: txt(1), aparelho: 'Celular' }, dia(1));
+  assert.equal(l[0].editadoPor, 'Celular');
+  const id = l[0].id;
+  l = atualizarSalvamento(l, id, { texto: txt(2), aparelho: 'Tablet' }, dia(2));
+  assert.equal(l[0].editadoPor, 'Tablet');
+  l = renomearSalvamento(l, id, 'B', dia(3), 'Computador');
+  assert.equal(l[0].editadoPor, 'Computador');
+  assert.equal(l[0].editadoEm, dia(3).toISOString());
+  // Save antigo, sem o campo, continua valendo.
+  const velho = juntarComNuvem({ local: [save('v', 'V', txt(9), '2026-01-01T00:00:00.000Z')], nuvem: null, agora: dia(4) });
+  assert.equal(velho.lista[0].editadoPor, undefined);
+});
+
+test('a sincronização devolve a assinatura do arquivo para a conferência leve', async () => {
+  const falso = driveFalso();
+  const drive = clienteDoDrive('tok', falso.buscar);
+  const a = await sincronizarComNuvem({ drive, local: criarSalvamento([], { nome: 'A', texto: txt(1) }, dia(1)), base: {}, apagadosLocal: {}, versaoBuilder: 't' });
+  assert.equal(a.versao, assinaturaDosArquivos(await drive.listar()));
+  const b = await sincronizarComNuvem({ drive, local: a.lista, base: a.base, apagadosLocal: {}, versaoBuilder: 't' });
+  assert.equal(b.versao, a.versao, 'nada mudou, mesma assinatura');
 });

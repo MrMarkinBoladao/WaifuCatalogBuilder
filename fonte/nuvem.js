@@ -206,6 +206,11 @@ export function clienteDoDrive(token, buscar) {
   };
 }
 
+// Assinatura da listagem do arquivo (id e versão de cada um): muda sempre que alguém grava.
+export function assinaturaDosArquivos(arquivos) {
+  return (arquivos || []).map((a) => a.id + ':' + a.version).join(',');
+}
+
 // Uma sincronização: lê a conta, junta com este aparelho e grava de volta o que mudou.
 // Se outro aparelho gravou no meio do caminho (versão do arquivo mudou), lê e junta de novo (até 3 vezes).
 export async function sincronizarComNuvem({ drive, local, base, apagadosLocal, emUso, versaoBuilder, nomeDaCopia, agora = () => new Date() }) {
@@ -222,17 +227,22 @@ export async function sincronizarComNuvem({ drive, local, base, apagadosLocal, e
         : lido;
     }
     const r = juntarComNuvem({ local, nuvem, base, apagadosLocal, emUso, agora: agora(), nomeDaCopia });
+    // versao: assinatura do arquivo na conta depois desta sincronização. A interface compara com a de uma
+    // listagem leve para saber, sem baixar nada, se outro aparelho gravou depois.
+    let versao = assinaturaDosArquivos(arquivos);
     if (r.mudouNuvem || arquivos.length > 1) {
       const conteudo = arquivoDaNuvem({ salvamentos: r.lista, apagados: r.apagados }, versaoBuilder, agora());
+      let gravado;
       if (principal) {
         if (String(await drive.versao(principal.id)) !== String(principal.version) && tentativa < 2) continue;
-        await drive.atualizar(principal.id, conteudo);
+        gravado = await drive.atualizar(principal.id, conteudo);
       } else {
-        principal = await drive.criar(conteudo);
+        gravado = principal = await drive.criar(conteudo);
       }
       for (const a of arquivos.slice(1)) { try { await drive.apagar(a.id); } catch (e) { /* fica para a próxima */ } }
+      versao = gravado && gravado.id ? assinaturaDosArquivos([gravado]) : '';
     }
-    return { ...r, enviou: r.mudouNuvem };
+    return { ...r, enviou: r.mudouNuvem, versao };
   }
   throw new ErroDeNuvem('drive', 'conflito');
 }
