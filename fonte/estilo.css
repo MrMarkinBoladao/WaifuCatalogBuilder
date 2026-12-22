@@ -1026,6 +1026,19 @@ button.chip-alerta:hover { text-decoration: underline; }
 
 /* Gerador de missões: lista do app da Company */
 .gerador-missoes .ofertas-missao { margin-top: 8px; }
+.gerador-missoes .mg-titulo { margin: 0 0 6px; }
+.gerador-missoes.recolhido .mg-titulo { margin-bottom: 0; }
+.mg-alternar {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px;
+  cursor: pointer; padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); border-radius: 10px;
+  color: var(--text); font: inherit; font-weight: 700;
+}
+.mg-alternar:hover { background: var(--surface-3); }
+.mg-alternar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mg-alternar .seta { display: inline-block; width: 1em; color: var(--accent); flex: none; }
+.mg-titulo-texto { min-width: 0; overflow-wrap: anywhere; }
+.mg-alternar-rot { margin-left: auto; flex: none; font: 600 .82rem var(--sans); color: var(--accent); }
+.gerador-missoes .mg-resumo { margin: 6px 0 0; }
 .cartao-missao.oferta { border-left-color: var(--accent); }
 .cartao-missao.oferta.obrigatoria { border-left-color: var(--danger); }
 .mg-rotulo { margin: 8px 0 2px; font-size: .8rem; font-weight: 650; color: var(--text-2); text-transform: uppercase; letter-spacing: .03em; }
