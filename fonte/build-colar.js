@@ -3,7 +3,7 @@
 // e o saldo corrido entre colchetes. É o texto que vai para a conversa com a LLM.
 // Os nomes de opção são os do documento (em inglês), como no Interactive.
 
-import { rotuloTierGanho } from './motor.js';
+import { rotuloTierGanho, rotuloDeTiers } from './motor.js';
 
 const SECAO = {
   origens: 'Origin',
@@ -362,9 +362,11 @@ export function gerarBuildColar(r, opcoes = {}) {
     equipe.forEach((m, k) => {
       const quem = m.nome || 'Member ' + (k + 2);
       const formato = origemNoFormatoInteractive(m.id, quem, quem, m.escolha, m.obra);
-      if (formato) { out.push(formato); return; }
+      const atual = m.tierAtual != null ? '  Current tier: ' + rotuloDeTiers(...(m.companion && m.companion.tier != null ? [m.companion.tier] : []), m.tierAtual) : '';
+      if (formato) { out.push(formato); if (atual) out.push(atual); return; }
       const origem = m.origem ? m.origem + (m.escolha ? ': ' + m.escolha : '') + (m.obra ? ' from ' + m.obra : '') : 'origin not set';
       out.push(quem + ': ' + origem);
+      if (atual) out.push(atual);
     });
     out.push('');
   };
@@ -376,6 +378,10 @@ export function gerarBuildColar(r, opcoes = {}) {
     out.push(SECAO[b.categoria] || b.titulo);
     if (b.categoria === 'origens') {
       if (rs.tierContractor) out.push('Contractor tier: T' + rs.tierContractor);
+      // Tier atual (Pessoas e tags, passo 3) do contractor e do parceiro: "Contractor current tier: T6 → T8".
+      const tdc = rs.tiersDosContractors || {};
+      if (tdc.contractor && tdc.contractor.atual != null) out.push('Contractor current tier: ' + rotuloDeTiers(...[tdc.contractor.base].filter((x) => x != null), tdc.contractor.atual));
+      if (tdc.parceiro && tdc.parceiro.atual != null && blocoParceiro) out.push('SO current tier: ' + rotuloDeTiers(...[tdc.parceiro.base].filter((x) => x != null), tdc.parceiro.atual));
       if (rs.arquetipos && rs.arquetipos.length) out.push('Archetypes: ' + rs.arquetipos.join(', '));
       if (blocoParceiro) {
         out.push(...origensDoCasalColar(b.linhas, blocoParceiro.linhas, rs));

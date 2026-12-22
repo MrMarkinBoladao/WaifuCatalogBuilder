@@ -2741,6 +2741,55 @@ function gravarTagsNoMeu(idx) {
 
 let mensagemPessoas = '';
 
+// Quem fez o contrato: o contractor, o parceiro da Couple's Account e os membros de With A Little Help From My Friends.
+// Cada um com a base (passo 1a, do personagem da origem ou do tier informado em Origin) e o tier atual guardado.
+function contractorsDaBuild() {
+  const tdc = R.resumo.tiersDosContractors || {};
+  const out = [{ chave: 'contractor', nome: nomeDoContractorNaTela(), papel: t('rebate.contractor'), base: tdc.contractor ? tdc.contractor.base : null, atual: tdc.contractor ? tdc.contractor.atual : null }];
+  if (temIntensity(ID_COUPLES_ACCOUNT) && !E.drx && E.origemParceiro && E.origemParceiro.id && tdc.parceiro) {
+    out.push({ chave: 'parceiro', nome: String(E.origemParceiro.nome || '').trim() || t('pessoas.parceiroNome'), papel: t('pessoas.parceiro'), base: tdc.parceiro.base, atual: tdc.parceiro.atual });
+  }
+  if (temIntensity(ID_MY_FRIENDS)) {
+    const base = temIntensity(ID_COUPLES_ACCOUNT) ? 3 : 2;
+    for (const m of R.resumo.equipe || []) {
+      out.push({ chave: 'eq:' + m.indice, nome: m.nome || t('equipe.membro', base + m.indice), papel: t('pessoas.membroEquipe'), base: m.companion ? m.companion.tier : null, atual: m.tierAtual != null ? m.tierAtual : null });
+    }
+  }
+  return out;
+}
+
+function nomeDoContractorNaTela() {
+  const p = pessoasDaBuild()[0];
+  return (p && p.nome) || E.contractor || 'Contractor';
+}
+
+function painelTiersDosContractors() {
+  const lista = contractorsDaBuild();
+  return '<div class="painel-bloco"><h3>' + esc(t(lista.length > 1 ? 'pessoas.tiersContractors' : 'pessoas.tierContractor')) + '</h3><p class="dica">' + esc(t('pessoas.tierContractorDica')) + '</p>' +
+    '<div class="controles">' + lista.map((c) => {
+      const semBase = c.base == null;
+      return '<label class="campo tier-atual">' + esc(c.nome + ' · ' + c.papel + (semBase ? '' : ' · T' + c.base)) +
+        '<select data-a="contractor-tier" data-id="' + esc(c.chave) + '" data-foco="contractor-tier:' + esc(c.chave) + '">' +
+        '<option value="">' + esc(semBase ? t('pessoas.tierSemAtual') : t('pessoas.tierIgual', c.base)) + '</option>' +
+        TIERS_PVP.filter((x) => semBase || String(x) !== String(c.base)).map((x) => '<option value="' + x + '"' + (String(c.atual) === x ? ' selected' : '') + '>T' + x + '</option>').join('') +
+        '</select></label>';
+    }).join('') + '</div></div>';
+}
+
+// Tier atual de quem fez o contrato: só aparece na build e no texto ("T6 → T8"). Desconto por arquétipo, Defense
+// Rebates e PvP seguem o tier do passo 1a e o Tier efetivo do PvP, como manda a regra. Vazio ou igual à base apaga.
+function mudarTierDoContractor(chave, v) {
+  const c = contractorsDaBuild().find((x) => x.chave === chave);
+  const n = normalizarTier(v);
+  const igual = n == null || (c && c.base != null && String(n) === String(c.base));
+  aplicar((e) => {
+    if (chave === 'contractor') { if (igual) delete e.tierAtualContractor; else e.tierAtualContractor = n; return; }
+    const alvo = chave === 'parceiro' ? e.origemParceiro : /^eq:(\d+)$/.test(chave) && Array.isArray(e.equipe) ? e.equipe[parseInt(chave.slice(3), 10)] : null;
+    if (!alvo || typeof alvo !== 'object') return;
+    if (igual) delete alvo.tierAtual; else alvo.tierAtual = n;
+  });
+}
+
 function renderPessoas() {
   const pessoas = pessoasDaBuild();
   const defs = defensesComRebate();
@@ -2760,6 +2809,7 @@ function renderPessoas() {
   if (mensagemPessoas) h += '<p class="mensagem" role="status">' + esc(mensagemPessoas) + '</p>';
   h += '<details class="regras"><summary>' + esc(t('pessoas.porque')) + '</summary><ul><li>' + esc(t('pessoas.porque1')) + '</li><li>' + esc(t('pessoas.porque2')) + '</li><li>' + esc(t('pessoas.porque3')) + '</li></ul></details></div>';
 
+  h += painelTiersDosContractors();
   h += '<div class="opcoes">' + pessoas.map((p, idx) => {
     const tg = tagsDaPessoa(p);
     const fonte = tg.achado ? (tg.achado.meu ? t('meus.ficha') : tg.achado.oficial ? t('banco.oficial') : t('banco.interactive')) : '';
@@ -2771,7 +2821,9 @@ function renderPessoas() {
     }).join('');
     const tiradas = tg.menos.filter((s) => tg.base.includes(s)).map((s) => '<button class="tag-chip tirada" data-a="tag-voltar" data-i="' + idx + '" data-id="' + s + '" title="' + esc(t('pessoas.voltarTag')) + '">' + esc(rotuloDaTag(s)) + '</button>').join('');
     const outras = Object.keys(TAGS_PERSONAGEM).filter((s) => !tg.efetivas.includes(s));
-    const rotTier = p.ref ? (p.tierOriginal != null ? rotuloDeTiers(p.tierOriginal, p.tier, p.tierAtual) : rotuloDeTiers(p.tier, p.tierAtual)) : p.tier ? 'T' + p.tier : '';
+    const tdc = p.rebate === 'contractor' ? (R.resumo.tiersDosContractors || {}).contractor : null;
+    const rotTier = p.ref ? (p.tierOriginal != null ? rotuloDeTiers(p.tierOriginal, p.tier, p.tierAtual) : rotuloDeTiers(p.tier, p.tierAtual))
+      : tdc && (tdc.base != null || tdc.atual != null) ? rotuloDeTiers(...[tdc.base].filter((x) => x != null), tdc.atual) : p.tier ? 'T' + p.tier : '';
     const seletorTier = p.ref
       ? '<label class="campo tier-atual">' + esc(t('pessoas.tierAtual')) + '<select data-a="pessoa-tier" data-i="' + idx + '" data-foco="pessoa-tier:' + idx + '">' +
         '<option value="">' + esc(t('pessoas.tierIgual', p.tier == null ? '?' : p.tier)) + '</option>' +
@@ -5015,6 +5067,7 @@ function aoMudar(ev) {
     }
     case 'tag-por': { const p = pessoasDaBuild()[i]; if (p && v) mexerTag(p.nome, v, true); break; }
     case 'pessoa-tier': mudarTierAtual(i, v); break;
+    case 'contractor-tier': mudarTierDoContractor(id, v); break;
     case 'pvp-fora': aplicar((e) => { e.pvp = limparPvpEstado(e.pvp); if (el.checked) delete e.pvp.fora[id]; else e.pvp.fora[id] = true; }); break;
     case 'pvp-tier': aplicar((e) => {
       e.pvp = limparPvpEstado(e.pvp);

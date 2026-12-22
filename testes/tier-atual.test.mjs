@@ -118,3 +118,57 @@ test('a venda paga pelo tier atual (passo 3); a captura segue o tier do cadastro
   assert.match(gerarBuildColar(com), new RegExp('Sora\\(T1 → T10\\)\\[capture, sold\\] from Kanon \\+' + sora.ganho + ', sold \\+' + sora.venda));
 });
 
+
+// Contractor, parceiro da Couple's Account e equipe de My Friends: tier atual só aparece (passo 3); arquétipo,
+// Defense Rebates e PvP usam o passo 1a e o Tier efetivo, como manda a regra.
+import { ID_COUPLES_ACCOUNT, ID_MY_FRIENDS } from '../fonte/motor.js';
+
+function estadoContractors(comAtual, extra) {
+  const e = estadoMedio();
+  e.origem = { id: 'origens/possess', escolha: 'Mika, tier 6', obra: 'Fate' };
+  e.arquetipos = ['Angel'];
+  if (extra === 'casal') {
+    e.intensity.push(ID_COUPLES_ACCOUNT);
+    e.origemParceiro = { nome: 'Ana', id: 'origens/possess', escolha: 'Rin, tier 5', obra: 'Fate', ...(comAtual ? { tierAtual: 7 } : {}) };
+  }
+  if (extra === 'amigos') {
+    e.intensity.push(ID_MY_FRIENDS);
+    e.equipe = [{ nome: 'Bruno', id: 'origens/possess', escolha: 'Saber, tier 7', obra: 'Fate', ...(comAtual ? { tierAtual: 9 } : {}) }, { nome: 'Caio', id: '', escolha: '' }];
+  }
+  if (comAtual) e.tierAtualContractor = 8;
+  return e;
+}
+
+for (const extra of ['sozinho', 'casal', 'amigos']) {
+  test('tier atual dos contractors (' + extra + '): aparece na build e no texto, sem mudar valores', () => {
+    const sem = calcular(estadoContractors(false, extra), D);
+    const com = calcular(estadoContractors(true, extra), D);
+    assert.deepEqual(com.conferencia, sem.conferencia);
+    assert.deepEqual(com.resumo.descontoArquetipo, sem.resumo.descontoArquetipo);
+    assert.deepEqual(com.resumo.tiersDosContractors.contractor, { base: 6, atual: 8 });
+    const b = gerarBuildColar(com);
+    assert.match(b, /Contractor current tier: T6 → T8/);
+    assert.doesNotMatch(gerarBuildColar(sem), /current tier/i);
+    const txt = exportarTexto(estadoContractors(true, extra), D);
+    const en = exportarTexto(estadoContractors(true, extra), D, { idioma: 'en' });
+    assert.match(txt, /Tier atual do contractor: 8/);
+    assert.match(en, /Contractor current tier: 8/);
+    if (extra === 'casal') {
+      assert.deepEqual(com.resumo.tiersDosContractors.parceiro, { base: 5, atual: 7 });
+      assert.match(b, /SO current tier: T5 → T7/);
+      assert.match(txt, /\| tier-atual 7/);
+    }
+    if (extra === 'amigos') {
+      assert.match(b, /Current tier: T7 → T9/);
+      assert.match(txt, /- Bruno \|.*tier-atual 9/);
+    }
+    for (const t of [txt, en]) {
+      const e = importarTexto(t, D).estado;
+      assert.equal(e.tierAtualContractor, 8);
+      if (extra === 'casal') assert.equal(e.origemParceiro.tierAtual, 7);
+      if (extra === 'amigos') { assert.equal(e.equipe[0].tierAtual, 9); assert.equal(e.equipe[1].tierAtual, undefined); }
+    }
+    const antigo = importarTexto(exportarTexto(estadoContractors(false, extra), D), D).estado;
+    assert.equal(antigo.tierAtualContractor, undefined);
+  });
+}

@@ -92,6 +92,7 @@ Linhas `Rótulo: valor`, nesta ordem. O que a build não tem fica de fora (só `
 | `Limite de empréstimo` | O limite da build inicial para essa Intensity. |
 | `Arquétipos da origem` | Opcional. Os arquétipos de heritage com que a origem combina (`Dragon`, `Lunarian`, `Machina`, `Theos`), separados por vírgula, para o desconto por arquétipo. |
 | `Tier do contractor` | Opcional. O tier do contractor no passo 1a, quando a origem não traz um (Extra, ou Drop-In e Walk-In com Power Swap). |
+| `Tier atual do contractor` | Opcional. O tier atual do contractor (Pessoas e tags), o tier efetivo no passo 3. Só aparece: o desconto por arquétipo e os Defense Rebates seguem o passo 1a, e o PvP o Tier efetivo. Em inglês: `Contractor current tier`. |
 | `Verbas do DR X` | Só com `DR: X`. Cada verba com o quanto foi gasto: `origem 50 (gasto 0), bindings e lures 275 (gasto 25), …`. Recalculada na importação. |
 | `Verbas perdidas` | Só com `DR: X` e quando uma Intensity tira uma verba (Heritages Banned, No Bindings, Nomad, Lawless). |
 | `Chargen` | Opcional. `encerrado` quando o usuário marcou o fim do chargen no Caderno; daí em diante, missões, empréstimos e mudanças no séquito são vida de contractor, não criação. |
@@ -144,7 +145,7 @@ Depois das linhas de cada bloco de 3 a 11 e 12, a linha `Subtotal: N` traz a som
 
 ### Origem do parceiro e equipe
 
-Em `Origin` e `Partner Origin`, Possess e Substitute podem trazer `obra Obra` (a obra do personagem, só rótulo). A linha de `Partner Origin` pode trazer `parceiro Nome`.
+Em `Origin` e `Partner Origin`, Possess e Substitute podem trazer `obra Obra` (a obra do personagem, só rótulo). A linha de `Partner Origin` pode trazer `parceiro Nome`. A linha de `Partner Origin` e as linhas do bloco `Team` podem trazer `tier-atual N`: o tier atual dessa pessoa (Pessoas e tags), só para mostrar.
 
 ```
 ## Partner Origin
