@@ -35,6 +35,8 @@ function limparSalvamento(s) {
   if (typeof s.atualizadoEm === 'string' && !Number.isNaN(Date.parse(s.atualizadoEm))) out.atualizadoEm = s.atualizadoEm;
   // Quando o conteúdo ou o nome mudou por último. A sincronização (fonte/nuvem.js) usa para saber qual versão é a mais nova.
   if (typeof s.editadoEm === 'string' && !Number.isNaN(Date.parse(s.editadoEm))) out.editadoEm = s.editadoEm;
+  // Nome do aparelho onde foi a última mudança ("Celular", "Tablet", "Computador" ou o nome que a pessoa deu).
+  if (typeof s.editadoPor === 'string' && s.editadoPor.trim()) out.editadoPor = s.editadoPor.trim().slice(0, 40);
   if (ehObjeto(s.resumo)) {
     const r = {};
     if (typeof s.resumo.contractor === 'string') r.contractor = s.resumo.contractor.slice(0, 80);
@@ -67,7 +69,7 @@ export function nomeSugerido(resumo, agora = new Date()) {
 }
 
 // Devolve uma lista nova com o salvamento no começo. Recusa texto que não é de build e lista cheia.
-export function criarSalvamento(lista, { nome, texto, resumo, foto }, agora = new Date()) {
+export function criarSalvamento(lista, { nome, texto, resumo, foto, aparelho }, agora = new Date()) {
   if (!ehTextoDeBuild(texto)) throw new ErroDeBackup('O texto da build não começa com "' + CABECALHO + '".');
   if (lista.length >= MAX_SALVAMENTOS) throw new ErroDeBackup('Limite de ' + MAX_SALVAMENTOS + ' salvamentos: apague algum antes de salvar outro.');
   const s = limparSalvamento({
@@ -75,6 +77,7 @@ export function criarSalvamento(lista, { nome, texto, resumo, foto }, agora = ne
     nome: (nome && nome.trim()) || nomeSugerido(resumo, agora),
     criadoEm: iso(agora),
     editadoEm: iso(agora),
+    editadoPor: aparelho,
     texto,
     resumo,
     foto,
@@ -83,19 +86,19 @@ export function criarSalvamento(lista, { nome, texto, resumo, foto }, agora = ne
 }
 
 // Grava a build atual por cima de um salvamento que já existe (o "em uso"), mantendo nome, id e data de criação.
-export function atualizarSalvamento(lista, id, { texto, resumo, foto }, agora = new Date()) {
+export function atualizarSalvamento(lista, id, { texto, resumo, foto, aparelho }, agora = new Date()) {
   if (!ehTextoDeBuild(texto)) throw new ErroDeBackup('O texto da build não começa com "' + CABECALHO + '".');
   const velho = lista.find((s) => s.id === id);
   if (!velho) throw new ErroDeBackup('Esse salvamento não existe mais.');
-  const novo = limparSalvamento({ ...velho, texto, resumo, foto, atualizadoEm: iso(agora), editadoEm: iso(agora) });
+  const novo = limparSalvamento({ ...velho, texto, resumo, foto, atualizadoEm: iso(agora), editadoEm: iso(agora), editadoPor: aparelho || velho.editadoPor });
   if (!foto) delete novo.foto;
   return lista.map((s) => (s.id === id ? novo : s)).sort(porDataDecrescente);
 }
 
-export function renomearSalvamento(lista, id, nome, agora = new Date()) {
+export function renomearSalvamento(lista, id, nome, agora = new Date(), aparelho) {
   const n = String(nome || '').trim().slice(0, 80);
   if (!n) return lista;
-  return lista.map((s) => (s.id === id && s.nome !== n ? { ...s, nome: n, editadoEm: iso(agora) } : s));
+  return lista.map((s) => (s.id === id && s.nome !== n ? limparSalvamento({ ...s, nome: n, editadoEm: iso(agora), editadoPor: aparelho || s.editadoPor }) : s));
 }
 
 export function apagarSalvamento(lista, id) {

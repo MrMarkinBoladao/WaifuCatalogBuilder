@@ -1,5 +1,7 @@
 # Sincronização das builds entre aparelhos (conta Google)
 
+A aba **Salvamentos** tem, de cima para baixo: a conta Google, a **build aberta** (nome, se está salva, última mudança), **Minhas builds** (com busca, Abrir, Renomear, Duplicar, Baixar e Apagar) e, recolhido, **Sem conta: código e backup**.
+
 Com a conta Google, as builds salvas ficam iguais no celular, no tablet e no computador.
 
 ## Como funciona
@@ -8,12 +10,13 @@ Com a conta Google, as builds salvas ficam iguais no celular, no tablet e no com
 - O site pede ao Google só o escopo `drive.appdata`: uma pasta escondida do Drive que só este site enxerga. O resto do Drive fica fora do alcance, e o arquivo não aparece na lista de arquivos do Drive.
 - As builds ficam num arquivo só, `wcb-builds.json`, nessa pasta.
 - **Primeiro login em cada aparelho:** as builds salvas no navegador daquele aparelho sobem para a conta e se juntam com as que já estão lá. Nada é apagado e as iguais (mesmo id e mesmo conteúdo) não se repetem.
-- Depois disso, o site sincroniza ao abrir, ao voltar para a aba, a cada 2 minutos com a aba aberta e logo depois de salvar, renomear ou apagar.
+- **Quase em tempo real:** com a conta conectada, a build aberta (que já tem nome) é salva sozinha menos de um segundo depois de cada mudança e vai para a conta. Os outros aparelhos com o site aberto conferem a conta a cada 5 segundos (só uma listagem leve; baixam o arquivo só quando ele mudou), e também ao voltar para a aba. Se estão com a mesma build aberta, acompanham as compras sozinhos. Se a pessoa está digitando num campo, a mudança entra quando ela sai do campo.
+- **Onde foi a última mudança:** cada build guarda o nome do aparelho que mudou por último ("Celular", "Tablet" ou "Computador", tirado do navegador; dá para trocar o nome do aparelho na caixa da conta).
 - **Editou a mesma build em dois aparelhos:** vale a versão mais nova, e a outra fica guardada como cópia ("Nome (cópia de outro aparelho, data)").
 - **A build aberta mudou em outro aparelho:** se aqui não há mudança sem salvar, ela é recarregada sozinha. Se há, aparece um aviso, e ao salvar a versão do outro aparelho vira cópia antes de ser substituída.
 - **Apagou num aparelho:** some dos outros na próxima sincronização, a não ser que outro aparelho tenha mexido nela depois.
 - **Sem internet:** tudo continua salvo no aparelho e sobe quando a conexão voltar.
-- **Acesso de uma hora:** o Google dá ao site um acesso que vale uma hora. Depois disso, o primeiro toque em Salvar, em Sincronizar agora ou no ícone da nuvem pede outro, numa janela do Google que abre e fecha sozinha.
+- **Acesso de uma hora:** o Google dá ao site um acesso que vale uma hora. Perto de vencer, o próximo toque na página pede outro, numa janela do Google que abre e fecha sozinha (o navegador só deixa abrir essa janela dentro de um toque).
 - **Sair da conta** esquece a conta só naquele aparelho. As builds continuam no aparelho e na conta.
 - Sincroniza as builds salvas. *Meus personagens* e o rascunho aberto (sem salvar) continuam só no aparelho.
 - Quem não entra com o Google usa o site igual a antes.
