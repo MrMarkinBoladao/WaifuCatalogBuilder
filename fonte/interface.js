@@ -14,6 +14,8 @@ import {
   mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup, codigoDaBuild, lerCodigoDaBuild, pareceCodigoDaBuild,
   codigoDosMeus, lerCodigoDosMeus, pareceCodigoDosMeus,
 } from './saves.js';
+import { GOOGLE_CLIENT_ID } from './nuvem-config.js';
+import { ESCOPO_DRIVE, ErroDeNuvem, clienteDoDrive, sincronizarComNuvem, revDoSave, temPendenciaParaNuvem } from './nuvem.js';
 
 const CHAVE_RASCUNHO = 'wcb:rascunho';
 const CHAVE_IDIOMA = 'wcb:idioma';
@@ -22,6 +24,10 @@ const CHAVE_PREFS = 'wcb:prefs';
 const CHAVE_MEUS = 'wcb:meus';
 const CHAVE_RECENTES = 'wcb:recentes'; // personagens escolhidos por último nas buscas: [{ nome, obra }]
 const CHAVE_SAVE_EM_USO = 'wcb:saveEmUso';
+const CHAVE_NUVEM = 'wcb:nuvem'; // login com Google: { ligado, email, ultimo }
+const CHAVE_NUVEM_TOKEN = 'wcb:nuvemToken'; // acesso ao Drive (vale uma hora): { token, expira }
+const CHAVE_NUVEM_BASE = 'wcb:nuvemBase'; // id -> versão de cada build vista na conta da última vez
+const CHAVE_NUVEM_APAGADOS = 'wcb:nuvemApagados'; // id -> quando foi apagada aqui
 const CHAVE_ROLAGEM = 'wcb:rolagem'; // sessionStorage: posição da rolagem de cada aba, para o F5 voltar ao mesmo ponto
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
@@ -110,6 +116,7 @@ const ICONES_SVG = {
   desconto: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
   bilhete: '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 6v2M14 11v2M14 16v2"/>',
   linhas: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/>',
+  nuvem: '<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 17.8 8a4.75 4.75 0 0 1-.3 10.5z"/>',
 };
 
 function svgIcone(nome, classe) {
@@ -516,6 +523,7 @@ function renderTopo() {
     btnIcone('refazer', 'refazer', t('topo.refazer') + ' (Ctrl+Y)', hist.futuro.length ? '' : ' disabled') +
     '</div>' +
     '<button class="btn primario' + (temMudancaNaoSalva() ? ' pendente' : '') + '" data-a="salvar-topo" data-foco="salvar-topo" title="' + esc(t('topo.salvarDica')) + ' (Ctrl+S)" aria-label="' + esc(t('topo.salvar')) + '">' + svgIcone('salvar') + '<span class="rot">' + esc(t('topo.salvar')) + '</span></button>' +
+    botaoNuvemDoTopo() +
     '<button class="btn" data-a="copiar-topo" data-foco="copiar-topo" title="' + esc(t('topo.copiarDica')) + '" aria-label="' + esc(t('topo.copiar')) + '">' + svgIcone('copiar') + '<span class="rot">' + esc(t('topo.copiar')) + '</span></button>' +
     '<div class="limpar-ancora">' +
     '<button class="btn perigo-suave" data-a="limpar" data-foco="limpar" title="' + esc(t('topo.limparDica')) + '" aria-label="' + esc(t('topo.limpar')) + '" aria-expanded="' + (confirmarLimpar ? 'true' : 'false') + '">' + svgIcone('lixeira') + '<span class="rot">' + esc(t('topo.limpar')) + '</span></button>' +
@@ -3975,6 +3983,7 @@ function renderSalvamentos() {
       '<button class="btn mini" data-a="save-desvincular">' + esc(t('saves.desvincular')) + '</button></div>'
     : '<div class="estado-save' + (mudou ? ' pendente' : '') + '"><p>' + esc(t('saves.estadoNenhum')) + '</p></div>';
   return (
+    renderNuvem() +
     '<section class="secao-saves"><h2>' + esc(t('saves.titulo')) + '</h2>' +
     '<p class="dica">' + esc(t('saves.dica')) + '</p>' + estado +
     (mensagemSaves ? '<div class="mensagem' + (mensagemSaves.erro ? ' erro' : '') + '" role="status">' + mensagemSaves.textos.map((x) => '<p style="margin:2px 0">' + esc(x) + '</p>').join('') + '</div>' : '') +
@@ -4251,8 +4260,11 @@ function importar(texto) {
   renderizarTudo();
 }
 
-function guardarSalvamentos() {
-  return gravarLocal(CHAVE_SALVAMENTOS, guardarLista(salvamentos));
+// Toda mudança nos salvamentos feita aqui também vai para a conta Google, se a pessoa entrou.
+function guardarSalvamentos(daNuvem) {
+  const ok = gravarLocal(CHAVE_SALVAMENTOS, guardarLista(salvamentos));
+  if (!daNuvem) nuvemMudou();
+  return ok;
 }
 
 function resumoDoSave() {
@@ -4296,6 +4308,7 @@ function criarVersao(nomeDado) {
 // Grava a build atual no salvamento em uso.
 function atualizarVersao(id) {
   try {
+    guardarVersaoDeOutroAparelho(id);
     salvamentos = atualizarSalvamento(salvamentos, id, { texto: renderizar(R, D), resumo: resumoDoSave(), foto: E.foto || undefined });
     const s = acharSalvamento(salvamentos, id);
     mensagemSaves = guardarSalvamentos() ? { erro: false, textos: [t('saves.atualizado', s.nome)] } : { erro: true, textos: [t('saves.naoGuardou')] };
@@ -4329,6 +4342,7 @@ function carregarVersao(id) {
       Object.assign(e, novo);
     });
     definirSaveEmUso(s.id);
+    if (nuvem.emUsoMudouFora === s.id) nuvem.emUsoMudouFora = null;
     mensagemSaves = { erro: false, textos: [t('saves.carregado', s.nome)].concat(r.avisos.map((a) => tm(a.texto))) };
   } catch (err) {
     mensagemSaves = { erro: true, textos: [err instanceof ErroDeImportacao ? tm(err.message) : t('importar.falhou')] };
@@ -4443,8 +4457,12 @@ function aoClicar(ev) {
     case 'save-baixar': { const s = acharSalvamento(salvamentos, id); if (s) baixar(nomeDeArquivoDoSalvamento(s), s.texto); break; }
     case 'save-apagar': confirmandoApagar = id; renderizarTudo(); break;
     case 'save-apagar-nao': confirmandoApagar = null; renderizarTudo(); break;
-    case 'save-apagar-sim': salvamentos = apagarSalvamento(salvamentos, id); if (saveEmUso === id) definirSaveEmUso(null); confirmandoApagar = null; guardarSalvamentos(); mensagemSaves = { erro: false, textos: [t('saves.apagado')] }; renderizarTudo(); break;
+    case 'save-apagar-sim': marcarApagadaNaNuvem(id); salvamentos = apagarSalvamento(salvamentos, id); if (saveEmUso === id) definirSaveEmUso(null); confirmandoApagar = null; guardarSalvamentos(); mensagemSaves = { erro: false, textos: [t('saves.apagado')] }; renderizarTudo(); break;
     case 'backup-baixar': baixarBackup(); break;
+    case 'nuvem-entrar': pedirAcessoGoogle(true); break;
+    case 'nuvem-sincronizar': sincronizarComToque(); break;
+    case 'nuvem-topo': if (nuvem.ligado) sincronizarComToque(); else { subLivro = 'saves'; livroAberto = true; renderizarTudo(); focarSeVisivel('[data-a="nuvem-entrar"]'); } break;
+    case 'nuvem-sair': sairDaNuvem(); break;
     case 'desfazer': desfazer(); break;
     case 'refazer': refazer(); break;
     case 'adicionar': adicionarCompra(id); break;
@@ -5236,6 +5254,334 @@ function aoTeclar(ev) {
 // ---------------------------------------------------------------------------
 // Início
 
+// ---------------------------------------------------------------------------
+// Sincronização com a conta Google (fonte/nuvem.js). Sem GOOGLE_CLIENT_ID (fonte/nuvem-config.js), nada disto aparece.
+// O login usa o Google Identity Services só com o escopo drive.appdata. O acesso vale uma hora; depois disso,
+// a próxima ação com toque (Salvar, Sincronizar agora) pede outro ao Google, numa janela que abre e fecha sozinha.
+
+let nuvem = { ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: '', rodando: false, deNovo: false, base: {}, apagados: {}, emUsoMudouFora: null };
+let clienteGoogle = null; // cliente de token do Google Identity Services
+let timerNuvem = null;
+let desenhoAdiado = false; // a sincronização trouxe mudanças enquanto a pessoa digitava: desenha quando ela sair do campo
+let nuvemLigada = false; // ouvintes de visibilidade e o relógio já foram ligados
+
+const nuvemDisponivel = () => !!GOOGLE_CLIENT_ID;
+const acessoValido = () => !!nuvem.token && Date.now() < nuvem.expira - 60000;
+
+function lerJsonLocal(chave, padrao) {
+  try {
+    const v = JSON.parse(lerLocal(chave) || 'null');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : padrao;
+  } catch (e) {
+    return padrao;
+  }
+}
+
+function lerNuvemGuardada() {
+  const n = lerJsonLocal(CHAVE_NUVEM, {});
+  nuvem.ligado = !!n.ligado;
+  nuvem.email = typeof n.email === 'string' ? n.email : '';
+  nuvem.ultimo = typeof n.ultimo === 'string' ? n.ultimo : null;
+  const tk = lerJsonLocal(CHAVE_NUVEM_TOKEN, {});
+  nuvem.token = typeof tk.token === 'string' ? tk.token : '';
+  nuvem.expira = Number(tk.expira) || 0;
+  nuvem.base = lerJsonLocal(CHAVE_NUVEM_BASE, {});
+  nuvem.apagados = lerJsonLocal(CHAVE_NUVEM_APAGADOS, {});
+}
+
+function guardarNuvem() {
+  gravarLocal(CHAVE_NUVEM, JSON.stringify({ ligado: nuvem.ligado, email: nuvem.email, ultimo: nuvem.ultimo }));
+  gravarLocal(CHAVE_NUVEM_TOKEN, JSON.stringify({ token: nuvem.token, expira: nuvem.expira }));
+  gravarLocal(CHAVE_NUVEM_BASE, JSON.stringify(nuvem.base));
+  gravarLocal(CHAVE_NUVEM_APAGADOS, JSON.stringify(nuvem.apagados));
+}
+
+// Carrega o script do Google uma vez. Sem internet, falha quieto: o resto do site segue igual.
+function carregarGoogle() {
+  if (!nuvemDisponivel() || clienteGoogle) return;
+  const prontos = () => {
+    const g = window.google && window.google.accounts && window.google.accounts.oauth2;
+    if (!g || clienteGoogle) return;
+    clienteGoogle = g.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: ESCOPO_DRIVE, callback: aoReceberAcesso, error_callback: aoFalharAcesso });
+  };
+  if (window.google && window.google.accounts && window.google.accounts.oauth2) { prontos(); return; }
+  const velho = doc.getElementById('gsi-google');
+  if (velho && !velho.dataset.falhou) return; // ainda carregando
+  if (velho) velho.remove();
+  const sc = doc.createElement('script');
+  sc.id = 'gsi-google';
+  sc.src = 'https://accounts.google.com/gsi/client';
+  sc.async = true;
+  sc.onload = prontos;
+  sc.onerror = () => { sc.dataset.falhou = '1'; };
+  doc.head.appendChild(sc);
+}
+
+// Abre a janela do Google. Precisa rodar dentro de um toque (o navegador bloqueia janela sem toque).
+function pedirAcessoGoogle(primeiraVez) {
+  if (!clienteGoogle) {
+    carregarGoogle();
+    nuvem.erro = t('nuvem.semGoogle');
+    atualizarNuvemNaTela();
+    return;
+  }
+  nuvem.erro = '';
+  const op = { prompt: primeiraVez && !nuvem.ligado ? 'select_account' : '' };
+  if (nuvem.email) op.hint = nuvem.email;
+  clienteGoogle.requestAccessToken(op);
+}
+
+function aoReceberAcesso(resp) {
+  const g = window.google && window.google.accounts && window.google.accounts.oauth2;
+  if (!resp || resp.error || !resp.access_token) {
+    nuvem.erro = t('nuvem.loginFalhou');
+    atualizarNuvemNaTela();
+    return;
+  }
+  if (g && g.hasGrantedAllScopes && !g.hasGrantedAllScopes(resp, ESCOPO_DRIVE)) {
+    nuvem.erro = t('nuvem.semPermissao');
+    atualizarNuvemNaTela();
+    return;
+  }
+  const primeiraVez = !nuvem.ligado;
+  nuvem.token = resp.access_token;
+  nuvem.expira = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+  nuvem.ligado = true;
+  nuvem.erro = '';
+  nuvem.aviso = '';
+  guardarNuvem();
+  if (primeiraVez) renderizarTudo();
+  if (!nuvem.email) {
+    clienteDoDrive(nuvem.token).quemSou().then((u) => { if (u.email) { nuvem.email = u.email; guardarNuvem(); atualizarNuvemNaTela(); } }, () => { /* sem o e-mail, só não mostra */ });
+  }
+  sincronizarNuvem();
+}
+
+function aoFalharAcesso(err) {
+  const tipo = err && err.type;
+  nuvem.erro = tipo === 'popup_failed_to_open' ? t('nuvem.janelaBloqueada') : tipo === 'popup_closed' ? t('nuvem.janelaFechada') : t('nuvem.loginFalhou');
+  if (nuvem.ligado) nuvem.estado = 'precisaToque';
+  atualizarNuvemNaTela();
+}
+
+// Toque em "Sincronizar agora" ou no ícone da nuvem.
+function sincronizarComToque() {
+  if (!nuvem.ligado) return;
+  if (acessoValido()) sincronizarNuvem();
+  else pedirAcessoGoogle(false);
+}
+
+// Os salvamentos mudaram aqui: manda para a conta logo (ou pede o acesso de novo, se venceu).
+function nuvemMudou() {
+  if (!nuvemDisponivel() || !nuvem.ligado) return;
+  if (acessoValido()) {
+    clearTimeout(timerNuvem);
+    timerNuvem = setTimeout(sincronizarNuvem, 1200);
+  } else {
+    nuvem.estado = 'precisaToque';
+    pedirAcessoGoogle(false);
+  }
+}
+
+function marcarApagadaNaNuvem(id) {
+  if (nuvem.ligado && nuvem.base[id] !== undefined) {
+    nuvem.apagados = { ...nuvem.apagados, [id]: new Date().toISOString() };
+    guardarNuvem();
+  }
+}
+
+// A build em uso mudou em outro aparelho e aqui há mudanças não salvas: antes de gravar por cima,
+// a versão do outro aparelho vira uma cópia.
+function guardarVersaoDeOutroAparelho(id) {
+  if (nuvem.emUsoMudouFora !== id) return;
+  const s = acharSalvamento(salvamentos, id);
+  nuvem.emUsoMudouFora = null;
+  if (!s) return;
+  salvamentos = criarSalvamento(salvamentos, { nome: t('nuvem.copiaNome', s.nome, dataLegivel(revDoSave(s))), texto: s.texto, resumo: s.resumo, foto: s.foto });
+}
+
+async function sincronizarNuvem() {
+  if (!nuvemDisponivel() || !nuvem.ligado) return;
+  if (!acessoValido()) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
+  if (nuvem.rodando) { nuvem.deNovo = true; return; }
+  clearTimeout(timerNuvem);
+  nuvem.rodando = true;
+  nuvem.estado = 'sincronizando';
+  atualizarNuvemNaTela();
+  const antes = salvamentos;
+  const mudouAntes = temMudancaNaoSalva();
+  let desenhar = false;
+  try {
+    const r = await sincronizarComNuvem({
+      drive: clienteDoDrive(nuvem.token),
+      local: salvamentos,
+      base: nuvem.base,
+      apagadosLocal: nuvem.apagados,
+      emUso: saveEmUso,
+      versaoBuilder: VERSAO_BUILDER,
+      nomeDaCopia: (nome, s) => t('nuvem.copiaNome', nome, dataLegivel(revDoSave(s))),
+    });
+    if (!nuvem.ligado) return; // saiu da conta no meio
+    if (salvamentos !== antes) nuvem.deNovo = true; // a pessoa salvou no meio: junta de novo com a lista nova
+    else desenhar = aplicarResultadoDaNuvem(r, mudouAntes);
+    nuvem.estado = 'ok';
+    nuvem.erro = '';
+    nuvem.ultimo = new Date().toISOString();
+  } catch (e) {
+    const codigo = e instanceof ErroDeNuvem ? e.codigo : 'drive';
+    if (codigo === 'login') { nuvem.token = ''; nuvem.expira = 0; nuvem.estado = 'precisaToque'; nuvem.erro = ''; }
+    else { nuvem.estado = 'erro'; nuvem.erro = t(codigo === 'rede' ? 'nuvem.semRede' : 'nuvem.erroDrive'); }
+  } finally {
+    nuvem.rodando = false;
+    if (nuvem.ligado) guardarNuvem();
+  }
+  if (desenhar) desenharDepoisDaNuvem();
+  else atualizarNuvemNaTela();
+  if (nuvem.deNovo) { nuvem.deNovo = false; setTimeout(sincronizarNuvem, 300); }
+}
+
+// Grava o que a conta trouxe. Devolve true se a tela precisa ser desenhada de novo.
+function aplicarResultadoDaNuvem(r, mudouAntes) {
+  nuvem.base = r.base;
+  nuvem.apagados = r.apagados;
+  if (!r.mudouLocal) return false;
+  const emUsoAntes = saveEmUso;
+  salvamentos = r.lista;
+  guardarSalvamentos(true);
+  const avisos = [];
+  if (r.emUso !== emUsoAntes) {
+    definirSaveEmUso(r.emUso);
+    if (!r.emUso) avisos.push(t('nuvem.emUsoApagada'));
+  }
+  if (r.emUsoMudou && saveEmUso) {
+    const s = acharSalvamento(salvamentos, saveEmUso);
+    if (!mudouAntes) {
+      const guardaMsg = mensagemSaves;
+      carregarVersao(saveEmUso);
+      mensagemSaves = guardaMsg;
+      if (s) avisos.push(t('nuvem.emUsoAtualizada', s.nome));
+    } else if (s) {
+      nuvem.emUsoMudouFora = saveEmUso;
+      avisos.push(t('nuvem.emUsoMudouFora', s.nome));
+    }
+  }
+  const novas = r.recebidos.filter((id) => id !== saveEmUso).length;
+  if (novas) avisos.push(t('nuvem.recebidas', novas));
+  if (r.copias.length) avisos.push(t('nuvem.copias', r.copias.length));
+  nuvem.aviso = avisos.join(' ');
+  return true;
+}
+
+const editando = () => {
+  const a = doc.activeElement;
+  return !!(a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range)$/i.test(a.type || ''))));
+};
+
+function desenharDepoisDaNuvem() {
+  if (editando()) { desenhoAdiado = true; atualizarNuvemNaTela(); return; }
+  renderizarTudo();
+}
+
+function sairDaNuvem() {
+  // Não revoga o acesso no Google: isso desligaria também os outros aparelhos. Só esquece a conta aqui.
+  clearTimeout(timerNuvem);
+  nuvem = { ...nuvem, ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: t('nuvem.saiu'), base: {}, apagados: {}, emUsoMudouFora: null };
+  guardarNuvem();
+  renderizarTudo();
+}
+
+function textoDoEstadoDaNuvem() {
+  if (!nuvem.ligado) return t('nuvem.topoEntrar');
+  if (nuvem.estado === 'sincronizando') return t('nuvem.sincronizando');
+  if (nuvem.estado === 'precisaToque' || !acessoValido()) return t('nuvem.precisaToque');
+  if (nuvem.estado === 'erro' && nuvem.erro) return nuvem.erro;
+  if (temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados)) return t('nuvem.pendente');
+  return nuvem.ultimo ? t('nuvem.ultimo', dataLegivel(nuvem.ultimo)) : t('nuvem.conectadoSemEmail');
+}
+
+function classeDaNuvem() {
+  if (!nuvem.ligado) return 'desligada';
+  if (nuvem.estado === 'sincronizando') return 'sincronizando';
+  if (nuvem.estado === 'precisaToque' || !acessoValido()) return 'precisa';
+  if (nuvem.estado === 'erro') return 'erro';
+  return 'ok';
+}
+
+function botaoNuvemDoTopo() {
+  if (!nuvemDisponivel()) return '';
+  const txt = textoDoEstadoDaNuvem();
+  return '<button class="btn icone nuvem-topo ' + classeDaNuvem() + '" id="nuvem-topo" data-a="nuvem-topo" data-foco="nuvem-topo" title="' + esc(txt) + '" aria-label="' + esc(txt) + '">' + svgIcone('nuvem') + '</button>';
+}
+
+function renderNuvem() {
+  if (!nuvemDisponivel()) return '';
+  const aviso = nuvem.aviso ? '<div class="mensagem" role="status"><p style="margin:2px 0">' + esc(nuvem.aviso) + '</p></div>' : '';
+  const erro = nuvem.erro && nuvem.estado !== 'erro' ? '<div class="mensagem erro" role="status"><p style="margin:2px 0">' + esc(nuvem.erro) + '</p></div>' : '';
+  const titulo = '<h2>' + svgIcone('nuvem') + ' ' + esc(t('nuvem.titulo')) + '</h2>';
+  if (!nuvem.ligado) {
+    return (
+      '<section class="secao-saves secao-nuvem" id="nuvem-caixa">' + titulo +
+      '<p class="dica">' + esc(t('nuvem.dica')) + '</p>' +
+      '<div class="linha-botoes"><button class="btn primario" data-a="nuvem-entrar" data-foco="nuvem-entrar">' + esc(t('nuvem.entrar')) + '</button></div>' +
+      erro + aviso + '</section>'
+    );
+  }
+  return (
+    '<section class="secao-saves secao-nuvem" id="nuvem-caixa">' + titulo +
+    '<p>' + esc(nuvem.email ? t('nuvem.conectado', nuvem.email) : t('nuvem.conectadoSemEmail')) + '</p>' +
+    '<p class="dica estado-nuvem ' + classeDaNuvem() + '" id="nuvem-estado" role="status" aria-live="polite">' + esc(textoDoEstadoDaNuvem()) + '</p>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="nuvem-sincronizar" data-foco="nuvem-sincronizar">' + esc(t('nuvem.sincronizar')) + '</button>' +
+    '<button class="btn" data-a="nuvem-sair" data-foco="nuvem-sair">' + esc(t('nuvem.sair')) + '</button></div>' +
+    '<p class="dica">' + esc(t('nuvem.soBuilds')) + '</p>' +
+    erro + aviso + '</section>'
+  );
+}
+
+// Atualiza só o ícone e a caixa da nuvem, sem desenhar a página (não atrapalha quem está digitando).
+function atualizarNuvemNaTela() {
+  if (!doc || !nuvemDisponivel()) return;
+  const b = doc.getElementById('nuvem-topo');
+  const txt = textoDoEstadoDaNuvem();
+  if (b) {
+    b.className = 'btn icone nuvem-topo ' + classeDaNuvem();
+    b.title = txt;
+    b.setAttribute('aria-label', txt);
+  }
+  const caixa = doc.getElementById('nuvem-caixa');
+  if (!caixa) return;
+  if (caixa.contains(doc.activeElement)) {
+    const e = doc.getElementById('nuvem-estado');
+    if (e) { e.textContent = txt; e.className = 'dica estado-nuvem ' + classeDaNuvem(); }
+    return;
+  }
+  const novo = doc.createElement('div');
+  novo.innerHTML = renderNuvem();
+  if (novo.firstElementChild) caixa.replaceWith(novo.firstElementChild);
+}
+
+function ligarNuvem() {
+  if (!nuvemDisponivel() || nuvemLigada) return;
+  nuvemLigada = true;
+  carregarGoogle();
+  if (nuvem.ligado) {
+    if (acessoValido()) sincronizarNuvem();
+    else { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); }
+  }
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState !== 'visible' || !nuvem.ligado) return;
+    if (!acessoValido()) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
+    if (!nuvem.ultimo || Date.now() - Date.parse(nuvem.ultimo) > 20000) sincronizarNuvem();
+  });
+  setInterval(() => {
+    if (!nuvem.ligado) return;
+    if (doc.visibilityState === 'visible' && acessoValido()) sincronizarNuvem();
+    else atualizarNuvemNaTela();
+  }, 120000);
+  doc.addEventListener('focusout', () => {
+    setTimeout(() => { if (desenhoAdiado && !editando()) { desenhoAdiado = false; renderizarTudo(); } }, 0);
+  });
+}
+
 export function iniciar(documento) {
   doc = documento;
   const bruto = $('#dados').textContent;
@@ -5256,6 +5602,7 @@ export function iniciar(documento) {
   if (saveEmUso && !acharSalvamento(salvamentos, saveEmUso)) saveEmUso = null;
   meus = lerMeusGuardados(lerLocal(CHAVE_MEUS));
   recentesPersonagem = lerRecentes();
+  if (nuvemDisponivel()) lerNuvemGuardada();
   const rasc = lerLocal(CHAVE_RASCUNHO);
   if (rasc) {
     try {
@@ -5316,5 +5663,6 @@ export function iniciar(documento) {
   window.addEventListener('popstate', aoMudarEndereco); // o mesmo; o segundo aviso não muda nada
   ligarBusca();
   renderizarTudo();
+  ligarNuvem();
   if (lido) voltarARolagem(enderecoAtual()); // F5: volta ao mesmo ponto da aba
 }

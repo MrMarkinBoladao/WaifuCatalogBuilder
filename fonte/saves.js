@@ -5,7 +5,8 @@
 import { FORMATO_MEUS, meuCurto, meuDoCurto } from './personagens.js';
 
 export const FORMATO_BACKUP = 'wcb-backup/1';
-export const MAX_SALVAMENTOS = 60;
+// Com a sincronização pela conta Google, as builds de todos os aparelhos se juntam aqui; por isso o limite é largo.
+export const MAX_SALVAMENTOS = 300;
 const CABECALHO = 'WAIFU CATALOG BUILD';
 
 export class ErroDeBackup extends Error {
@@ -32,6 +33,8 @@ function validarSalvamento(s) {
 function limparSalvamento(s) {
   const out = { id: s.id, nome: s.nome.trim().slice(0, 80), criadoEm: s.criadoEm, texto: s.texto.replace(/^﻿/, '') };
   if (typeof s.atualizadoEm === 'string' && !Number.isNaN(Date.parse(s.atualizadoEm))) out.atualizadoEm = s.atualizadoEm;
+  // Quando o conteúdo ou o nome mudou por último. A sincronização (fonte/nuvem.js) usa para saber qual versão é a mais nova.
+  if (typeof s.editadoEm === 'string' && !Number.isNaN(Date.parse(s.editadoEm))) out.editadoEm = s.editadoEm;
   if (ehObjeto(s.resumo)) {
     const r = {};
     if (typeof s.resumo.contractor === 'string') r.contractor = s.resumo.contractor.slice(0, 80);
@@ -71,6 +74,7 @@ export function criarSalvamento(lista, { nome, texto, resumo, foto }, agora = ne
     id: novoId(lista, agora),
     nome: (nome && nome.trim()) || nomeSugerido(resumo, agora),
     criadoEm: iso(agora),
+    editadoEm: iso(agora),
     texto,
     resumo,
     foto,
@@ -83,15 +87,15 @@ export function atualizarSalvamento(lista, id, { texto, resumo, foto }, agora = 
   if (!ehTextoDeBuild(texto)) throw new ErroDeBackup('O texto da build não começa com "' + CABECALHO + '".');
   const velho = lista.find((s) => s.id === id);
   if (!velho) throw new ErroDeBackup('Esse salvamento não existe mais.');
-  const novo = limparSalvamento({ ...velho, texto, resumo, foto, atualizadoEm: iso(agora) });
+  const novo = limparSalvamento({ ...velho, texto, resumo, foto, atualizadoEm: iso(agora), editadoEm: iso(agora) });
   if (!foto) delete novo.foto;
   return lista.map((s) => (s.id === id ? novo : s)).sort(porDataDecrescente);
 }
 
-export function renomearSalvamento(lista, id, nome) {
+export function renomearSalvamento(lista, id, nome, agora = new Date()) {
   const n = String(nome || '').trim().slice(0, 80);
   if (!n) return lista;
-  return lista.map((s) => (s.id === id ? { ...s, nome: n } : s));
+  return lista.map((s) => (s.id === id && s.nome !== n ? { ...s, nome: n, editadoEm: iso(agora) } : s));
 }
 
 export function apagarSalvamento(lista, id) {
@@ -119,6 +123,19 @@ export function lerListaGuardada(json) {
   } catch (e) {
     return [];
   }
+}
+
+// Lista vinda de fora (a cópia da conta Google): só os salvamentos válidos, sem repetir id e sem cortar pelo limite.
+export function limparListaDeSalvamentos(bruto) {
+  if (!Array.isArray(bruto)) return [];
+  const vistos = new Set();
+  const lista = [];
+  for (const s of bruto) {
+    if (!validarSalvamento(s) || vistos.has(s.id)) continue;
+    vistos.add(s.id);
+    lista.push(limparSalvamento(s));
+  }
+  return lista.sort(porDataDecrescente);
 }
 
 export function guardarLista(lista) {
