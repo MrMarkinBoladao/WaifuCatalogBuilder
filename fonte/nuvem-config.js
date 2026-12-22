@@ -6,4 +6,4 @@
 //
 // Vazio = o site funciona como sempre, sem o botão "Entrar com Google".
 // O passo a passo para criar o ID está em docs/sincronizacao.md.
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '1025359069579-sqphuatqsndvnrqfkr46siasur93b40d.apps.googleusercontent.com';
