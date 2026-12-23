@@ -84,3 +84,25 @@ test('sem a chave secreta configurada, avisa em vez de falhar calado', async () 
   assert.equal(r.status, 500);
   assert.equal((await r.json()).erro, 'configuracao');
 });
+
+test('trocar: se o Google recusar a origem, tenta "postmessage" (modo popup antigo)', async () => {
+  const pedidos = [];
+  const buscar = async (url, op) => {
+    const p = Object.fromEntries(new URLSearchParams(op.body));
+    pedidos.push(p.redirect_uri);
+    const j = (status, corpo) => ({ ok: status < 300, status, json: async () => corpo });
+    return p.redirect_uri === 'postmessage' ? j(200, { access_token: 'a', expires_in: 3599, refresh_token: 'rt' }) : j(400, { error: 'invalid_grant' });
+  };
+  const r = await tratar(pedido('/trocar', { code: 'x' }, { 'X-Requested-With': 'XmlHttpRequest' }), env, buscar);
+  assert.equal(r.status, 200);
+  assert.deepEqual(pedidos, [ORIGEM, 'postmessage']);
+});
+
+test('diagnóstico diz se a chave secreta está configurada e se o Google a aceita, sem mostrar a chave', async () => {
+  const buscar = async (url, op) => ({ ok: false, status: 401, json: async () => ({ error: 'invalid_client' }) });
+  const r = await tratar(new Request('https://srv.exemplo/diagnostico'), { GOOGLE_CLIENT_SECRET: ' "GOCSPX-abc" ' }, buscar);
+  const j = await r.json();
+  assert.equal(j.google, 'invalid_client');
+  assert.equal(j.espacosOuAspas, true);
+  assert.ok(!JSON.stringify(j).includes('GOCSPX-abc'));
+});

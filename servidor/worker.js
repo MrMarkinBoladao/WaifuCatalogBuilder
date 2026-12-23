@@ -81,21 +81,35 @@ export async function tratar(request, env, buscar = fetch) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return resposta(null, aceita ? 204 : 403, aceita);
   if (request.method === 'GET' && url.pathname === '/') return resposta({ ok: true, servico: 'wcb-renovacao' }, 200, aceita);
+  // Diagnóstico sem segredo: confere se a chave secreta está configurada e se o Google a aceita
+  // (um código falso deve voltar "invalid_grant"; "invalid_client" quer dizer chave secreta errada).
+  if (request.method === 'GET' && url.pathname === '/diagnostico') {
+    if (!env.GOOGLE_CLIENT_SECRET) return resposta({ segredo: false }, 200, aceita);
+    const g = await pedirAoGoogle({ client_id: env.GOOGLE_CLIENT_ID || CLIENT_ID_PADRAO, client_secret: String(env.GOOGLE_CLIENT_SECRET).trim(), code: 'codigo-de-teste', grant_type: 'authorization_code', redirect_uri: ORIGEM_PADRAO }, buscar);
+    const s = String(env.GOOGLE_CLIENT_SECRET);
+    return resposta({ segredo: true, tamanho: s.length, espacosOuAspas: s !== s.trim() || /["']/.test(s), comecoCerto: s.trim().startsWith('GOCSPX-'), google: g.j.error || 'ok', descricao: g.j.error_description || '' }, 200, aceita);
+  }
   if (!aceita) return resposta({ erro: 'origem' }, 403, '');
   if (request.method !== 'POST') return resposta({ erro: 'metodo' }, 405, aceita);
   if (!env.GOOGLE_CLIENT_SECRET) return resposta({ erro: 'configuracao' }, 500, aceita);
   let corpo;
   try { corpo = await request.json(); } catch (e) { return resposta({ erro: 'corpo' }, 400, aceita); }
-  const base = { client_id: env.GOOGLE_CLIENT_ID || CLIENT_ID_PADRAO, client_secret: env.GOOGLE_CLIENT_SECRET };
+  const base = { client_id: env.GOOGLE_CLIENT_ID || CLIENT_ID_PADRAO, client_secret: String(env.GOOGLE_CLIENT_SECRET).trim().replace(/^["']|["']$/g, '') };
 
   if (url.pathname === '/trocar') {
     // Proteção contra pedido forjado do login em janela (o Google pede este cabeçalho no modo popup).
-    if (request.headers.get('X-Requested-With') !== 'XmlHttpRequest') return resposta({ erro: 'cabecalho' }, 400, aceita);
+    if (request.headers.get('X-Requested-With') !== 'XmlHttpRequest') { console.log('trocar sem X-Requested-With'); return resposta({ erro: 'cabecalho' }, 400, aceita); }
     if (typeof corpo.code !== 'string' || !corpo.code) return resposta({ erro: 'corpo' }, 400, aceita);
     // No modo popup o redirect_uri é a origem da página; versões antigas do Google usavam "postmessage".
     let g = await pedirAoGoogle({ ...base, code: corpo.code, grant_type: 'authorization_code', redirect_uri: origem }, buscar);
-    if (!g.ok && g.j.error === 'redirect_uri_mismatch') g = await pedirAoGoogle({ ...base, code: corpo.code, grant_type: 'authorization_code', redirect_uri: 'postmessage' }, buscar);
-    if (!g.ok || !g.j.access_token) return resposta({ erro: 'google', detalhe: g.j.error || String(g.status) }, 400, aceita);
+    if (!g.ok && (g.j.error === 'redirect_uri_mismatch' || g.j.error === 'invalid_grant')) {
+      const g2 = await pedirAoGoogle({ ...base, code: corpo.code, grant_type: 'authorization_code', redirect_uri: 'postmessage' }, buscar);
+      if (g2.ok || g2.j.error !== 'invalid_grant') g = g2;
+    }
+    if (!g.ok || !g.j.access_token) {
+      console.log('trocar recusado pelo Google', g.status, g.j.error || '', g.j.error_description || '');
+      return resposta({ erro: 'google', detalhe: g.j.error || String(g.status) }, 400, aceita);
+    }
     const out = { access_token: g.j.access_token, expires_in: g.j.expires_in || 3600, scope: g.j.scope || '' };
     if (g.j.refresh_token) out.renovacao = await cifrar(g.j.refresh_token, env);
     return resposta(out, 200, aceita);
