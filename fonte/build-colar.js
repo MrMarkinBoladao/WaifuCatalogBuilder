@@ -62,7 +62,7 @@ function deColar(de) {
     const l = LUTAS_COLAR.get(s.slice(5));
     if (l) return 'PvP: ' + rotuloDaLutaColar(l);
   }
-  return s.replace(/^Missão: /, 'Mission: ');
+  return s.replace(/(^|\()Missão: /g, '$1Mission: ');
 }
 
 // Itens da recompensa de uma missão, em inglês.
@@ -155,6 +155,19 @@ function linhaOrigemColar(l, rs) {
   if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
   const custo = l.op && l.op.id === 'origens/walk-in' && !(l.custo > 0) && !(l.custoImg > 0) ? '-0' : custoColar(l);
   return s + ' ' + custo + descontosColar(l) + ' [' + l.saldo + ']';
+}
+
+// Compra e cópias grátis da mesma opção numa linha só: "Body Defense x2 -15 (1 free from IT’S ALIVE) [213]". As
+// cópias grátis saem do livro como linhas à parte; aqui elas entram na linha da compra, que já tem o saldo certo
+// (cópia grátis não mexe no saldo).
+function linhaCompraComGratisColar(l, gratis, rs) {
+  const q = (l.quantidade || 1) + gratis.reduce((n, g) => n + (g.quantidade || 1), 0);
+  const porDe = new Map();
+  for (const g of gratis) { const de = deColar(g.gratisDe); porDe.set(de, (porDe.get(de) || 0) + (g.quantidade || 1)); }
+  const livres = [...porDe].map(([de, n]) => n + ' free from ' + de).join(', ');
+  const base = linhaOpcaoColar({ ...l, quantidade: q, descontos: [], acrescimos: [] }, rs).replace(/ \[[^\]]*\]$/, '');
+  const desc = descontosColar(l);
+  return base + ' (' + livres + (desc ? '; ' + desc.slice(2, -1) : '') + ') [' + l.saldo + ']';
 }
 
 function linhaOpcaoColar(l, rs) {
@@ -389,7 +402,20 @@ export function gerarBuildColar(r, opcoes = {}) {
         continue;
       }
     }
+    // Cópias grátis de uma opção que também foi comprada (o segundo nível de uma Defense) vão na linha da compra.
+    const juntas = new Map(); // linha da compra -> cópias grátis
+    const dobradas = new Set();
     for (const l of b.linhas) {
+      if (l.tipo !== 'opcao' || l.gratisDe || !l.op || l.custo < 0 || l.reembolsoTotal || l.swap || l.pessoa) continue;
+      const chave = (l.escolha || []).join('|');
+      const gs = b.linhas.filter((g) => g.tipo === 'opcao' && g.gratisDe && g.op && g.op.id === l.op.id && !dobradas.has(g) && (g.escolha || []).join('|') === chave);
+      if (!gs.length) continue;
+      gs.forEach((g) => dobradas.add(g));
+      juntas.set(l, gs);
+    }
+    for (const l of b.linhas) {
+      if (dobradas.has(l)) continue;
+      if (juntas.has(l)) { out.push(linhaCompraComGratisColar(l, juntas.get(l), rs)); continue; }
       if (l.tipo === 'missao') {
         const extra = [l.ganhoImg > 0 ? '+' + l.ganhoImg + ' IMG' : ''].concat(itensDeMissaoColar(l), [l.outras]).filter(Boolean).join('; ');
         const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
