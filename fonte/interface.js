@@ -5,6 +5,7 @@ import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
+import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
@@ -30,6 +31,7 @@ const CHAVE_NUVEM_BASE = 'wcb:nuvemBase'; // id -> versão de cada build vista n
 const CHAVE_NUVEM_APAGADOS = 'wcb:nuvemApagados'; // id -> quando foi apagada aqui
 const CHAVE_APARELHO = 'wcb:aparelho'; // nome deste aparelho, que vai nas builds que ele muda
 const CHAVE_ROLAGEM = 'wcb:rolagem'; // sessionStorage: posição da rolagem de cada aba, para o F5 voltar ao mesmo ponto
+const CHAVE_VERSAO_DISPENSADA = 'wcb:versaoDispensada'; // sessionStorage: versão nova cujo aviso a pessoa fechou nesta aba
 const TIERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'X', 'Y', 'Z'];
 
 let doc = null;
@@ -4237,6 +4239,7 @@ function renderizarTudo() {
   }
   window.scrollTo(0, y);
   sincronizarEndereco(false);
+  if (versaoSite.nova && versaoSite.idioma !== idiomaAtual()) desenharFaixaDeVersao(); // trocou o idioma
 }
 
 // Trilha de etapas, cabeçalho da etapa e barra do celular: mudam juntos com a aba e com a busca.
@@ -5946,6 +5949,147 @@ function ligarNuvem() {
   window.addEventListener('focus', () => conferirNuvem());
 }
 
+// ---------------------------------------------------------------------------
+// Versão nova do site (fonte/versao-site.js). Depois de uma publicação, quem está com a página aberta segue na
+// versão antiga até recarregar. A página confere o versao.json de tempos em tempos e, se saiu outra, mostra uma
+// faixa no alto com o botão Recarregar. Antes de recarregar, guarda tudo: o campo que está sendo digitado, o
+// rascunho, a build aberta e, com a conta Google ligada, o que ainda não foi para a conta.
+
+let versaoSite = { atual: '', nova: '', ultima: 0, conferindo: false, recarregando: false, dispensada: '', idioma: '' };
+
+function ligarAvisoDeVersao() {
+  const protocolo = window.location && window.location.protocol;
+  if (protocolo !== 'https:' && protocolo !== 'http:') return; // arquivo aberto do disco: não há o que conferir
+  if (typeof window.fetch !== 'function') return;
+  versaoSite.atual = doc.body ? doc.body.getAttribute('data-montagem') || '' : '';
+  if (!montagemValida(versaoSite.atual)) return;
+  versaoSite.dispensada = lerSessao(CHAVE_VERSAO_DISPENSADA) || '';
+  setTimeout(() => conferirVersaoDoSite(true), 20000);
+  setInterval(() => conferirVersaoDoSite(true), CONFERIR_VERSAO_A_CADA);
+  doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') conferirVersaoDoSite(false); });
+  window.addEventListener('focus', () => conferirVersaoDoSite(false));
+  window.addEventListener('online', () => conferirVersaoDoSite(false));
+  window.addEventListener('resize', ajustarAlturaDaFaixa);
+}
+
+async function conferirVersaoDoSite(sempre) {
+  if (versaoSite.conferindo || versaoSite.recarregando || versaoSite.nova) return;
+  if (doc.visibilityState === 'hidden') return;
+  if (!sempre && Date.now() - versaoSite.ultima < INTERVALO_MINIMO_VERSAO) return;
+  versaoSite.ultima = Date.now();
+  versaoSite.conferindo = true;
+  try {
+    const r = await window.fetch(enderecoDaVersao(window.location.href, Date.now()), { cache: 'no-store' });
+    if (!r.ok) return;
+    const publicada = lerVersaoPublicada(await r.text());
+    if (haVersaoNova(versaoSite.atual, publicada)) {
+      versaoSite.nova = publicada;
+      desenharFaixaDeVersao();
+    }
+  } catch (e) {
+    /* sem rede: tenta de novo na próxima vez */
+  } finally {
+    versaoSite.conferindo = false;
+  }
+}
+
+function desenharFaixaDeVersao() {
+  let faixa = doc.getElementById('faixa-versao');
+  if (!versaoSite.nova || versaoSite.dispensada === versaoSite.nova) {
+    if (faixa) faixa.remove();
+    doc.body.classList.remove('com-faixa-versao');
+    doc.documentElement.style.removeProperty('--faixa-h');
+    return;
+  }
+  if (!faixa) {
+    faixa = doc.createElement('div');
+    faixa.id = 'faixa-versao';
+    faixa.className = 'faixa-versao';
+    faixa.setAttribute('role', 'status');
+    faixa.addEventListener('click', aoClicarNaFaixa);
+    doc.body.insertBefore(faixa, doc.body.firstChild);
+  }
+  const ocupado = versaoSite.recarregando;
+  faixa.innerHTML =
+    '<div class="faixa-versao-dentro">' +
+    '<p class="faixa-versao-texto">' + svgIcone('info') + '<span>' + esc(t(ocupado ? 'versaoNova.guardando' : 'versaoNova.texto')) + '</span></p>' +
+    '<div class="faixa-versao-botoes">' +
+    '<button type="button" class="btn primario" data-versao="recarregar"' + (ocupado ? ' disabled' : '') + ' title="' + esc(t('versaoNova.dica')) + '">' + esc(t(ocupado ? 'versaoNova.recarregando' : 'versaoNova.recarregar')) + '</button>' +
+    '<button type="button" class="btn icone" data-versao="depois"' + (ocupado ? ' disabled' : '') + ' aria-label="' + esc(t('versaoNova.depois')) + '" title="' + esc(t('versaoNova.depois')) + '">' + svgIcone('fechar') + '</button>' +
+    '</div></div>';
+  versaoSite.idioma = idiomaAtual();
+  doc.body.classList.add('com-faixa-versao');
+  ajustarAlturaDaFaixa();
+}
+
+function ajustarAlturaDaFaixa() {
+  const faixa = doc.getElementById('faixa-versao');
+  if (faixa) doc.documentElement.style.setProperty('--faixa-h', faixa.offsetHeight + 'px');
+}
+
+function aoClicarNaFaixa(ev) {
+  const b = ev.target && ev.target.closest ? ev.target.closest('[data-versao]') : null;
+  if (!b || b.disabled) return;
+  if (b.getAttribute('data-versao') === 'depois') {
+    versaoSite.dispensada = versaoSite.nova;
+    gravarSessao(CHAVE_VERSAO_DISPENSADA, versaoSite.nova);
+    desenharFaixaDeVersao();
+    return;
+  }
+  recarregarNaVersaoNova();
+}
+
+const esperarMs = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+async function recarregarNaVersaoNova() {
+  if (versaoSite.recarregando) return;
+  versaoSite.recarregando = true;
+  // Tira o foco antes de desenhar: o campo que estava sendo digitado avisa a mudança e ela entra na build.
+  const ativo = doc.activeElement;
+  if (ativo && ativo !== doc.body && typeof ativo.blur === 'function') ativo.blur();
+  desenharFaixaDeVersao();
+  try {
+    await guardarTudoAntesDeRecarregar();
+  } catch (e) { /* o rascunho já está guardado; segue */ }
+  await buscarPaginaNova();
+  window.location.reload();
+}
+
+// O rascunho e a lista de builds ficam neste aparelho (localStorage) e voltam depois de recarregar. Com a conta
+// ligada, espera a build ir para a conta (até 10 s); se a conta não responder, o que faltou sobe ao reabrir.
+async function guardarTudoAntesDeRecarregar() {
+  gravarLocal(CHAVE_RASCUNHO, JSON.stringify(E));
+  if (timerAutoSalvar) { clearTimeout(timerAutoSalvar); autoSalvar(); }
+  guardarRolagem();
+  if (!nuvemDisponivel() || !nuvem.ligado || !acessoValido()) return;
+  const limite = Date.now() + 10000;
+  let pedidos = 0;
+  while (Date.now() < limite) {
+    if (!nuvem.ligado || nuvem.estado === 'erro' || nuvem.estado === 'precisaToque') return;
+    const pendente = temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados);
+    if (!nuvem.rodando && !pendente) return;
+    if (!nuvem.rodando && pendente) {
+      if (pedidos >= 2) return;
+      pedidos++;
+      sincronizarNuvem();
+    }
+    await esperarMs(250);
+  }
+}
+
+// Pede a página de novo ao servidor, sem cache, para o recarregar abrir a versão nova. Logo depois de publicar,
+// o servidor pode ainda entregar a antiga por alguns segundos: tenta até 3 vezes.
+async function buscarPaginaNova() {
+  const endereco = String(window.location.href).split('#')[0];
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await Promise.race([window.fetch(endereco, { cache: 'reload' }), esperarMs(6000).then(() => null)]);
+      if (r && r.ok && montagemDoHtml(await r.text()) === versaoSite.nova) return;
+    } catch (e) { /* sem rede: recarrega mesmo assim */ return; }
+    await esperarMs(1500);
+  }
+}
+
 export function iniciar(documento) {
   doc = documento;
   const bruto = $('#dados').textContent;
@@ -6033,5 +6177,6 @@ export function iniciar(documento) {
   ligarBusca();
   renderizarTudo();
   ligarNuvem();
+  ligarAvisoDeVersao();
   if (lido) voltarARolagem(enderecoAtual()); // F5: volta ao mesmo ponto da aba
 }
