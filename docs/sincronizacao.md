@@ -16,7 +16,7 @@ Com a conta Google, as builds salvas ficam iguais no celular, no tablet e no com
 - **A build aberta mudou em outro aparelho:** se aqui não há mudança sem salvar, ela é recarregada sozinha. Se há, aparece um aviso, e ao salvar a versão do outro aparelho vira cópia antes de ser substituída.
 - **Apagou num aparelho:** some dos outros na próxima sincronização, a não ser que outro aparelho tenha mexido nela depois.
 - **Sem internet:** tudo continua salvo no aparelho e sobe quando a conexão voltar.
-- **Acesso de uma hora:** o Google dá ao site um acesso que vale uma hora. Perto de vencer, o próximo toque na página pede outro, numa janela do Google que abre e fecha sozinha (o navegador só deixa abrir essa janela dentro de um toque).
+- **Acesso de uma hora:** o Google dá a sites só de navegador um acesso que vale uma hora, e só deixa pedir outro dentro de um toque. Com o servidor de renovação (abaixo), o site renova sozinho e o login fica ligado por meses. Sem ele, o próximo toque na página pede outro acesso, numa janela do Google que abre e fecha sozinha.
 - **Sair da conta** esquece a conta só naquele aparelho. As builds continuam no aparelho e na conta.
 - Sincroniza as builds salvas. *Meus personagens* e o rascunho aberto (sem salvar) continuam só no aparelho.
 - Quem não entra com o Google usa o site igual a antes.
@@ -40,3 +40,20 @@ O login precisa de um **ID do cliente OAuth** do Google Cloud. Ele vai em `fonte
 6. Ponha o ID em `fonte/nuvem-config.js` e publique.
 
 Opcional: em **Acesso a dados**, adicione o escopo `.../auth/drive.appdata`. Para outras pessoas usarem sem estar na lista de teste, em **Público** clique em **Publicar app**.
+
+## Servidor de renovação (Cloudflare Worker)
+
+O código está em `servidor/worker.js`. Ele troca o código do login do Google por um acesso e por uma chave de renovação, que volta para o navegador cifrada (só o servidor consegue usá-la). O Google só entrega a chave no primeiro login; os outros aparelhos pegam uma cópia cifrada em `wcb-renovacao.json`, na pasta escondida do app. O servidor não guarda nada.
+
+1. No Cloudflare (dash.cloudflare.com), em **Workers e Pages**, crie um Worker a partir do "Hello World" com o nome `wcb-renovacao` e implante.
+2. Em **Editar código**, troque todo o conteúdo pelo de `servidor/worker.js` e implante.
+3. Em **Configurações > Variáveis e segredos**, adicione um **Secret** chamado `GOOGLE_CLIENT_SECRET` com a chave secreta do cliente OAuth (Google Cloud > Clientes > o cliente do site) e implante.
+4. Ponha o endereço do Worker (`https://wcb-renovacao.<subdomínio>.workers.dev`) em `SERVIDOR_NUVEM`, em `fonte/nuvem-config.js`.
+
+No Google Cloud:
+
+5. Em **Clientes**, no cliente do site, adicione `https://mrmarkinboladao.github.io` em **URIs de redirecionamento autorizados**.
+6. Em **Branding**: página inicial `https://mrmarkinboladao.github.io/WaifuCatalogBuilder/`, política de privacidade `https://mrmarkinboladao.github.io/WaifuCatalogBuilder/privacidade.html` e domínio autorizado `mrmarkinboladao.github.io`.
+7. Em **Público**, **Publicar app**. Enquanto o app estiver em teste, o Google invalida a chave de renovação a cada 7 dias.
+
+Se o servidor não responder, o site volta sozinho para o acesso de uma hora.

@@ -1,7 +1,7 @@
 // Sincronização das builds pela conta Google (fonte/nuvem.js): junção entre aparelhos e o cliente do Drive com um Drive falso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { juntarComNuvem, sincronizarComNuvem, assinaturaDosArquivos, clienteDoDrive, arquivoDaNuvem, lerArquivoDaNuvem, temPendenciaParaNuvem, revDoSave, juntarApagados, FORMATO_NUVEM, ESCOPO_DRIVE, ErroDeNuvem } from '../fonte/nuvem.js';
+import { juntarComNuvem, sincronizarComNuvem, assinaturaDosArquivos, lerRenovacaoDaConta, gravarRenovacaoNaConta, clienteDoServidor, clienteDoDrive, arquivoDaNuvem, lerArquivoDaNuvem, temPendenciaParaNuvem, revDoSave, juntarApagados, FORMATO_NUVEM, ESCOPO_DRIVE, ErroDeNuvem } from '../fonte/nuvem.js';
 import { criarSalvamento, atualizarSalvamento, renomearSalvamento, apagarSalvamento } from '../fonte/saves.js';
 
 const txt = (n) => 'WAIFU CATALOG BUILD\nFormato: wcb/1\n# ' + n + '\n';
@@ -163,14 +163,15 @@ function driveFalso() {
     const u = new URL(url);
     if (u.pathname === '/drive/v3/files' && !op.method) {
       assert.equal(u.searchParams.get('spaces'), 'appDataFolder');
-      return resposta(200, { files: [...arquivos.entries()].map(([id, a]) => ({ id, version: String(a.versao) })) });
+      const nome = /name = '([^']+)'/.exec(u.searchParams.get('q') || '');
+      return resposta(200, { files: [...arquivos.entries()].filter(([, a]) => !nome || a.nome === nome[1]).map(([id, a]) => ({ id, version: String(a.versao) })) });
     }
     if (u.pathname === '/upload/drive/v3/files' && op.method === 'POST') {
       const meta = JSON.parse(op.body.split('\r\n\r\n')[1].split('\r\n')[0]);
       assert.deepEqual(meta.parents, ['appDataFolder']);
       const conteudo = op.body.split('\r\n\r\n')[2].split('\r\n--')[0];
       const id = 'f' + ++seq;
-      arquivos.set(id, { conteudo, versao: 1 });
+      arquivos.set(id, { conteudo, versao: 1, nome: meta.name });
       return resposta(200, { id, version: '1' });
     }
     const m = /^\/(upload\/)?drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
@@ -250,4 +251,30 @@ test('a sincronização devolve a assinatura do arquivo para a conferência leve
   assert.equal(a.versao, assinaturaDosArquivos(await drive.listar()));
   const b = await sincronizarComNuvem({ drive, local: a.lista, base: a.base, apagadosLocal: {}, versaoBuilder: 't' });
   assert.equal(b.versao, a.versao, 'nada mudou, mesma assinatura');
+});
+
+test('chave de renovação: grava na pasta do app e outro aparelho lê; não mistura com as builds', async () => {
+  const falso = driveFalso();
+  const drive = clienteDoDrive('tok', falso.buscar);
+  assert.equal(await lerRenovacaoDaConta(drive), '');
+  await gravarRenovacaoNaConta(drive, 'r1.abc');
+  await gravarRenovacaoNaConta(drive, 'r1.def');
+  assert.equal(await lerRenovacaoDaConta(drive), 'r1.def');
+  const r = await sincronizarComNuvem({ drive, local: criarSalvamento([], { nome: 'A', texto: txt(1) }, dia(1)), base: {}, apagadosLocal: {}, versaoBuilder: 't' });
+  assert.equal(r.lista.length, 1);
+  assert.equal(falso.arquivos.size, 2, 'um arquivo de builds e um da chave');
+});
+
+test('cliente do servidor: trocar manda o cabeçalho do Google; 401 vira erro de login', async () => {
+  const pedidos = [];
+  const srv = clienteDoServidor('https://srv.exemplo/', async (url, op) => {
+    pedidos.push({ url, op });
+    if (url.endsWith('/renovar')) return { status: 401, ok: false, json: async () => ({ erro: 'login' }) };
+    return { status: 200, ok: true, json: async () => ({ access_token: 'a', expires_in: 3599, renovacao: 'r1.x' }) };
+  });
+  const r = await srv.trocar('codigo');
+  assert.equal(r.renovacao, 'r1.x');
+  assert.equal(pedidos[0].url, 'https://srv.exemplo/trocar');
+  assert.equal(pedidos[0].op.headers['X-Requested-With'], 'XmlHttpRequest');
+  await assert.rejects(srv.renovar('r1.x'), (e) => e instanceof ErroDeNuvem && e.codigo === 'login');
 });

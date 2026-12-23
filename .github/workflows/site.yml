@@ -59,6 +59,7 @@ jobs:
         run: |
           mkdir -p site
           cp dist/index.html site/index.html
+          cp fonte/privacidade.html site/privacidade.html
           touch site/.nojekyll
       - uses: actions/configure-pages@v5
         if: steps.pages.outputs.ligado == 'true'

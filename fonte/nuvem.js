@@ -14,6 +14,7 @@ import { limparListaDeSalvamentos, novoId } from './saves.js';
 
 export const FORMATO_NUVEM = 'wcb-nuvem/1';
 export const ARQUIVO_NUVEM = 'wcb-builds.json';
+export const ARQUIVO_RENOVACAO = 'wcb-renovacao.json'; // chave de renovação cifrada, para os outros aparelhos
 export const ESCOPO_DRIVE = 'https://www.googleapis.com/auth/drive.appdata';
 const DIAS_DE_APAGADOS = 180; // por quanto tempo a conta lembra que uma build foi apagada
 
@@ -168,8 +169,8 @@ export function clienteDoDrive(token, buscar) {
     return r;
   }
   return {
-    async listar() {
-      const q = encodeURIComponent("name = '" + ARQUIVO_NUVEM + "' and trashed = false");
+    async listar(nome = ARQUIVO_NUVEM) {
+      const q = encodeURIComponent("name = '" + nome + "' and trashed = false");
       const r = await pedir(API + '?spaces=appDataFolder&q=' + q + '&orderBy=createdTime&pageSize=10&fields=files(id,version,modifiedTime)');
       const j = await r.json();
       return Array.isArray(j.files) ? j.files : [];
@@ -182,11 +183,11 @@ export function clienteDoDrive(token, buscar) {
       const r = await pedir(API + '/' + encodeURIComponent(id) + '?alt=media');
       return r.text();
     },
-    async criar(conteudo) {
+    async criar(conteudo, nome = ARQUIVO_NUVEM) {
       const limite = 'wcb' + Math.random().toString(36).slice(2);
       const corpo =
         '--' + limite + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
-        JSON.stringify({ name: ARQUIVO_NUVEM, parents: ['appDataFolder'], mimeType: 'application/json' }) +
+        JSON.stringify({ name: nome, parents: ['appDataFolder'], mimeType: 'application/json' }) +
         '\r\n--' + limite + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + conteudo + '\r\n--' + limite + '--';
       const r = await pedir(UPLOAD + '?uploadType=multipart&fields=id,version', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + limite }, body: corpo });
       return r.json();
@@ -209,6 +210,49 @@ export function clienteDoDrive(token, buscar) {
 // Assinatura da listagem do arquivo (id e versão de cada um): muda sempre que alguém grava.
 export function assinaturaDosArquivos(arquivos) {
   return (arquivos || []).map((a) => a.id + ':' + a.version).join(',');
+}
+
+// Chave de renovação na pasta do app. O Google só entrega a chave no primeiro login; os outros aparelhos
+// pegam daqui a cópia cifrada (só o servidor consegue usá-la).
+export async function lerRenovacaoDaConta(drive) {
+  const arqs = await drive.listar(ARQUIVO_RENOVACAO);
+  if (!arqs.length) return '';
+  try {
+    const j = JSON.parse(await drive.baixar(arqs[0].id));
+    return typeof j.renovacao === 'string' ? j.renovacao : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export async function gravarRenovacaoNaConta(drive, renovacao) {
+  const conteudo = JSON.stringify({ formato: 'wcb-renovacao/1', renovacao });
+  const arqs = await drive.listar(ARQUIVO_RENOVACAO);
+  if (arqs.length) await drive.atualizar(arqs[0].id, conteudo);
+  else await drive.criar(conteudo, ARQUIVO_RENOVACAO);
+}
+
+// Cliente do servidor de renovação (servidor/worker.js no Cloudflare).
+export function clienteDoServidor(url, buscar) {
+  const f = buscar || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+  const base = String(url || '').replace(/\/+$/, '');
+  async function pedir(rota, corpo, extra) {
+    let r;
+    try {
+      r = await f(base + rota, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(extra || {}) }, body: JSON.stringify(corpo) });
+    } catch (e) {
+      throw new ErroDeNuvem('rede');
+    }
+    let j = {};
+    try { j = await r.json(); } catch (e) { /* sem corpo */ }
+    if (r.status === 401) throw new ErroDeNuvem('login', j.detalhe || '');
+    if (!r.ok || !j.access_token) throw new ErroDeNuvem('servidor', j.erro || 'HTTP ' + r.status);
+    return j;
+  }
+  return {
+    trocar: (code) => pedir('/trocar', { code }, { 'X-Requested-With': 'XmlHttpRequest' }),
+    renovar: (renovacao) => pedir('/renovar', { renovacao }),
+  };
 }
 
 // Uma sincronização: lê a conta, junta com este aparelho e grava de volta o que mudou.

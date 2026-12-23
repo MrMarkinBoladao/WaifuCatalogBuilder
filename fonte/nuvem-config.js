@@ -7,3 +7,8 @@
 // Vazio = o site funciona como sempre, sem o botão "Entrar com Google".
 // O passo a passo para criar o ID está em docs/sincronizacao.md.
 export const GOOGLE_CLIENT_ID = '1025359069579-sqphuatqsndvnrqfkr46siasur93b40d.apps.googleusercontent.com';
+
+// Endereço do servidor de renovação (servidor/worker.js, publicado no Cloudflare Workers), por exemplo
+// https://wcb-renovacao.seu-nome.workers.dev. Com ele, o login fica ligado por meses: o site renova o acesso
+// sozinho. Vazio = o acesso vale uma hora e o próximo toque na página renova, como antes.
+export const SERVIDOR_NUVEM = '';
