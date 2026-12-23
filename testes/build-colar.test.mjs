@@ -43,3 +43,22 @@ test('build vazia só tem cabeçalho, Intensity e saldo', () => {
   assert.ok(!/\nBindings\n/.test(s));
   assert.match(s, /Final balance -?\d+/);
 });
+
+test('compra e cópia grátis da mesma Defense saem numa linha só; o que só vem de graça fica na linha dele', () => {
+  const e = estadoVazio();
+  e.dr = 3;
+  e.intensity = ['intensity/hardcore', 'intensity/interesting-times'];
+  e.origem = { id: 'origens/drop-in', escolha: '' };
+  e.emprestimo = 100;
+  e.compras = [{ id: 'heritages/its-alive' }, { id: 'defenses/body-defense' }, { id: 'defenses/stress-defense', descontoManual: 2 }];
+  const r = calcular(e, dados);
+  for (const idioma of ['pt', 'en']) {
+    const txt = gerarBuildColar(r, { idioma });
+    const ls = txt.split('\n');
+    assert.deepEqual(ls.filter((x) => x.startsWith('Body Defense')), ['Body Defense x2 -15 (1 free from IT’S ALIVE) [60]'], idioma);
+    assert.equal(ls.filter((x) => x.startsWith('Stress Defense')).length, 1, idioma);
+    assert.match(ls.find((x) => x.startsWith('Stress Defense')), /^Stress Defense x2 -3 \(1 free from IT’S ALIVE; list 5; .+ -2\) \[\d+\]$/);
+    assert.deepEqual(ls.filter((x) => x.startsWith('Environmental Defense')), ['Environmental Defense free (from IT’S ALIVE) [60]'], idioma);
+    assert.deepEqual(ls.filter((x) => x.startsWith('Body Tune-Up')).map((x) => x.replace(/ \[\d+\]$/, '')), ['Body Tune-Up free (from IT’S ALIVE)'], idioma);
+  }
+});
