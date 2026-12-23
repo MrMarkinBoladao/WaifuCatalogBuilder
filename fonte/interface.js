@@ -14,8 +14,8 @@ import {
   mesclarSalvamentos, nomeDeArquivoDoSalvamento, nomeDeArquivoDoBackup, codigoDaBuild, lerCodigoDaBuild, pareceCodigoDaBuild,
   codigoDosMeus, lerCodigoDosMeus, pareceCodigoDosMeus,
 } from './saves.js';
-import { GOOGLE_CLIENT_ID } from './nuvem-config.js';
-import { ESCOPO_DRIVE, ErroDeNuvem, clienteDoDrive, sincronizarComNuvem, revDoSave, temPendenciaParaNuvem, assinaturaDosArquivos } from './nuvem.js';
+import { GOOGLE_CLIENT_ID, SERVIDOR_NUVEM } from './nuvem-config.js';
+import { ESCOPO_DRIVE, ErroDeNuvem, clienteDoDrive, sincronizarComNuvem, revDoSave, temPendenciaParaNuvem, assinaturaDosArquivos, clienteDoServidor, lerRenovacaoDaConta, gravarRenovacaoNaConta } from './nuvem.js';
 
 const CHAVE_RASCUNHO = 'wcb:rascunho';
 const CHAVE_IDIOMA = 'wcb:idioma';
@@ -5382,6 +5382,7 @@ function aoTeclar(ev) {
 
 let nuvem = { ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: '', rodando: false, deNovo: false, base: {}, apagados: {}, emUsoMudouFora: null };
 let clienteGoogle = null; // cliente de token do Google Identity Services
+let clienteCodigo = null; // cliente de código (login pelo servidor de renovação, SERVIDOR_NUVEM)
 let timerNuvem = null;
 let desenhoAdiado = false; // a sincronização trouxe mudanças enquanto a pessoa digitava: desenha quando ela sair do campo
 let nuvemLigada = false; // ouvintes de visibilidade e o relógio já foram ligados
@@ -5436,7 +5437,8 @@ function autoSalvar() {
 // Confere, sem baixar nada, se outro aparelho gravou na conta; se gravou, sincroniza.
 async function conferirNuvem() {
   if (!nuvemDisponivel() || !nuvem.ligado || nuvem.rodando || nuvem.conferindo || doc.visibilityState === 'hidden') return;
-  if (!acessoValido()) return;
+  if (nuvem.esperarAte && Date.now() < nuvem.esperarAte) return;
+  if (!(await garantirAcesso())) return;
   if (nuvem.esperarAte && Date.now() < nuvem.esperarAte) return;
   if (temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados) && !timerNuvem) { sincronizarNuvem(); return; }
   nuvem.conferindo = true;
@@ -5454,7 +5456,7 @@ async function conferirNuvem() {
 // O acesso do Google vale uma hora. Perto de vencer (ou vencido), o próximo toque na página pede outro:
 // o navegador só abre a janela do Google dentro de um toque.
 function renovarNoToque(ev) {
-  if (!nuvem.ligado || !clienteGoogle) return;
+  if (!nuvem.ligado || !clienteGoogle || nuvem.renovacao) return;
   if (ev && ev.target && ev.target.closest && ev.target.closest('[data-a="nuvem-topo"], [data-a="nuvem-sincronizar"], [data-a="nuvem-entrar"], [data-a="nuvem-sair"]')) return;
   if (nuvem.expira - Date.now() > 3 * 60000) return;
   if (nuvem.ultimoPedido && Date.now() - nuvem.ultimoPedido < 120000) return;
@@ -5482,13 +5484,14 @@ function lerNuvemGuardada() {
   const tk = lerJsonLocal(CHAVE_NUVEM_TOKEN, {});
   nuvem.token = typeof tk.token === 'string' ? tk.token : '';
   nuvem.expira = Number(tk.expira) || 0;
+  nuvem.renovacao = typeof tk.renovacao === 'string' ? tk.renovacao : '';
   nuvem.base = lerJsonLocal(CHAVE_NUVEM_BASE, {});
   nuvem.apagados = lerJsonLocal(CHAVE_NUVEM_APAGADOS, {});
 }
 
 function guardarNuvem() {
   gravarLocal(CHAVE_NUVEM, JSON.stringify({ ligado: nuvem.ligado, email: nuvem.email, ultimo: nuvem.ultimo }));
-  gravarLocal(CHAVE_NUVEM_TOKEN, JSON.stringify({ token: nuvem.token, expira: nuvem.expira }));
+  gravarLocal(CHAVE_NUVEM_TOKEN, JSON.stringify({ token: nuvem.token, expira: nuvem.expira, renovacao: nuvem.renovacao || '' }));
   gravarLocal(CHAVE_NUVEM_BASE, JSON.stringify(nuvem.base));
   gravarLocal(CHAVE_NUVEM_APAGADOS, JSON.stringify(nuvem.apagados));
 }
@@ -5500,6 +5503,11 @@ function carregarGoogle() {
     const g = window.google && window.google.accounts && window.google.accounts.oauth2;
     if (!g || clienteGoogle) return;
     clienteGoogle = g.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: ESCOPO_DRIVE, callback: aoReceberAcesso, error_callback: aoFalharAcesso });
+    if (SERVIDOR_NUVEM && g.initCodeClient) {
+      const cfg = { client_id: GOOGLE_CLIENT_ID, scope: ESCOPO_DRIVE, ux_mode: 'popup', callback: aoReceberCodigo, error_callback: aoFalharAcesso };
+      if (nuvem.email) cfg.login_hint = nuvem.email;
+      clienteCodigo = g.initCodeClient(cfg);
+    }
   };
   if (window.google && window.google.accounts && window.google.accounts.oauth2) { prontos(); return; }
   const velho = doc.getElementById('gsi-google');
@@ -5523,6 +5531,7 @@ function pedirAcessoGoogle(primeiraVez) {
     return;
   }
   nuvem.erro = '';
+  if (clienteCodigo && !nuvem.servidorFalhou) { clienteCodigo.requestCode(); return; }
   const op = { prompt: primeiraVez && !nuvem.ligado ? 'select_account' : '' };
   if (nuvem.email) op.hint = nuvem.email;
   clienteGoogle.requestAccessToken(op);
@@ -5540,9 +5549,14 @@ function aoReceberAcesso(resp) {
     atualizarNuvemNaTela();
     return;
   }
+  usarAcesso(resp.access_token, resp.expires_in);
+}
+
+// Grava o acesso novo (de uma hora) e sincroniza. Na primeira vez, liga a conta neste aparelho.
+function usarAcesso(token, expiraEm) {
   const primeiraVez = !nuvem.ligado;
-  nuvem.token = resp.access_token;
-  nuvem.expira = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+  nuvem.token = token;
+  nuvem.expira = Date.now() + (Number(expiraEm) || 3600) * 1000;
   nuvem.ligado = true;
   nuvem.erro = '';
   nuvem.aviso = '';
@@ -5561,10 +5575,80 @@ function aoFalharAcesso(err) {
   atualizarNuvemNaTela();
 }
 
+// Login pelo servidor de renovação: o Google manda um código, o servidor troca por um acesso e por uma
+// chave de renovação cifrada, que fica neste aparelho e numa cópia na pasta do app (para os outros aparelhos).
+async function aoReceberCodigo(resp) {
+  if (!resp || resp.error || !resp.code) {
+    nuvem.erro = t('nuvem.loginFalhou');
+    atualizarNuvemNaTela();
+    return;
+  }
+  if (resp.scope && !String(resp.scope).split(' ').includes(ESCOPO_DRIVE)) {
+    nuvem.erro = t('nuvem.semPermissao');
+    atualizarNuvemNaTela();
+    return;
+  }
+  let r;
+  try {
+    r = await clienteDoServidor(SERVIDOR_NUVEM).trocar(resp.code);
+  } catch (e) {
+    // Servidor fora do ar ou mal configurado: o próximo toque usa o login de uma hora, como antes.
+    nuvem.servidorFalhou = true;
+    nuvem.erro = t('nuvem.servidorFalhou');
+    atualizarNuvemNaTela();
+    return;
+  }
+  if (r.renovacao) nuvem.renovacao = r.renovacao;
+  usarAcesso(r.access_token, r.expires_in);
+  const drive = clienteDoDrive(r.access_token);
+  try {
+    if (r.renovacao) await gravarRenovacaoNaConta(drive, r.renovacao);
+    else if (!nuvem.renovacao) {
+      nuvem.renovacao = await lerRenovacaoDaConta(drive);
+      guardarNuvem();
+      atualizarNuvemNaTela();
+    }
+  } catch (e) { /* sem a cópia na conta, este aparelho renova no toque */ }
+}
+
+// Pede um acesso novo ao servidor, sem toque. Devolve true se conseguiu.
+let renovando = null;
+function renovarSemToque() {
+  if (!SERVIDOR_NUVEM || !nuvem.ligado || !nuvem.renovacao) return Promise.resolve(false);
+  if (renovando) return renovando;
+  renovando = (async () => {
+    try {
+      const r = await clienteDoServidor(SERVIDOR_NUVEM).renovar(nuvem.renovacao);
+      nuvem.token = r.access_token;
+      nuvem.expira = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+      if (nuvem.estado === 'precisaToque') nuvem.estado = 'ok';
+      nuvem.erro = '';
+      guardarNuvem();
+      atualizarNuvemNaTela();
+      return true;
+    } catch (e) {
+      if (e instanceof ErroDeNuvem && e.codigo === 'login') { nuvem.renovacao = ''; nuvem.estado = 'precisaToque'; guardarNuvem(); }
+      else nuvem.esperarAte = Date.now() + 30000;
+      atualizarNuvemNaTela();
+      return false;
+    } finally {
+      renovando = null;
+    }
+  })();
+  return renovando;
+}
+
+// Renova antes de vencer (faltando 5 min), sem toque, quando há o servidor.
+async function garantirAcesso() {
+  if (nuvem.renovacao && nuvem.expira - Date.now() < 5 * 60000) await renovarSemToque();
+  return acessoValido();
+}
+
 // Toque em "Sincronizar agora" ou no ícone da nuvem.
 function sincronizarComToque() {
   if (!nuvem.ligado) return;
   if (acessoValido()) sincronizarNuvem();
+  else if (nuvem.renovacao) sincronizarNuvem(); // renova sozinho antes de sincronizar
   else pedirAcessoGoogle(false);
 }
 
@@ -5572,6 +5656,9 @@ function sincronizarComToque() {
 function nuvemMudou() {
   if (!nuvemDisponivel() || !nuvem.ligado) return;
   if (acessoValido()) {
+    clearTimeout(timerNuvem);
+    timerNuvem = setTimeout(() => { timerNuvem = null; sincronizarNuvem(); }, 300);
+  } else if (nuvem.renovacao) {
     clearTimeout(timerNuvem);
     timerNuvem = setTimeout(() => { timerNuvem = null; sincronizarNuvem(); }, 300);
   } else {
@@ -5601,7 +5688,8 @@ function guardarVersaoDeOutroAparelho(id) {
 
 async function sincronizarNuvem() {
   if (!nuvemDisponivel() || !nuvem.ligado) return;
-  if (!acessoValido()) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
+  if (nuvem.rodando) { nuvem.deNovo = true; return; }
+  if (!(await garantirAcesso())) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
   if (nuvem.rodando) { nuvem.deNovo = true; return; }
   clearTimeout(timerNuvem);
   timerNuvem = null;
@@ -5625,13 +5713,18 @@ async function sincronizarNuvem() {
     if (salvamentos !== antes) nuvem.deNovo = true; // a pessoa salvou no meio: junta de novo com a lista nova
     else desenhar = aplicarResultadoDaNuvem(r, mudouAntes);
     nuvem.versaoVista = r.versao;
+    nuvem.tentouRenovar = false;
     nuvem.esperarAte = 0;
     nuvem.estado = 'ok';
     nuvem.erro = '';
     nuvem.ultimo = new Date().toISOString();
   } catch (e) {
     const codigo = e instanceof ErroDeNuvem ? e.codigo : 'drive';
-    if (codigo === 'login') { nuvem.token = ''; nuvem.expira = 0; nuvem.estado = 'precisaToque'; nuvem.erro = ''; }
+    if (codigo === 'login') {
+      nuvem.token = ''; nuvem.expira = 0; nuvem.estado = 'precisaToque'; nuvem.erro = '';
+      if (nuvem.renovacao && !nuvem.tentouRenovar) nuvem.deNovo = true; // o Drive recusou: renova e tenta mais uma vez
+      nuvem.tentouRenovar = true;
+    }
     else { nuvem.estado = 'erro'; nuvem.erro = t(codigo === 'rede' ? 'nuvem.semRede' : 'nuvem.erroDrive'); nuvem.esperarAte = Date.now() + 30000; }
   } finally {
     nuvem.rodando = false;
@@ -5692,7 +5785,7 @@ function desenharDepoisDaNuvem() {
 function sairDaNuvem() {
   // Não revoga o acesso no Google: isso desligaria também os outros aparelhos. Só esquece a conta aqui.
   clearTimeout(timerNuvem);
-  nuvem = { ...nuvem, ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: t('nuvem.saiu'), base: {}, apagados: {}, emUsoMudouFora: null, versaoVista: '' };
+  nuvem = { ...nuvem, ligado: false, email: '', ultimo: null, token: '', expira: 0, renovacao: '', servidorFalhou: false, estado: 'parado', erro: '', aviso: t('nuvem.saiu'), base: {}, apagados: {}, emUsoMudouFora: null, versaoVista: '' };
   recarregarAdiado = null;
   guardarNuvem();
   renderizarTudo();
@@ -5701,6 +5794,7 @@ function sairDaNuvem() {
 function textoDoEstadoDaNuvem() {
   if (!nuvem.ligado) return t('nuvem.topoEntrar');
   if (nuvem.estado === 'sincronizando') return t('nuvem.sincronizando');
+  if (!acessoValido() && nuvem.renovacao) return t('nuvem.renovando');
   if (nuvem.estado === 'precisaToque' || !acessoValido()) return t('nuvem.precisaToque');
   if (nuvem.estado === 'erro' && nuvem.erro) return nuvem.erro;
   if (temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados)) return t('nuvem.pendente');
@@ -5710,6 +5804,7 @@ function textoDoEstadoDaNuvem() {
 function classeDaNuvem() {
   if (!nuvem.ligado) return 'desligada';
   if (nuvem.estado === 'sincronizando') return 'sincronizando';
+  if (!acessoValido() && nuvem.renovacao) return 'sincronizando';
   if (nuvem.estado === 'precisaToque' || !acessoValido()) return 'precisa';
   if (nuvem.estado === 'erro') return 'erro';
   return 'ok';
@@ -5729,7 +5824,7 @@ function renderNuvem() {
   if (!nuvem.ligado) {
     return (
       '<section class="secao-saves secao-nuvem" id="nuvem-caixa">' + titulo +
-      '<p class="dica">' + esc(t('nuvem.dica')) + '</p>' +
+      '<p class="dica">' + esc(t('nuvem.dica')) + ' <a href="privacidade.html" target="_blank" rel="noopener">' + esc(t('nuvem.privacidade')) + '</a></p>' +
       '<div class="linha-botoes"><button class="btn primario" data-a="nuvem-entrar" data-foco="nuvem-entrar">' + esc(t('nuvem.entrar')) + '</button></div>' +
       erro + aviso + '</section>'
     );
@@ -5775,17 +5870,17 @@ function ligarNuvem() {
   nuvemLigada = true;
   carregarGoogle();
   if (nuvem.ligado) {
-    if (acessoValido()) sincronizarNuvem();
+    if (acessoValido() || nuvem.renovacao) sincronizarNuvem();
     else { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); }
   }
   doc.addEventListener('visibilitychange', () => {
     if (doc.visibilityState !== 'visible' || !nuvem.ligado) return;
-    if (!acessoValido()) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
+    if (!acessoValido() && !nuvem.renovacao) { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); return; }
     conferirNuvem();
   });
   setInterval(() => {
     if (!nuvem.ligado) return;
-    if (acessoValido()) conferirNuvem();
+    if (acessoValido() || nuvem.renovacao) conferirNuvem();
     else if (nuvem.estado !== 'precisaToque') { nuvem.estado = 'precisaToque'; atualizarNuvemNaTela(); }
   }, CONFERIR_A_CADA);
   doc.addEventListener('focusout', () => {
