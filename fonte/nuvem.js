@@ -246,7 +246,7 @@ export function clienteDoServidor(url, buscar) {
     let j = {};
     try { j = await r.json(); } catch (e) { /* sem corpo */ }
     if (r.status === 401) throw new ErroDeNuvem('login', j.detalhe || '');
-    if (!r.ok || !j.access_token) throw new ErroDeNuvem('servidor', j.erro || 'HTTP ' + r.status);
+    if (!r.ok || !j.access_token) throw new ErroDeNuvem('servidor', [j.erro || 'HTTP ' + r.status, j.detalhe].filter(Boolean).join(': '));
     return j;
   }
   return {

@@ -5691,7 +5691,7 @@ async function aoReceberCodigo(resp) {
   } catch (e) {
     // Servidor fora do ar ou mal configurado: o próximo toque usa o login de uma hora, como antes.
     nuvem.servidorFalhou = true;
-    nuvem.erro = t('nuvem.servidorFalhou');
+    nuvem.erro = t('nuvem.servidorFalhou') + (e && e.message ? ' (' + e.message + ')' : '');
     atualizarNuvemNaTela();
     return;
   }
