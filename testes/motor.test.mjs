@@ -117,9 +117,19 @@ test('brinde duplicado: já tinha o perk, vira desconto igual ao valor do perk n
   assert.equal(achar(r, 'Aesthetic Talent').gratisDe, undefined);
 });
 
-test('brinde duplicado de Defense usa o preço da cópia seguinte (imunidade)', () => {
+test('Defense com um nível comprado: a cópia grátis vira o segundo nível, sem desconto (cabe mais uma cópia)', () => {
   const r = calcular(base({ compras: [{ id: 'bindings/seal-of-approval' }, { id: 'bindings/mystic-tattoo' }, { id: 'bindings/slave-to-art' }, { id: 'defenses/mind-defense' }], emprestimo: 100 }), dados);
+  assert.equal(achar(r, 'Slave to Art').custo, 50);
+  const md = r.blocos.find((b) => b.categoria === 'defenses').linhas.filter((l) => l.nome === 'Mind Defense');
+  assert.equal(md.length, 2);
+  assert.equal(md.find((l) => !l.gratisDe).custo, 10);
+  assert.equal(md.find((l) => l.gratisDe).gratisDe, 'Slave to Art');
+});
+
+test('Defense com os dois níveis comprados: a cópia grátis que sobra vira desconto do valor do último nível', () => {
+  const r = calcular(base({ compras: [{ id: 'bindings/seal-of-approval' }, { id: 'bindings/mystic-tattoo' }, { id: 'bindings/slave-to-art' }, { id: 'defenses/mind-defense', quantidade: 2 }], emprestimo: 100 }), dados);
   assert.equal(achar(r, 'Slave to Art').custo, 30);
+  assert.deepEqual(achar(r, 'Mind Defense').brindeViraDesconto, ['Slave to Art']);
 });
 
 test('desconto de condição declarada, com arredondamento para cima', () => {

@@ -1366,19 +1366,75 @@ export function calcular(estadoEntrada, dados) {
 
   // contagem das compras explícitas por opção (para brindes duplicados e requisitos)
   const explicitas = new Map();
-  for (const { op, q, c } of comprasValidas) {
-    const escolhas = lista(c.escolha);
-    const n = op.escolha && op.escolha.multipla ? Math.max(1, escolhas.length) : q;
-    explicitas.set(op.id, (explicitas.get(op.id) || 0) + n);
+  const copiasDaCompra = (op, c, q) => (op.escolha && op.escolha.multipla ? Math.max(1, lista(c.escolha).length) : q);
+  for (const { op, q, c } of comprasValidas) explicitas.set(op.id, (explicitas.get(op.id) || 0) + copiasDaCompra(op, c, q));
+
+  // Compras feitas depois do chargen: as que passam do que a foto do chargen tinha de cada opção. Sem foto, nenhuma.
+  // Serve para saber se a compra veio antes ou depois de um brinde (o documento só dá desconto a quem comprou antes).
+  const compraDepoisDoChargen = new Set();
+  if (estado.chargenEncerrado && estado.foto && typeof estado.foto === 'object' && Array.isArray(estado.foto.compras)) {
+    const naFoto = new Map();
+    for (const f of estado.foto.compras) {
+      if (f && f.id) naFoto.set(f.id, (naFoto.get(f.id) || 0) + Math.max(1, Math.trunc(Number(f.quantidade) || 1)));
+    }
+    for (const { c, q } of comprasValidas) {
+      const n = naFoto.get(c.id) || 0;
+      if (n >= q) naFoto.set(c.id, n - q);
+      else { compraDepoisDoChargen.add(c); naFoto.set(c.id, 0); }
+    }
   }
 
+  // Compras que só repetem o que já vinha de graça: não custam nada (ninguém paga duas vezes pela mesma coisa).
+  // compra -> { de, copias } (copias = quantas cópias da compra já eram suas de graça).
+  const compraJaGratis = new Map();
+  const marcarJaGratis = (c, de, copias) => {
+    const v = compraJaGratis.get(c) || { de, copias: 0 };
+    v.copias += copias;
+    compraJaGratis.set(c, v);
+  };
+  const comprasDe = (id) => comprasValidas.filter((x) => x.op.id === id);
+  // Tira uma cópia de uma compra de `id` feita depois do chargen e ainda paga; devolve se achou.
+  const tirarCopiaDepois = (id, de) => {
+    for (const x of comprasDe(id)) {
+      if (!compraDepoisDoChargen.has(x.c)) continue;
+      const ja = (compraJaGratis.get(x.c) || { copias: 0 }).copias;
+      if (ja < copiasDaCompra(x.op, x.c, x.q)) { marcarJaGratis(x.c, de, 1); return true; }
+    }
+    return false;
+  };
+
+  // Danger Rating X: todos os Sensory Lures, todos os Talents, as duas compras de todas as Defenses, Body Tune-Up e
+  // Everlasting Tune-Up vêm de graça. Uma compra disso é só repetição: sai de graça e não conta como "comprado antes".
+  const brindesDrx = new Map(); // id -> cópias grátis
+  if (modoDrx) {
+    const b = cfgDrx.brindes || {};
+    const marca = (op, n) => brindesDrx.set(op.id, Math.max(brindesDrx.get(op.id) || 0, n));
+    for (const [cat, n] of Object.entries(b.categorias || {})) for (const op of ix.porCategoria.get(cat) || []) marca(op, n);
+    for (const [grupo, n] of Object.entries(b.grupos || {})) for (const op of ix.porId.values()) if (op.grupo === grupo) marca(op, n);
+    for (const [id, n] of Object.entries(b.ids || {})) { const op = ix.porId.get(id); if (op) marca(op, n); }
+  }
+  const explicitasDrx = new Map(); // id -> cópias compradas que o DR X já dava
+  for (const { c, op, q } of comprasValidas) {
+    const n = brindesDrx.get(op.id);
+    if (!n) continue;
+    const ja = explicitasDrx.get(op.id) || 0;
+    const cobre = Math.min(copiasDaCompra(op, c, q), Math.max(0, n - ja));
+    if (cobre > 0) { marcarJaGratis(c, 'Danger Rating X', cobre); explicitasDrx.set(op.id, ja + cobre); }
+  }
+  const compradas = new Map(explicitas); // compras que contam como "comprado antes" de um brinde
+  for (const [id, n] of explicitasDrx) compradas.set(id, (compradas.get(id) || 0) - n);
+
   // --- Brindes
-  // Cada compra explícita pode dar opções de graça. Brinde ignora requisito. Se o contractor já tem o perk
-  // (compra explícita ou brinde anterior), o brinde vira desconto na compra que o deu.
+  // Cada compra explícita pode dar opções de graça. Brinde ignora requisito. "If you’ve already purchased a perk before
+  // getting a free copy, you may take a discount on the new purchase equal to the free perk’s value": o brinde de um
+  // perk que já é seu vira desconto na compra que o deu. Um perk repetível (os dois níveis de uma Defense) recebe a
+  // cópia grátis enquanto couber: só a cópia que sobra vira desconto (Defense Rebates: "extraneous free copies").
   const gifts = []; // { op (gifted), de (gifter op), q }
   const descontoDeBrinde = new Map(); // chave da compra -> [{ valor, de }]
-  const posse = new Map(explicitas); // contagem explícita + brindes aceitos
+  const brindeViraDesconto = new Map(); // id do perk comprado -> nomes das compras que ganham o desconto dele
+  const posse = new Map(compradas); // compras (sem as que o DR X já dava) + brindes aceitos
   for (const [id, n] of explicitas) cont(id, n);
+  const maxDe = (alvo) => (alvo.repeticao ? (alvo.repeticao.max === undefined ? 1 : alvo.repeticao.max) : 1);
 
   // Talents compartilhados de graça: chave do Talent -> { nome, de }. A mesma partilha vinda de duas fontes conta uma vez.
   const partilhaGratis = new Map();
@@ -1393,19 +1449,22 @@ export function calcular(estadoEntrada, dados) {
     cont(ID_TALENT_SHARING, 1);
     return true;
   };
-
-  const ordenadas = comprasValidas.slice().sort((a, b) => ix.ordem.get(a.op.id) - ix.ordem.get(b.op.id));
-  for (const { c, op, q } of ordenadas) {
-    const lista_ = [];
-    for (const g of op.gratis || []) lista_.push(g);
-    const escolhas = lista(c.escolha);
+  // Lista dos brindes de uma opção (os dela e os da escolha feita, como o elemento do Elemental Shroud).
+  const brindesDaOpcao = (op, escolhas) => {
+    const l = [];
+    for (const g of op.gratis || []) l.push(g);
     if (op.escolha && Array.isArray(op.escolha.opcoes)) {
       for (const e of escolhas) {
         const alt = op.escolha.opcoes.find((a) => normalizarNome(a.valor) === normalizarNome(e));
-        if (alt && Array.isArray(alt.gratis)) for (const g of alt.gratis) lista_.push(g);
+        if (alt && Array.isArray(alt.gratis)) for (const g of alt.gratis) l.push(g);
       }
     }
-    for (const g of lista_) {
+    return l;
+  };
+
+  const ordenadas = comprasValidas.slice().sort((a, b) => ix.ordem.get(a.op.id) - ix.ordem.get(b.op.id));
+  for (const { c, op, q } of ordenadas) {
+    for (const g of brindesDaOpcao(op, lista(c.escolha))) {
       const alvo = ix.porId.get(g.id);
       if (!alvo) {
         aviso('ERRO', 'Brinde de ' + op.nome + ' aponta para opção desconhecida: ' + g.id + '.');
@@ -1419,76 +1478,102 @@ export function calcular(estadoEntrada, dados) {
       const copias = (g.quantidade || 1) * (op.escolha && op.escolha.multipla ? 1 : q);
       for (let i = 0; i < copias; i++) {
         const jaTem = posse.get(alvo.id) || 0;
-        // O documento só dá desconto se o perk foi comprado antes do brinde. Um perk repetível (ex.: estágios
-        // de uma Defense) que só veio de brindes recebe a cópia grátis normalmente, até o limite de repetição.
-        const maxAlvo = alvo.repeticao ? (alvo.repeticao.max === undefined ? 1 : alvo.repeticao.max) : 1;
-        const cabeMais = maxAlvo === null || jaTem < maxAlvo;
-        const compradoAntes = (explicitas.get(alvo.id) || 0) >= 1;
-        if (jaTem >= 1 && (compradoAntes || !cabeMais)) {
-          // brinde duplicado: desconto igual ao valor do perk grátis, na compra que o deu
-          const preco = precoDaCompra(alvo, jaTem + 1, []);
-          const valor = preco.ok ? preco.creditos : 0;
-          const chave = c;
-          if (!descontoDeBrinde.has(chave)) descontoDeBrinde.set(chave, []);
-          descontoDeBrinde.get(chave).push({ valor, de: alvo.nome });
-        } else {
+        const maxAlvo = maxDe(alvo);
+        if (maxAlvo === null || jaTem < maxAlvo) {
           gifts.push({ op: alvo, de: op, c });
           posse.set(alvo.id, jaTem + 1);
           cont(alvo.id, 1);
+          continue;
         }
+        // Não cabe mais cópia. Se a compra do perk foi feita depois do chargen e a que deu o brinde não, o brinde
+        // veio antes: a compra é que sobra e sai de graça. Senão, o perk já era seu: desconto na compra que deu.
+        if (!compraDepoisDoChargen.has(c) && tirarCopiaDepois(alvo.id, op.nome)) continue;
+        // valor da cópia seguinte (a imunidade de uma Defense); com os dois níveis cheios, o da última
+        const preco = precoDaCompra(alvo, maxAlvo === null ? jaTem + 1 : Math.min(jaTem + 1, maxAlvo), []);
+        const valor = preco.ok ? preco.creditos : 0;
+        if (!descontoDeBrinde.has(c)) descontoDeBrinde.set(c, []);
+        descontoDeBrinde.get(c).push({ valor, de: alvo.nome });
+        if (!brindeViraDesconto.has(alvo.id)) brindeViraDesconto.set(alvo.id, []);
+        if (!brindeViraDesconto.get(alvo.id).includes(op.nome)) brindeViraDesconto.get(alvo.id).push(op.nome);
       }
     }
   }
 
-  // --- Brindes do Danger Rating X: todos os Sensory Lures, todos os Talents, as duas compras de todas as Defenses,
-  // Body Tune-Up e Everlasting Tune-Up. Entram depois dos brindes das compras e só completam o que falta, então não
-  // geram desconto de brinde duplicado (nada disso foi comprado).
-  const brindesDrx = new Set();
+  // --- Brindes do Danger Rating X: entram depois dos brindes das compras e só completam o que falta (contando as
+  // compras repetidas, que já saíram de graça), então não geram desconto de brinde duplicado (nada disso foi comprado).
   if (modoDrx) {
-    const b = cfgDrx.brindes || {};
-    const alvos = [];
-    for (const [cat, n] of Object.entries(b.categorias || {})) for (const op of ix.porCategoria.get(cat) || []) alvos.push([op, n]);
-    for (const [grupo, n] of Object.entries(b.grupos || {})) for (const op of ix.porId.values()) if (op.grupo === grupo) alvos.push([op, n]);
-    for (const [id, n] of Object.entries(b.ids || {})) { const op = ix.porId.get(id); if (op) alvos.push([op, n]); }
-    for (const [op, n] of alvos) {
-      brindesDrx.add(op.id);
-      const falta = n - (posse.get(op.id) || 0);
+    for (const [id, n] of brindesDrx) {
+      const op = ix.porId.get(id);
+      const falta = n - (posse.get(id) || 0) - (explicitasDrx.get(id) || 0);
       if (falta > 0) {
         gifts.push({ op, de: { nome: 'Danger Rating X' }, q: falta });
-        posse.set(op.id, (posse.get(op.id) || 0) + falta);
-        cont(op.id, falta);
+        posse.set(id, (posse.get(id) || 0) + falta);
+        cont(id, falta);
       }
     }
-    for (const id of explicitas.keys()) {
-      if (brindesDrx.has(id)) aviso('AVISO', nomeDe(ix, id) + ' já vem de graça no Danger Rating X; a compra é desnecessária.');
+    for (const id of explicitasDrx.keys()) {
+      aviso('AVISO', nomeDe(ix, id) + ' já vem de graça no Danger Rating X; a compra não custa nada e pode ser tirada.');
     }
   }
 
-  // --- Perks recebidos de missão: de graça, como brinde. Recompensa de missão pula requisitos, menos perk de
-  // Heritage (Mantling: "Heritage perks rewarded by Missions cannot bypass requirements").
+  // --- Recompensas de missão e prêmios de PvP: de graça, como brinde, com os brindes delas (Mystic Tattoo ganho numa
+  // missão também dá o Aesthetic Talent). Uma recompensa que você já tem não vira cópia nova: pelo documento, quem
+  // ganha um item do catálogo pode recusar e levar 80% do preço ("refuse the Reward and take 80% of its credit cost").
+  // Se a compra foi feita depois do chargen, pode ter sido depois da missão: aí é a compra que sobra.
+  const recompensaRepetida = (alvo, de, rotulo, recusavel) => {
+    const depois = comprasDe(alvo.id).some((x) => compraDepoisDoChargen.has(x.c));
+    const preco = precoDaCompra(alvo, 1, []);
+    const oitenta = preco.ok ? Math.floor((preco.creditos * 80) / 100 + 1e-9) : 0; // como a recusa no bloco Mission Rewards
+    const partes = [alvo.nome + ' (' + rotulo + ') você já tem'];
+    if (recusavel) partes.push('marque a recompensa como recusada para receber 80% do preço (' + oitenta + ' créditos)');
+    if (depois) partes.push('se comprou ' + alvo.nome + ' depois disso, tire a compra');
+    aviso('AVISO', partes.join('; ') + '.');
+  };
+  const darDeGraca = (alvo, de, escolha) => {
+    gifts.push({ op: alvo, de: { nome: de }, escolha: escolha ? [escolha] : [] });
+    posse.set(alvo.id, (posse.get(alvo.id) || 0) + 1);
+    cont(alvo.id, 1);
+  };
+  const cabe = (alvo) => { const m = maxDe(alvo); return m === null || (posse.get(alvo.id) || 0) < m; };
+  // Os brindes de uma recompensa: o que cabe entra de graça; o que você já tem não dá desconto (a recompensa saiu de
+  // graça, não há compra para descontar).
+  const brindesDaRecompensa = (alvo, escolha, de) => {
+    for (const g of brindesDaOpcao(alvo, escolha ? [escolha] : [])) {
+      const sub = ix.porId.get(g.id);
+      if (!sub) { aviso('ERRO', 'Brinde de ' + alvo.nome + ' aponta para opção desconhecida: ' + g.id + '.'); continue; }
+      if (sub.id === ID_TALENT_SHARING && g.escolha) { partilharDeGraca(g.escolha, de, { op: sub, de: { nome: de } }); continue; }
+      for (let i = 0; i < (g.quantidade || 1); i++) {
+        if (cabe(sub)) { darDeGraca(sub, alvo.nome + ' (' + de + ')'); continue; }
+        const depois = comprasDe(sub.id).some((x) => compraDepoisDoChargen.has(x.c));
+        aviso('AVISO', sub.nome + ', que viria de graça de ' + alvo.nome + ' (' + de + '), você já tem; a recompensa saiu de graça, então não há desconto' + (depois ? '; se comprou ' + sub.nome + ' depois disso, tire a compra' : '') + '.');
+      }
+    }
+  };
   const perksDeMissao = [];
   for (const pm of deMissoes.perks) {
     const alvo = ix.porId.get(pm.id);
     if (!alvo) { aviso('ERRO', 'Recompensa da missão ' + pm.missao + ' aponta para opção desconhecida: ' + pm.id + '.'); continue; }
+    const de = PREFIXO_MISSAO + pm.missao;
     if (alvo.id === ID_TALENT_SHARING && pm.escolha) {
-      if (partilharDeGraca(pm.escolha, PREFIXO_MISSAO + pm.missao, { op: alvo, de: { nome: PREFIXO_MISSAO + pm.missao } })) perksDeMissao.push({ op: alvo, missao: pm.missao });
+      if (partilharDeGraca(pm.escolha, de, { op: alvo, de: { nome: de } })) perksDeMissao.push({ op: alvo, missao: pm.missao });
       continue;
     }
-    gifts.push({ op: alvo, de: { nome: PREFIXO_MISSAO + pm.missao }, escolha: pm.escolha ? [pm.escolha] : [] });
-    posse.set(alvo.id, (posse.get(alvo.id) || 0) + 1);
-    cont(alvo.id, 1);
+    if (!cabe(alvo)) { recompensaRepetida(alvo, de, 'recompensa da missão ' + pm.missao, true); continue; }
+    darDeGraca(alvo, de, pm.escolha);
     perksDeMissao.push({ op: alvo, missao: pm.missao });
+    brindesDaRecompensa(alvo, pm.escolha, de);
   }
   // --- Perks ganhos em PvP: a raiz da Heritage de um oponente (Arranged PvP com Ancestral Diversity). Entra de graça.
   const raizesDePvp = new Set();
   for (const pp of dePvp.perks) {
     const alvo = ix.porId.get(pp.id);
     if (!alvo) { aviso('ERRO', 'Prêmio do PvP ' + pp.batalha + ' aponta para opção desconhecida: ' + pp.id + '.'); continue; }
-    gifts.push({ op: alvo, de: { nome: PREFIXO_PVP + pp.batalha }, escolha: pp.escolha ? [pp.escolha] : [] });
-    posse.set(alvo.id, (posse.get(alvo.id) || 0) + 1);
-    cont(alvo.id, 1);
+    const de = PREFIXO_PVP + pp.batalha;
+    if (!cabe(alvo)) { recompensaRepetida(alvo, de, 'prêmio do PvP ' + pp.batalha, false); continue; }
+    darDeGraca(alvo, de, pp.escolha);
     if (alvo.categoria === 'heritages' && alvo.grupoExclusivo === 'heritages-raiz') raizesDePvp.add(alvo.id);
     else aviso('AVISO', alvo.nome + ' veio do PvP ' + pp.batalha + ': o documento só dá, como prêmio de PvP, a raiz da Heritage de um oponente (Arranged PvP com Ancestral Diversity).');
+    brindesDaRecompensa(alvo, pp.escolha, de);
   }
 
   // --- Controls que compartilham todos os Talents do contractor (Grand Tapestry: "Take a free copy of Talent Sharing
@@ -1967,6 +2052,23 @@ export function calcular(estadoEntrada, dados) {
       linha.reembolsoTotal = de;
       empurra(op.categoria, linha);
       continue;
+    }
+    // Perk comprado que outra compra também dá de graça: o valor volta como desconto nela (a interface explica).
+    if (brindeViraDesconto.has(op.id)) linha.brindeViraDesconto = brindeViraDesconto.get(op.id).slice();
+    // Compra que só repete o que já vinha de graça (do Danger Rating X, ou de um brinde que veio antes dela):
+    // as cópias repetidas não custam nada, fora do teto de 80%.
+    if (compraJaGratis.has(c) && linha.lista > 0) {
+      const { de, copias } = compraJaGratis.get(c);
+      linha.jaEraGratis = de;
+      const valor = copias >= r.q ? linha.lista : Math.min(linha.lista, teto((linha.lista * copias) / r.q));
+      if (valor >= linha.lista) {
+        linha.custo = 0;
+        linha.desconto = linha.lista;
+        linha.descontos = [{ valor: linha.lista, motivo: 'já é seu de graça: ' + de }];
+        empurra(op.categoria, linha);
+        continue;
+      }
+      itens.push({ real: valor, motivo: 'já é seu de graça: ' + de });
     }
     // Danger Rating X: um binding-type control de graça (o primeiro da build).
     if (modoDrx && !bindingDrxUsado && op.grupoExclusivo && op.grupoExclusivo === (cfgDrx.brindes || {}).bindingGratis) {

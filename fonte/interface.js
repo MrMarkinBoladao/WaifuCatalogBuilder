@@ -497,6 +497,31 @@ function maxCompras(op) {
   return op.repeticao.max === undefined ? 1 : op.repeticao.max;
 }
 
+// Quantas cópias de cada opção já vêm de graça nesta build (de outra compra, do Danger Rating X, de missão ou PvP).
+let gratisDoR = null;
+function copiasGratisPorId() {
+  if (gratisDoR && gratisDoR.R === R) return gratisDoR.m;
+  const m = new Map();
+  for (const b of (R && R.blocos) || []) for (const l of b.linhas) if (l.gratisDe && l.op) m.set(l.op.id, (m.get(l.op.id) || 0) + (l.quantidade || 1));
+  gratisDoR = { R, m };
+  return m;
+}
+
+// Quantas cópias ainda dá para comprar, tirando as que já vêm de graça (null = sem limite). Talent Sharing conta
+// por Talent, no painel dele.
+function maxComprasPagas(op) {
+  const max = maxCompras(op);
+  if (max === null || op.id === ID_TALENT_SHARING) return max;
+  return Math.max(0, max - (copiasGratisPorId().get(op.id) || 0));
+}
+
+// Linhas pagas (as compras, sem os brindes) de uma opção no livro-caixa.
+function linhasPagasDe(id) {
+  const out = [];
+  for (const b of (R && R.blocos) || []) for (const l of b.linhas) if (l.op && l.op.id === id && !l.gratisDe) out.push(l);
+  return out;
+}
+
 function contagemDaAba(id) {
   if (id === 'contrato') return 0;
   if (id === 'intensity') return E.intensity.length;
@@ -714,7 +739,7 @@ function controlesDaCompra(op, c, idx) {
     h.push(
       '<span class="stepper"><button class="btn mini" data-a="menos" data-i="' + idx + '" data-foco="menos:' + idx + '" aria-label="' + esc(t('op.menos')) + '"' + (q <= 1 ? ' disabled' : '') + '>−</button>' +
       '<output aria-label="' + esc(t('op.quantidade')) + '">' + q + '</output>' +
-      '<button class="btn mini" data-a="mais" data-i="' + idx + '" data-foco="mais:' + idx + '" aria-label="' + esc(t('op.mais')) + '"' + ((max !== null && q >= max) || bloqueioDeIntensity(op.id) ? ' disabled' : '') + '>+</button></span>'
+      '<button class="btn mini" data-a="mais" data-i="' + idx + '" data-foco="mais:' + idx + '" aria-label="' + esc(t('op.mais')) + '"' + ((maxComprasPagas(op) !== null && q >= maxComprasPagas(op)) || bloqueioDeIntensity(op.id) ? ' disabled' : '') + '>+</button></span>'
     );
   }
   if (op.escolha) {
@@ -1044,6 +1069,10 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   const classe = 'opcao estado-' + estado + (compras.length ? ' sel' : brinde ? ' gratis' : '') + (falta && !falta.ok ? ' falta' : '') + (destaqueOpcao === op.id ? ' mudou' : '');
   const perkDeCompanion = Object.values(PERKS_DE_COMPRA).some((p) => p.id === op.id);
   const precoGratis = (op.custo || {}).tipo === 'gratis';
+  // Brinde que já enche o que dá para ter: o cartão mostra que já é seu e não oferece compra. Se ainda cabe mais uma
+  // cópia (o segundo nível de uma Defense), o preço é o da cópia seguinte.
+  const nGratis = brinde ? copiasGratisPorId().get(op.id) || 0 : 0;
+  const jaEhSeu = !!brinde && op.id !== ID_TALENT_SHARING && maxComprasPagas(op) === 0;
   let acao = '';
   let corpo = '';
   if (op.id === ID_TALENT_SHARING) {
@@ -1065,16 +1094,19 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
       listaDeCompra(op, compras, fraco);
   } else if (compras.length) {
     corpo = '<div class="painel-compra">' + compras.map(({ c, idx }) => '<div class="linha-compra">' + controlesDaCompra(op, c, idx) + '</div>').join('');
-    if (!bloq && op.escolha && !op.escolha.multipla && (maxCompras(op) === null || maxCompras(op) > compras.length)) {
+    if (!bloq && op.escolha && !op.escolha.multipla && (maxComprasPagas(op) === null || maxComprasPagas(op) > compras.length)) {
       corpo += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '">' + svgIcone('mais') + esc(t('op.adicionarOutra')) + '</button></div>';
     }
     corpo += '</div>';
+  } else if (jaEhSeu) {
+    corpo = '<p class="faixa info">' + svgIcone('presente') + '<span>' + esc(t('op.jaEhSeu', tm(brinde))) + '</span></p>';
   } else if (perkDeCompanion) {
     corpo = '<div class="controles"><span class="dica">' + esc(t('op.perkNaCompanion')) + '</span> <button class="btn mini" data-a="aba" data-id="companions" data-topo="1">' + esc(t('aba.companions')) + ' →</button></div>';
   } else {
     const fraco = estado === 'bloqueada' || estado === 'sem-saldo';
     acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome) + '"' + (bloq ? ' disabled' : '') + '>' + svgIcone('mais') + '<span>' + esc(t('op.adicionar')) + '</span></button>';
     if (op.id === ID_TEMPLATE_I) corpo = painelTemplates(op, compras);
+    else if (brinde && op.id !== ID_TALENT_SHARING) corpo = '<p class="dica">' + esc(t('op.gratisEMais', tm(brinde), nGratis, maxCompras(op))) + '</p>';
   }
   if (op.id === ID_TEMPEST && R && R.resumo && R.resumo.tempest) corpo += painelTempest(R.resumo.tempest);
   let faixa = '';
@@ -1087,6 +1119,15 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     if (f) faixa = '<p class="faixa saldo">' + svgIcone('moedas') + '<span>' + esc(f.img ? t('aviso.semImg') : t('aviso.semSaldo', fmt(f.creditos))) + '</span></p>';
   }
   if (falta && falta.declarado) faixa += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('marca.declarado', falta.declarado.map(tm).join('; '))) + '</span></p>';
+  // Compra de algo que também vem de graça: diz para onde foi o valor (de graça, ou desconto em quem dá o brinde).
+  if (compras.length && op.id !== ID_TALENT_SHARING) {
+    const pagas = linhasPagasDe(op.id);
+    const ja = pagas.find((l) => l.jaEraGratis);
+    const vira = pagas.find((l) => l.brindeViraDesconto);
+    if (ja) faixa += '<p class="faixa info">' + svgIcone('presente') + '<span>' + esc(t('op.compraJaGratis', tm(ja.jaEraGratis))) + '</span></p>';
+    else if (vira) faixa += '<p class="faixa info">' + svgIcone('presente') + '<span>' + esc(t('op.brindeViraDesconto', vira.brindeViraDesconto.map(tm).join(', '))) + '</span></p>';
+    else if (brinde && nGratis) faixa += '<p class="faixa info">' + svgIcone('presente') + '<span>' + esc(t('op.gratisEComprada', tm(brinde), nGratis, maxCompras(op))) + '</span></p>';
+  }
   const nVezes = op.paraPessoa ? copiasPorPessoa(E.compras, op).total : compras.length;
   const vezes = nVezes > 1 ? '<span class="vezes">×' + nVezes + '</span>' : '';
   return (
@@ -1097,7 +1138,7 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     '</div>' +
     '<div class="opcao-lado">' + (op.id === ID_TALENT_SHARING
       ? '<span class="preco">' + esc(t('tsh.preco', precoTexto(op))) + '</span>'
-      : '<span class="preco' + (precoGratis || brinde ? ' preco-gratis' : '') + '">' + esc(brinde ? t('preco.gratis') : precoTexto(op)) + '</span>' + acao) + '</div>' +
+      : '<span class="preco' + (precoGratis || jaEhSeu ? ' preco-gratis' : '') + '">' + esc(jaEhSeu ? t('preco.gratis') : precoTexto(op)) + '</span>' + acao) + '</div>' +
     '</div>' +
     '<div class="marcas-linha">' + seloDeEstado(estado) + marcasDe(op, op.id === ID_TALENT_SHARING ? null : brinde, null) + '</div>' +
     faixa +
