@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -283,6 +283,20 @@ function recalcular() {
   R = calcular(E, D);
   IXP = IX ? indiceComIntensity(IX, E.intensity || [], D.economia) : null;
   BLOQ = IX ? bloqueiosDeIntensity((E.intensity || []).filter((id) => !proibidaNoDrx(id)), IX, (E.compras || []).map((c) => c.id)) : new Map();
+  planosDeBinding = new Map();
+}
+
+// Uma binding por vez: o que sai se esta binding entrar (a antiga e as expansões dela, com a devolução de 80% depois
+// do chargen). null quando a opção não é binding, já está na build ou não há outra binding para trocar.
+let planosDeBinding = new Map();
+function trocaDeBinding(op) {
+  if (!op || !ehBinding(op) || !D || comprasDe(op.id).length) return null;
+  if (!planosDeBinding.has(op.id)) {
+    let p = null;
+    try { p = planoDeTrocaDeBinding(E, D, op.id); } catch (e) { p = null; }
+    planosDeBinding.set(op.id, p && p.troca ? p : null);
+  }
+  return planosDeBinding.get(op.id);
 }
 
 // Intensity marcada que tira esta opção da loja, ou null. O que vem de graça de outra compra não conta.
@@ -1106,7 +1120,8 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     corpo = '<div class="controles"><span class="dica">' + esc(t('op.perkNaCompanion')) + '</span> <button class="btn mini" data-a="aba" data-id="companions" data-topo="1">' + esc(t('aba.companions')) + ' →</button></div>';
   } else {
     const fraco = estado === 'bloqueada' || estado === 'sem-saldo';
-    acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome) + '"' + (bloq ? ' disabled' : '') + '>' + svgIcone('mais') + '<span>' + esc(t('op.adicionar')) + '</span></button>';
+    const rotulo = trocaDeBinding(op) ? t('bind.trocar') : t('op.adicionar');
+    acao = '<button class="btn ' + (fraco ? '' : 'primario ') + 'adicionar" data-a="adicionar" data-id="' + esc(op.id) + '" data-foco="adicionar:' + esc(op.id) + '" aria-label="' + esc(rotulo + ': ' + op.nome) + '"' + (bloq ? ' disabled' : '') + '>' + svgIcone('mais') + '<span>' + esc(rotulo) + '</span></button>';
     if (op.id === ID_TEMPLATE_I) corpo = painelTemplates(op, compras);
     else if (brinde && op.id !== ID_TALENT_SHARING) corpo = '<p class="dica">' + esc(t('op.gratisEMais', tm(brinde), nGratis, maxCompras(op))) + '</p>';
   }
@@ -1145,9 +1160,21 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     '<div class="marcas-linha">' + seloDeEstado(estado) + marcasDe(op, op.id === ID_TALENT_SHARING ? null : brinde, null) + '</div>' +
     faixa +
     corpo +
-    blocoDescricao(op, fichaExclusoes(op)) +
+    blocoDescricao(op, fichasDaTrocaDeBinding(op).concat(fichaExclusoes(op))) +
     '</article>'
   );
+}
+
+// O que a troca de binding faz, no cartão da binding que ainda não está na build: quem sai, quanto volta depois do
+// chargen (80% do que foi pago) e o que de outra categoria fica sem requisito.
+function fichasDaTrocaDeBinding(op) {
+  const tr = trocaDeBinding(op);
+  if (!tr) return [];
+  const f = ['<span class="ficha"><b>' + esc(t('ficha.troca')) + '</b> ' + esc(nomesDaTroca(tr.saem)) + '</span>'];
+  if (tr.depoisDoChargen && tr.pago > 0) f.push('<span class="ficha ruim"><b>' + esc(t('ficha.devolucao')) + '</b> ' + esc(t('ficha.devolucaoValor', fmt(tr.volta), fmt(tr.pago), fmt(tr.perda))) + '</span>');
+  else if (tr.pago > 0) f.push('<span class="ficha bom"><b>' + esc(t('ficha.devolucao')) + '</b> ' + esc(t('ficha.devolucaoCriacao', fmt(tr.pago))) + '</span>');
+  if (tr.perdemRequisito.length) f.push('<span class="ficha ruim"><b>' + esc(t('ficha.perdeRequisito')) + '</b> ' + esc(tr.perdemRequisito.map(tm).join(', ')) + '</span>');
+  return f;
 }
 
 // ---------------------------------------------------------------------------
@@ -1796,6 +1823,7 @@ function renderCategoria(cat) {
   const disponiveis = doFiltro.filter((op) => comprasDe(op.id).length || brindes.has(op.id) || (!bloqueioDeIntensity(op.id) && requisitoAtendido(op, R, D).ok && cabeNoSaldo(op)));
   const visiveis = filtro === 'compradas' ? compradas : filtro === 'disponiveis' ? disponiveis : doFiltro;
   let html = barraDeFiltros({ todas: doFiltro.length, disponiveis: disponiveis.length, compradas: compradas.length });
+  if (cat === 'bindings') html += '<p class="faixa info dica-uma-binding">' + svgIcone('info') + '<span>' + esc(t(E.chargenEncerrado ? 'bind.umaPorVezDepois' : 'bind.umaPorVez')) + '</span></p>';
   if (!visiveis.length) {
     if (busca && !doFiltro.length) return html + vazioDaBusca();
     const txt = filtro === 'compradas' ? t('filtro.vazioCompradas') : filtro === 'disponiveis' ? t('filtro.vazioDisponiveis') : t('lista.vazia');
@@ -1845,6 +1873,9 @@ function cabeNoSaldo(op) {
   try { p = precoDaCompra(op, 1, []); } catch (e) { return true; }
   if (!p || !p.ok) return true;
   const c = R.conferencia || {};
+  // Troca de binding: o que volta da binding antiga (e das expansões dela) ajuda a pagar a nova.
+  const troca = trocaDeBinding(op);
+  if (troca && (p.creditos || 0) - troca.volta <= (c.saldoFinal || 0)) return true;
   if ((p.creditos || 0) > 0 && (p.creditos || 0) > (c.saldoFinal || 0)) return false;
   if ((p.img || 0) > 0 && (p.img || 0) > ((c.img || {}).saldo || 0)) return false;
   return true;
@@ -4301,13 +4332,35 @@ function adicionarCompra(id, valor) {
   // Compra pela lista: o valor tem que ser um da lista da opção.
   const v = valor && op.escolha && (op.escolha.opcoes || []).find((o) => normalizarNome(o.valor) === normalizarNome(valor));
   destaqueOpcao = id;
+  const troca = trocaDeBinding(op);
   aplicar((e) => {
     const c = { id };
     if (op.compraPorPessoa && (id === ID_TEMPLATE_I || id === ID_TEMPLATE_II)) c.pessoa = 'contractor';
     if (op.escolha && op.escolha.tipo === 'lista' && !op.escolha.multipla) c.escolha = v ? v.valor : '';
+    if (troca) {
+      // Uma binding por vez: a antiga e as expansões dela saem; depois do chargen, voltam por 80% do que foi pago.
+      e.compras = troca.compras.filter((x) => x.id !== id);
+      if (troca.perda > 0 || troca.perdaImg > 0) {
+        const aj = { descricao: t('bind.ajuste', nomesDaTroca(troca.sai), op.nome, fmt(troca.pago), fmt(troca.volta)), valor: -troca.perda };
+        if (troca.perdaImg > 0) aj.img = -troca.perdaImg;
+        e.ajustes.push(aj);
+      }
+    }
     e.compras.push(c);
   });
+  if (troca) {
+    let msg = troca.depoisDoChargen && troca.pago > 0
+      ? t('toast.bindingTrocadaDevolucao', op.nome, nomesDaTroca(troca.saem), fmt(troca.volta), fmt(troca.pago))
+      : t('toast.bindingTrocada', op.nome, nomesDaTroca(troca.saem));
+    if (troca.perdemRequisito.length) msg += ' ' + t('toast.bindingSemRequisito', troca.perdemRequisito.map(tm).join(', '));
+    avisarNoTopo(msg);
+    return;
+  }
   avisarNoTopo(t('toast.adicionado', v ? op.nome + ' (' + tm(v.valor) + ')' : op.nome));
+}
+
+function nomesDaTroca(lista) {
+  return (lista || []).map((x) => tm(x.nome)).join(', ');
 }
 
 function copiar() {

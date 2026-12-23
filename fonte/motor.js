@@ -846,6 +846,105 @@ export function formasDeBinding(contagem, ix) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Uma binding por vez (General Binding Rules): "You can have no more than one binding method at any time." e "When
+// you buy a new binding method, your previous one will be automatically refunded and disappear from existence."
+// e "If you change your binding method, any expansion you bought for the old one will be refunded at the standard
+// rate" (Refund and Return Policy: 80% do preço pago). Os "Other Capture Methods" não são bindings e convivem.
+// Comprar uma binding do grupo `binding-ativa` (o Empty Hand entra: é escolher não ter binding) com outra na build
+// tira a antiga e as expansões que dependiam dela (as opções de Bindings cujo requisito estava atendido e deixa de
+// estar, em cadeia). Na criação nada foi pago ainda: a troca é só mudar de ideia, sem perda. Depois do chargen a
+// antiga e as expansões voltam por 80% do que foi pago: o motor devolve `perda` (os 20% que não voltam), que a
+// interface lança como ajuste de crédito. Compras de outras categorias que perdem o requisito (Apportation,
+// Conjunction) ficam, e vão em `perdemRequisito`, para a pessoa decidir.
+export const GRUPO_BINDING = 'binding-ativa';
+
+export function ehBinding(op) {
+  return !!(op && op.grupoExclusivo === GRUPO_BINDING);
+}
+
+export function planoDeTrocaDeBinding(estado, dados, novoId) {
+  const ix = indexarDados(dados);
+  const nova = ix.porId.get(novoId);
+  const vazio = { troca: false, sai: [], saem: [], perdemRequisito: [], pago: 0, volta: 0, perda: 0, pagoImg: 0, voltaImg: 0, perdaImg: 0 };
+  if (!ehBinding(nova)) return vazio;
+  const compras = (estado && estado.compras) || [];
+  const antigas = [...new Set(compras.filter((c) => c && c.id !== novoId && ehBinding(ix.porId.get(c.id))).map((c) => c.id))];
+  if (!antigas.length) return vazio;
+  const R0 = calcular(estado, dados);
+  const atendia = new Map();
+  for (const c of compras) {
+    const op = c && ix.porId.get(c.id);
+    if (op && !atendia.has(op.id)) atendia.set(op.id, requisitoAtendido(op, R0, dados).ok);
+  }
+  const saem = new Set(antigas);
+  let resto = compras.filter((c) => !(c && saem.has(c.id)));
+  if (!resto.some((c) => c && c.id === novoId)) resto = resto.concat([{ id: novoId }]);
+  let novo = { ...estado, compras: resto };
+  let R = calcular(novo, dados);
+  for (let volta = 0; volta < 50; volta++) {
+    const caem = [];
+    for (const c of novo.compras) {
+      const op = c && ix.porId.get(c.id);
+      if (!op || op.id === novoId || op.categoria !== 'bindings' || saem.has(op.id) || caem.includes(op.id)) continue;
+      if (atendia.get(op.id) && !requisitoAtendido(op, R, dados).ok) caem.push(op.id);
+    }
+    if (!caem.length) break;
+    for (const id of caem) saem.add(id);
+    novo = { ...novo, compras: novo.compras.filter((c) => !(c && saem.has(c.id))) };
+    R = calcular(novo, dados);
+  }
+  const perdemRequisito = [];
+  for (const c of novo.compras) {
+    const op = c && ix.porId.get(c.id);
+    if (!op || perdemRequisito.includes(op.nome)) continue;
+    if (atendia.get(op.id) && !requisitoAtendido(op, R, dados).ok) perdemRequisito.push(op.nome);
+  }
+  // O que foi pago por cada opção que sai, pelas linhas do livro-caixa de antes (brinde não conta: não foi pago).
+  const pct = ((dados.economia && dados.economia.reembolso && dados.economia.reembolso.percentual) || 80) / 100;
+  const depois = !!(estado && estado.chargenEncerrado);
+  const lista = [];
+  for (const id of saem) {
+    const op = ix.porId.get(id);
+    let pago = 0;
+    let pagoImg = 0;
+    let volta = 0;
+    let voltaImg = 0;
+    for (const b of R0.blocos || []) {
+      for (const l of b.linhas || []) {
+        if (!l.op || l.op.id !== id || l.gratisDe) continue;
+        const cr = Math.max(0, Math.trunc(Number(l.custo) || 0));
+        const im = Math.max(0, Math.trunc(Number(l.custoImg) || 0));
+        pago += cr;
+        pagoImg += im;
+        volta += Math.floor(cr * pct + 1e-9);
+        voltaImg += Math.floor(im * pct + 1e-9);
+      }
+    }
+    if (!depois) { volta = pago; voltaImg = pagoImg; }
+    lista.push({ id, nome: op ? op.nome : id, binding: antigas.includes(id), pago, volta, pagoImg, voltaImg });
+  }
+  const ordem = (id) => ix.ordem.get(id) ?? 0;
+  lista.sort((a, b) => (b.binding - a.binding) || ordem(a.id) - ordem(b.id));
+  const soma = (k) => lista.reduce((a, x) => a + x[k], 0);
+  const r = {
+    troca: true,
+    nova: { id: novoId, nome: nova.nome },
+    sai: lista.filter((x) => x.binding),
+    saem: lista,
+    perdemRequisito,
+    depoisDoChargen: depois,
+    pago: soma('pago'),
+    volta: soma('volta'),
+    pagoImg: soma('pagoImg'),
+    voltaImg: soma('voltaImg'),
+    compras: novo.compras,
+  };
+  r.perda = r.pago - r.volta;
+  r.perdaImg = r.pagoImg - r.voltaImg;
+  return r;
+}
+
 // Marca padrão de uma pessoa do séquito: comprada (ou de graça, como as recompensas de missão) já usa joia; capturada
 // só usa quando o Tempest Jewelry é a única forma de binding da build, porque com outra ela pode ter sido presa pela
 // outra. Familiars não vêm marcados (o laço deles é outro).
