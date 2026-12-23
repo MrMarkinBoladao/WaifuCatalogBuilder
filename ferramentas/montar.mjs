@@ -5,12 +5,13 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 import { juntarBancos } from './juntar-bancos.mjs';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Ordem dos módulos: cada um só usa o que vem antes.
-export const MODULOS = ['motor.js', 'texto.js', 'build-colar.js', 'personagens.js', 'pvp.js', 'missoes-gerador.js', 'interactive.js', 'idiomas.js', 'saves.js', 'nuvem-config.js', 'nuvem.js', 'endereco.js', 'interface.js'];
+export const MODULOS = ['motor.js', 'texto.js', 'build-colar.js', 'personagens.js', 'pvp.js', 'missoes-gerador.js', 'interactive.js', 'idiomas.js', 'saves.js', 'nuvem-config.js', 'nuvem.js', 'endereco.js', 'versao-site.js', 'interface.js'];
 
 // Campos dos dados que não vão para a página (só o conferidor de dados usa).
 const CAMPOS_FORA_DA_PAGINA = ['referencia'];
@@ -128,11 +129,25 @@ export function montarPagina(dados = carregarDados()) {
   const modelo = readFileSync(join(raiz, 'fonte', 'pagina.html'), 'utf8');
   const css = readFileSync(join(raiz, 'fonte', 'estilo.css'), 'utf8');
   const versao = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')).version || '0.1.0';
-  return modelo
+  const html = modelo
     .replace('/*ESTILO*/', () => css)
     .replace('/*DADOS*/', () => jsonParaScript(dados))
     .replace('/*SCRIPT*/', () => montarScript().replace(/<\/script/gi, '<\\/script'))
     .replace('{{VERSAO}}', versao);
+  // Marca da montagem: muda sempre que muda alguma coisa da página (código, estilo ou dados). A página aberta
+  // compara a sua com a do versao.json publicado e avisa quando sai uma versão nova (fonte/versao-site.js).
+  return html.replace('{{MONTAGEM}}', marcaDaMontagem(html));
+}
+
+export function marcaDaMontagem(html) {
+  return createHash('sha256').update(html).digest('hex').slice(0, 16);
+}
+
+// Conteúdo do versao.json que vai ao lado da página publicada.
+export function versaoPublicada(html) {
+  const m = String(html).match(/<body[^>]*\sdata-montagem="([0-9a-f]{8,64})"/);
+  if (!m) throw new Error('A página montada não tem data-montagem');
+  return JSON.stringify({ montagem: m[1] }) + '\n';
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -141,5 +156,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const html = montarPagina();
   mkdirSync(dirname(saida), { recursive: true });
   writeFileSync(saida, html);
+  writeFileSync(join(dirname(saida), 'versao.json'), versaoPublicada(html));
   console.log('Página montada: ' + saida + ' (' + Math.round(html.length / 1024) + ' KB)');
 }
