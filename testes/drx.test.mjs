@@ -528,3 +528,24 @@ test('DR X: o Copiar build volta pelo importador com DR X, o DR do mundo e sem l
   assert.equal(antigo.drx, true);
   assert.equal(antigo.mundo, 'Mundo');
 });
+
+// "A single 1560-credit discretionary budget for anything else available in this catalog at chargen": as verbas só
+// valem na criação. Depois do chargen, o que se compra sai da conta normal e não gasta verba.
+test('DR X: depois do chargen as compras novas não contam nas verbas, e a interface para de mostrar a contagem', () => {
+  const e = drxDepoisDoChargen();
+  e.drxSeteDias = true;
+  e.companions.push({ nome: 'Nova 1', obra: 'O', tier: 10, entrada: 'compra', papel: 'companion', estado: 'no séquito' });
+  e.companions.push({ nome: 'Nova 2', obra: 'O', tier: 10, entrada: 'compra', papel: 'companion', estado: 'no séquito' });
+  const R = calcular(e, D);
+  assert.deepEqual(erros(R), []);
+  assert.equal(R.resumo.drx.verbas.livre.gasto, 0);
+  assert.equal(R.resumo.drx.livreRestante, 1560);
+  // Com o chargen aberto, a mesma compra passa da verba livre (e companions não valem na criação).
+  const aberto = { ...e, chargenEncerrado: false, foto: null, drxSeteDias: false };
+  assert.match(erros(calcular(aberto, D)).join('\n'), /verba livre \(1560\) não cobre/);
+  const fonteInterface = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  assert.match(fonteInterface, /const verba = E\.drx && !E\.chargenEncerrado && /);
+  assert.match(fonteInterface, /if \(E\.chargenEncerrado\) return '<div class="painel-bloco"><h2>' \+ esc\(t\('contrato\.drxVerbas'\)\)/);
+  assert.ok(TEXTOS.pt['contrato.drxVerbasEncerradas'] && TEXTOS.en['contrato.drxVerbasEncerradas']);
+  assert.ok(!PT.test(TEXTOS.en['contrato.drxVerbasEncerradas']));
+});

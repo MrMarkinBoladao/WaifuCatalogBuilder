@@ -2515,7 +2515,9 @@ export function calcular(estadoEntrada, dados) {
     const livreTotal = (verbasDrx.livre || 0) + emprestimo;
     const livreRestante = livreTotal - (gasto.livre || 0) - estouro;
     verbas.livre = { verba: verbasDrx.livre || 0, gasto: gasto.livre || 0, sobra: Math.max(0, livreRestante), daLivre: 0, recebe: estouro };
-    if (livreRestante < 0) aviso('ERRO', 'Danger Rating X: a verba livre (' + livreTotal + ') não cobre o que passou das outras verbas e as compras dela; faltam ' + -livreRestante + '.');
+    // As verbas são da criação ("at chargen"): depois do chargen encerrado, compras novas saem da conta normal e não
+    // contam contra elas (abaixo, as verbas passam a ser as da foto do chargen).
+    if (livreRestante < 0 && !estado.chargenEncerrado) aviso('ERRO', 'Danger Rating X: a verba livre (' + livreTotal + ') não cobre o que passou das outras verbas e as compras dela; faltam ' + -livreRestante + '.');
     // "If you start in your companion's homeworld, Yoink will automatically be applied at no cost."
     const mundoN = normalizarNome(estado.mundo || '');
     const yoinkGratis = parceiras.length === 1 && !!mundoN && parceiras[0].obra && parceiras[0].obra !== '-' && normalizarNome(parceiras[0].obra) === mundoN;
@@ -2951,6 +2953,14 @@ export function calcular(estadoEntrada, dados) {
         try {
           const rf = calcular({ ...estado.foto, foto: null, chargenEncerrado: true, drxSeteDias: true }, dados);
           reservado = Math.max(0, rf.conferencia.saldoFinal);
+          // Depois do chargen, o resumo das verbas é o da criação (a foto): o que se comprou depois não gasta verba.
+          const df = rf.resumo && rf.resumo.drx;
+          if (df && df.verbas) {
+            resumoDrx.verbas = df.verbas;
+            resumoDrx.perdidas = df.perdidas;
+            resumoDrx.livreRestante = df.livreRestante;
+            if (df.livreRestante < 0) aviso('ERRO', 'Danger Rating X: na criação (foto do chargen), a verba livre não cobriu o que passou das outras verbas e as compras dela; faltaram ' + -df.livreRestante + '.');
+          }
         } catch (e) {
           reservado = null;
         }
