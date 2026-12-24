@@ -1539,6 +1539,8 @@ function intensityQueSaem(op) {
 
 function renderVerbasDrx() {
   if (!E.drx) return '';
+  // Depois do chargen as verbas não valem mais (o documento dá as verbas "at chargen"): só uma linha, sem a contagem.
+  if (E.chargenEncerrado) return '<div class="painel-bloco"><h2>' + esc(t('contrato.drxVerbas')) + '</h2><p class="dica">' + esc(t('contrato.drxVerbasEncerradas')) + '</p></div>';
   const d = R.resumo.drx;
   let lista = '';
   if (d) {
@@ -3873,7 +3875,8 @@ function renderBarraMovel() {
   const s = numerosDoSaldo();
   const etapas = listaDeAbas();
   const k = busca ? -1 : etapas.findIndex((a) => a.id === aba);
-  const verba = E.drx && !busca && k >= 0 ? verbaDaEtapaDrx(R.resumo.drx, aba) : null;
+  // As verbas do DR X só valem na criação: com o chargen encerrado, a barra não acompanha mais (pedido do Marcos).
+  const verba = E.drx && !E.chargenEncerrado && !busca && k >= 0 ? verbaDaEtapaDrx(R.resumo.drx, aba) : null;
   // Ícone no lugar da palavra (pedido do Marcos, como no Interactive): moedas para o saldo, chama para a Intensity
   // e bilhete para os IMG (Imaginary Tickets), este só quando a build tem IMG ganho ou gasto.
   const img = s.c.img || { gastos: 0, ganhos: 0, saldo: 0 };
