@@ -4,6 +4,7 @@ import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
+import { CAMPOS_DO_LOTE, linhaDeLoteVazia, linhasColadasParaLote, missoesDoLote, passaDoTetoNoLote, resumoDoLote } from './missoes-lote.js';
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -2223,7 +2224,8 @@ function renderMissoes() {
   let h = '<div class="painel-bloco"><h2>' + esc(t('missoes.titulo')) + '</h2><p class="dica">' + esc(t('missoes.dica')) + '</p>' +
     avisoChargenAberto() +
     '<div class="numeros"><span><b>' + concl + '</b> ' + esc(t('missoes.concluidas')) + '</span><span><b>' + abertas + '</b> ' + esc(t('missoes.andamento')) + (abertas > 3 ? ' <span class="ficha ruim">' + esc(t('missoes.maisDeTres')) + '</span>' : '') + '</span><span><b>+' + fmt(ganhos) + '</b> ' + esc(t('missoes.creditos')) + '</span></div>' +
-    (ed ? '' : '<div class="linha-botoes"><button class="btn primario" data-a="missao-nova" data-foco="missao-nova">' + esc(t('missoes.nova')) + '</button></div>');
+    (ed || missoesLote ? '' : '<div class="linha-botoes"><button class="btn primario" data-a="missao-nova" data-foco="missao-nova">' + esc(t('missoes.nova')) + '</button>' +
+      '<button class="btn" data-a="missao-lote" data-foco="missao-lote">' + esc(t('lote.abrir')) + '</button></div>');
   if (ed) {
     h += '<div class="editor-meu"><h3>' + esc(missaoEmEdicao === -1 ? t('missoes.nova') : t('missoes.editar', ed.nome)) + '</h3><div class="formulario">' +
       campoTexto('mi-nome', t('missoes.nome'), ed.nome, ' largo') +
@@ -2241,8 +2243,9 @@ function renderMissoes() {
       editorDeItensDaMissao() +
       '<div class="linha-botoes"><button class="btn primario" data-a="missao-salvar">' + esc(t('missoes.salvar')) + '</button><button class="btn" data-a="missao-cancelar">' + esc(t('cp.cancelar')) + '</button></div></div>';
   }
+  else if (missoesLote) h += renderLoteDeMissoes();
   h += '</div>';
-  if (!ed) h += renderQuadroDeMissoes();
+  if (!ed && !missoesLote) h += renderQuadroDeMissoes();
   if (E.missoes.length) {
     h += '<div class="opcoes">' + E.missoes.map((m, i) => {
       const l = linhas[i];
@@ -2482,6 +2485,189 @@ function salvarMissao() {
   renderizarTudo();
   // Depois de salvar, a tela vai até a missão salva (e não fica perdida acima da lista de missões geradas).
   irParaMissao(idx === -1 || idx == null ? E.missoes.length - 1 : idx);
+}
+
+// ---------------------------------------------------------------------------
+// Várias missões de uma vez: uma linha por missão, com os mesmos campos do editor de uma missão.
+// O que é digitado vai direto para missoesLote (evento input), então redesenhar a tela não apaga nada.
+
+let missoesLote = null; // { linhas: [...], colar: '', todas: {...} } ou null
+
+function localPadraoDeMissao() {
+  return E.mundosVisitados.length ? E.mundosVisitados[E.mundosVisitados.length - 1].mundo : E.mundo || '';
+}
+
+function abrirLoteDeMissoes() {
+  const base = { escopo: 'quick', situacao: 'concluida', local: localPadraoDeMissao() };
+  missoesLote = { linhas: [linhaDeLoteVazia(base), linhaDeLoteVazia(base), linhaDeLoteVazia(base)], colar: '', todas: { escopo: '', categoria: '', situacao: '', local: '' } };
+}
+
+function focarNoLote(i, k) {
+  const el = $('[data-foco="lote:' + i + ':' + (k || 'nome') + '"]');
+  if (el) { el.focus(); if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
+}
+
+function adicionarLinhaNoLote(depois) {
+  const l = missoesLote.linhas;
+  const k = depois == null ? l.length - 1 : depois;
+  l.splice(k + 1, 0, linhaDeLoteVazia(l[k] || { local: localPadraoDeMissao() }));
+  return k + 1;
+}
+
+function campoDoLote(i, k, rotulo, controle) {
+  return '<label class="campo lote-' + k + '"><span class="lote-rotulo">' + esc(rotulo) + '</span>' + controle + '</label>';
+}
+
+function linhaDoLoteHtml(l, i) {
+  const at = (k) => ' data-lote="' + k + '" data-i="' + i + '" data-foco="lote:' + i + ':' + k + '" class="lote-campo"';
+  const opcoes = (lista, atual) => lista.map(([v, r]) => '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+  const teto = passaDoTetoNoLote(l);
+  return '<div class="lote-linha" id="lote-linha-' + i + '"><div class="lote-numero"><b>' + (i + 1) + '</b>' +
+    '<button class="btn mini" data-a="lote-duplicar" data-i="' + i + '" data-foco="lote-duplicar:' + i + '" title="' + esc(t('lote.duplicar')) + '" aria-label="' + esc(t('lote.duplicar') + ' ' + (i + 1)) + '">⧉</button>' +
+    '<button class="btn mini perigo" data-a="lote-remover" data-i="' + i + '" data-foco="lote-remover:' + i + '" title="' + esc(t('lote.removerLinha')) + '" aria-label="' + esc(t('lote.removerLinha') + ' ' + (i + 1)) + '"' + (missoesLote.linhas.length > 1 ? '' : ' disabled') + '>×</button></div>' +
+    '<div class="lote-campos">' +
+    campoDoLote(i, 'nome', t('missoes.nome'), '<input type="text" maxlength="200" enterkeyhint="next" value="' + esc(l.nome) + '"' + at('nome') + ' placeholder="' + esc(t('lote.nomePlaceholder', i + 1)) + '">') +
+    campoDoLote(i, 'creditos', t('lote.creditos'), '<input type="number" inputmode="numeric" min="0" value="' + esc(l.creditos) + '"' + at('creditos') + '>') +
+    campoDoLote(i, 'escopo', t('missoes.escopo'), '<select' + at('escopo') + '>' + opcoes(ESCOPOS_MISSAO.map((x) => [x, t('missoes.escopo.' + x)]), l.escopo) + '</select>') +
+    campoDoLote(i, 'situacao', t('missoes.situacao'), '<select' + at('situacao') + '>' + opcoes(SITUACOES_MISSAO.map((x) => [x, t('missoes.sit.' + x)]), l.situacao) + '</select>') +
+    campoDoLote(i, 'categoria', t('missoes.categoria'), '<select' + at('categoria') + '>' + opcoes([['', '—']].concat(CATEGORIAS_MISSAO.map((x) => [x, x])), l.categoria) + '</select>') +
+    campoDoLote(i, 'img', t('lote.img'), '<input type="number" inputmode="numeric" min="0" value="' + esc(l.img) + '"' + at('img') + '>') +
+    campoDoLote(i, 'local', t('missoes.local'), '<input type="text" maxlength="200" value="' + esc(l.local) + '"' + at('local') + '>') +
+    campoDoLote(i, 'outras', t('lote.notas'), '<input type="text" maxlength="200" value="' + esc(l.outras) + '"' + at('outras') + '>') +
+    '</div><p class="lote-aviso dica" id="lote-aviso-' + i + '"' + (teto ? '' : ' hidden') + '>' + (teto ? esc(t('lote.passaTeto', teto)) : '') + '</p></div>';
+}
+
+function rotuloSalvarLote(n) {
+  return n === 0 ? t('lote.salvarNenhuma') : n === 1 ? t('lote.salvarUma') : t('lote.salvar', n);
+}
+
+function resumoDoLoteTexto() {
+  const r = resumoDoLote(missoesLote.linhas);
+  let s = t('lote.resumo', r.missoes, fmt(r.creditos)) + (r.img ? ' ' + t('lote.resumoImg', fmt(r.img)) : '');
+  if (r.semNome) s += ' ' + t('lote.semNome', r.semNome);
+  return s;
+}
+
+function renderLoteDeMissoes() {
+  const L = missoesLote;
+  const n = resumoDoLote(L.linhas).missoes;
+  const opcoes = (lista, atual) => lista.map(([v, r]) => '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+  const manter = [['', t('lote.naoMudar')]];
+  return '<div class="editor-meu lote-missoes" id="lote-missoes"><h3>' + esc(t('lote.titulo')) + '</h3>' +
+    '<p class="dica">' + esc(t('lote.dica')) + '</p>' +
+    '<div class="lote-lista">' + L.linhas.map(linhaDoLoteHtml).join('') + '</div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="lote-linha" data-foco="lote-linha">' + esc(t('lote.maisLinha')) + '</button>' +
+    '<button class="btn" data-a="lote-mais5" data-foco="lote-mais5">' + esc(t('lote.mais5')) + '</button></div>' +
+    '<details class="lote-todas"' + (L.todasAberto ? ' open' : '') + '><summary>' + esc(t('lote.todasTitulo')) + '</summary><p class="dica">' + esc(t('lote.todasDica')) + '</p><div class="formulario">' +
+    '<label class="campo">' + esc(t('missoes.escopo')) + '<select id="lote-todas-escopo">' + opcoes(manter.concat(ESCOPOS_MISSAO.map((x) => [x, t('missoes.escopo.' + x)])), L.todas.escopo) + '</select></label>' +
+    '<label class="campo">' + esc(t('missoes.situacao')) + '<select id="lote-todas-situacao">' + opcoes(manter.concat(SITUACOES_MISSAO.map((x) => [x, t('missoes.sit.' + x)])), L.todas.situacao) + '</select></label>' +
+    '<label class="campo">' + esc(t('missoes.categoria')) + '<select id="lote-todas-categoria">' + opcoes(manter.concat([['—', '—']], CATEGORIAS_MISSAO.map((x) => [x, x])), L.todas.categoria) + '</select></label>' +
+    '<label class="campo">' + esc(t('missoes.local')) + '<input type="text" id="lote-todas-local" maxlength="200" value="' + esc(L.todas.local) + '" placeholder="' + esc(t('lote.naoMudar')) + '"></label>' +
+    '</div><div class="linha-botoes"><button class="btn" data-a="lote-todas" data-foco="lote-todas">' + esc(t('lote.aplicarTodas')) + '</button></div></details>' +
+    '<details class="lote-colar"' + (L.colarAberto ? ' open' : '') + '><summary>' + esc(t('lote.colarTitulo')) + '</summary><p class="dica">' + esc(t('lote.colarDica')) + '</p>' +
+    '<label class="campo largo">' + esc(t('lote.colarRotulo')) + '<textarea id="lote-colar" rows="5" placeholder="' + esc(t('lote.colarExemplo')) + '">' + esc(L.colar) + '</textarea></label>' +
+    '<div class="linha-botoes"><button class="btn" data-a="lote-colar" data-foco="lote-colar-botao">' + esc(t('lote.colarBotao')) + '</button></div>' +
+    (L.mensagem ? '<p class="mensagem" role="status">' + esc(L.mensagem) + '</p>' : '') + '</details>' +
+    '<p class="lote-resumo" id="lote-resumo" role="status">' + esc(resumoDoLoteTexto()) + '</p>' +
+    '<p class="dica">' + esc(t('lote.depois')) + '</p>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="lote-salvar" data-foco="lote-salvar"' + (n ? '' : ' disabled') + '>' + esc(rotuloSalvarLote(n)) + '</button>' +
+    '<button class="btn" data-a="lote-cancelar">' + esc(t('cp.cancelar')) + '</button></div></div>';
+}
+
+// Atualiza o resumo, o botão e o aviso de teto sem redesenhar (para não tirar o foco de quem está digitando).
+function atualizarLoteNaTela(i) {
+  if (!missoesLote) return;
+  const r = $('#lote-resumo');
+  if (r) r.textContent = resumoDoLoteTexto();
+  const n = resumoDoLote(missoesLote.linhas).missoes;
+  const b = $('[data-a="lote-salvar"]');
+  if (b) { b.disabled = !n; b.textContent = rotuloSalvarLote(n); }
+  if (i != null && missoesLote.linhas[i]) {
+    const a = $('#lote-aviso-' + i);
+    const teto = passaDoTetoNoLote(missoesLote.linhas[i]);
+    if (a) { a.hidden = !teto; a.textContent = teto ? t('lote.passaTeto', teto) : ''; }
+  }
+}
+
+function aoDigitarNoLote(el) {
+  if (!missoesLote) return false;
+  const k = el.getAttribute('data-lote');
+  if (k) {
+    const i = parseInt(el.getAttribute('data-i'), 10);
+    const l = missoesLote.linhas[i];
+    if (!l || !CAMPOS_DO_LOTE.includes(k)) return true;
+    l[k] = el.value;
+    atualizarLoteNaTela(i);
+    return true;
+  }
+  if (el.id === 'lote-colar') { missoesLote.colar = el.value; return true; }
+  const m = /^lote-todas-(escopo|situacao|categoria|local)$/.exec(el.id || '');
+  if (m) { missoesLote.todas[m[1]] = el.value; return true; }
+  return false;
+}
+
+function salvarLoteDeMissoes() {
+  if (!missoesLote) return;
+  const ms = missoesDoLote(missoesLote.linhas);
+  if (!ms.length) return;
+  const primeira = E.missoes.length;
+  missoesLote = null;
+  aplicar((e) => { e.missoes.push(...ms); });
+  renderizarTudo();
+  irParaMissao(primeira);
+  avisarNoTopo(ms.length === 1 ? t('lote.adicionouUma') : t('lote.adicionou', ms.length));
+}
+
+function acaoDoLote(a, i) {
+  const L = missoesLote;
+  if (!L) return;
+  switch (a) {
+    case 'lote-linha': { const k = adicionarLinhaNoLote(); renderizarTudo(); focarNoLote(k); break; }
+    case 'lote-mais5': { const k = L.linhas.length; for (let x = 0; x < 5; x++) adicionarLinhaNoLote(); renderizarTudo(); focarNoLote(k); break; }
+    case 'lote-duplicar': {
+      const copia = { ...L.linhas[i] };
+      L.linhas.splice(i + 1, 0, copia);
+      renderizarTudo();
+      focarNoLote(i + 1);
+      break;
+    }
+    case 'lote-remover': {
+      if (L.linhas.length <= 1) break;
+      L.linhas.splice(i, 1);
+      renderizarTudo();
+      focarNoLote(Math.min(i, L.linhas.length - 1));
+      break;
+    }
+    case 'lote-todas': {
+      const T = L.todas;
+      for (const l of L.linhas) {
+        if (T.escopo) l.escopo = T.escopo;
+        if (T.situacao) l.situacao = T.situacao;
+        if (T.categoria) l.categoria = T.categoria === '—' ? '' : T.categoria;
+        if (String(T.local || '').trim()) l.local = T.local.trim();
+      }
+      L.todasAberto = true;
+      renderizarTudo();
+      avisarNoTopo(t('lote.aplicou', L.linhas.length));
+      break;
+    }
+    case 'lote-colar': {
+      const vazias = L.linhas.filter((l) => !String(l.nome || '').trim() && !String(l.creditos || '').trim() && !String(l.outras || '').trim());
+      const cheias = L.linhas.filter((l) => !vazias.includes(l));
+      const base = cheias.length ? cheias[cheias.length - 1] : L.linhas[0];
+      const novas = linhasColadasParaLote(L.colar, base);
+      L.colarAberto = true;
+      if (!novas.length) { L.mensagem = t('lote.colarNada'); renderizarTudo(); break; }
+      L.linhas = cheias.concat(novas);
+      L.colar = '';
+      L.mensagem = t('lote.colou', novas.length);
+      renderizarTudo();
+      focarNoLote(cheias.length);
+      break;
+    }
+    case 'lote-salvar': salvarLoteDeMissoes(); break;
+    case 'lote-cancelar': missoesLote = null; renderizarTudo(); { const b = $('[data-a="missao-lote"]'); if (b) b.focus(); } break;
+  }
 }
 
 // Rola até o cartão de uma das suas missões, pisca e dá o foco nele.
@@ -4741,6 +4927,7 @@ function aoClicar(ev) {
     case 'limpar-sim': {
       confirmarLimpar = false;
       missaoEmEdicao = null;
+      missoesLote = null;
       mensagemPessoas = '';
       pvpCalc = { invDef: '', invAli: '', invN: 0, defInv: '', defAli: '', defN: 0, aliDef: '', aliInv: '', oponentes: [{ forca: 5, habilidade: 'average' }] };
       aba = 'contrato';
@@ -4884,6 +5071,8 @@ function aoClicar(ev) {
       const r = $('#pv-cp-resultados'); if (r) r.innerHTML = '';
       break;
     }
+    case 'missao-lote': abrirLoteDeMissoes(); renderizarTudo(); focarNoLote(0); break;
+    case 'lote-linha': case 'lote-mais5': case 'lote-duplicar': case 'lote-remover': case 'lote-todas': case 'lote-colar': case 'lote-salvar': case 'lote-cancelar': acaoDoLote(a, i); break;
     case 'missao-nova': abrirEditorDeMissao(-1); mensagemItemMissao = ''; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
     case 'missao-editar': abrirEditorDeMissao(i); mensagemItemMissao = ''; renderizarTudo(); break;
     case 'missao-cancelar': {
@@ -5133,6 +5322,7 @@ function salvarCompanionGanha() {
 
 function aoMudar(ev) {
   const el = ev.target;
+  if (el && missoesLote && aoDigitarNoLote(el)) return;
   const a = el.getAttribute && el.getAttribute('data-a');
   if (!a) return;
   const id = el.getAttribute('data-id');
@@ -5405,6 +5595,18 @@ function focarSeVisivel(seletor) {
 function aoTeclar(ev) {
   const mod = ev.ctrlKey || ev.metaKey;
   const alvo = ev.target || {};
+  // Várias missões: Enter vai para a próxima linha (e cria uma se for a última); Ctrl+Enter adiciona todas.
+  if (ev.key === 'Enter' && missoesLote && alvo.closest && alvo.closest('#lote-missoes') && alvo.tagName !== 'TEXTAREA' && alvo.tagName !== 'BUTTON') {
+    if (mod) { ev.preventDefault(); salvarLoteDeMissoes(); return; }
+    if (alvo.classList && alvo.classList.contains('lote-campo') && alvo.tagName === 'INPUT') {
+      ev.preventDefault();
+      const i = parseInt(alvo.getAttribute('data-i'), 10);
+      let k = i + 1;
+      if (k >= missoesLote.linhas.length) { k = adicionarLinhaNoLote(i); renderizarTudo(); }
+      focarNoLote(k);
+      return;
+    }
+  }
   if (mod && (ev.key === 'z' || ev.key === 'Z') && !ev.target.matches('input[type="text"], input[type="search"], textarea')) {
     ev.preventDefault();
     if (ev.shiftKey) refazer();
@@ -6187,6 +6389,7 @@ export function iniciar(documento) {
   app.addEventListener('click', aoClicar);
   app.addEventListener('change', aoMudar);
   app.addEventListener('input', (ev) => {
+    if (ev.target && aoDigitarNoLote(ev.target)) return;
     if (ev.target && ev.target.id === 'visita-busca') {
       filtroVisita.q = ev.target.value;
       const r = $('#visita-resultados');

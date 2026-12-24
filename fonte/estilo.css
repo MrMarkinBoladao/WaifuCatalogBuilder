@@ -1105,3 +1105,28 @@ button.chip-alerta:hover { text-decoration: underline; }
   .faixa-versao-texto { font-size: .88rem; }
 }
 @media print { .faixa-versao { display: none; } }
+
+/* --------------------------------------------------------------------------
+   Várias missões de uma vez */
+
+.lote-lista { display: grid; gap: 8px; margin: 10px 0; }
+.lote-linha { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--raio); background: var(--surface); }
+.lote-numero { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 2px; }
+.lote-numero b { font-size: .95rem; color: var(--accent); min-width: 1.6em; text-align: center; }
+.lote-numero .btn.mini { min-width: 32px; padding: 2px 6px; }
+.lote-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px 8px; align-items: end; min-width: 0; }
+.lote-campos .lote-nome { grid-column: span 2; }
+.lote-campos .campo { min-width: 0; }
+.lote-campos .campo input, .lote-campos .campo select { width: 100%; min-width: 0; }
+.lote-campos .campo input[type="number"] { width: 100%; }
+.lote-linha .lote-aviso { grid-column: 2; margin: 2px 0 0; color: var(--warning); }
+.lote-resumo { font-weight: 600; margin: 12px 0 4px; }
+.lote-todas, .lote-colar { margin: 8px 0; }
+.lote-todas summary, .lote-colar summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 640px) {
+  .lote-linha { grid-template-columns: minmax(0, 1fr); padding: 8px; }
+  .lote-numero { flex-direction: row; justify-content: flex-start; }
+  .lote-linha .lote-aviso { grid-column: 1; }
+  .lote-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lote-campos .lote-nome, .lote-campos .lote-local, .lote-campos .lote-outras { grid-column: 1 / -1; }
+}
