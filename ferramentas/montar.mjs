@@ -11,7 +11,7 @@ import { juntarBancos } from './juntar-bancos.mjs';
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Ordem dos módulos: cada um só usa o que vem antes.
-export const MODULOS = ['motor.js', 'texto.js', 'build-colar.js', 'personagens.js', 'pvp.js', 'missoes-gerador.js', 'interactive.js', 'idiomas.js', 'saves.js', 'nuvem-config.js', 'nuvem.js', 'endereco.js', 'versao-site.js', 'interface.js'];
+export const MODULOS = ['motor.js', 'texto.js', 'build-colar.js', 'personagens.js', 'pvp.js', 'missoes-gerador.js', 'missoes-lote.js', 'interactive.js', 'idiomas.js', 'saves.js', 'nuvem-config.js', 'nuvem.js', 'endereco.js', 'versao-site.js', 'interface.js'];
 
 // Campos dos dados que não vão para a página (só o conferidor de dados usa).
 const CAMPOS_FORA_DA_PAGINA = ['referencia'];
