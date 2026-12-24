@@ -1981,11 +1981,20 @@ function renderMundos() {
     '</div><div id="mundo-resultados">' + resultadosDeMundos() + '</div></div>';
 }
 
+const ENTRADA_PADRAO_COMPANION = 'captura';
+// A última entrada escolhida ao adicionar uma companion fica nas preferências; sem ela (ou se não vale mais nesta build), Captura.
+function entradaInicialDeCompanion() {
+  const u = prefs.entradaCompanion;
+  const validas = ['compra', 'captura', 'gratis', 'origem', 'yeet'].concat(E.drx ? ['drx'] : []);
+  return validas.includes(u) ? u : ENTRADA_PADRAO_COMPANION;
+}
+
 function renderCompanions() {
   const gEd = companionGanhaEmEdicao ? companionsGanhas().find((g) => g.de === companionGanhaEmEdicao.de && g.i === companionGanhaEmEdicao.i && g.k === companionGanhaEmEdicao.k) : null;
   if (companionGanhaEmEdicao && !gEd) companionGanhaEmEdicao = null;
   const ed = gEd ? gEd.c : companionEmEdicao != null ? E.companions[companionEmEdicao] : null;
-  const v = ed ? { de: '', estado: 'no séquito', perk: '', ...ed } : { nome: '', obra: '', tier: '1', entrada: 'compra', papel: 'companion', de: '', estado: 'no séquito', perk: '' };
+  // Companion nova começa na última entrada usada ao adicionar neste aparelho, ou em Captura, o jeito mais comum; editar mantém a salva.
+  const v = ed ? { de: '', estado: 'no séquito', perk: '', ...ed } : { nome: '', obra: '', tier: '1', entrada: entradaInicialDeCompanion(), papel: 'companion', de: '', estado: 'no séquito', perk: '' };
   const soYeet = intensitySoYeet();
   const precoTier = (x) => {
     const p = precoDoTier(D.economia, x);
@@ -5091,6 +5100,10 @@ function salvarCompanion() {
     return;
   }
   mensagemCompanion = '';
+  if (companionEmEdicao == null && v.entrada && v.entrada !== prefs.entradaCompanion) {
+    prefs.entradaCompanion = v.entrada;
+    gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+  }
   const tier = ['X', 'Y', 'Z'].includes(v.tier) ? v.tier : parseInt(v.tier, 10);
   const novo = { nome: v.nome, obra: v.obra, tier, entrada: v.entrada, papel: v.papel, estado: v.estado };
   if (v.de) novo.de = v.de;
