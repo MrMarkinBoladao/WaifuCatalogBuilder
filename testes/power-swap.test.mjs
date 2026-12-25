@@ -74,3 +74,45 @@ test('Defense Rebate de quem recebeu Power Swap vale o preço do tier novo', () 
   assert.equal(mind(sem).desconto, 1); // tier 1 = 1 crédito
   assert.equal(mind(com).desconto, 8); // tier 8 = 200, com teto de 40% de 20
 });
+
+// --- Correções de 25/12: teto do DR X, pessoa no texto, tier atual, IMG
+import { renderizar } from '../fonte/texto.js';
+import { gerarBuildColar } from '../fonte/build-colar.js';
+
+function drx(extra) {
+  return build(Object.assign({ drx: true, dr: 4, intensity: ['intensity/couples-account-cooperative'], tierContractor: 4,
+    companions: [{ nome: 'Parceira', obra: 'Obra', tier: 'X', entrada: 'drx', papel: 'companion', estado: 'no séquito' }] }, extra || {}));
+}
+const erros = (r) => r.avisos.filter((a) => a.etiqueta === 'ERRO').map((a) => a.texto);
+
+test('DR X: o teto de Tier 8 vale para o Power Swap do contractor na criação, não depois do chargen nem em companion', () => {
+  assert.ok(erros(calcular(drx({ compras: [{ id: PS, swap: { para: 10 } }] }), dados)).some((x) => /até Tier 8 na criação \(Power Swap para tier 10\)/.test(x)));
+  // Depois do chargen: a foto não tinha o Power Swap.
+  const depois = drx({ chargenEncerrado: true, drxSeteDias: true, foto: drx(), compras: [{ id: PS, swap: { para: 10 } }] });
+  assert.ok(!erros(calcular(depois, dados)).some((x) => /até Tier 8/.test(x)));
+  // Comprado na criação (está na foto) continua com o erro.
+  const naCriacao = drx({ chargenEncerrado: true, drxSeteDias: true, foto: drx({ compras: [{ id: PS, swap: { para: 10 } }] }), compras: [{ id: PS, swap: { para: 10 } }] });
+  assert.ok(erros(calcular(naCriacao, dados)).some((x) => /até Tier 8/.test(x)));
+  // Companion não tem o teto da origem.
+  const comp = drx({ companions: [{ nome: 'Parceira', obra: 'Obra', tier: 'X', entrada: 'drx', papel: 'companion', estado: 'no séquito' }, { nome: 'Ana', obra: 'O', tier: 6, entrada: 'captura', papel: 'companion', estado: 'no séquito' }], compras: [{ id: PS, pessoa: 'Ana', swap: { para: 10 } }] });
+  assert.ok(!erros(calcular(comp, dados)).some((x) => /até Tier 8/.test(x)));
+});
+
+test('Power Swap sem pessoa salva é do contractor: sem aviso de "para quem é", e o texto diz pessoa contractor', () => {
+  const r = calcular(build({ tierContractor: 3, compras: [{ id: PS, escolha: 'Ciel', swap: { para: 10 } }] }), dados);
+  assert.ok(!r.avisos.some((a) => /falta dizer para quem é/.test(a.texto)));
+  assert.match(renderizar(r, dados), /- Power Swap \[Ciel\] \| pessoa contractor \| swap 3>10 nova/);
+});
+
+test('o tier atual do contractor acompanha o Power Swap', () => {
+  const r = calcular(build({ tierContractor: 3, tierAtualContractor: 4, compras: [{ id: PS, swap: { para: 10 } }] }), dados);
+  assert.deepEqual([r.resumo.tiersDosContractors.contractor.base, r.resumo.tiersDosContractors.contractor.atual, r.resumo.tiersDosContractors.contractor.antesDoSwap], [10, 10, 3]);
+  assert.match(renderizar(r, dados), /Tier atual do contractor: 10/);
+});
+
+test('poder de tier X: IMG no texto, na build para colar e erro quando falta IMG', () => {
+  const r = calcular(build({ tierContractor: 5, compras: [{ id: PS, escolha: 'Alguém', swap: { para: 'X' } }] }), dados);
+  assert.match(renderizar(r, dados), /swap 5>X nova \| custo -20 \| custo-img 2/);
+  assert.match(gerarBuildColar(r), /\(T5 → TX\) -2 IMG, \+20 refund/);
+  assert.ok(erros(r).some((x) => /Power Swap para tier X: faltam 2 IMG/.test(x)));
+});

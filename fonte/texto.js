@@ -37,9 +37,9 @@ export function linhaDeOpcao(l) {
   if (l.parceiro) campos.push('parceiro ' + limparTexto(l.parceiro));
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) campos.push('obra ' + limparTexto(l.obra));
   if (l.swap) campos.push('swap ' + l.swap.de + '>' + l.swap.para + ' ' + l.swap.situacao);
-  const soImg = (l.custoImg || 0) > 0 && !(l.custo > 0) && !l.gratisDe && !(l.lista > 0);
+  const soImg = (l.custoImg || 0) > 0 && !l.custo && !l.gratisDe && !(l.lista > 0);
   if (!soImg) campos.push('custo ' + l.custo);
-  if ((l.custoImg || 0) > 0) campos.push('custo-img ' + l.custoImg);
+  if ((l.custoImg || 0) !== 0) campos.push('custo-img ' + l.custoImg);
   if (l.desconto > 0 || l.lista !== l.custo) {
     if (l.lista !== l.custo) campos.push('lista ' + l.lista);
     for (const d of l.descontos || []) campos.push('desconto ' + d.valor + ' (' + limparTexto(d.motivo) + ')');

@@ -354,7 +354,7 @@ test('DR X: Power Swap do contractor continua na verba da origem e no teto de Ti
   const e = estadoDrx();
   e.compras = [{ id: 'outros-perks/power-swap', swap: { de: 4, para: 9, situacao: 'nova' } }];
   const R = calcular(e, D);
-  assert.ok(erros(R).some((x) => /até Tier 8 \(Power Swap para tier 9\)/.test(x)));
+  assert.ok(erros(R).some((x) => /até Tier 8 na criação \(Power Swap para tier 9\)/.test(x)));
   const ps = linhas(R).find((l) => l.id === 'outros-perks/power-swap');
   assert.equal(R.resumo.drx.verbas.origem.gasto, ps.custo);
 });
