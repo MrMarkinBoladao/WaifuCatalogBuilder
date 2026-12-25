@@ -2945,6 +2945,12 @@ function renderCaderno() {
         : marcado ? t('caderno.drxSeteDiasFeito', fmt(rs.drx.sobraDaCriacao || 0))
         : t('caderno.drxSeteDiasDica', fmt(rs.drx.reservado || 0), fmt(Math.max(0, rs.drx.livreAgora)))) + '</p>';
   }
+  // Intensity Buybacks: os 180 dias como contractor. Aparece depois do chargen; marcada, desbloqueia o Intensity
+  // Buybacks lá embaixo. Não sai no texto nem na build de colar.
+  if (E.chargenEncerrado) {
+    h += '<label class="check grande"><input type="checkbox" data-a="recompras-180-dias" data-foco="recompras-180-dias"' + (E.passaram180Dias ? ' checked' : '') + '> <b>' + esc(t('caderno.recompras180')) + '</b></label>' +
+      '<p class="dica">' + esc(t(E.passaram180Dias ? 'caderno.recompras180Feito' : 'caderno.recompras180Dica')) + '</p>';
+  }
   if (E.chargenEncerrado) {
     const mud = mudancasDesdeAFoto();
     if (mud) {
@@ -3033,16 +3039,20 @@ function renderCaderno() {
     const blocoR = R.blocos.find((b) => b.categoria === 'recompras');
     const pagos = E.recompras.reduce((a, r) => a + Math.max(0, parseInt(r.pontos, 10) || 0), 0);
     const porPonto = (D.economia.recompraIntensity && D.economia.recompraIntensity.precoPorPonto) || 500;
-    // Caixinha dos 180 dias: só tira o aviso; não sai no texto nem na build de colar.
-    h += '<div class="painel-bloco"><h2>' + esc(t('caderno.recompras')) + '</h2>' +
-      '<label class="check grande"><input type="checkbox" data-a="recompras-180-dias" data-foco="recompras-180-dias"' + (E.chargenEncerrado && E.passaram180Dias ? ' checked' : '') + (E.chargenEncerrado ? '' : ' disabled') + '> <b>' + esc(t('caderno.recompras180')) + '</b></label>' +
-      '<p class="dica">' + esc(t('caderno.recomprasDica', fmt(porPonto * (pagos + 1)))) + '</p>' +
+    // Bloqueado até marcar os 180 dias no topo do Caderno (só depois disso dá para pagar pontos).
+    const liberado = E.chargenEncerrado && E.passaram180Dias;
+    h += '<div class="painel-bloco" id="bloco-recompras"><h2>' + esc(t('caderno.recompras')) + '</h2>' +
+      (!E.chargenEncerrado ? '' : liberado
+        ? '<p class="faixa info">' + svgIcone('ok') + '<span>' + esc(t('caderno.recomprasLiberado')) + '</span></p>'
+        : '<p class="faixa bloqueio">' + svgIcone('cadeado') + '<span>' + esc(t('caderno.recomprasBloqueado')) + '</span></p>' +
+          '<div class="linha-botoes"><button class="btn mini" data-a="ir-180-dias">' + esc(t('caderno.recompras180Ir')) + '</button></div>') +
+      (liberado || !E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.recomprasDica', fmt(porPonto * (pagos + 1)))) + '</p>' : '') +
       (E.recompras.length ? '<ul class="lista-meus">' + E.recompras.map((r, i) => {
         const l = blocoR && blocoR.linhas[i];
         return '<li>' + esc(l ? l.nome : (IX.porId.get(r.id) || { nome: r.id }).nome) + ' <b>' + esc(t('caderno.recompraPontos', r.pontos)) + '</b>' + (l ? ' −' + esc(fmt(l.custo)) : '') +
           ' <button class="btn mini perigo" data-a="recompra-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>';
       }).join('') + '</ul>' : '') +
-      (!E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.recomprasChargen')) + '</p>' : positivas.length
+      (!E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.recomprasChargen')) + '</p>' : !liberado ? '' : positivas.length
         ? '<div class="formulario">' + campoLista('rc-id', t('caderno.recompraOpcao'), positivas.map((l) => [l.id, l.nome + ' (' + comSinal(l.valor) + ')']), '') + campoNumero('rc-pontos', t('caderno.recompraQuantos'), 1) + '</div>' +
           '<div class="linha-botoes"><button class="btn" data-a="recompra-adicionar">' + esc(t('caderno.recompraPagar')) + '</button></div>'
         : '<p class="dica">' + esc(t('caderno.recomprasNada')) + '</p>') +
@@ -5423,7 +5433,13 @@ function aoClicar(ev) {
       if ((v || im) && desc) aplicar((e) => e.ajustes.push(im ? { descricao: desc, valor: v, img: im } : { descricao: desc, valor: v }));
       break;
     }
+    case 'ir-180-dias': {
+      const f = $('[data-a="recompras-180-dias"]');
+      if (f) { if (f.scrollIntoView) f.scrollIntoView({ block: 'center' }); f.focus(); }
+      break;
+    }
     case 'recompra-adicionar': {
+      if (!E.chargenEncerrado || !E.passaram180Dias) break; // bloqueado até os 180 dias
       const idR = (($('#rc-id') || {}).value || '').trim();
       const n = parseInt(($('#rc-pontos') || {}).value, 10) || 0;
       if (idR && n > 0) aplicar((e) => e.recompras.push({ id: idR, pontos: n }));

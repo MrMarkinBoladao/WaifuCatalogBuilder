@@ -366,7 +366,7 @@ function partirCampos(resto) {
   return resto.split(' | ').map((p) => p.trim()).filter((p) => p !== '');
 }
 
-// O aviso dos 180 dias do Intensity Buybacks no bloco Avisos, em português ou inglês, no texto novo ou no antigo.
+// O erro (antes, aviso) dos 180 dias do Intensity Buybacks no bloco Avisos, em português ou inglês, novo ou antigo.
 const AVISO_DOS_180_DIAS = /Intensity Buybacks\b.*\b180\b.*\b(dias|days)\b/i;
 
 function numero(s) {
@@ -791,8 +791,8 @@ export function importarTexto(texto, dados) {
     estado.recompras.push({ id: op.id, pontos: numero(c.pontos) || 0 });
   }
   // Caixinha dos 180 dias do Intensity Buybacks: não sai no texto nem na build de colar, de propósito. Com o chargen
-  // encerrado e pontos pagos, o aviso dos 180 dias só some do bloco Avisos quando ela está marcada; então, se o bloco
-  // Avisos veio e não tem esse aviso, ela volta marcada. Texto sem bloco Avisos fica com ela desmarcada.
+  // encerrado e pontos pagos, o erro dos 180 dias só some do bloco Avisos quando ela está marcada; então, se o bloco
+  // Avisos veio e não tem esse erro, ela volta marcada. Texto sem bloco Avisos fica com ela desmarcada.
   const avisosDoTexto = blocos.get('Avisos');
   if (estado.chargenEncerrado && avisosDoTexto && estado.recompras.some((r) => Math.trunc(Number(r.pontos) || 0) > 0) && !avisosDoTexto.some((l) => AVISO_DOS_180_DIAS.test(l))) {
     estado.passaram180Dias = true;

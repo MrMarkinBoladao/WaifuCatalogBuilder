@@ -148,13 +148,15 @@ test('Intensity Buybacks: 500, 1000, 1500... por ponto, só depois do chargen e 
   const e = base(['intensity/hardcore', 'intensity/snail-mail']);
   e.chargenEncerrado = true;
   e.ajustes = [{ descricao: 'Missões', valor: 10000 }];
+  e.passaram180Dias = true;
   e.recompras = [{ id: 'intensity/snail-mail', pontos: 2 }, { id: 'intensity/hardcore', pontos: 1 }];
   let R = calcular(e, D);
   const b = R.blocos.find((x) => x.categoria === 'recompras');
   assert.deepEqual(b.linhas.map((l) => l.custo), [500 + 1000, 1500]);
   assert.equal(b.subtotal.gastos, 3000);
   assert.deepEqual(erros(R), []);
-  assert.match(avisosTxt(R), /só depois de 180 dias/);
+  assert.ok(!/180 dias/.test(avisosTxt(R)));
+  assert.ok(erros(calcular({ ...e, passaram180Dias: false }, D)).some((x) => /antes dos 180 dias/.test(x)));
   e.recompras = [{ id: 'intensity/snail-mail', pontos: 4 }];
   assert.ok(erros(calcular(e, D)).some((x) => /no máximo 3 ponto/.test(x)));
   e.recompras = [{ id: 'intensity/a-la-carte', pontos: 1 }];
@@ -204,7 +206,7 @@ test('em inglês, os avisos das regras de Intensity saem sem português', () => 
   }
 });
 
-test('Intensity Buybacks: a caixinha dos 180 dias tira o aviso, e o aviso curto diz como tirar', () => {
+test('Intensity Buybacks: sem os 180 dias marcados, pontos pagos dão erro curto que diz como resolver', () => {
   const e = base(['intensity/snail-mail']);
   e.chargenEncerrado = true;
   e.ajustes = [{ descricao: 'Missões', valor: 5000 }];
@@ -213,8 +215,8 @@ test('Intensity Buybacks: a caixinha dos 180 dias tira o aviso, e o aviso curto 
   const de180 = (R) => R.avisos.filter((a) => /180 dias/.test(a.texto));
   let R = calcular(e, D);
   assert.equal(de180(R).length, 1);
-  assert.equal(de180(R)[0].etiqueta, 'AVISO');
-  assert.match(de180(R)[0].texto, /Se já passaram, marque a caixinha no Intensity Buybacks \(Caderno\)\.$/);
+  assert.equal(de180(R)[0].etiqueta, 'ERRO');
+  assert.equal(de180(R)[0].texto, 'Intensity Buybacks: pontos pagos antes dos 180 dias como contractor. Marque os 180 dias no topo do Caderno ou remova os pontos.');
   e.passaram180Dias = true;
   R = calcular(e, D);
   assert.deepEqual(de180(R), []);
@@ -233,7 +235,7 @@ test('Intensity Buybacks: a caixinha dos 180 dias tira o aviso, e o aviso curto 
   assert.deepEqual(de180(calcular({ ...e, recompras: [], passaram180Dias: false }, D)), []);
 });
 
-test('Intensity Buybacks: a caixinha não sai no texto nem na build de colar, e volta marcada ao importar', () => {
+test('Intensity Buybacks: os 180 dias não saem no texto nem na build de colar, e voltam marcados ao importar', () => {
   const e = base(['intensity/snail-mail']);
   e.chargenEncerrado = true;
   e.ajustes = [{ descricao: 'Missões', valor: 5000 }];
@@ -257,7 +259,7 @@ test('Intensity Buybacks: a caixinha não sai no texto nem na build de colar, e 
   e.passaram180Dias = true;
   const semAvisos = exportarTexto(e, D).split('\n## Avisos')[0];
   assert.equal(importarTexto(semAvisos, D).estado.passaram180Dias, false);
-  // Texto de antes da caixinha, com o aviso antigo: fica desmarcada.
+  // Texto da versão anterior, com o aviso antigo dos 180 dias: fica desmarcada.
   const antigo = exportarTexto(e, D).replace('## Avisos\n- nenhum', '## Avisos\n- [AVISO] Intensity Buybacks: só depois de 180 dias como contractor; o Builder não confere o tempo.');
   assert.notEqual(antigo, exportarTexto(e, D));
   assert.equal(importarTexto(antigo, D).estado.passaram180Dias, false);
@@ -269,7 +271,7 @@ test('Intensity Buybacks: a caixinha não sai no texto nem na build de colar, e 
   assert.equal(importarTexto(exportarTexto({ ...e, chargenEncerrado: false }, D), D).estado.passaram180Dias, false);
 });
 
-test('Intensity Buybacks: caixinha e aviso dos 180 dias em inglês', () => {
+test('Intensity Buybacks: erro dos 180 dias em inglês', () => {
   definirTraducaoDeDados(D.documento.traducaoEn);
   definirIdioma('en');
   try {
@@ -277,7 +279,7 @@ test('Intensity Buybacks: caixinha e aviso dos 180 dias em inglês', () => {
     e.chargenEncerrado = true;
     e.recompras = [{ id: 'intensity/snail-mail', pontos: 1 }];
     const a = calcular(e, D).avisos.find((x) => /180/.test(x.texto));
-    assert.equal(tm(a.texto), 'Intensity Buybacks: only after 180 days as a contractor. If they have passed, tick the box in Intensity Buybacks (Notebook).');
+    assert.equal(tm(a.texto), 'Intensity Buybacks: points paid before the 180 days as a contractor. Tick the 180 days at the top of the Notebook or remove the points.');
   } finally {
     definirIdioma('pt');
   }
