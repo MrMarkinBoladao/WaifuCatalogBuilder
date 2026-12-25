@@ -3041,7 +3041,7 @@ function renderCaderno() {
     const porPonto = (D.economia.recompraIntensity && D.economia.recompraIntensity.precoPorPonto) || 500;
     // Bloqueado até marcar os 180 dias no topo do Caderno (só depois disso dá para pagar pontos).
     const liberado = E.chargenEncerrado && E.passaram180Dias;
-    h += '<div class="painel-bloco" id="bloco-recompras"><h2>' + esc(t('caderno.recompras')) + '</h2>' +
+    h += '<div class="painel-bloco"><h2>' + esc(t('caderno.recompras')) + '</h2>' +
       (!E.chargenEncerrado ? '' : liberado
         ? '<p class="faixa info">' + svgIcone('ok') + '<span>' + esc(t('caderno.recomprasLiberado')) + '</span></p>'
         : '<p class="faixa bloqueio">' + svgIcone('cadeado') + '<span>' + esc(t('caderno.recomprasBloqueado')) + '</span></p>' +

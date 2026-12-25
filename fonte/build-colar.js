@@ -360,8 +360,8 @@ export function gerarBuildColar(r, opcoes = {}) {
   out.push('Starting World: ' + (rs.mundo || '?') + (rs.condicao ? ' (' + rs.condicao + ')' : '') + (rs.drx ? drMundo : ' [DR ' + rs.dr + ']'));
   if (rs.drx) out.push('Start mode: Danger Rating X (DRX start)');
   out.push('Starting budget ' + c.budgetInicial);
-  if (rs.chargenEncerrado) out.push('Chargen finished');
-  if (rs.passaram180Dias) out.push('180 days as contractor: passed');
+  // Com os 180 dias do Intensity Buybacks marcados no Caderno, na mesma linha do chargen.
+  if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias ? ', 180+ days have passed' : ''));
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
   if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
   if (c.emprestimo > 0) out.push('Loan +' + c.emprestimo + ' [' + (c.budgetInicial + c.emprestimo) + ']');

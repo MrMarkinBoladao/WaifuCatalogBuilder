@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { calcular, estadoVazio } from '../fonte/motor.js';
 import { exportarTexto, importarTexto } from '../fonte/texto.js';
 import { gerarBuildColar } from '../fonte/build-colar.js';
+import { importarDoInteractive } from '../fonte/interactive.js';
 import { definirIdioma, tm, definirTraducaoDeDados } from '../fonte/idiomas.js';
 import { carregarDados } from '../ferramentas/montar.mjs';
 
@@ -256,9 +257,11 @@ test('Intensity Buybacks: os 180 dias no texto e na build de colar, e de volta a
   // Linha logo abaixo de "DR X, 7 dias" / "Chargen" no Resumo.
   e.passaram180Dias = true;
   assert.match(exportarTexto(e, D), /\nChargen: encerrado\n180 dias como contractor: passaram\n/);
-  assert.match(gerarBuildColar(calcular(e, D)), /\nChargen finished\n180 days as contractor: passed\n/);
+  assert.match(gerarBuildColar(calcular(e, D)), /\nChargen finished, 180\+ days have passed\n/);
+  assert.equal(gerarBuildColar(calcular(e, D)).match(/180/g).length, 1);
   e.passaram180Dias = false;
-  assert.ok(!/180 days as contractor: passed/.test(gerarBuildColar(calcular(e, D))));
+  assert.match(gerarBuildColar(calcular(e, D)), /\nChargen finished\n/);
+  assert.ok(!/180\+ days/.test(gerarBuildColar(calcular(e, D))));
   // Marcada sem pontos pagos: a linha sai e volta na importação.
   const semPontos = { ...e, recompras: [], passaram180Dias: true };
   assert.match(exportarTexto(semPontos, D), /180 dias como contractor: passaram/);
@@ -266,7 +269,7 @@ test('Intensity Buybacks: os 180 dias no texto e na build de colar, e de volta a
   // Com o chargen aberto não sai.
   const aberto = { ...e, chargenEncerrado: false, passaram180Dias: true };
   assert.ok(!/180 dias como contractor/.test(exportarTexto(aberto, D)));
-  assert.ok(!/180 days as contractor/.test(gerarBuildColar(calcular(aberto, D))));
+  assert.ok(!/Chargen finished|180/.test(gerarBuildColar(calcular(aberto, D))));
   assert.equal(importarTexto(exportarTexto(aberto, D), D).estado.passaram180Dias, false);
   // Texto da versão anterior (sem a linha): marcada quando o bloco Avisos veio sem o aviso dos 180 dias.
   e.passaram180Dias = true;
@@ -294,4 +297,24 @@ test('Intensity Buybacks: erro dos 180 dias em inglês', () => {
   } finally {
     definirIdioma('pt');
   }
+});
+
+test('Intensity Buybacks: a importação da build de colar lê "Chargen finished, 180+ days have passed"', () => {
+  const e = base(['intensity/snail-mail']);
+  e.chargenEncerrado = true;
+  e.passaram180Dias = true;
+  let r = importarDoInteractive(gerarBuildColar(calcular(e, D)), D).estado;
+  assert.equal(r.chargenEncerrado, true);
+  assert.equal(r.passaram180Dias, true);
+  e.passaram180Dias = false;
+  r = importarDoInteractive(gerarBuildColar(calcular(e, D)), D).estado;
+  assert.equal(r.chargenEncerrado, true);
+  assert.equal(r.passaram180Dias, false);
+  e.chargenEncerrado = false;
+  r = importarDoInteractive(gerarBuildColar(calcular(e, D)), D).estado;
+  assert.equal(r.chargenEncerrado, false);
+  assert.equal(r.passaram180Dias, false);
+  // Colado à mão, com espaço a mais ou maiúsculas diferentes.
+  r = importarDoInteractive('Starting World: Kanto [DR 5]\nStarting budget 100\nchargen finished,  180+ days have passed\n', D).estado;
+  assert.equal(r.passaram180Dias, true);
 });
