@@ -2966,6 +2966,7 @@ function renderCaderno() {
       '<p class="mes-contrato"><b>' + esc(t('caderno.mesContrato', fechados + 1)) + '</b></p>' +
       '<p class="dica">' + esc(t('caderno.fecharMesDica')) + '</p>' +
       (prev ? '<p>' + esc(t('caderno.previaEmprestimo')) + ' <b>' + esc(prev.texto) + '</b>' + (prev.semIe ? ' ' + esc(t('caderno.previaSemIe')) : '') + '</p>' : '') +
+      previaDoSalario() +
       (fechados < 6 ? '<p class="dica">' + esc(t('caderno.mes7', 6 - fechados)) + '</p>' : '') +
       '<div class="linha-botoes"><button class="btn primario" data-a="contrato-fechar-mes">' + esc(t('caderno.fecharMes')) + '</button></div>' +
       '<div class="formulario"><label class="campo">' + esc(t('caderno.mesesFechados')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="mesesDeContrato" value="' + esc(fechados) + '"></label></div>' +
@@ -3086,6 +3087,8 @@ function renderCaderno() {
     '<div class="formulario">' + campoTexto('aj-desc', t('caderno.descricao'), '') + campoNumero('aj-valor', t('caderno.valorSinal'), '') + campoNumero('aj-img', t('caderno.imgSinal'), '') + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="ajuste-adicionar">' + esc(t('caderno.adicionarAjuste')) + '</button></div></div>';
 
+  h += blocoDoSalario();
+
   // Intensity Buybacks: depois de 180 dias, pagar os pontos de Intensity que somam (500, 1000, 1500... por ponto).
   {
     const positivas = R.intensity.linhas.filter((l) => l.valor > 0);
@@ -3139,6 +3142,57 @@ function renderCaderno() {
 }
 
 // O que o empréstimo faz ao fechar o mês agora (null sem saldo devedor): juros, isenção e para onde vão.
+// Contractor Salary: tempo de contrato em anos e meses (12 meses de 30 dias = 1 ano).
+function textoDoTempo(meses) {
+  const n = Math.max(0, Math.trunc(Number(meses) || 0));
+  if (!n) return t('tempo.zero');
+  const anos = Math.floor(n / 12);
+  const resto = n % 12;
+  const a = anos ? t(anos === 1 ? 'tempo.ano' : 'tempo.anos', fmt(anos)) : '';
+  const m = resto ? t(resto === 1 ? 'tempo.mes' : 'tempo.meses', fmt(resto)) : '';
+  return a && m ? t('tempo.e', a, m) : a || m;
+}
+
+// Nomes de uma lista, cortada em 5 ("A, B, C, D, E e mais 3").
+function nomesCurtos(nomes) {
+  const lista = nomes.slice(0, 5).join(', ');
+  return nomes.length > 5 ? t('caderno.eMais', lista, nomes.length - 5) : lista;
+}
+
+// Prévia do salário no Tempo de contrato: o que o próximo Fechar o mês soma.
+function previaDoSalario() {
+  const sal = R.resumo.salario;
+  if (!sal) return '';
+  const ab = sal.aberto;
+  const caps = ab.capturas.length ? t('caderno.previaCapturas', ab.capturas.length, nomesCurtos(ab.capturas.map((c) => c.nome))) : t('caderno.previaSemCaptura');
+  return '<p>' + esc(t('caderno.previaSalario')) + ' <b>' + esc(t('caderno.previaSalarioTexto', fmt(sal.usdPorMes), fmt(ab.usd))) + '</b> <span class="dica">(' + esc(caps) + ')</span></p>';
+}
+
+// Bloco do salário no Caderno: só o resultado dos meses fechados (o botão fica no Tempo de contrato, lá em cima).
+function blocoDoSalario() {
+  const sal = R.resumo.salario;
+  let h = '<div class="painel-bloco" id="salario"><h2>' + esc(t('sal.titulo')) + '</h2>';
+  if (!sal || !E.chargenEncerrado) return h + '<p class="dica">' + esc(t('sal.chargen')) + '</p></div>';
+  const usd = (n) => t('sal.usd', fmt(n));
+  h += '<div class="numeros"><span>' + esc(t('sal.tempo')) + ' <b>' + esc(textoDoTempo(sal.mesesFechados)) + '</b></span>' +
+    '<span>' + esc(t('sal.salario')) + ' <b>' + esc(t('sal.salarioConta', fmt(sal.mesesFechados), fmt(sal.usdPorMes), fmt(sal.salarioUsd))) + '</b></span>' +
+    '<span>' + esc(t('sal.bonus')) + ' <b>' + esc(usd(sal.bonusUsd)) + '</b></span>' +
+    '<span>' + esc(t('sal.total')) + ' <b>' + esc(usd(sal.totalUsd)) + '</b></span></div>' +
+    '<p class="dica">' + esc(t('sal.dica', fmt(sal.usdPorMes), fmt(sal.usdPorCredito))) + '</p>';
+  if (sal.meses.length) {
+    // Mês mais novo primeiro; com muitos meses, a lista fica fechada num "ver" para não ocupar a página.
+    const itens = sal.meses.slice().reverse().map((g) => '<li><b>' + esc(t('sal.mes', fmt(g.mes))) + ':</b> ' + esc(usd(g.usd)) + ' <span class="dica">' + esc(nomesCurtos(g.nomes)) + '</span></li>').join('');
+    const lista = '<ul class="lista-meus">' + itens + '</ul>';
+    h += sal.meses.length > 6
+      ? '<details><summary>' + esc(t('sal.meses')) + ' (' + fmt(sal.meses.length) + ')</summary>' + lista + '</details>'
+      : '<h3>' + esc(t('sal.meses')) + '</h3>' + lista;
+  } else if (sal.mesesFechados > 0) h += '<p class="dica">' + esc(t('sal.nenhumMes')) + '</p>';
+  if (sal.aberto.capturas.length) h += '<p>' + esc(t('sal.aberto', fmt(sal.aberto.usd), nomesCurtos(sal.aberto.capturas.map((c) => c.nome)))) + '</p>';
+  if (sal.aberto.semPreco.length) h += '<p class="dica">' + esc(t('sal.semPreco', sal.aberto.semPreco.join(', '))) + '</p>';
+  h += '<div class="linha-botoes"><button class="btn mini" data-a="ir-fechar-mes">' + esc(t('sal.irFechar')) + '</button></div>';
+  return h + '</div>';
+}
+
 function previaDoMesDoEmprestimo() {
   const rs = R.resumo;
   const fim = mesDoEmprestimoAgora(R);

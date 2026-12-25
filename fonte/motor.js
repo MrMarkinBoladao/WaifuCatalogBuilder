@@ -1286,6 +1286,141 @@ export function recompensasDePvp(estado) {
   return { perks, companions };
 }
 
+// --- Contractor Salary (Basic Rules): 10.000 USD por mês e o bônus do mês, a soma dos preços de tabela das capturas
+// do mês, com os Waifu Perks ganhos; tier imaginário pela troca do IMG (1 IMG = 1000 créditos); só para essa conta,
+// 1 crédito = 100 USD. O site não guarda datas: o Caderno tem um botão "Fechar o mês" e as capturas que ainda não
+// entraram num mês fechado vão para o mês que fecha. Cada captura guarda o mês em que entrou (bonusMes) e o valor
+// congelado naquela hora (bonusValor, em créditos), com os Waifu Perks que ela tinha; perk posto depois não entra.
+export function configDoSalario(economia) {
+  const c = (economia && economia.salario) || {};
+  return { usdPorMes: c.usdPorMes || 10000, usdPorCredito: c.usdPorCredito || 100, diasPorMes: c.diasPorMes || 30 };
+}
+
+// O mês fechado em que a captura entrou no bônus e o valor dela (créditos), para as linhas e os textos.
+export function bonusDoMes(x) {
+  const m = Math.trunc(Number(x && x.bonusMes) || 0);
+  return m > 0 ? { bonusMes: m, bonusValor: Math.max(0, Math.trunc(Number(x.bonusValor) || 0)) } : {};
+}
+
+// Meses fechados do Tempo de contrato (o contador do botão Fechar o mês), inteiro >= 0.
+export function mesesFechados(estado) {
+  const n = Math.trunc(Number(estado && estado.mesesDeContrato) || 0);
+  return n > 0 ? n : 0;
+}
+
+// Anos e meses de um número de meses de contrato (12 meses de 30 dias = 1 ano).
+export function anosEMeses(meses) {
+  const n = Math.max(0, Math.trunc(Number(meses) || 0));
+  return { anos: Math.floor(n / 12), meses: n % 12 };
+}
+
+// Preço de tabela em créditos (tier imaginário convertido pela troca do IMG).
+function creditosDeTabela(economia, tier) {
+  const p = precoDoTier(economia, tier);
+  if (!p) return null;
+  const porImg = (economia.tiersImaginarios && economia.tiersImaginarios.creditosPorImg) || 1000;
+  return p.creditos + p.img * porImg;
+}
+
+// Valor do bônus de uma captura, em créditos: o preço de tabela do tier da captura mais os Waifu Perks que ela tem
+// (o preço do suplemento, com os IMG convertidos e a devolução descontada). null quando o tier não tem preço.
+export function valorDoBonusDaCaptura(cp, dados) {
+  const eco = dados.economia;
+  const base = creditosDeTabela(eco, cp && cp.tier);
+  if (base == null) return null;
+  const porImg = (eco.tiersImaginarios && eco.tiersImaginarios.creditosPorImg) || 1000;
+  let total = base;
+  const vistos = new Set();
+  for (const titulo of (cp && Array.isArray(cp.waifuPerks) ? cp.waifuPerks : [])) {
+    const perk = acharWaifuPerk(dados, titulo);
+    if (!perk) continue;
+    const k = chaveWaifuPerk(perk.titulo);
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    const pr = custoDoWaifuPerk(perk, cp.nome);
+    total += (pr.custo || 0) + (pr.img || 0) * porImg;
+  }
+  return Math.max(0, total);
+}
+
+// As capturas que contam para o bônus: as companions com entrada "captura" (em andamento não conta) e as capturas de
+// uma invasão vencida no diário de PvP. Compradas, recompensas de missão e clones de PvP não são captura.
+// Cada uma: { onde: 'companion' | 'pvp', i, k?, cp (o objeto guardado), nome, tier, mes, valor }.
+export function capturasDoBonus(estado) {
+  const out = [];
+  (estado && estado.companions || []).forEach((cp, i) => {
+    if (!cp || (cp.entrada || 'compra') !== 'captura' || cp.gratisDe) return;
+    out.push({ onde: 'companion', i, cp });
+  });
+  (estado && estado.batalhasPvp || []).forEach((b, i) => {
+    if (!b || !String(b.nome || '').trim() || b.resultado !== 'vitoria' || !TIPOS_PVP_COM_ITENS.includes(b.tipo)) return;
+    if (TIPOS_PVP_COM_APOSTA.includes(b.tipo) || b.tipo === 'outro') return; // clone ou encontro, não captura
+    (b.itens || []).forEach((it, k) => {
+      if (it && it.tipo === 'companion' && String(it.nome || '').trim()) out.push({ onde: 'pvp', i, k, cp: it });
+    });
+  });
+  for (const c of out) {
+    c.nome = String(c.cp.nome || '').trim();
+    c.tier = normalizarTier(c.cp.tier);
+    const m = Math.trunc(Number(c.cp.bonusMes) || 0);
+    c.mes = m > 0 ? m : null;
+    c.valor = c.mes != null ? Math.max(0, Math.trunc(Number(c.cp.bonusValor) || 0)) : null;
+  }
+  return out;
+}
+
+// Resumo do salário para o Caderno e os textos. `aberto` é o que o mês que está correndo já tem (as capturas que
+// entram no bônus quando o mês fechar, pelo valor de agora).
+export function resumoDoSalario(estado, dados) {
+  const cfg = configDoSalario(dados.economia);
+  const fechados = estado && estado.chargenEncerrado ? mesesFechados(estado) : 0;
+  const caps = capturasDoBonus(estado);
+  const porMes = new Map();
+  let bonusCreditos = 0;
+  const abertas = [];
+  for (const c of caps) {
+    if (c.mes == null) {
+      abertas.push({ nome: c.nome, tier: c.tier, valor: valorDoBonusDaCaptura(c.cp, dados) });
+      continue;
+    }
+    bonusCreditos += c.valor;
+    if (!porMes.has(c.mes)) porMes.set(c.mes, { mes: c.mes, creditos: 0, nomes: [] });
+    const g = porMes.get(c.mes);
+    g.creditos += c.valor;
+    g.nomes.push(c.nome);
+  }
+  const meses = [...porMes.values()].sort((a, b) => a.mes - b.mes).map((g) => ({ ...g, usd: g.creditos * cfg.usdPorCredito }));
+  const abertoCreditos = abertas.reduce((s, a) => s + (a.valor || 0), 0);
+  return {
+    usdPorMes: cfg.usdPorMes,
+    usdPorCredito: cfg.usdPorCredito,
+    mesesFechados: fechados,
+    mesAtual: fechados + 1,
+    tempo: anosEMeses(fechados),
+    salarioUsd: fechados * cfg.usdPorMes,
+    bonusCreditos,
+    bonusUsd: bonusCreditos * cfg.usdPorCredito,
+    totalUsd: fechados * cfg.usdPorMes + bonusCreditos * cfg.usdPorCredito,
+    meses,
+    aberto: { capturas: abertas, creditos: abertoCreditos, usd: abertoCreditos * cfg.usdPorCredito, semPreco: abertas.filter((a) => a.valor == null).map((a) => a.nome) },
+  };
+}
+
+// A parte do salário no Fechar o mês (muda `estado`, a cópia que fecharMesDoContrato faz): as capturas que ainda
+// não entraram em mês nenhum entram no mês `mes`, com o valor de agora (os Waifu Perks que elas têm agora contam como
+// ganhos; um perk posto depois numa pessoa já contada não entra). Devolve [{ nome, valor }].
+export function fecharMesDoSalario(estado, dados, mes) {
+  const capturas = [];
+  for (const c of capturasDoBonus(estado)) {
+    if (c.mes != null) continue;
+    const v = valorDoBonusDaCaptura(c.cp, dados);
+    c.cp.bonusMes = mes;
+    c.cp.bonusValor = v == null ? 0 : v;
+    capturas.push({ nome: c.nome, valor: c.cp.bonusValor });
+  }
+  return capturas;
+}
+
 // Tira dos descontos de Defense (marcados e tirados à mão) quem não está mais na build: companion removida, missão
 // ou luta de PvP apagada. `nomes` são as pessoas da build ('contractor' e o nome de cada companion, qualquer situação).
 export function podarRebates(compras, nomes) {
@@ -1432,6 +1567,8 @@ export function fecharMesDoContrato(estado, dados) {
   e.emprestimos = Array.isArray(e.emprestimos) ? e.emprestimos : [];
   const reg = mesDoEmprestimoAgora(R);
   if (reg) e.emprestimos.push({ descricao: '', contrato: n, ...reg });
+  // Contractor Salary: o salário do mês sai do contador; as capturas novas entram no bônus deste mês.
+  fecharMesDoSalario(e, dados, n);
   if (n >= 6) e.passaram180Dias = true;
   return e;
 }
@@ -2538,6 +2675,7 @@ export function calcular(estadoEntrada, dados) {
       gratisDe: cp.gratisDe || '',
       origemPvp: cp.comoPvp || '',
       perk: cp.perk || '',
+      ...bonusDoMes(cp),
     };
     // O tier com que a companion ganha veio (só para mostrar) e o tier atual de Pessoas e tags (vale na venda).
     if (cp.tierOriginal != null && normalizarTier(cp.tierOriginal) != null && String(normalizarTier(cp.tierOriginal)) !== String(t)) linha.tierOriginal = normalizarTier(cp.tierOriginal);
@@ -3036,7 +3174,7 @@ export function calcular(estadoEntrada, dados) {
           const op = ix.porId.get(it.id);
           itens.push({ tipo: 'perk', id: it.id, nome: op ? op.nome : String(it.id || ''), escolha: it.escolha || '' });
         } else if (it.tipo === 'companion' && txtInt(it.nome)) {
-          itens.push({ tipo: 'companion', nome: txtInt(it.nome), obra: it.obra || '', tier: normalizarTier(it.tier), papel: it.papel || 'companion', estado: it.estado || 'no séquito', ...(it.de ? { de: String(it.de) } : {}), ...(it.tierOriginal != null ? { tierOriginal: normalizarTier(it.tierOriginal) } : {}), ...(it.tierAtual != null && normalizarTier(it.tierAtual) != null ? { tierAtual: normalizarTier(it.tierAtual) } : {}) });
+          itens.push({ tipo: 'companion', nome: txtInt(it.nome), obra: it.obra || '', tier: normalizarTier(it.tier), papel: it.papel || 'companion', estado: it.estado || 'no séquito', ...(it.de ? { de: String(it.de) } : {}), ...(it.tierOriginal != null ? { tierOriginal: normalizarTier(it.tierOriginal) } : {}), ...(it.tierAtual != null && normalizarTier(it.tierAtual) != null ? { tierAtual: normalizarTier(it.tierAtual) } : {}), ...bonusDoMes(it) });
         }
       }
       if (itens.length && !TIPOS_PVP_COM_ITENS.includes(tipoB)) aviso('AVISO', 'PvP ' + nome + ': ' + (tipoB === 'aliado' ? 'fantasmas aliados não capturam ninguém' : 'quem defende não ganha capturas') + '; os itens desta luta não entram na build.');
@@ -3372,6 +3510,8 @@ export function calcular(estadoEntrada, dados) {
       tempest,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
+      // Contractor Salary: meses fechados no Caderno, salário e bônus das capturas.
+      salario: resumoDoSalario(estadoBruto, dados),
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,

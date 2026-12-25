@@ -89,6 +89,8 @@ export function linhaDeCompanion(l) {
   if (l.tierFinal != null) campos.push('tier-final ' + l.tierFinal);
   // Tier atual de Pessoas e tags: só aparece; os valores da linha seguem o tier acima.
   if (l.tierAtual != null) campos.push('tier-atual ' + l.tierAtual);
+  // Contractor Salary: o mês fechado em que a captura entrou no bônus e o valor dela em créditos (congelado ali).
+  if (l.bonusMes) campos.push('mes-do-bonus ' + l.bonusMes, 'bonus ' + (l.bonusValor || 0));
   campos.push('saldo ' + l.saldo);
   return campos.join(' | ');
 }
@@ -146,7 +148,7 @@ function campoDeItemDeMissao(it) {
   const p = (x) => limparTexto(x).replace(/;/g, ',');
   let txt = it.tipo === 'perk'
     ? 'perk ' + p(it.nome) + (it.escolha ? ' [' + p(it.escolha).replace(/\]/g, ')') + ']' : '')
-    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].concat(it.de ? ['de ' + p(it.de)] : []).concat(it.tierOriginal != null ? ['original T' + it.tierOriginal] : []).concat(it.tierAtual != null ? ['atual T' + it.tierAtual] : []).join('; ');
+    : 'companion ' + [p(it.nome), p(it.obra || '-'), 'tier ' + (it.tier == null ? '?' : it.tier), it.papel || 'companion', it.estado || 'no séquito'].concat(it.de ? ['de ' + p(it.de)] : []).concat(it.tierOriginal != null ? ['original T' + it.tierOriginal] : []).concat(it.tierAtual != null ? ['atual T' + it.tierAtual] : []).concat(it.bonusMes ? ['bonus mês ' + it.bonusMes + ': ' + (it.bonusValor || 0)] : []).join('; ');
   if (it.recusado) txt += '; recusado +' + (it.valor || 0) + (it.valorImg ? ' + ' + it.valorImg + ' IMG' : '');
   return txt;
 }
@@ -176,6 +178,8 @@ export function lerItemDeMissao(tipo, v, buscarPerk) {
     if (orig && normalizarTier(orig[1]) != null) item.tierOriginal = normalizarTier(orig[1]);
     const atual = resto.map((x) => /^(?:atual|current)\s+T?(\S+)$/i.exec(x)).find(Boolean);
     if (atual && normalizarTier(atual[1]) != null) item.tierAtual = normalizarTier(atual[1]);
+    const bonus = resto.map((x) => /^bonus\s+(?:m[eê]s|month)\s+(\d+):\s*(\d+)$/i.exec(x)).find(Boolean);
+    if (bonus && Number(bonus[1]) > 0) { item.bonusMes = Number(bonus[1]); item.bonusValor = Number(bonus[2]); }
   }
   if (recusa) item.recusado = true;
   return { item, valor, valorImg };
@@ -262,6 +266,11 @@ function renderizarEmPortugues(r, dados) {
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
   if (rs.passaram180Dias) out.push('180 dias como contractor: passaram');
   if (rs.mesesDeContrato) out.push('Meses de contrato: ' + rs.mesesDeContrato);
+  // Contractor Salary: só para quem lê (a importação recalcula pelo que está nas capturas e nos meses acima).
+  if (rs.salario && rs.salario.mesesFechados > 0) {
+    out.push('Salário pago (USD): ' + rs.salario.salarioUsd);
+    out.push('Bônus de captura (USD): ' + rs.salario.bonusUsd);
+  }
   // Tempest Jewelry: quem usa joia. Só sai o que foge do padrão: contractor e parceiro marcados, e as pessoas do
   // séquito marcadas ou desmarcadas à mão ("Tempest, quem usa: contractor | com joia: Ana; Bruno | sem joia: Carla").
   if (rs.tempest) {
@@ -629,6 +638,8 @@ export function importarTexto(texto, dados) {
         case 'estado': c.estado = v; break;
         case 'gratis-de': c.gratisDe = v; break;
         case 'tier-atual': if (normalizarTier(v) != null) c.tierAtual = normalizarTier(v); break;
+        case 'mes-do-bonus': if (Math.trunc(numero(v) || 0) > 0) c.bonusMes = Math.trunc(numero(v)); break;
+        case 'bonus': c.bonusValor = Math.max(0, Math.trunc(numero(v) || 0)); break;
         default: break;
       }
     }
@@ -873,7 +884,7 @@ const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', '
 const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
   'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
-  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', '180 dias como contractor': '180 days as contractor', 'Meses de contrato': 'Contract months', 'Tempest, quem usa': 'Tempest, wearing',
+  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', '180 dias como contractor': '180 days as contractor', 'Meses de contrato': 'Contract months', 'Salário pago (USD)': 'Salary paid (USD)', 'Bônus de captura (USD)': 'Capture bonus (USD)', 'Tempest, quem usa': 'Tempest, wearing',
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
   'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
@@ -895,7 +906,7 @@ const TXEN_CAMPOS = {
   local: 'location', escopo: 'scope', categoria: 'category', situacao: 'state', recompensa: 'reward', obrigatoria: 'mandatory', objetivo: 'objective',
   condicao: 'condition', outras: 'other', tipo: 'type', resultado: 'result', quando: 'when', oponente: 'opponent', estilo: 'style', premio: 'prize',
   aposta: 'wager', perda: 'loss', aliados: 'allies', lutaram: 'fought', baixas: 'casualties', conheceu: 'met', notas: 'notes', valor: 'value',
-  devedor: 'owed', pontos: 'points', origem: 'origin', paga: 'pays',
+  devedor: 'owed', pontos: 'points', origem: 'origin', paga: 'pays', 'mes-do-bonus': 'bonus-month', bonus: 'bonus',
   mes: 'month', contrato: 'contract', juros: 'interest', isento: 'waived', 'todo-mes': 'every-month', taxa: 'rate', pago: 'paid', 'do-saldo': 'from-balance', 'no-emprestimo': 'onto-loan', divida: 'debt',
 };
 const TXEN_VALORES = {
@@ -991,7 +1002,7 @@ function txenItem(tipo, v, d) {
     if (tipo === 'perk') return i === 0 ? txenCabeca(x, d) : x;
     if (i === 3) return (d.valores[d.para === 'en' ? 'papel' : 'role'] || {})[x] || x;
     if (i === 4) return (d.valores[d.para === 'en' ? 'estado' : 'status'] || {})[x] || x;
-    if (i > 4) return d.para === 'en' ? x.replace(/^de /, 'of ').replace(/^atual T/, 'current T') : x.replace(/^of /, 'de ').replace(/^current T/, 'atual T');
+    if (i > 4) return d.para === 'en' ? x.replace(/^de /, 'of ').replace(/^atual T/, 'current T').replace(/^bonus mês /, 'bonus month ') : x.replace(/^of /, 'de ').replace(/^current T/, 'atual T').replace(/^bonus month /, 'bonus mês ');
     return x;
   }).join('; ');
 }

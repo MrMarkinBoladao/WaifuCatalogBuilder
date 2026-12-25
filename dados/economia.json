@@ -1160,5 +1160,12 @@
   "referencia": "regras-basicas.md#Intensity Buybacks",
   "diasDeContrato": 180,
   "precoPorPonto": 500
+ },
+ "salario": {
+  "verificado": true,
+  "referencia": "regras-basicas.md#Contractor Salary",
+  "usdPorMes": 10000,
+  "usdPorCredito": 100,
+  "diasPorMes": 30
  }
 }

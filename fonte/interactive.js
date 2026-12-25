@@ -166,6 +166,10 @@ export function importarDoInteractive(texto, dados) {
     if ((m = t.match(RX_INT.chargen))) { estado.chargenEncerrado = true; if (m[1]) estado.passaram180Dias = true; continue; }
     // Copiar build do Builder: "Contract month 3 (2 months since chargen)", o Tempo de contrato do Caderno.
     if ((m = t.match(/^Contract month \d+ \((\d+) months? since chargen\)$/))) { estado.mesesDeContrato = parseInt(m[1], 10); continue; }
+    // Copiar build do Builder: o bloco do salário, perto do saldo. "Contractor Salary: 4 years 6 months of contract",
+    // "10,000 USD per month, 54 months paid = 540,000 USD" (é dela que sai o Tempo de contrato) e o bônus somado.
+    if (/^Contractor Salary: .* of contract$/.test(t) || /^Capture bonus so far: [\d,]+ USD$/.test(t)) continue;
+    if ((m = t.match(/^[\d,]+ USD per month, ([\d,]+) months? paid = [\d,]+ USD$/))) { estado.mesesDeContrato = parseInt(m[1].replace(/,/g, ''), 10); continue; }
     if ((m = t.match(RX_INT.emprestimo))) { estado.emprestimo = Math.round(Number(m[1])); continue; }
     if ((m = t.match(RX_INT.intensidade))) { secao = 'Intensity'; modo = 'intensidade'; continue; }
     if (CABECALHOS_INTERACTIVE.has(t)) { secao = t; modo = null; continue; }
