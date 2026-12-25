@@ -454,7 +454,7 @@ test('180 dias: texto e build de colar voltam iguais (contador sem marca à mão
   assert.equal(calcular(volta, D).resumo.passaram180Dias, true);
   assert.equal(exportarTexto(volta, D), txt);
   const colar = gerarBuildColar(calcular(e, D));
-  assert.match(colar, /^Chargen finished, 180\+ days have passed$/m);
+  assert.match(colar, /^Chargen finished$/m);
   assert.match(colar, /^Contractor Salary: 8 months of contract$/m);
   // Com recompra paga e o bloco Avisos sem o erro dos 180 dias, o texto antigo não vira marca à mão quando o contador já conta.
   e.intensity = ['intensity/hardcore'];
@@ -466,4 +466,43 @@ test('180 dias: texto e build de colar voltam iguais (contador sem marca à mão
   const t3 = exportarTexto(m, D);
   assert.match(t3, /^180 dias como contractor: passaram$/m);
   assert.equal(importarTexto(t3, D).estado.passaram180Dias, true);
+});
+
+test('build de colar: "180+ days have passed" só com a caixinha marcada à mão e menos de 6 meses; importação refaz a caixinha', async () => {
+  const { importarDoInteractive } = await import('../fonte/interactive.js');
+  const ler = (txt) => { const r = importarDoInteractive(txt, D); return r.estado || r; };
+  // À mão, com 2 meses: a frase fica, e a importação marca a caixinha.
+  const mao = base();
+  mao.passaram180Dias = true;
+  mao.mesesDeContrato = 2;
+  const c1 = gerarBuildColar(calcular(mao, D));
+  assert.match(c1, /^Chargen finished, 180\+ days have passed$/m);
+  assert.match(c1, /^Contractor Salary: 2 months of contract$/m);
+  const v1 = ler(c1);
+  assert.equal(v1.passaram180Dias, true);
+  assert.equal(v1.mesesDeContrato, 2);
+  // À mão, sem meses: a frase fica.
+  mao.mesesDeContrato = 0;
+  assert.match(gerarBuildColar(calcular(mao, D)), /^Chargen finished, 180\+ days have passed$/m);
+  // À mão e com 6 meses, ou só pelo contador com 9: sem a frase; a importação marca pelos meses.
+  for (const [manual, meses] of [[true, 6], [false, 9]]) {
+    const e = base();
+    e.passaram180Dias = manual;
+    e.mesesDeContrato = meses;
+    const c = gerarBuildColar(calcular(e, D));
+    assert.match(c, /^Chargen finished$/m);
+    assert.doesNotMatch(c, /180\+ days/);
+    const v = ler(c);
+    assert.equal(v.mesesDeContrato, meses);
+    assert.equal(calcular(v, D).resumo.passaram180Dias, true);
+  }
+  // Sem a caixinha e com 5 meses: nada de 180 dias.
+  const cinco = base();
+  cinco.mesesDeContrato = 5;
+  const c5 = gerarBuildColar(calcular(cinco, D));
+  assert.match(c5, /^Chargen finished$/m);
+  assert.equal(calcular(ler(c5), D).resumo.passaram180Dias, false);
+  // Build antiga com a frase e sem bloco do salário continua marcando a caixinha.
+  const velha = gerarBuildColar(calcular(base(), D)).replace('Chargen finished\n', 'Chargen finished, 180+ days have passed\n');
+  assert.equal(ler(velha).passaram180Dias, true);
 });

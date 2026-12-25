@@ -180,14 +180,18 @@ test('texto wcb/1 (pt e en) e código da build guardam os meses e o bônus de ca
   assert.deepEqual(sal(doCodigo), s);
 });
 
-test('build de colar: o tempo em anos e meses e o salário perto do saldo, sem nomes; a linha do chargen não muda', () => {
+test('build de colar: o tempo em anos e meses e o salário perto do saldo, sem nomes; com 6 meses ou mais, o chargen fica sem os 180 dias', () => {
   const e = buildDeTeste();
   const colar = gerarBuildColar(calcular(e, D));
-  assert.match(colar, /^Chargen finished, 180\+ days have passed$/m);
+  assert.match(colar, /^Chargen finished$/m);
+  assert.doesNotMatch(colar, /180\+ days/);
   assert.doesNotMatch(colar, /since chargen/);
   assert.match(colar, /^Contractor Salary: 4 years 6 months of contract\n10,000 USD per month, 54 months paid = 540,000 USD\nCapture bonus so far: 110,000 USD\n\nFinal balance /m);
   assert.doesNotMatch(colar, /bonus month|Megumin\(T6\).*bonus/);
-  assert.equal((importarDoInteractive(colar, D).estado || importarDoInteractive(colar, D)).mesesDeContrato, 54);
+  const im = importarDoInteractive(colar, D).estado || importarDoInteractive(colar, D);
+  assert.equal(im.mesesDeContrato, 54);
+  // A caixinha dos 180 dias volta pelos meses do bloco do salário.
+  assert.equal(calcular(im, D).resumo.passaram180Dias, true);
   // Um ano certo e um mês só.
   const um = base();
   um.mesesDeContrato = 12;
