@@ -32,6 +32,7 @@ const TIER = '(\\d+|[XYZ])';
 const RX_INT = {
   mundo: /^Starting World:\s*(.*)$/,
   budget: /^Starting budget\s+(-?\d+(?:\.\d+)?)$/,
+  chargen: /^Chargen finished(,\s*180\+ days have passed)?$/i,
   emprestimo: /^Took a loan for\s+(-?\d+(?:\.\d+)?)\s+credits$/,
   intensidade: /^Intensity\s*\[(-?\d+(?:\.\d+)?)\]$/,
   opcaoInt: /^(.*\S)\s+(-?\d+(?:\.\d+)?)$/,
@@ -160,6 +161,9 @@ export function importarDoInteractive(texto, dados) {
     }
     if (/^Start mode:\s*Danger Rating X\b/i.test(t)) { estado.drx = true; continue; }
     if ((m = t.match(RX_INT.budget))) { budgetInteractive = Number(m[1]); continue; }
+    // Copiar build do Builder: "Chargen finished", com ", 180+ days have passed" quando os 180 dias do Intensity
+    // Buybacks estão marcados no Caderno.
+    if ((m = t.match(RX_INT.chargen))) { estado.chargenEncerrado = true; if (m[1]) estado.passaram180Dias = true; continue; }
     if ((m = t.match(RX_INT.emprestimo))) { estado.emprestimo = Math.round(Number(m[1])); continue; }
     if ((m = t.match(RX_INT.intensidade))) { secao = 'Intensity'; modo = 'intensidade'; continue; }
     if (CABECALHOS_INTERACTIVE.has(t)) { secao = t; modo = null; continue; }

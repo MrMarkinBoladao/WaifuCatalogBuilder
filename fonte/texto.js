@@ -255,6 +255,7 @@ function renderizarEmPortugues(r, dados) {
   if (rs.tiersDosContractors && rs.tiersDosContractors.contractor && rs.tiersDosContractors.contractor.atual != null) out.push('Tier atual do contractor: ' + rs.tiersDosContractors.contractor.atual);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
+  if (rs.passaram180Dias) out.push('180 dias como contractor: passaram');
   // Tempest Jewelry: quem usa joia. Só sai o que foge do padrão: contractor e parceiro marcados, e as pessoas do
   // séquito marcadas ou desmarcadas à mão ("Tempest, quem usa: contractor | com joia: Ana; Bruno | sem joia: Carla").
   if (rs.tempest) {
@@ -366,7 +367,7 @@ function partirCampos(resto) {
   return resto.split(' | ').map((p) => p.trim()).filter((p) => p !== '');
 }
 
-// O aviso dos 180 dias do Intensity Buybacks no bloco Avisos, em português ou inglês, no texto novo ou no antigo.
+// O erro (antes, aviso) dos 180 dias do Intensity Buybacks no bloco Avisos, em português ou inglês, novo ou antigo.
 const AVISO_DOS_180_DIAS = /Intensity Buybacks\b.*\b180\b.*\b(dias|days)\b/i;
 
 function numero(s) {
@@ -450,6 +451,7 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Tier atual do contractor') { if (normalizarTier(v) != null) estado.tierAtualContractor = normalizarTier(v); }
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
     else if (m[1] === 'DR X, 7 dias') estado.drxSeteDias = /acabaram/i.test(v);
+    else if (m[1] === '180 dias como contractor') estado.passaram180Dias = /passaram/i.test(v);
     else if (m[1] === 'Tempest, quem usa') {
       // "contractor, parceiro | com joia: Ana; Bruno | sem joia: Carla"; saves antigos traziam "séquito N".
       const partes = v.split('|').map((x) => x.trim());
@@ -790,9 +792,9 @@ export function importarTexto(texto, dados) {
     }
     estado.recompras.push({ id: op.id, pontos: numero(c.pontos) || 0 });
   }
-  // Caixinha dos 180 dias do Intensity Buybacks: não sai no texto nem na build de colar, de propósito. Com o chargen
-  // encerrado e pontos pagos, o aviso dos 180 dias só some do bloco Avisos quando ela está marcada; então, se o bloco
-  // Avisos veio e não tem esse aviso, ela volta marcada. Texto sem bloco Avisos fica com ela desmarcada.
+  // Caixinha dos 180 dias do Intensity Buybacks: o texto novo traz "180 dias como contractor: passaram" no Resumo.
+  // Texto da versão anterior (sem essa linha): com o chargen encerrado e pontos pagos, o erro dos 180 dias só sumia do
+  // bloco Avisos com ela marcada; então, se o bloco Avisos veio e não tem esse erro, ela volta marcada.
   const avisosDoTexto = blocos.get('Avisos');
   if (estado.chargenEncerrado && avisosDoTexto && estado.recompras.some((r) => Math.trunc(Number(r.pontos) || 0) > 0) && !avisosDoTexto.some((l) => AVISO_DOS_180_DIAS.test(l))) {
     estado.passaram180Dias = true;
@@ -857,7 +859,7 @@ const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', '
 const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
   'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
-  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', 'Tempest, quem usa': 'Tempest, wearing',
+  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', '180 dias como contractor': '180 days as contractor', 'Tempest, quem usa': 'Tempest, wearing',
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
   'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
@@ -867,6 +869,7 @@ const TXEN_CHAVES = {
 const TXEN_VALOR_DA_CHAVE = {
   Chargen: { encerrado: 'finished' },
   'DR X, 7 dias': { acabaram: 'over' },
+  '180 dias como contractor': { passaram: 'passed' },
   'Dívida': { sim: 'yes', 'não': 'no' },
   'Contractor no séquito': { 'não': 'no' },
 };
