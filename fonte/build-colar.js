@@ -481,9 +481,10 @@ export function gerarBuildColar(r, opcoes = {}) {
   // fechados e o bônus de captura somado, sem nomes nem uma linha por mês.
   if (rs.chargenEncerrado && rs.salario && rs.salario.mesesFechados > 0) out.push(...salarioColar(rs.salario), '');
   const travado = rs.drx && rs.chargenEncerrado && !rs.drx.seteDias ? rs.drx.reservado || 0 : 0;
-  // Até os 7 dias: o que já pode ser usado e, entre parênteses, a sobra travada ("Final balance 551 (+1185 locked)").
-  // Pelo livro só os créditos esperam ("any leftover credits"); os IMG Tickets saem como sempre, quando há.
-  out.push('Final balance ' + (travado > 0 ? c.saldoFinal - travado + ' (+' + travado + ' locked)' : c.saldoFinal) + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
+  // Até os 7 dias: o saldo total (o mesmo do último colchete) e, entre parênteses, quanto dele é a sobra travada
+  // ("Final balance 1736 (1185 locked)"). Pelo livro só os créditos esperam ("any leftover credits"); os IMG Tickets
+  // saem como sempre, quando há.
+  out.push('Final balance ' + c.saldoFinal + (travado > 0 ? ' (' + travado + ' locked)' : '') + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
   if (travado > 0) out.push('The remaining DRX budget (' + travado + ') unlocks when the 7 days (' + (rs.drx.esperaHoras || 168) + ' hours) pass.');
   const ea = c.emAndamento;
   if (ea && ea.n > 0) out.push('Captures in progress (' + ea.n + '): +' + ea.creditos + (ea.img > 0 ? ' +' + ea.img + ' IMG' : '') + ' when captured, not in the balance yet');
