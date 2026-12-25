@@ -1997,7 +1997,7 @@ function painelContractors() {
     if (chave === 'contractor') {
       nome = E.contractor || t('contratos.voce');
       origem = resumoDaOrigem(E.origem);
-      papel = t('contratos.voce');
+      papel = E.contractor ? t('contratos.voce') : '';
     } else if (chave === 'parceiro' && E.drx) {
       nome = (par && par.nome) || t('contratos.parSemNome');
       origem = par ? 'Walk-In · ' + (par.obra ? par.obra + ' · ' : '') + 'T' + par.tier : t('contratos.semOrigem');
@@ -2014,7 +2014,7 @@ function painelContractors() {
       papel = t('contratos.amigo');
     }
     const n = k + 1;
-    return '<li class="linha-contractor"><span class="marca">' + esc(t('contratos.numero', n)) + '</span> <b>' + esc(nome) + '</b> <span class="dica">' + esc(papel + ' · ' + origem) + '</span>' +
+    return '<li class="linha-contractor"><span class="marca">' + esc(t('contratos.numero', n)) + '</span> <b>' + esc(nome) + '</b> <span class="dica">' + esc([papel, origem].filter(Boolean).join(' · ')) + '</span>' +
       '<span class="ordem-missao">' +
       '<button class="btn seta" data-a="ord-mover" data-id="' + esc(chave) + '" data-v="-1" data-foco="ord-subir:' + esc(chave) + '"' + (k === 0 ? ' disabled' : '') + ' title="' + esc(t('contratos.subir')) + '" aria-label="' + esc(t('contratos.subir') + ': ' + nome) + '">↑</button>' +
       '<button class="btn seta" data-a="ord-mover" data-id="' + esc(chave) + '" data-v="1" data-foco="ord-descer:' + esc(chave) + '"' + (k === ordem.length - 1 ? ' disabled' : '') + ' title="' + esc(t('contratos.descer')) + '" aria-label="' + esc(t('contratos.descer') + ': ' + nome) + '">↓</button></span></li>';
@@ -4602,8 +4602,11 @@ function renderLivro() {
     for (const l of R.intensity.linhas) corpo += '<tr><td>' + esc(l.nome) + '</td><td class="n">' + esc(comSinal(l.valor)) + '</td></tr>';
     corpo += '<tr class="sub"><td>' + esc(t('livro.conta')) + '</td><td class="n">' + R.intensity.base + ' ' + (R.intensity.soma >= 0 ? '+' : '−') + ' ' + Math.abs(R.intensity.soma) + ' = ' + R.intensity.conta + '</td></tr></tbody></table>';
     for (const b of R.blocos) {
+      // O par do DR X é contractor e não custa nada: fica fora da tabela de Companions (está nos Contractors da conta).
+      const linhasB = E.drx && b.categoria === 'companions' ? b.linhas.filter((l) => l.entrada !== 'drx') : b.linhas;
+      if (!linhasB.length && b.linhas.length) continue;
       corpo += '<table><caption>' + esc(b.titulo) + '</caption><thead><tr><th>' + esc(t('livro.opcao')) + '</th><th class="n">' + esc(t('livro.valor')) + '</th><th class="n">' + esc(t('livro.saldo')) + '</th></tr></thead><tbody>';
-      for (const l of b.linhas) {
+      for (const l of linhasB) {
         let valor = '';
         if (b.categoria === 'companions') valor = valorDaLinhaCompanion(l);
         else if (l.tipo === 'waifuPerk') valor = valorDaLinhaWaifuPerk(l);

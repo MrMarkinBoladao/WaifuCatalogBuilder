@@ -60,6 +60,12 @@ test('DR X: o par é contractor, não companion, e entra na seção Origin ao la
   assert.match(txt, /Everlasting Tune-Up and Scarlet Asger de Archon as Contractor 2 \(Walk-In of TY\)\./);
 });
 
+test('DR X: sem a origem do contractor ainda, o par sai numa seção Origin só dele', () => {
+  const txt = gerarBuildColar(calcular(drx({ origem: null }), D));
+  assert.match(txt, /\nOrigin\nScarlet Asger de Archon \(Walk-In\) of TY from Wolf of the Blood Moon\n\nLures\n/);
+  assert.equal(txt.match(/\(Walk-In\) of TY/g).length, 1);
+});
+
 test('DR X: com o par como Contractor 1, a Origin e o resumo seguem a ordem, e a importação a refaz', () => {
   const R = calcular(drx({ ordemContractors: ['parceiro', 'contractor'] }), D);
   const txt = gerarBuildColar(R);
