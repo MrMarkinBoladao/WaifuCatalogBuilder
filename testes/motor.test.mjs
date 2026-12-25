@@ -41,13 +41,12 @@ test('budget inicial vem da tabela por Intensity e DR; Cash In Hand soma ao budg
   assert.equal(r2.resumo.budgetInicial, r.resumo.budgetInicial + 50);
 });
 
-test('empréstimo acima do limite da build inicial é erro; limite por Intensity', () => {
-  const r = calcular(base({ intensity: ['intensity/hardcore', 'intensity/open-exploration'], emprestimo: 401 }), dados);
+test('empréstimo na criação é erro (só depois do chargen); limite por Intensity', () => {
+  const r = calcular(base({ intensity: ['intensity/hardcore', 'intensity/open-exploration'], emprestimo: 100 }), dados);
   assert.equal(r.resumo.limiteEmprestimo, 400);
-  assert.ok(avisosDe(r, 'ERRO').some((t) => /acima do limite/.test(t)));
-  const ok = calcular(base({ intensity: ['intensity/hardcore', 'intensity/open-exploration'], emprestimo: 400 }), dados);
+  assert.ok(avisosDe(r, 'ERRO').some((t) => /^Empréstimo na criação \(100\): pelo livro \(Loans\), empréstimo só existe depois do chargen/.test(t)));
+  const ok = calcular(base({ intensity: ['intensity/hardcore', 'intensity/open-exploration'] }), dados);
   assert.equal(avisosDe(ok, 'ERRO').length, 0);
-  assert.equal(ok.conferencia.saldoFinal, ok.resumo.budgetInicial + 400);
 });
 
 test('saldo negativo é dívida e gera [ERRO]', () => {
@@ -78,7 +77,7 @@ test('requisito de id, de compras repetidas e declarado', () => {
   assert.ok(avisosDe(sem, 'ERRO').some((t) => /Mystic Tattoo exige Seal of Approval/.test(t)));
   const um = calcular(base({ compras: [{ id: 'outros-perks/pocket-apartment' }, { id: 'outros-perks/sweet-home' }] }), dados);
   assert.ok(avisosDe(um, 'ERRO').some((t) => /Sweet Home exige Pocket Apartment comprado 2 vezes/.test(t)));
-  const dois = calcular(base({ emprestimo: 50, compras: [{ id: 'outros-perks/pocket-apartment', quantidade: 2 }, { id: 'outros-perks/sweet-home' }] }), dados);
+  const dois = calcular(base({ dr: 4, compras: [{ id: 'outros-perks/pocket-apartment', quantidade: 2 }, { id: 'outros-perks/sweet-home' }] }), dados);
   assert.equal(avisosDe(dois, 'ERRO').length, 0);
   const decl = calcular(base({ compras: [{ id: 'lures/dirty-minds' }] }), dados);
   assert.equal(avisosDe(decl, 'ERRO').length, 0);

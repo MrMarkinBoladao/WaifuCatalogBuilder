@@ -1204,6 +1204,8 @@ export function estadoVazio() {
     drxSeteDias: false,
     // Intensity Buybacks: os 180 dias de contrato já passaram (desbloqueia os buybacks).
     passaram180Dias: false,
+    // Tempo de contrato: meses (30 dias) fechados desde o chargen com o botão Fechar o mês do Caderno.
+    mesesDeContrato: 0,
     // Tempest Jewelry: quem usa joia, para o limite de joias sem uso. sequito null = contar o séquito sozinho.
     tempest: { contractor: false, parceiro: false, sequito: null, quem: {} },
     // { nome, local, escopo, categoria, situacao, creditos, img, itens, outras } — só as concluídas pagam.
@@ -1322,7 +1324,17 @@ export function emprestimosAbertos(estado, emprestimo, bonusEmprestado) {
   if (bonusEmprestado > 0) ls.push({ chave: 'bonus', nome: '', ref: 'Cash Still Rules', valor: bonusEmprestado, resta: bonusEmprestado });
   const lista = (estado && estado.emprestimos) || [];
   const pagamentos = [];
+  let meses = 0;
   lista.forEach((a, i) => {
+    // Mês do empréstimo: os juros que não saíram dos créditos entram no saldo devedor como uma linha própria.
+    if (a && a.mes) {
+      meses += 1;
+      const j = Math.max(0, Math.trunc(Number(a.emprestimo) || 0));
+      const nome = String(a.descricao || '').trim();
+      const contrato = Math.trunc(Number(a.contrato) || 0) > 0 ? Math.trunc(Number(a.contrato)) : null;
+      if (j > 0) ls.push({ chave: i, mes: meses, ...(contrato ? { contrato } : {}), nome, ref: nome || (contrato ? 'Contract month ' + contrato : 'Loan month ' + meses), valor: j, resta: j });
+      return;
+    }
     const v = Math.trunc(Number(a && a.valor) || 0);
     if (v > 0) ls.push({ chave: i, nome: String(a.descricao || '').trim(), ref: String(a.descricao || '').trim(), valor: v, resta: v });
     else if (v < 0) pagamentos.push({ v: -v, paga: String(a.paga || '').trim() });
@@ -1354,6 +1366,70 @@ export function dividirJuros(juros, saldoCreditos, devedor, limite) {
   return { credito, emprestimo, divida: resto - emprestimo };
 }
 export const LIMITE_POR_MUNDO = 100;
+
+// Juros de um mês do empréstimo (Loans): a cada 30 dias, a taxa sobre o saldo devedor daquele momento, arredondada
+// para cima (o documento não diz como arredondar; créditos são inteiros). Se os juros forem menos da metade do que foi
+// pago do principal naquele mês, o mês sai sem juros, a não ser com Interest Enforced (`todoMes`).
+export function jurosDoMes(devedor, pagoNoMes, taxa, todoMes) {
+  const d = Math.max(0, Math.trunc(Number(devedor) || 0));
+  const p = Math.max(0, Math.trunc(Number(pagoNoMes) || 0));
+  const juros = Math.ceil(Math.round(d * (Number(taxa) || 0) * 100) / 10000);
+  const isento = !todoMes && juros > 0 && juros * 2 < p;
+  return { juros, isento, cobrado: isento ? 0 : juros };
+}
+
+// O registro que o botão Fechar o mês (Tempo de contrato, no Caderno) guarda em estado.emprestimos: os juros do mês e para onde foram
+// (dividirJuros). `pago` é o que foi pago do principal no mês; `taxa` e `todoMes` são as regras daquele mês.
+export function fecharMesDoEmprestimo({ devedor, pagoNoMes, taxa, todoMes, saldoCreditos, limite }) {
+  const j = jurosDoMes(devedor, pagoNoMes, taxa, todoMes);
+  const div = dividirJuros(j.cobrado, saldoCreditos, devedor, limite);
+  return { mes: true, juros: j.juros, isento: j.isento, taxa: Number(taxa) || 0, todoMes: !!todoMes, pago: Math.max(0, Math.trunc(Number(pagoNoMes) || 0)), credito: div.credito, emprestimo: div.emprestimo, divida: div.divida };
+}
+
+// Taxa e regra dos juros agora: 12,5% (Loans), 20% com Cash Still Rules, juros todo mês com Interest Enforced. Uma
+// Intensity paga por inteiro no Intensity Buybacks (depois dos 180 dias) perde o efeito.
+// `idsIntensity` (opcional): as Intensity que valem de fato na build (o motor tira, por exemplo, as que o DR X proíbe).
+export function regraDeJuros(estado, dados, idsIntensity) {
+  const eco = (dados && dados.economia) || {};
+  const cfg = eco.regrasDeIntensity || {};
+  const ids = new Set(idsIntensity || (estado && estado.intensity) || []);
+  const liberado = !!(estado && estado.chargenEncerrado && estado.passaram180Dias === true);
+  const pontosPagos = (id) => (liberado ? ((estado && estado.recompras) || []).filter((r) => r && r.id === id).reduce((a, r) => a + Math.max(0, Math.trunc(Number(r.pontos) || 0)), 0) : 0);
+  const valorDe = (id) => {
+    for (const cat of Object.values((dados && dados.categorias) || {})) {
+      const op = (cat.opcoes || []).find((o) => o.id === id);
+      if (op) return (op.efeitos || []).filter((e) => e.tipo === 'intensity').reduce((a, e) => a + e.valor, 0);
+    }
+    return 0;
+  };
+  const estado1 = (id) => {
+    if (!id || !ids.has(id)) return { tem: false, recomprada: false };
+    const recomprada = pontosPagos(id) >= Math.max(1, valorDe(id));
+    return { tem: !recomprada, recomprada };
+  };
+  const csr = estado1(cfg.bonusViraEmprestimo);
+  const ie = estado1(cfg.jurosTodoMes);
+  const base = (eco.emprestimo && eco.emprestimo.jurosPor30Dias) || 12.5;
+  return {
+    taxa: csr.tem ? cfg.jurosBonusViraEmprestimo || 20 : base,
+    todoMes: ie.tem,
+    cashStillRules: csr.tem,
+    cashStillRulesRecomprada: csr.recomprada,
+    interestEnforcedRecomprada: ie.recomprada,
+  };
+}
+
+// Mundos novos que sobem o limite de empréstimo: cada mundo conta uma vez, e o mundo inicial não é novo.
+export function mundosNovosVisitados(estado) {
+  const inicial = normalizarNome((estado && estado.mundo) || '').toLowerCase();
+  const vistos = new Set();
+  for (const m of (estado && estado.mundosVisitados) || []) {
+    const n = normalizarNome((m && m.mundo) || '').toLowerCase();
+    if (!n || n === inicial) continue;
+    vistos.add(n);
+  }
+  return vistos.size;
+}
 const MOTIVO_SEM_REBATE = {
   vendida: 'vendida: o desconto se perde',
   morta: 'morta: perdeu-se do séquito',
@@ -1531,9 +1607,6 @@ export function calcular(estadoEntrada, dados) {
   const limiteBase = limiteEmprestimoInicial(eco, intensity);
   const limite = limiteBase == null ? null : limiteBase + efeitoLimite;
   const emprestimo = Math.max(0, Math.trunc(Number(estado.emprestimo) || 0));
-  if (limite != null && emprestimo > limite) {
-    aviso('ERRO', 'Empréstimo na criação (' + emprestimo + ') acima do limite da build inicial (' + limite + ').');
-  }
 
   // --- Posse: compras explícitas + origem
   const contagem = new Map();
@@ -2967,12 +3040,46 @@ export function calcular(estadoEntrada, dados) {
     });
     blocos.push({ categoria: 'batalhas-pvp', titulo: 'PvP Rewards', linhas: ls, subtotal: { gastos: sg, ganhos: sn } });
   }
-  // Empréstimos e pagamentos depois do chargen
-  const emprestimos = (estado.emprestimos || []).filter((a) => a && Math.trunc(Number(a.valor) || 0) !== 0);
+  // Empréstimos, pagamentos e meses do empréstimo depois do chargen (Loans). Tudo é um saldo devedor só.
+  const regraJ = regraDeJuros(estado, dados, idsIntensity);
+  const emprestimos = (estado.emprestimos || []).filter((a) => a && (a.mes || Math.trunc(Number(a.valor) || 0) !== 0));
+  const mundosVisitados = (estado.mundosVisitados || []).filter((m) => m && String(m.mundo || '').trim());
+  const mundosNovos = mundosNovosVisitados(estado);
+  const limiteAtual = limite == null ? null : Math.min(LIMITE_EMPRESTIMO_MAXIMO, Math.max(limite, limite + LIMITE_POR_MUNDO * mundosNovos));
   let devedor = emprestimo + bonusEmprestado;
+  let pagoNoMes = 0;
+  let meses = 0;
+  const acimaDoLimite = []; // empréstimo novo com o saldo já acima do limite (overcapped)
+  const passaDoLimite = []; // empréstimo novo maior do que cabia no limite
   if (emprestimos.length) {
     const ls = emprestimos.map((a) => {
+      if (a.mes) {
+        meses += 1;
+        const n = (x) => Math.max(0, Math.trunc(Number(x) || 0));
+        const taxa = Number(a.taxa) || regraJ.taxa;
+        const todoMes = a.todoMes === true;
+        const credito = n(a.credito), noEmprestimo = n(a.emprestimo), divida = n(a.divida);
+        const certo = jurosDoMes(devedor, pagoNoMes, taxa, todoMes);
+        const juros = n(a.juros);
+        const isento = a.isento === true;
+        if (juros !== certo.juros || isento !== certo.isento || (isento ? credito + noEmprestimo + divida : credito + noEmprestimo + divida - juros) !== 0) {
+          aviso('AVISO', 'Mês ' + meses + ' do empréstimo: com o saldo devedor de ' + devedor + ' e ' + pagoNoMes + ' pagos no mês, a regra dá ' + (certo.isento ? 'mês sem juros' : certo.juros + ' de juros') + '. Algo mudou antes dele: remova esse mês do empréstimo, volte um mês no Tempo de contrato e feche o mês de novo.');
+        }
+        if (!todoMes && regraJ.todoMes) aviso('AVISO', 'Mês ' + meses + ' do empréstimo fechado sem Interest Enforced, mas a build tem Interest Enforced: os juros vêm todo mês. Remova esse mês do empréstimo, volte um mês no Tempo de contrato e feche o mês de novo.');
+        saldo -= credito + divida;
+        devedor += noEmprestimo;
+        const contrato = Math.trunc(Number(a.contrato) || 0) > 0 ? Math.trunc(Number(a.contrato)) : null;
+        const linha = { tipo: 'emprestimo', mes: meses, ...(contrato ? { contrato } : {}), nome: String(a.descricao || '').trim() || (contrato ? 'Contract month ' + contrato : 'Loan month ' + meses), valor: -(credito + divida), juros, isento, pago: pagoNoMes, taxa, todoMes, credito, noEmprestimo, divida, saldo, devedor };
+        pagoNoMes = 0;
+        return linha;
+      }
       const v = Math.trunc(Number(a.valor));
+      if (v > 0 && limiteAtual != null) {
+        const nome = String(a.descricao || 'Loan').trim();
+        if (devedor > limiteAtual) acimaDoLimite.push({ nome });
+        else if (devedor + v > limiteAtual) passaDoLimite.push({ nome, cabia: limiteAtual - devedor });
+      }
+      if (v < 0) pagoNoMes += -v;
       saldo += v;
       devedor += v;
       const paga = v < 0 && String(a.paga || '').trim() ? String(a.paga).trim() : null;
@@ -2980,23 +3087,15 @@ export function calcular(estadoEntrada, dados) {
     });
     blocos.push({ categoria: 'emprestimos', titulo: 'Loans', linhas: ls, subtotal: { gastos: 0, ganhos: 0 } });
   }
-  const mundosVisitados = (estado.mundosVisitados || []).filter((m) => m && String(m.mundo || '').trim());
-  const limiteAtual = limite == null ? null : Math.min(LIMITE_EMPRESTIMO_MAXIMO, Math.max(limite, limite + LIMITE_POR_MUNDO * mundosVisitados.length));
+  if (emprestimo > 0) {
+    aviso('ERRO', 'Empréstimo na criação (' + emprestimo + '): pelo livro (Loans), empréstimo só existe depois do chargen. Zere o campo na aba Contrato e pegue o empréstimo no Caderno depois de encerrar o chargen.');
+  }
   if (devedor < 0) aviso('AVISO', 'Os pagamentos passam do que foi emprestado (saldo devedor ' + devedor + ').');
-  if (limiteAtual != null && devedor > limiteAtual) aviso('AVISO', 'Saldo devedor (' + devedor + ') acima do limite de empréstimo (' + limiteAtual + '): o excesso de juros vira dívida.');
+  if (limiteAtual != null && devedor > limiteAtual) aviso('AVISO', 'Saldo devedor (' + devedor + ') acima do limite de empréstimo (' + limiteAtual + '): sem empréstimo novo até ficar abaixo do limite, e os juros que não couberem viram dívida.');
+  if (acimaDoLimite.length) aviso('ERRO', 'Com o saldo devedor acima do limite de empréstimo, não dá para pegar empréstimo novo (' + acimaDoLimite.map((x) => x.nome).join(', ') + ').');
+  for (const x of passaDoLimite) aviso('ERRO', 'Empréstimo "' + x.nome + '" passa do limite de empréstimo (' + limiteAtual + '): só cabiam ' + x.cabia + ' créditos.');
   if (bonusEmprestado > 0) {
-    aviso('AVISO', nomeDe(ix, cfgRI.bonusViraEmprestimo) + ': os ' + bonusEmprestado + ' créditos gastos do budget inicial viram empréstimo, com juros de ' + (cfgRI.jurosBonusViraEmprestimo || 20) + '% a cada 30 dias.');
-    // Acima do limite, nenhum empréstimo novo até a dívida cair (pagamentos) ou o limite subir (mundos visitados).
-    let corrente = emprestimo + bonusEmprestado;
-    const novos = [];
-    for (const a of emprestimos) {
-      const v = Math.trunc(Number(a.valor));
-      if (v > 0 && limiteAtual != null && corrente > limiteAtual) novos.push(a);
-      corrente += v;
-    }
-    if (novos.length) {
-      aviso('ERRO', nomeDe(ix, cfgRI.bonusViraEmprestimo) + ': com o saldo devedor acima do limite de empréstimo, não dá para pegar empréstimo novo (' + novos.map((a) => String(a.descricao || 'Loan').trim()).join(', ') + ').');
-    }
+    aviso('AVISO', nomeDe(ix, cfgRI.bonusViraEmprestimo) + ': os ' + bonusEmprestado + ' créditos gastos do budget inicial viram empréstimo, com juros de ' + regraJ.taxa + '% a cada 30 dias' + (regraJ.cashStillRulesRecomprada ? ' (Cash Still Rules recomprada: a taxa volta ao normal, e o empréstimo continua)' : '') + '.');
   }
 
   // Ajustes de crédito (e de IMG) fora do catálogo. `img` > 0 é IMG ganho, < 0 é IMG gasto.
@@ -3067,8 +3166,9 @@ export function calcular(estadoEntrada, dados) {
   if (!estado.chargenEncerrado) {
     if (missoes.length) aviso('AVISO', 'Missões não existem durante a criação: marque "Chargen encerrado" no Caderno antes de lançar missões.');
     if (batalhas.length) aviso('AVISO', 'PvP acontece depois da criação: marque "Chargen encerrado" no Caderno antes de lançar lutas no diário de PvP.');
-    if (emprestimos.some((a) => Math.trunc(Number(a.valor)) > 0)) aviso('AVISO', 'Empréstimo depois do chargen lançado com o chargen ainda aberto: na criação, use o campo Empréstimo na criação.');
-    if (emprestimos.some((a) => Math.trunc(Number(a.valor)) < 0)) aviso('AVISO', 'Pagamento de empréstimo lançado com o chargen ainda aberto: na criação, diminua o Empréstimo na criação.');
+    if (emprestimos.some((a) => !a.mes && Math.trunc(Number(a.valor)) > 0)) aviso('AVISO', 'Empréstimo lançado com o chargen ainda aberto: pelo livro, empréstimo só existe depois do chargen. Marque Chargen encerrado no Caderno antes.');
+    if (emprestimos.some((a) => !a.mes && Math.trunc(Number(a.valor)) < 0)) aviso('AVISO', 'Pagamento de empréstimo lançado com o chargen ainda aberto: o pagamento entra depois do chargen. Marque Chargen encerrado no Caderno antes.');
+    if (emprestimos.some((a) => a.mes)) aviso('AVISO', 'Mês do empréstimo fechado com o chargen ainda aberto: os 30 dias contam depois do chargen. Marque Chargen encerrado no Caderno antes.');
   } else if (estado.foto && typeof estado.foto === 'object') {
     const f = estado.foto;
     const mudou = [];
@@ -3227,13 +3327,21 @@ export function calcular(estadoEntrada, dados) {
       chargenEncerrado: !!estado.chargenEncerrado,
       // Os 180 dias como contractor (Intensity Buybacks): só contam com o chargen encerrado.
       passaram180Dias: estado.passaram180Dias === true && !!estado.chargenEncerrado,
+      mesesDeContrato: estado.chargenEncerrado ? Math.max(0, Math.trunc(Number(estado.mesesDeContrato) || 0)) : 0,
       mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
       limiteEmprestimoAtual: limiteAtual,
       saldoDevedor: devedor,
       emprestimoNome: String(estado.emprestimoNome || '').trim(),
       emprestimosAbertos: emprestimosAbertos(estado, emprestimo, bonusEmprestado),
       bonusEmprestado,
-      jurosPor30Dias: bonusEmprestado || (cfgRI.bonusViraEmprestimo && idsIntensity.includes(cfgRI.bonusViraEmprestimo)) ? cfgRI.jurosBonusViraEmprestimo || 20 : (eco.emprestimo && eco.emprestimo.jurosPor30Dias) || null,
+      jurosPor30Dias: regraJ.taxa,
+      // Juros todo mês (Interest Enforced) e o mês do empréstimo que está correndo: meses já fechados e o que foi
+      // pago do principal desde o último fechamento (para a isenção de Loans).
+      jurosTodoMes: regraJ.todoMes,
+      regraDeJuros: regraJ,
+      mesesDoEmprestimo: meses,
+      pagoNoMes,
+      mundosNovos,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
       equipe,
       tempest,

@@ -164,6 +164,8 @@ export function importarDoInteractive(texto, dados) {
     // Copiar build do Builder: "Chargen finished", com ", 180+ days have passed" quando os 180 dias do Intensity
     // Buybacks estão marcados no Caderno.
     if ((m = t.match(RX_INT.chargen))) { estado.chargenEncerrado = true; if (m[1]) estado.passaram180Dias = true; continue; }
+    // Copiar build do Builder: "Contract month 3 (2 months since chargen)", o Tempo de contrato do Caderno.
+    if ((m = t.match(/^Contract month \d+ \((\d+) months? since chargen\)$/))) { estado.mesesDeContrato = parseInt(m[1], 10); continue; }
     if ((m = t.match(RX_INT.emprestimo))) { estado.emprestimo = Math.round(Number(m[1])); continue; }
     if ((m = t.match(RX_INT.intensidade))) { secao = 'Intensity'; modo = 'intensidade'; continue; }
     if (CABECALHOS_INTERACTIVE.has(t)) { secao = t; modo = null; continue; }

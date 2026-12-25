@@ -362,9 +362,22 @@ export function gerarBuildColar(r, opcoes = {}) {
   out.push('Starting budget ' + c.budgetInicial);
   // Com os 180 dias do Intensity Buybacks marcados no Caderno, na mesma linha do chargen.
   if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias ? ', 180+ days have passed' : ''));
+  // Tempo de contrato (Caderno): o mês da história que está correndo, contado em meses de 30 dias desde o chargen.
+  if (rs.chargenEncerrado && rs.mesesDeContrato) out.push('Contract month ' + (rs.mesesDeContrato + 1) + ' (' + rs.mesesDeContrato + ' month' + (rs.mesesDeContrato === 1 ? '' : 's') + ' since chargen)');
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
   if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
-  if (c.emprestimo > 0) out.push('Loan +' + c.emprestimo + ' [' + (c.budgetInicial + c.emprestimo) + ']');
+  if (rs.emprestimo > 0) out.push('Loan +' + rs.emprestimo + ' [' + (c.budgetInicial + rs.emprestimo) + ']');
+  // Saldo devedor, limite e a regra dos juros (Loans, Cash Still Rules, Interest Enforced), para a LLM seguir a conta.
+  const temEmprestimo = (rs.saldoDevedor || 0) > 0 || r.blocos.some((b) => b.categoria === 'emprestimos');
+  if (temEmprestimo) {
+    const regra = rs.regraDeJuros || {};
+    const partes = [String(rs.jurosPor30Dias).replace(/\.0$/, '') + '% interest every 30 days on the current amount owed'];
+    if (rs.jurosTodoMes) partes.push('Interest Enforced: charged every month, even after payments');
+    else partes.push('no interest for a month if it is less than half of what was paid toward the principal that month');
+    if (regra.cashStillRulesRecomprada) partes.push('Cash Still Rules bought back');
+    if (regra.interestEnforcedRecomprada) partes.push('Interest Enforced bought back');
+    out.push('Loan balance: owed ' + rs.saldoDevedor + (rs.limiteEmprestimoAtual != null ? ' of a ' + rs.limiteEmprestimoAtual + ' limit' : '') + (rs.limiteEmprestimoAtual != null && rs.saldoDevedor > rs.limiteEmprestimoAtual ? ' (overcapped: no new loans)' : '') + '; ' + partes.join('; ') + (rs.mesesDoEmprestimo || rs.pagoNoMes ? '; paid toward the principal this month: ' + rs.pagoNoMes : ''));
+  }
   out.push('');
   out.push('Intensity [' + rs.intensity + ']');
   // O DR X troca a base da Intensity (1) por 6; sem esta linha as opções não somam o número do cabeçalho.
@@ -429,6 +442,9 @@ export function gerarBuildColar(r, opcoes = {}) {
         const k = b.linhas.indexOf(l);
         if (k > 0) out.push('');
         out.push(...linhasBatalhaPvpColar(l, k + 1));
+      } else if (l.tipo === 'emprestimo' && l.mes) {
+        const destino = [l.credito ? l.credito + ' from the balance' : '', l.noEmprestimo ? l.noEmprestimo + ' added to the loan' : '', l.divida ? l.divida + ' became debt' : ''].filter(Boolean).join(', ');
+        out.push((l.contrato ? 'Contract month ' + l.contrato : 'Loan month ' + l.mes) + ': ' + (l.isento ? 'no interest (' + l.juros + ' waived, ' + l.pago + ' paid toward the principal)' : l.juros ? 'interest ' + l.juros + ' (' + l.taxa + '%' + (l.todoMes ? ', Interest Enforced' : '') + (destino ? '; ' + destino : '') + ')' : 'no interest (nothing owed)') + ' [' + l.saldo + '] (owed ' + l.devedor + ')');
       } else if (l.tipo === 'emprestimo') {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + ' [' + l.saldo + '] (owed ' + l.devedor + ')');
       } else if (l.tipo === 'recompra') {

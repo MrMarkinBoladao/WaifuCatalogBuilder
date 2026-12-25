@@ -449,6 +449,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .faixa.saldo .ico { color: var(--warning); }
 .faixa.info { background: var(--info-soft); color: var(--text); }
 .faixa.info .ico { color: var(--info); }
+/* Tempo de contrato (Caderno): o mês desde o chargen e o botão Fechar o mês. */
+.tempo-contrato { margin: 12px 0 4px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.tempo-contrato h3 { margin-top: 0; }
+.mes-contrato { font-size: 1.15rem; margin: 4px 0; }
 
 .painel-compra { margin: 12px 0 4px; padding: 4px 12px 12px; border-radius: 10px; background: var(--accent-soft); }
 .painel-compra .controles:first-child { margin-top: 8px; }

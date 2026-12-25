@@ -25,8 +25,7 @@ export function estadoMedio() {
   e.contractor = 'Kenji Exemplo';
   e.mundo = 'Mundo Exemplo';
   e.condicao = 'Canon';
-  e.dr = 5;
-  e.emprestimo = 100;
+  e.dr = 7;
   e.intensity = [
     'intensity/hardcore', 'intensity/is-there-anybody-out-there', 'intensity/50-50',
     'intensity/interesting-times', 'intensity/intact-weaknesses',

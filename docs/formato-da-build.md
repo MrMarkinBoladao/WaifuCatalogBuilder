@@ -270,9 +270,11 @@ Limite de empréstimo atual: 300
   - `atual T5` (opcional, numa companion ganha): o tier atual de Pessoas e tags (passo 3), que dá o valor da venda. A build de colar mostra o tier com que ela veio, o da missão ou da luta e o atual, sem repetir: `(T2 → T4)`. Em inglês: `current T5`.
 - **Intensity Buybacks:** depois do chargen, cada linha paga `pontos` de uma opção de Intensity que soma (até +0 nela). O `custo` é 500 por ponto, mais 500 por ponto já pago antes, contando as linhas de cima (500, 1000, 1500...). A Intensity da build não muda.
   - A caixinha "Já passaram os 180 dias como contractor" (topo do Caderno, embaixo de "Chargen encerrado") desbloqueia o Intensity Buybacks; sem ela, a seção fica bloqueada e pontos já pagos dão `[ERRO]`. Marcada (com o chargen encerrado), o Resumo traz `180 dias como contractor: passaram` (em inglês `180 days as contractor: passed`) e a build de colar troca `Chargen finished` por `Chargen finished, 180+ days have passed` (a importação da build de colar lê as duas). Texto da versão anterior, sem essa linha: ela volta marcada quando o chargen está encerrado, há pontos pagos e o bloco `Avisos` veio sem o aviso dos 180 dias.
-- **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`.
+- **Loans:** `valor` positivo é empréstimo novo; negativo é pagamento. `devedor` é o saldo devedor depois da linha. A `Conferência` soma o devedor total em `Empréstimo`. Empréstimo só existe depois do chargen (Loans): `Empréstimo na criação` maior que 0 dá `[ERRO]` (saves antigos e builds do Interactive continuam abrindo), e o Cash Still Rules segue pelo signing bonus gasto. Empréstimo novo que passa do limite atual, ou tomado com o saldo acima do limite (overcap), dá `[ERRO]`.
+  - Mês do empréstimo (botão Fechar o mês do Tempo de contrato): `- Contract month 3 | mes 1 | contrato 3 | juros 13 | [isento sim] | [todo-mes sim] | taxa 12.5 | pago 30 | do-saldo 13 | no-emprestimo 0 | divida 0 | devedor 100 | saldo 212`. `mes` conta os meses do empréstimo; `contrato` é o mês do contrato em que ele fechou. `juros` é a taxa sobre o saldo devedor daquele momento, arredondada para cima; `isento sim` quando os juros foram menos da metade do que foi `pago` do principal desde o mês anterior (sem Interest Enforced); `todo-mes sim` quando o Interest Enforced valia. `taxa` é 12.5, ou 20 com Cash Still Rules (Intensity paga no Intensity Buybacks perde o efeito). Os juros saem do saldo (`do-saldo`); sem créditos, entram no empréstimo até o limite (`no-emprestimo`), e o resto vira dívida (`divida`). O motor refaz a conta e avisa se o mês não bate mais com o que veio antes. Em inglês: `month`, `contract`, `interest`, `waived yes`, `every-month yes`, `rate`, `paid`, `from-balance`, `onto-loan`, `debt`.
 - **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui). `img` (opcional) é IMG ganho (positivo) ou gasto (negativo), e entra no saldo de IMG da `Conferência`. `troca de IMG` marca a troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois do chargen, `valor` tem de ser `img` × 1000 (o câmbio de `economia.json`), e a troca não pode deixar o saldo de IMG negativo; senão, `[ERRO]`.
-- **Mundos visitados:** cada mundo novo sobe o limite de empréstimo em 100, até 5.000.
+- **Mundos visitados:** cada mundo novo sobe o limite de empréstimo em 100, até 5.000. O mundo inicial e um mundo repetido não contam.
+- **Meses de contrato** (Resumo, em inglês `Contract months`): meses de 30 dias fechados desde o chargen no Tempo de contrato do Caderno. A build de colar mostra `Contract month 4 (3 months since chargen)`. Ao fechar o sexto mês, os 180 dias do Intensity Buybacks ficam marcados.
 
 ## Caderno: Pessoas e tags e PvP
 
@@ -426,7 +428,7 @@ Dívida: não
 
 ### Exemplo médio
 
-Intensity 4, mundo DR 5, Possess, binding Mystic Tattoo com uma expansão, brindes, uma Defense, empréstimo, uma companion comprada e outra capturada e vendida, com um aviso de regra não implementada.
+Intensity 4, mundo DR 7, Possess, binding Mystic Tattoo com uma expansão, brindes, uma Defense, uma companion comprada e outra capturada e vendida, com um aviso de regra não implementada.
 
 ```text
 WAIFU CATALOG BUILD
@@ -437,10 +439,10 @@ Builder: 1.1.0
 ## Resumo
 Contractor: Kenji Exemplo
 Mundo inicial: Mundo Exemplo [Canon]
-DR: 5
+DR: 7
 Intensity: 4
-Budget inicial: 100
-Empréstimo na criação: 100
+Budget inicial: 270
+Empréstimo na criação: 0
 Limite de empréstimo: 200
 
 ## Intensity
@@ -453,43 +455,43 @@ Soma das cláusulas: +3
 Conta: 1 + 3 = 4
 
 ## Origin
-- Possess [Mika Exemplo, tier 6] | custo 50 | saldo 150
+- Possess [Mika Exemplo, tier 6] | custo 50 | saldo 220
 
 ## Bindings
-- Seal of Approval | custo 0 | saldo 150
-- Mystic Tattoo | custo 25 | saldo 125
-- Slave to Art | custo 50 | saldo 75
+- Seal of Approval | custo 0 | saldo 220
+- Mystic Tattoo | custo 25 | saldo 195
+- Slave to Art | custo 50 | saldo 145
 Subtotal: 75
 
 ## Lures
-- Sticky Fingers | custo 5 | saldo 70
+- Sticky Fingers | custo 5 | saldo 140
 Subtotal: 5
 
 ## Talents
-- Athletic Talent | custo 5 | saldo 65
-- Aesthetic Talent | custo 0 | gratis-de Mystic Tattoo | saldo 65
+- Athletic Talent | custo 5 | saldo 135
+- Aesthetic Talent | custo 0 | gratis-de Mystic Tattoo | saldo 135
 Subtotal: 5
 
 ## Defenses
-- Body Defense x2 | custo 30 | saldo 35
-- Mind Defense | custo 0 | gratis-de Slave to Art | saldo 35
+- Body Defense x2 | custo 30 | saldo 105
+- Mind Defense | custo 0 | gratis-de Slave to Art | saldo 105
 Subtotal: 30
 
 ## Other Perks
-- Body Tune-Up | custo 5 | saldo 30
+- Body Tune-Up | custo 5 | saldo 100
 Subtotal: 5
 
 ## Companions
-- Sora Exemplo | obra Obra Exemplo | tier 5 | entrada compra | papel companion | estado no séquito | custo 20 | saldo 10
-- Taro Exemplo | obra Obra Exemplo | tier 4 | entrada captura | papel companion | estado vendida | ganho 3 | venda 3 | saldo 16
+- Sora Exemplo | obra Obra Exemplo | tier 5 | entrada compra | papel companion | estado no séquito | custo 20 | saldo 80
+- Taro Exemplo | obra Obra Exemplo | tier 4 | entrada captura | papel companion | estado vendida | ganho 3 | venda 3 | saldo 86
 Subtotal: gastos 20, ganhos 6
 
 ## Conferência
-Budget inicial: 100
-Empréstimo: 100
+Budget inicial: 270
+Empréstimo: 0
 Ganhos: 6
 Gastos: 190
-Saldo final: 16
+Saldo final: 86
 Dívida: não
 
 ## Avisos
@@ -501,5 +503,5 @@ Dívida: não
 ## O que este formato não faz
 
 - Não guarda o texto do documento, nem resumos longos de opções: a LLM acha o que cada opção faz na referência do protocolo. A build traz só o que o usuário escolheu e o que isso custou.
-- Não guarda o tempo da história (dívidas ao longo do tempo, juros, missões em andamento), só o estado de criação.
+- Do tempo da história, guarda só o que o Caderno marca: os meses de contrato, os meses do empréstimo com os juros e as missões em andamento.
 - Não decide o DR de um mundo nem o tier de um personagem: são entradas do usuário.

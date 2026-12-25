@@ -17,7 +17,6 @@ function base(extra) {
   e.dr = 3;
   e.intensity = ['intensity/hardcore', 'intensity/interesting-times']; // Intensity 5
   e.origem = { id: 'origens/drop-in', escolha: '' };
-  e.emprestimo = 100;
   return Object.assign(e, extra || {});
 }
 const achar = (r, nome) => {
@@ -26,7 +25,8 @@ const achar = (r, nome) => {
 };
 const linhas = (r, nome) => r.blocos.flatMap((b) => b.linhas).filter((l) => l.nome === nome);
 const avisosDe = (r, etiqueta) => r.avisos.filter((a) => a.etiqueta === etiqueta).map((a) => a.texto);
-const errosSemDivida = (r) => avisosDe(r, 'ERRO').filter((t) => !/Saldo final negativo/.test(t));
+// Os testes daqui somam créditos com o empréstimo na criação só para ter saldo; o erro dele não é o que se testa.
+const errosSemDivida = (r) => avisosDe(r, 'ERRO').filter((t) => !/Saldo final negativo|^Empréstimo na criação/.test(t));
 const gastoDe = (r, cat) => r.blocos.find((b) => b.categoria === cat).subtotal.gastos;
 
 test('os arquivos de dados/ passam no conferidor de dados', () => {
