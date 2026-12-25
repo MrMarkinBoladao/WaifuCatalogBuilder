@@ -356,11 +356,12 @@ export function contextosDoPowerSwap(estado, dados) {
   const chargenAberto = !e.chargenEncerrado;
   const situacaoDeQuemComprou = chargenAberto ? 'nova' : 'comprada';
   let companions = null;
+  const temPerks = (x) => !!(x && Array.isArray(x.waifuPerks) && x.waifuPerks.length);
   const tierDaOrigem = (o, tierInformado) => {
     const op = o && o.id ? ix.porId.get(o.id) : null;
     const pessoa = pessoaDaOrigem(o, op, tierInformado);
     let tier = tierInformado != null ? tierInformado : pessoa ? pessoa.tier : null;
-    if (tier != null && pessoa && Array.isArray(o.waifuPerks) && o.waifuPerks.length) tier = aplicarWaifuPerks({ ...pessoa, tier, waifuPerks: o.waifuPerks }, dados).tierFinal;
+    if (tier != null && pessoa && temPerks(o)) tier = aplicarWaifuPerks({ ...pessoa, tier, waifuPerks: o.waifuPerks }, dados).tierFinal;
     return tier;
   };
   const ultimo = new Map();
@@ -370,14 +371,14 @@ export function contextosDoPowerSwap(estado, dados) {
     let ctx;
     if (chave === 'contractor') {
       const inf = e.tierContractor !== undefined && e.tierContractor !== '' && e.tierContractor !== null ? normalizarTier(e.tierContractor) : null;
-      ctx = { pessoa: 'contractor', tipo: 'contractor', de: tierDaOrigem(e.origem, inf), situacao: situacaoDeQuemComprou };
+      ctx = { pessoa: 'contractor', tipo: 'contractor', de: tierDaOrigem(e.origem, inf), situacao: situacaoDeQuemComprou, comPerks: temPerks(e.origem) };
     } else if (chave === 'parceiro') {
-      ctx = { pessoa: 'parceiro', tipo: 'parceiro', de: tierDaOrigem(e.origemParceiro, null), situacao: situacaoDeQuemComprou };
+      ctx = { pessoa: 'parceiro', tipo: 'parceiro', de: tierDaOrigem(e.origemParceiro, null), situacao: situacaoDeQuemComprou, comPerks: temPerks(e.origemParceiro) };
     } else {
       if (!companions) companions = (e.companions || []).concat(recompensasDeMissoes(e).companions, recompensasDePvp(e).companions);
       const cp = companions.find((x) => x && normalizarNome(x.nome) === chave);
       ctx = cp
-        ? { pessoa: cp.nome, tipo: 'companion', de: tierComWaifuPerks(cp, dados), situacao: (cp.entrada || 'compra') === 'compra' ? situacaoDeQuemComprou : 'outra', entrada: cp.entrada || 'compra' }
+        ? { pessoa: cp.nome, tipo: 'companion', de: tierComWaifuPerks(cp, dados), situacao: (cp.entrada || 'compra') === 'compra' ? situacaoDeQuemComprou : 'outra', entrada: cp.entrada || 'compra', comPerks: temPerks(cp) }
         : { pessoa: pessoaDaCopia(c), tipo: 'fora', de: null, situacao: null };
     }
     if (ultimo.has(chave)) { ctx.de = ultimo.get(chave); ctx.trocaAnterior = true; }
@@ -1846,7 +1847,7 @@ export function calcular(estadoEntrada, dados) {
     const potenciais = new Map(); // poder -> { nome, pessoas: Set }
     for (const { c, op } of comprasValidas) {
       if (!op.compraPorPessoa) continue;
-      const quem = pessoaDaCompraPorPessoa(op, c);
+      const quem = pessoaDaCompraPorPessoa(op, c) || (op.id === ID_POWER_SWAP ? 'contractor' : '');
       const tpl = templateDaCompra(c);
       if (!quem) { aviso('AVISO', op.nome + ' (' + (tpl || '?') + '): falta dizer para quem é.'); continue; }
       const rotulo = (tpl || '?') + ', ' + quem;
@@ -2215,6 +2216,7 @@ export function calcular(estadoEntrada, dados) {
     // Compra feita para uma pessoa (Template Stacking): quem recebe, e de quem é o template (1º, 2º...).
     if (op.compraPorPessoa) {
       if (pessoaDaCompraPorPessoa(op, c)) linha.pessoa = pessoaDaCompraPorPessoa(op, c);
+      else if (op.id === ID_POWER_SWAP) linha.pessoa = 'contractor'; // sem pessoa (saves de antes): é do contractor
       if (op.custo && op.custo.tipo === 'dobraPorPessoa') linha.ordemNaPessoa = r.ordem;
     }
     // Compra de cópia por pessoa (Paper Trail): a cópia com dono diz de quem é; a sem dono fica sem o campo.
@@ -2249,6 +2251,8 @@ export function calcular(estadoEntrada, dados) {
         linha.custoImg = ps.img * r.q;
         linha.swap = { de: ps.de, para: ps.para, situacao: ps.situacao };
         linha.swapConta = { deAuto: ps.deAuto, situacaoAuto: ps.situacaoAuto, ...ps.conta };
+        // Comprado depois do chargen: o que a foto do chargen não tinha (sem foto, tudo o que veio com o chargen encerrado).
+        if (estado.chargenEncerrado && (compraDepoisDoChargen.has(c) || !(estado.foto && typeof estado.foto === 'object'))) linha.depoisDoChargen = true;
       } else {
         aviso('AVISO', op.nome + ': ' + ps.motivo + (c.swap ? '.' : ' para o Builder calcular; por enquanto vale o custo informado à mão (' + (Math.trunc(Number(c.custoManual) || 0)) + ').'));
       }
@@ -2613,8 +2617,11 @@ export function calcular(estadoEntrada, dados) {
       const tf = lo.tierFinal != null ? lo.tierFinal : lo.companion ? lo.companion.tier : null;
       if (passa(tf) && !(lo.companion && passa(lo.companion.tier))) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (com os Waifu Perks, o contractor fica tier ' + tf + ').');
     }
+    // O teto é da origem do contractor na criação ("A 50-credit budget for the contractor's Origin, including Power
+    // Swap... up to Tier 8"): não vale para o Power Swap de uma companion nem para o que se compra depois do chargen.
     for (const l of linhasPorCat.get('outros-perks') || []) {
-      if (l.swap && !l.swapDaParceiraDrx && passa(normalizarTier(l.swap.para))) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' (Power Swap para tier ' + l.swap.para + ').');
+      if (!l.swap || l.swapDaParceiraDrx || l.depoisDoChargen || normalizarNome(l.pessoa || 'contractor') !== 'contractor') continue;
+      if (passa(normalizarTier(l.swap.para))) aviso('ERRO', 'Danger Rating X: a origem vai até Tier ' + tetoTier + ' na criação (Power Swap para tier ' + l.swap.para + ').');
     }
     // Gasto por verba. A verba dedicada que acaba é completada pela verba livre.
     const daOrigem = new Set(cfgDrx.verbaDaOrigem || []);
@@ -3105,6 +3112,11 @@ export function calcular(estadoEntrada, dados) {
   }
   const dividas = saldo < 0;
   if (dividas) aviso('ERRO', 'Saldo final negativo (' + saldo + '): com dívida não há compras.');
+  // Power Swap para tier X, Y ou Z: o documento aceita "assuming that you have enough IMG".
+  {
+    const imgSwap = blocos.flatMap((b) => b.linhas).filter((l) => l.swap && (l.custoImg || 0) > 0);
+    if (imgSwap.length && imgGanhos - imgGastos < 0) aviso('ERRO', 'Power Swap para tier ' + imgSwap.map((l) => l.swap.para).join(', ') + ': faltam ' + (imgGastos - imgGanhos) + ' IMG (o poder de tier imaginário pede IMG suficiente).');
+  }
 
   // --- Avisos derivados
   if (naoConfirmadas.has('precoPorTier')) {
@@ -3165,9 +3177,14 @@ export function calcular(estadoEntrada, dados) {
   {
     const lo = (linhasPorCat.get('origens') || [])[0];
     const inf = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
-    const base = comPerksDaOrigem(inf != null ? inf : lo && lo.companion ? lo.companion.tier : null);
-    const atual = tierAtualValido({ tierAtual: estado.tierAtualContractor }, base);
-    tiersDosContractors.contractor = { base: base == null ? null : normalizarTier(base), atual };
+    const baseOrigem = comPerksDaOrigem(inf != null ? inf : lo && lo.companion ? lo.companion.tier : null);
+    // Com Power Swap, o passo 1a passa a ser o tier do poder novo. Um tier atual guardado abaixo dele era do poder
+    // antigo e sai; sem tier atual guardado, o atual mostrado é o do poder novo.
+    const base = swapDoContractor ? swapDoContractor.para : baseOrigem;
+    const ordemT = (x) => (x === 'X' ? 11 : x === 'Y' ? 12 : x === 'Z' ? 13 : Number(x));
+    let atual = tierAtualValido({ tierAtual: estado.tierAtualContractor }, base);
+    if (swapDoContractor && (atual == null || ordemT(atual) < ordemT(base))) atual = base;
+    tiersDosContractors.contractor = { base: base == null ? null : normalizarTier(base), atual, ...(swapDoContractor && baseOrigem != null ? { antesDoSwap: normalizarTier(baseOrigem) } : {}) };
     const lp = (linhasPorCat.get('origens-parceiro') || [])[0];
     if (lp && estado.origemParceiro) {
       const baseP = lp.tierFinal != null ? lp.tierFinal : lp.companion ? lp.companion.tier : null;

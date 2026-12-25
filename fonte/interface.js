@@ -1612,7 +1612,7 @@ function painelPowerSwap(op, compras) {
       const pDe = precoDoTier(D.economia, ps.de);
       const pPara = precoDoTier(D.economia, ps.para);
       const taxa = (ps.taxaCreditos || 0) || (ps.taxaImg || 0);
-      const origemDe = ps.deAuto ? (cx.trocaAnterior ? t('ps.deTrocaAnterior') : cx.tipo === 'contractor' ? t('ps.deOrigem') : t('ps.deCartao')) : t('ps.deMao');
+      const origemDe = !ps.deAuto ? t('ps.deMao') : cx.trocaAnterior ? t('ps.deTrocaAnterior') : t((cx.tipo === 'contractor' || cx.tipo === 'parceiro' ? 'ps.deOrigem' : 'ps.deCartao') + (cx.comPerks ? 'Perks' : ''));
       const linhasConta = [
         '<li><span>' + esc(t('ps.contaPara', alvo ? alvo.nome : t('ps.dono'), ps.para)) + '</span><span class="numero">' + esc(precoDoLado(pPara)) + '</span></li>',
         '<li><span>' + esc(t('ps.contaDe', nomeQuem, ps.de)) + ' <span class="dica">(' + esc(origemDe) + ')</span></span><span class="numero">− ' + esc(precoDoLado(pDe)) + '</span></li>',
@@ -1625,7 +1625,7 @@ function painelPowerSwap(op, compras) {
     } else if (drx) {
       h += '<p class="dica dica-drx">' + esc(t('swap.drxParceira')) + '</p>';
     } else if (!ps.ok && alvo && ps.para != null) {
-      h += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('ps.semTierDe', nomeQuem)) + '</span></p>';
+      h += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t(cx.tipo === 'contractor' ? 'ps.semTierDe' : 'ps.semTierDeOutro', nomeQuem)) + '</span></p>';
     }
     // Ajuste à mão: tier antigo, tier novo e situação, com "automático" como padrão.
     const autoDe = cx.de != null ? t('ps.autoValor', 'T' + cx.de) : t('ps.autoSem');
@@ -3288,7 +3288,7 @@ function renderPessoas() {
     const outras = Object.keys(TAGS_PERSONAGEM).filter((s) => !tg.efetivas.includes(s));
     const tdc = p.rebate === 'contractor' ? (R.resumo.tiersDosContractors || {}).contractor : null;
     const rotTier = p.ref ? (p.tierOriginal != null ? rotuloDeTiers(p.tierOriginal, p.tier, p.tierAtual) : rotuloDeTiers(p.tier, p.tierAtual))
-      : tdc && (tdc.base != null || tdc.atual != null) ? rotuloDeTiers(...[tdc.base].filter((x) => x != null), tdc.atual) : p.tier ? 'T' + p.tier : '';
+      : tdc && (tdc.base != null || tdc.atual != null) ? rotuloDeTiers(...[tdc.antesDoSwap, tdc.base].filter((x) => x != null), tdc.atual) : p.tier ? 'T' + p.tier : '';
     const seletorTier = p.ref
       ? '<label class="campo tier-atual">' + esc(t('pessoas.tierAtual')) + '<select data-a="pessoa-tier" data-i="' + idx + '" data-foco="pessoa-tier:' + idx + '">' +
         '<option value="">' + esc(t('pessoas.tierIgual', p.tier == null ? '?' : p.tier)) + '</option>' +
@@ -4359,7 +4359,7 @@ function renderLivro() {
         else if (l.tipo === 'missao') valor = (l.ganho ? '+' + l.ganho : '0') + (l.ganhoImg ? ' +' + l.ganhoImg + ' IMG' : '') + (l.situacao !== 'concluida' ? ' (' + t('missoes.sit.' + l.situacao) + ')' : '');
         else if (l.tipo === 'emprestimo') valor = comSinal(l.valor);
         else if (l.tipo === 'ajuste') valor = comSinal(l.valor) + (l.img ? ' ' + comSinal(l.img) + ' IMG' : '');
-        else valor = (l.custo ? '−' + l.custo : '0') + (l.custoImg ? ' −' + l.custoImg + ' IMG' : '');
+        else valor = [l.custo > 0 ? '−' + l.custo : l.custo < 0 ? '+' + -l.custo : '', l.custoImg > 0 ? '−' + l.custoImg + ' IMG' : l.custoImg < 0 ? '+' + -l.custoImg + ' IMG' : ''].filter(Boolean).join(' ') || '0';
         corpo += '<tr><td>' + celulaLinha(l) + '</td><td class="n' + (l.ganho || l.venda || l.custo < 0 ? ' positivo' : '') + '">' + esc(valor) + '</td><td class="n">' + esc(fmt(l.saldo)) + '</td></tr>';
       }
       if (b.categoria === 'batalhas-pvp') {
@@ -4367,7 +4367,7 @@ function renderLivro() {
       } else if (b.categoria === 'missoes') {
         corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n positivo">+' + esc(fmt(b.subtotal.ganhos)) + '</td><td></td></tr>';
       } else if (b.categoria !== 'origens' && b.categoria !== 'emprestimos' && b.categoria !== 'ajustes') {
-        corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc((b.categoria === 'companions' || b.categoria === 'waifu-perks') && b.subtotal.ganhos > 0 ? (b.subtotal.gastos ? '−' + b.subtotal.gastos + ' ' : '') + '+' + b.subtotal.ganhos : b.subtotal.gastos ? '−' + b.subtotal.gastos : '0') + '</td><td></td></tr>';
+        corpo += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc((b.categoria === 'companions' || b.categoria === 'waifu-perks') && b.subtotal.ganhos > 0 ? (b.subtotal.gastos ? '−' + b.subtotal.gastos + ' ' : '') + '+' + b.subtotal.ganhos : b.subtotal.gastos > 0 ? '−' + b.subtotal.gastos : b.subtotal.gastos < 0 ? '+' + -b.subtotal.gastos : '0') + '</td><td></td></tr>';
       }
       corpo += '</tbody></table>';
     }
@@ -5547,6 +5547,10 @@ function salvarCompanion() {
   aplicar((e) => {
     if (idx != null && e.companions[idx]) e.companions[idx] = novo;
     else e.companions.push(novo);
+    // Nome trocado: as compras feitas para ela (Power Swap, Template Stacking, Added Potential...) vão junto.
+    if (antigo && normalizarNome(antigo.nome) !== normalizarNome(novo.nome)) {
+      for (const c of e.compras || []) if (c && typeof c.pessoa === 'string' && normalizarNome(c.pessoa) === normalizarNome(antigo.nome)) c.pessoa = novo.nome;
+    }
   });
   renderizarTudo();
 }

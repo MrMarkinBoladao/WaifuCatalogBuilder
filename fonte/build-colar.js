@@ -182,7 +182,9 @@ function linhaOpcaoColar(l, rs) {
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
   if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swapDaParceiraDrx ? ', the DRX start companion, free' : l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
-  if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
+  // Devolução (Power Swap que baixa o tier): pode vir junto com um custo em IMG (poder de tier X, Y ou Z).
+  if (l.custo < 0) return s + ((l.custoImg || 0) > 0 ? ' -' + l.custoImg + ' IMG,' : '') + ' +' + -l.custo + ' refund [' + l.saldo + ']';
+  if ((l.custoImg || 0) < 0) return s + (l.custo > 0 ? ' -' + l.custo + ',' : '') + ' +' + -l.custoImg + ' IMG refund [' + l.saldo + ']';
   if (l.gratisDe) return s + ' free (from ' + deColar(l.gratisDe) + ') [' + l.saldo + ']';
   // Talent Sharing de um Talent que outra compra já compartilha de graça: reembolso total.
   if (l.reembolsoTotal) return s + ' refunded in full (already shared for free by ' + deColar(l.reembolsoTotal) + ') [' + l.saldo + ']';

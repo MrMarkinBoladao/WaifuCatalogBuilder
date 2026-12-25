@@ -403,7 +403,7 @@ test('Power Swap na build: custo calculado, devolução no saldo, campo swap no 
   assert.equal(l.custo, -48);
   assert.ok(!r.avisos.some((a) => /Power Swap/.test(a.texto) && a.etiqueta === 'NÃO IMPLEMENTADA'));
   const txt = renderizar(r, d);
-  assert.match(txt, /- Power Swap \[Poder de Fulana \(T2\)\] \| swap 6>2 nova \| custo -48/);
+  assert.match(txt, /- Power Swap \[Poder de Fulana \(T2\)\] \| pessoa contractor \| swap 6>2 nova \| custo -48/);
   const volta = importarEConferir(txt, d);
   assert.deepEqual(volta.estado.compras[0].swap, { de: 6, para: 2, situacao: 'nova' });
   const sem = calcular(Object.assign(estadoVazio(), { compras: [{ id: 'outros-perks/power-swap' }] }), d);
