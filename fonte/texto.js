@@ -264,7 +264,8 @@ function renderizarEmPortugues(r, dados) {
   if (rs.tiersDosContractors && rs.tiersDosContractors.contractor && rs.tiersDosContractors.contractor.atual != null) out.push('Tier atual do contractor: ' + rs.tiersDosContractors.contractor.atual);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
-  if (rs.passaram180Dias) out.push('180 dias como contractor: passaram');
+  // Só a marca feita à mão: a do Tempo de contrato volta pela linha Meses de contrato.
+  if (rs.passaram180Marcado) out.push('180 dias como contractor: passaram');
   if (rs.mesesDeContrato) out.push('Meses de contrato: ' + rs.mesesDeContrato);
   // Contractor Salary: só para quem lê (a importação recalcula pelo que está nas capturas e nos meses acima).
   if (rs.salario && rs.salario.mesesFechados > 0) {
@@ -821,7 +822,7 @@ export function importarTexto(texto, dados) {
   // Texto da versão anterior (sem essa linha): com o chargen encerrado e pontos pagos, o erro dos 180 dias só sumia do
   // bloco Avisos com ela marcada; então, se o bloco Avisos veio e não tem esse erro, ela volta marcada.
   const avisosDoTexto = blocos.get('Avisos');
-  if (estado.chargenEncerrado && avisosDoTexto && estado.recompras.some((r) => Math.trunc(Number(r.pontos) || 0) > 0) && !avisosDoTexto.some((l) => AVISO_DOS_180_DIAS.test(l))) {
+  if (estado.chargenEncerrado && !(Math.trunc(Number(estado.mesesDeContrato) || 0) >= 6) && avisosDoTexto && estado.recompras.some((r) => Math.trunc(Number(r.pontos) || 0) > 0) && !avisosDoTexto.some((l) => AVISO_DOS_180_DIAS.test(l))) {
     estado.passaram180Dias = true;
   }
   for (const l of blocos.get('Specific credit modifiers') || []) {

@@ -285,7 +285,7 @@ test('doze meses seguidos, sem Interest Enforced: os meses em que pagou o bastan
   const R = calcular(e, D);
   assert.equal(R.resumo.mesesDeContrato, 12);
   assert.equal(R.resumo.mesesDoEmprestimo, 12);
-  assert.equal(e.passaram180Dias, true);
+  assert.equal(R.resumo.passaram180Dias, true);
   assert.deepEqual(avisos(R).filter((x) => /^Mês \d+ do empréstimo/.test(x)), []);
   assert.deepEqual(erros(R), []);
   const meses = e.emprestimos.filter((a) => a.mes);
@@ -398,4 +398,72 @@ test('vários meses passam pelo texto (pt e en), pelo código da build e pela bu
   const colar = gerarBuildColar(calcular(e, D));
   assert.equal((colar.match(/^Contract month \d: interest /gm) || []).length, 4);
   assert.match(colar, /^10,000 USD per month, 4 months paid = 40,000 USD$/m);
+});
+
+// ---------------------------------------------------------------------------
+// Os 180 dias contam sozinhos com 6 meses fechados, venham do botão, do campo de correção, de save antigo ou da importação.
+
+import { jaPassaram180Dias, passaram180PeloContrato } from '../fonte/motor.js';
+
+test('180 dias: 6 meses fechados marcam sozinhos, de qualquer jeito que a contagem chegue lá', () => {
+  // Pelo botão: 5 meses ainda não, o 6º sim.
+  let e = base();
+  e = fechar(e, 5);
+  assert.equal(calcular(e, D).resumo.passaram180Dias, false);
+  e = fechar(e, 1);
+  assert.equal(calcular(e, D).resumo.passaram180Dias, true);
+  assert.equal(e.passaram180Dias, false); // a marca é do contador, não fica guardada
+  // Pelo campo de correção (o caso do print: 8 meses fechados) e por save antigo sem a marca.
+  const corr = base();
+  corr.mesesDeContrato = 8;
+  assert.equal(jaPassaram180Dias(corr), true);
+  assert.equal(passaram180PeloContrato(corr), true);
+  // Intensity Buybacks liberado: pontos pagos não dão o erro dos 180 dias, e a recompra vale nos juros.
+  corr.intensity = ['intensity/cash-still-rules'];
+  corr.recompras = [{ id: 'intensity/cash-still-rules', pontos: 2 }];
+  const R = calcular(corr, D);
+  assert.ok(!erros(R).some((x) => /180 dias/.test(x)), erros(R).join('\n'));
+  assert.equal(R.resumo.jurosPor30Dias, 12.5);
+  // Sem chargen encerrado, não conta.
+  corr.chargenEncerrado = false;
+  assert.equal(jaPassaram180Dias(corr), false);
+});
+
+test('180 dias: se a contagem cai abaixo de 6, a marca do contador sai; a marcada à mão fica', () => {
+  const e = base();
+  e.mesesDeContrato = 7;
+  assert.equal(calcular(e, D).resumo.passaram180Dias, true);
+  e.mesesDeContrato = 4;
+  assert.equal(calcular(e, D).resumo.passaram180Dias, false);
+  e.passaram180Dias = true; // à mão
+  e.mesesDeContrato = 7;
+  e.mesesDeContrato = 2;
+  const R = calcular(e, D);
+  assert.equal(R.resumo.passaram180Dias, true);
+  assert.equal(R.resumo.passaram180Marcado, true);
+  assert.equal(R.resumo.passaram180PeloContrato, false);
+});
+
+test('180 dias: texto e build de colar voltam iguais (contador sem marca à mão, e marca à mão)', () => {
+  const e = base();
+  e.mesesDeContrato = 8;
+  const txt = exportarTexto(e, D);
+  assert.doesNotMatch(txt, /^180 dias como contractor/m);
+  const volta = importarTexto(txt, D).estado;
+  assert.equal(volta.passaram180Dias, false);
+  assert.equal(calcular(volta, D).resumo.passaram180Dias, true);
+  assert.equal(exportarTexto(volta, D), txt);
+  const colar = gerarBuildColar(calcular(e, D));
+  assert.match(colar, /^Chargen finished, 180\+ days have passed$/m);
+  assert.match(colar, /^Contractor Salary: 8 months of contract$/m);
+  // Com recompra paga e o bloco Avisos sem o erro dos 180 dias, o texto antigo não vira marca à mão quando o contador já conta.
+  e.intensity = ['intensity/hardcore'];
+  e.recompras = [{ id: 'intensity/hardcore', pontos: 1 }];
+  const t2 = exportarTexto(e, D);
+  assert.equal(importarTexto(t2, D).estado.passaram180Dias, false);
+  const m = base();
+  m.passaram180Dias = true;
+  const t3 = exportarTexto(m, D);
+  assert.match(t3, /^180 dias como contractor: passaram$/m);
+  assert.equal(importarTexto(t3, D).estado.passaram180Dias, true);
 });

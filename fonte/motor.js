@@ -1528,7 +1528,7 @@ export function regraDeJuros(estado, dados, idsIntensity) {
   const eco = (dados && dados.economia) || {};
   const cfg = eco.regrasDeIntensity || {};
   const ids = new Set(idsIntensity || (estado && estado.intensity) || []);
-  const liberado = !!(estado && estado.chargenEncerrado && estado.passaram180Dias === true);
+  const liberado = jaPassaram180Dias(estado);
   const pontosPagos = (id) => (liberado ? ((estado && estado.recompras) || []).filter((r) => r && r.id === id).reduce((a, r) => a + Math.max(0, Math.trunc(Number(r.pontos) || 0)), 0) : 0);
   const valorDe = (id) => {
     for (const cat of Object.values((dados && dados.categorias) || {})) {
@@ -1554,9 +1554,20 @@ export function regraDeJuros(estado, dados, idsIntensity) {
   };
 }
 
+// Os 180 dias como contractor (Intensity Buybacks): marcados à mão na caixinha do Caderno ou contados pelo Tempo de
+// contrato (6 meses de 30 dias fechados). A marca do contador não fica guardada: se a contagem cair abaixo de 6 pelo
+// campo de correção, ela sai sozinha; a marca feita à mão fica.
+export const MESES_PARA_180_DIAS = 6;
+export function passaram180PeloContrato(estado) {
+  return !!(estado && estado.chargenEncerrado && Math.trunc(Number(estado.mesesDeContrato) || 0) >= MESES_PARA_180_DIAS);
+}
+export function jaPassaram180Dias(estado) {
+  return !!(estado && estado.chargenEncerrado && (estado.passaram180Dias === true || passaram180PeloContrato(estado)));
+}
+
 // Fechar o mês do Tempo de contrato (Caderno): devolve o estado novo, sem mexer no que recebeu. Passa um mês de
 // contrato e fecha o mês do empréstimo pela regra de Loans (com Interest Enforced e Cash Still Rules), com o saldo e
-// o limite de agora. No sexto mês fechado (180 dias), marca os 180 dias do Intensity Buybacks. Outras coisas do mês
+// o limite de agora. No sexto mês fechado (180 dias), os 180 dias do Intensity Buybacks contam sozinhos. Outras coisas do mês
 // (salário, bônus de captura) entram aqui, como partes separadas do mesmo fechamento.
 export function fecharMesDoContrato(estado, dados) {
   if (!estado || !estado.chargenEncerrado) return estado;
@@ -1569,7 +1580,7 @@ export function fecharMesDoContrato(estado, dados) {
   if (reg) e.emprestimos.push({ descricao: '', contrato: n, ...reg });
   // Contractor Salary: o salário do mês sai do contador; as capturas novas entram no bônus deste mês.
   fecharMesDoSalario(e, dados, n);
-  if (n >= 6) e.passaram180Dias = true;
+  // Os 180 dias (6 meses fechados) vêm do contador: jaPassaram180Dias.
   return e;
 }
 
@@ -3318,7 +3329,7 @@ export function calcular(estadoEntrada, dados) {
       return { tipo: 'recompra', nome, id: r.id, pontos, custo, saldo };
     });
     if (!estado.chargenEncerrado) aviso('ERRO', 'Intensity Buybacks só existem depois do chargen (marque "Chargen encerrado" no Caderno).');
-    else if (estado.passaram180Dias !== true) {
+    else if (!jaPassaram180Dias(estado)) {
       // O documento só libera os buybacks depois de 180 dias como contractor: pontos pagos antes disso são erro.
       const dias = cfgR.diasDeContrato || 180;
       aviso('ERRO', 'Intensity Buybacks: pontos pagos antes dos ' + dias + ' dias como contractor. Marque os ' + dias + ' dias no topo do Caderno ou remova os pontos.');
@@ -3489,7 +3500,10 @@ export function calcular(estadoEntrada, dados) {
       tiersDosContractors,
       chargenEncerrado: !!estado.chargenEncerrado,
       // Os 180 dias como contractor (Intensity Buybacks): só contam com o chargen encerrado.
-      passaram180Dias: estado.passaram180Dias === true && !!estado.chargenEncerrado,
+      passaram180Dias: jaPassaram180Dias(estado),
+      // Como os 180 dias passaram: marcados à mão (a caixinha) e/ou pelo Tempo de contrato (6 meses fechados).
+      passaram180Marcado: estado.passaram180Dias === true && !!estado.chargenEncerrado,
+      passaram180PeloContrato: passaram180PeloContrato(estado),
       mesesDeContrato: estado.chargenEncerrado ? Math.max(0, Math.trunc(Number(estado.mesesDeContrato) || 0)) : 0,
       mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
       limiteEmprestimoAtual: limiteAtual,
