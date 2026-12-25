@@ -568,7 +568,7 @@ test('DR X, Copiar build: encerrado e dentro dos 7 dias, o bloco sai e o saldo m
   const R = calcular(e, D);
   const txt = gerarBuildColar(R);
   assert.doesNotMatch(txt, /DRX start \(Danger Rating X\)|Free with DRX start|Discretionary|Left in the DRX|Per person/);
-  assert.match(txt, /\nFinal balance 600 \(\+3035 locked\)\nThe remaining DRX budget \(3035\) unlocks when the 7 days \(168 hours\) pass\.\n/);
+  assert.match(txt, /\nFinal balance 3635 \(3035 locked\)\nThe remaining DRX budget \(3035\) unlocks when the 7 days \(168 hours\) pass\.\n/);
   assert.equal(R.conferencia.saldoFinal, 3635);
   assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: .*\nContractor 2 \(SO\): .*\n/);
   // A importação lê a trava: os 7 dias ainda não passaram.
@@ -584,7 +584,7 @@ test('DR X, Copiar build: com IMG Tickets, o saldo travado mostra o IMG também'
   e.ajustes = [{ descricao: 'Ganho', valor: 10, img: 2 }];
   const R = calcular(e, D);
   assert.ok(R.conferencia.img.ganhos > 0, 'o ajuste deu IMG');
-  assert.match(gerarBuildColar(R), /\nFinal balance 10 \(\+3035 locked\) \| IMG 2\n/);
+  assert.match(gerarBuildColar(R), /\nFinal balance 3045 \(3035 locked\) \| IMG 2\n/);
 });
 
 test('DR X, Copiar build: depois dos 7 dias a importação marca os 7 dias; textos antigos também', async () => {
@@ -599,6 +599,8 @@ test('DR X, Copiar build: depois dos 7 dias a importação marca os 7 dias; text
   assert.equal(importarDoInteractive(gerarBuildColar(calcular(estadoDrx(), D)), D).estado.drxSeteDias, false);
   // Builds antigas: a última linha do bloco das verbas dizia se os 7 dias tinham passado.
   const velho = (fim) => 'Starting World: Mundo [DR 4]\nStart mode: Danger Rating X (DRX start)\nStarting budget 3035\nChargen finished\n\nDRX start (Danger Rating X) — chargen budgets, chargen closed\n' + fim + '\n\nFinal balance 3035\n';
+  // O formato da versão anterior, com o livre e o travado à parte, também volta travado.
+  assert.equal(importarDoInteractive(velho('').replace('Final balance 3035', 'Final balance 0 (+3035 locked)'), D).estado.drxSeteDias, false);
   assert.equal(importarDoInteractive(velho('DRX budget leftover: 3035, in the regular account, usable 7 days (168 hours) after chargen.'), D).estado.drxSeteDias, false);
   assert.equal(importarDoInteractive(velho('DRX budget leftover: 3035, in the regular account; the 7 days (168 hours) have passed, so it can be used now.'), D).estado.drxSeteDias, true);
 });
