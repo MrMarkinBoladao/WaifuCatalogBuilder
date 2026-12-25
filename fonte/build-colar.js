@@ -377,7 +377,10 @@ export function gerarBuildColar(r, opcoes = {}) {
   if (rs.drx) out.push('Start mode: Danger Rating X (DRX start)');
   out.push('Starting budget ' + c.budgetInicial);
   // Com os 180 dias do Intensity Buybacks marcados no Caderno, na mesma linha do chargen.
-  if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias ? ', 180+ days have passed' : ''));
+  // Os 180 dias só vão na linha do chargen quando o bloco Contractor Salary (perto do saldo) ainda não mostra 6 meses
+  // ou mais de contrato: com ele, os meses já dizem isso (e a importação refaz a caixinha por eles).
+  const mesesNoSalario = rs.salario && rs.salario.mesesFechados > 0 ? rs.salario.mesesFechados : 0;
+  if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias && mesesNoSalario < 6 ? ', 180+ days have passed' : ''));
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
   if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
   if (rs.emprestimo > 0) out.push('Loan +' + rs.emprestimo + ' [' + (c.budgetInicial + rs.emprestimo) + ']');
