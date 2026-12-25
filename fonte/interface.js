@@ -2044,13 +2044,16 @@ function renderCompanions() {
             const l = linhas ? linhas.linhas[i] : null;
             const valores = l ? valorDaLinhaCompanion(l) : '';
             const fora = c.estado && c.estado !== 'no séquito';
+            const setas = E.companions.length > 1 ? '<span class="ordem-missao">' +
+              '<button class="btn seta" data-a="cp-subir" data-i="' + i + '" data-foco="cp-subir:' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + esc(t('cp.subir')) + '" aria-label="' + esc(t('cp.subir') + ': ' + c.nome) + '">↑</button>' +
+              '<button class="btn seta" data-a="cp-descer" data-i="' + i + '" data-foco="cp-descer:' + i + '"' + (i === E.companions.length - 1 ? ' disabled' : '') + ' title="' + esc(t('cp.descer')) + '" aria-label="' + esc(t('cp.descer') + ': ' + c.nome) + '">↓</button></span>' : '';
             return (
               '<article class="cartao-cp' + (fora ? ' fora' : '') + (companionEmEdicao === i ? ' editando' : '') + '">' +
               '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
               '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
               (l && l.tierFinal != null
-                ? '<span class="selo-tier tier-' + esc(String(l.tierFinal).toLowerCase()) + '" title="' + esc(t('wp.tierFinal', c.tier, l.tierFinal)) + '">T' + esc(c.tier) + ' → T' + esc(l.tierFinal) + '</span></div>'
-                : '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span></div>') +
+                ? '<span class="selo-tier tier-' + esc(String(l.tierFinal).toLowerCase()) + '" title="' + esc(t('wp.tierFinal', c.tier, l.tierFinal)) + '">T' + esc(c.tier) + ' → T' + esc(l.tierFinal) + '</span>'
+                : '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span>') + setas + '</div>' +
               '<div class="marcas"><span class="marca">' + esc(t('cp.entrada.' + c.entrada)) + '</span><span class="marca">' + esc(t('cp.papel.' + c.papel)) + '</span>' +
               (tierAtualValido(c, c.tier) != null ? '<span class="marca">' + esc(t('cp.tierAtual', tierAtualValido(c, c.tier))) + '</span>' : '') +
               (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') +
@@ -5240,6 +5243,7 @@ function aoClicar(ev) {
     case 'cp-editar': companionEmEdicao = i; companionGanhaEmEdicao = null; renderizarTudo(); break;
     case 'ganho-editar': companionEmEdicao = null; mensagemCompanion = ''; companionGanhaEmEdicao = { de: el.getAttribute('data-de'), i, k: parseInt(el.getAttribute('data-k'), 10) }; renderizarTudo(); window.scrollTo(0, 0); break;
     case 'cp-remover': wpListaToda = -1; aplicar((e) => e.companions.splice(i, 1)); break;
+    case 'cp-subir': case 'cp-descer': moverCompanion(i, a === 'cp-subir' ? -1 : 1); break;
     case 'wp-todos': wpListaToda = el.getAttribute('data-wp') || i; renderizarTudo(); break;
     case 'wp-remover': aplicar((e) => {
       const cp = donoDosPerks(e, el, i);
@@ -5597,6 +5601,21 @@ function moverMissao(i, passo) {
   aplicar((e) => { const [m] = e.missoes.splice(i, 1); e.missoes.splice(j, 0, m); });
   const alvo = $('[data-foco="missao-' + (passo < 0 ? 'subir' : 'descer') + ':' + j + '"]');
   const outro = $('[data-foco="missao-' + (passo < 0 ? 'descer' : 'subir') + ':' + j + '"]');
+  if (alvo && !alvo.disabled) alvo.focus(); else if (outro) outro.focus();
+}
+
+// Troca a companion i de lugar com a vizinha (passo -1 sobe, +1 desce). A ordem do séquito é a ordem do texto da build
+// e de todo lugar que lista as companions; fica salva com a build. As ganhas em missão ou PvP seguem a ordem das missões.
+function moverCompanion(i, passo) {
+  const j = i + passo;
+  if (!(i >= 0 && j >= 0 && j < E.companions.length)) return;
+  if (companionEmEdicao === i) companionEmEdicao = j;
+  else if (companionEmEdicao === j) companionEmEdicao = i;
+  if (wpListaToda === i) wpListaToda = j;
+  else if (wpListaToda === j) wpListaToda = i;
+  aplicar((e) => { const [c] = e.companions.splice(i, 1); e.companions.splice(j, 0, c); });
+  const alvo = $('[data-foco="cp-' + (passo < 0 ? 'subir' : 'descer') + ':' + j + '"]');
+  const outro = $('[data-foco="cp-' + (passo < 0 ? 'descer' : 'subir') + ':' + j + '"]');
   if (alvo && !alvo.disabled) alvo.focus(); else if (outro) outro.focus();
 }
 
