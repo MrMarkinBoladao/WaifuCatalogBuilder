@@ -456,9 +456,17 @@ export function gerarBuildColar(r, opcoes = {}) {
   // O par do DR X é contractor: sai na seção Origin, ao lado do contractor, e não em Companions.
   const parDrx = rs.drx ? r.blocos.flatMap((b) => b.linhas).find((l) => l.tipo === 'companion' && l.entrada === 'drx') : null;
   const parPrimeiro = parceiroPrimeiroColar(rs);
+  // Sem a origem do contractor, a seção Origin não existe nos blocos: o par sai numa seção Origin só dele.
+  let parNaOrigem = !parDrx || r.blocos.some((b) => b.categoria === 'origens' && b.linhas.length);
+  const empurraParSemOrigem = () => {
+    if (parNaOrigem) return;
+    parNaOrigem = true;
+    out.push(SECAO.origens || 'Origin', linhaParceiraDrxNaOrigem(parDrx), '');
+  };
   for (const b of r.blocos) {
     const linhasDoBloco = parDrx && b.categoria === 'companions' ? b.linhas.filter((l) => l !== parDrx) : b.linhas;
-    if (!linhasDoBloco.length && !(parDrx && b.categoria === 'origens')) continue;
+    if (!linhasDoBloco.length) continue;
+    if (b.categoria !== 'origens') empurraParSemOrigem();
     if (b.categoria === 'origens-parceiro' && blocoParceiro) continue; // já saiu junto da origem do contractor
     if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') empurraEquipe();
     out.push(SECAO[b.categoria] || b.titulo);
@@ -513,6 +521,7 @@ export function gerarBuildColar(r, opcoes = {}) {
     if (b.categoria === 'bindings' && rs.tempest) out.push(linhaTempestColar(rs.tempest));
     out.push('');
   }
+  empurraParSemOrigem();
   empurraEquipe();
   // As verbas do DR X só valem para montar a build: com o chargen encerrado o bloco sai, e até os 7 dias a sobra da
   // criação aparece travada no saldo final (a importação lê a trava; sem ela, os 7 dias passaram).
