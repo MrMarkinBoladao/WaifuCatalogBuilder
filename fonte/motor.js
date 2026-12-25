@@ -1180,6 +1180,39 @@ export function migrarCompraPelaLista(compras, ids) {
   return out;
 }
 
+// Os contractors da build na ordem escolhida (Contractor 1, 2, 3...). O parceiro da Couple's Account (no DR X, a
+// outra metade da conta que entra como Walk-in) é um contractor como você, e a equipe do With A Little Help From My
+// Friends também. Chaves guardadas que não valem mais saem; quem falta entra no fim, na ordem natural.
+export function ordemDosContractors(estado) {
+  const ids = (estado && estado.intensity) || [];
+  const drx = !!(estado && estado.drx === true);
+  const chaves = ['contractor'];
+  if (drx || ids.includes(ID_COUPLES_ACCOUNT)) chaves.push('parceiro');
+  if (!drx && ids.includes(ID_MY_FRIENDS)) (Array.isArray(estado.equipe) ? estado.equipe : []).forEach((m, k) => { if (m && typeof m === 'object') chaves.push('eq:' + k); });
+  const guardada = estado && Array.isArray(estado.ordemContractors) ? estado.ordemContractors.filter((k) => chaves.includes(k)) : [];
+  const out = [...new Set(guardada)];
+  for (const k of chaves) if (!out.includes(k)) out.push(k);
+  return out;
+}
+
+// Sobe (delta -1) ou desce (delta +1) um contractor na ordem. Devolve a ordem nova (completa).
+export function moverContractor(estado, chave, delta) {
+  const ordem = ordemDosContractors(estado);
+  const i = ordem.indexOf(chave);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= ordem.length) return ordem;
+  [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
+  return ordem;
+}
+
+// Membro k saiu da equipe: some da ordem, e os de depois descem um número.
+export function ordemSemMembro(ordem, k) {
+  return (Array.isArray(ordem) ? ordem : []).filter((x) => x !== 'eq:' + k).map((x) => {
+    const m = /^eq:(\d+)$/.exec(x);
+    return m && Number(m[1]) > k ? 'eq:' + (Number(m[1]) - 1) : x;
+  });
+}
+
 export function estadoVazio() {
   return {
     contractor: '',
@@ -1193,6 +1226,9 @@ export function estadoVazio() {
     origem: null, // { id, escolha, obra? }
     origemParceiro: null, // Couple's Account: { nome, id, escolha, obra?, custoManual? } — só a mais cara das duas origens é paga
     equipe: [], // With A Little Help From My Friends: [{ nome, id, escolha, obra }] — outros contractors, fora do saldo
+    // Ordem dos contractors (Contractor 1, 2, 3...): 'contractor' (você), 'parceiro' (Couple's Account, ou o par do
+    // DR X) e 'eq:N' (membro N da equipe). Vazia = a ordem natural: você, o parceiro e a equipe.
+    ordemContractors: [],
     compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes, rebates: [nomes] }
     companions: [],
     arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
@@ -1748,7 +1784,7 @@ export function calcular(estadoEntrada, dados) {
   const ecoIntensity = modoDrx ? { ...eco, intensity: { ...(eco.intensity || {}), base: cfgDrx.intensityBase } } : eco;
   if (modoDrx) {
     for (const id of cfgDrx.obrigatorias || []) {
-      if (!idsIntensity.includes(id)) aviso('ERRO', 'Danger Rating X exige ' + nomeDe(ix, id) + ' (a companion de tier imaginário é a outra metade da conta).');
+      if (!idsIntensity.includes(id)) aviso('ERRO', 'Danger Rating X exige ' + nomeDe(ix, id) + ' (o par de tier imaginário é a outra metade da conta).');
     }
   }
   const it = intensityDaConta(soma, ecoIntensity);
@@ -2300,7 +2336,7 @@ export function calcular(estadoEntrada, dados) {
   const op2 = estado.origemParceiro && estado.origemParceiro.id ? ix.porId.get(estado.origemParceiro.id) : null;
   if (estado.origemParceiro && estado.origemParceiro.id) {
     if (!op2 || op2.categoria !== 'origens') aviso('ERRO', 'Origem do parceiro desconhecida: ' + estado.origemParceiro.id + '.');
-    else if (modoDrx) aviso('AVISO', 'Origem do parceiro ignorada: no Danger Rating X a outra metade da conta é a companion do contrato.');
+    else if (modoDrx) aviso('AVISO', 'Origem do parceiro ignorada: no Danger Rating X a outra metade da conta é o par do contrato.');
     else if (!temCouple) aviso('AVISO', 'Origem do parceiro ignorada: ela só vale com Couple’s Account marcada em Intensity.');
     else {
       const linhaP = linhaDeOrigem(op2, estado.origemParceiro, 'origens-parceiro');
@@ -2688,6 +2724,9 @@ export function calcular(estadoEntrada, dados) {
       perk: cp.perk || '',
       ...bonusDoMes(cp),
     };
+    // O par do DR X é a outra metade da Couple's Account: um contractor como você, não uma companion (sem follower,
+    // familiar ou figurante).
+    if (linha.entrada === 'drx') { linha.papel = 'contractor'; linha.de = ''; }
     // O tier com que a companion ganha veio (só para mostrar) e o tier atual de Pessoas e tags (vale na venda).
     if (cp.tierOriginal != null && normalizarTier(cp.tierOriginal) != null && String(normalizarTier(cp.tierOriginal)) !== String(t)) linha.tierOriginal = normalizarTier(cp.tierOriginal);
     { const ta = tierAtualValido(cp, t); if (ta != null) linha.tierAtual = ta; }
@@ -2837,7 +2876,7 @@ export function calcular(estadoEntrada, dados) {
   let resumoDrx = null;
   if (modoDrx) {
     const parceiras = companions.filter((l) => l.entrada === 'drx');
-    if (!parceiras.length) aviso('ERRO', 'Danger Rating X: falta a companion de tier ' + (cfgDrx.tiersParceira || []).join(' ou ') + ' que fez o contrato (em Companions, entrada "Contrato do DR X").');
+    if (!parceiras.length) aviso('ERRO', 'Danger Rating X: falta o par de tier ' + (cfgDrx.tiersParceira || []).join(' ou ') + ' que fez o contrato (na aba Origem).');
     else if (parceiras.length > 1) aviso('ERRO', 'Danger Rating X: só uma companion entra pelo contrato (' + parceiras.map((l) => l.nome).join(', ') + ').');
     // Tier da companion do contrato: X ou Y (Z não). Vale também quem chega a X ou Y por Power Swap ou Waifu Perk.
     const tiersP = (cfgDrx.tiersParceira || []).map(String);
@@ -2845,12 +2884,12 @@ export function calcular(estadoEntrada, dados) {
       const daTroca = swapsDaParceiraDrx.find((sw) => sw.de != null && String(sw.de) === String(l.tier));
       const tierP = daTroca ? daTroca.para : l.tierFinal != null ? l.tierFinal : l.tier;
       if (daTroca) l.tierDrx = daTroca.para;
-      if (!tiersP.includes(String(tierP))) aviso('ERRO', 'Companion ' + l.nome + ': no Danger Rating X a companion do contrato é de tier ' + tiersP.join(' ou ') + ' (tier ' + tierP + ' não vale). Uma companion de outro tier pode chegar a ' + tiersP.join(' ou ') + ' por Power Swap.');
+      if (!tiersP.includes(String(tierP))) aviso('ERRO', 'Contractor ' + l.nome + ': no Danger Rating X o par do contrato é de tier ' + tiersP.join(' ou ') + ' (tier ' + tierP + ' não vale). Um personagem de outro tier pode chegar a ' + tiersP.join(' ou ') + ' por Power Swap.');
     }
-    if (swapsDaParceiraDrx.length > 1) aviso('ERRO', 'Danger Rating X: só a companion do contrato recebe Power Swap para tier ' + tiersP.join(' ou ') + ', e ela é uma só.');
+    if (swapsDaParceiraDrx.length > 1) aviso('ERRO', 'Danger Rating X: só o par do contrato recebe Power Swap para tier ' + tiersP.join(' ou ') + ', e ele é um só.');
     else if (swapsDaParceiraDrx.length === 1 && parceiras.length === 1 && !parceiras[0].tierDrx) {
       const sw = swapsDaParceiraDrx[0];
-      aviso('AVISO', 'Danger Rating X: o Power Swap para tier ' + sw.para + ' é o da companion do contrato, mas o tier antigo dele (' + (sw.de == null ? '?' : sw.de) + ') não é o de ' + parceiras[0].nome + ' (' + parceiras[0].tier + ').');
+      aviso('AVISO', 'Danger Rating X: o Power Swap para tier ' + sw.para + ' é o do par do contrato, mas o tier antigo dele (' + (sw.de == null ? '?' : sw.de) + ') não é o de ' + parceiras[0].nome + ' (' + parceiras[0].tier + ').');
     }
     if (!estado.chargenEncerrado) {
       const compradas = companions.filter((l) => l.entrada === 'compra');
@@ -3521,6 +3560,7 @@ export function calcular(estadoEntrada, dados) {
       mundosNovos,
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
       equipe,
+      ordemContractors: ordemDosContractors(estado),
       tempest,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,

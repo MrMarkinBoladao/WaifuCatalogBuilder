@@ -95,8 +95,9 @@ Linhas `Rótulo: valor`, nesta ordem. O que a build não tem fica de fora (só `
 | `Tier atual do contractor` | Opcional. O tier atual do contractor (Pessoas e tags), o tier efetivo no passo 3. Só aparece: o desconto por arquétipo e os Defense Rebates seguem o passo 1a, e o PvP o Tier efetivo. Em inglês: `Contractor current tier`. |
 | `Verbas do DR X` | Só com `DR: X`. Cada verba com o quanto foi gasto: `origem 50 (gasto 0), bindings e lures 275 (gasto 25), …`. Recalculada na importação. |
 | `Verbas perdidas` | Só com `DR: X` e quando uma Intensity tira uma verba (Heritages Banned, No Bindings, Nomad, Lawless). |
+| `Ordem dos contractors` | Opcional, só quando foge da ordem natural (você, o parceiro e a equipe). Quem é o Contractor 1, 2, 3..., separados por vírgula: `contractor` (você), `partner` (o parceiro da Couple’s Account, ou o par do DR X) e `team N` (o N-ésimo membro da equipe). Ex.: `Ordem dos contractors: partner, contractor`. Em inglês: `Contractor order`. |
 | `Chargen` | Opcional. `encerrado` quando o usuário marcou o fim do chargen no Caderno; daí em diante, missões, empréstimos e mudanças no séquito são vida de contractor, não criação. |
-| `Tempest, quem usa` | Opcional, só com Tempest Jewelry. Quem usa joia, para o limite de joias sem uso, em partes separadas por ` \| `: `contractor` e `parceiro` (a outra metade da Couple’s Account ou a companion do contrato do DR X) quando marcados; `com joia: Ana; Bia` e `sem joia: Cris` para as pessoas do séquito marcadas ou desmarcadas à mão (o resto segue a regra padrão: comprada marcada, capturada marcada só quando o Tempest Jewelry é a única forma de binding, familiar sem marca). Saves antigos podem trazer `séquito N`, que marca as primeiras N pessoas da lista. Ex.: `Tempest, quem usa: contractor \| com joia: Bia \| sem joia: Ana`. |
+| `Tempest, quem usa` | Opcional, só com Tempest Jewelry. Quem usa joia, para o limite de joias sem uso, em partes separadas por ` \| `: `contractor` e `parceiro` (a outra metade da Couple’s Account ou o par do DR X) quando marcados; `com joia: Ana; Bia` e `sem joia: Cris` para as pessoas do séquito marcadas ou desmarcadas à mão (o resto segue a regra padrão: comprada marcada, capturada marcada só quando o Tempest Jewelry é a única forma de binding, familiar sem marca). Saves antigos podem trazer `séquito N`, que marca as primeiras N pessoas da lista. Ex.: `Tempest, quem usa: contractor \| com joia: Bia \| sem joia: Ana`. |
 
 Se um número do `Resumo` não bater com o recalculado a partir dos blocos, a importação avisa e usa o recalculado.
 
@@ -285,6 +286,17 @@ Limite de empréstimo atual: 300
     10,000 USD per month, 54 months paid = 540,000 USD
     Capture bonus so far: 4,350,000 USD
     ```
+- **Contractors da conta** (Couple’s Account, DR X e With A Little Help From My Friends): o parceiro e os amigos são contractors, de igual para igual com o seu, na ordem escolhida na aba Origem. No DR X, o par de tier X ou Y é a outra metade da Couple’s Account e entra como Walk-in: no texto `wcb/1` ele continua em Companions com `entrada drx` e `papel contractor` (saves antigos com `papel companion` são lidos igual). Na build de colar ele sai de Companions e vai para a seção Origin, ao lado do contractor e na ordem escolhida, sem preço e sem saldo, e o resumo da Couple’s Account numera os dois sem `(SO)`:
+  ```text
+  Origin
+  You as Konjiki no Yami (Possess) of T6 from To Love-Ru -50 [2985]
+  Scarlet Asger de Archon (Walk-In) of TY from Wolf of the Blood Moon
+
+  Couple’s Account (Cooperative) — contractors
+  Contractor 1: Konjiki no Yami (To Love-Ru) — Possess of T6
+  Contractor 2: Scarlet Asger de Archon (Wolf of the Blood Moon) — Walk-In of TY
+  ```
+  Com o parceiro como Contractor 1, as linhas dele vêm primeiro (fora do DR X, os saldos entre colchetes seguem a ordem impressa) e a importação da build de colar refaz a ordem.
 - **DR X, 7 dias** (Resumo `DR X, 7 dias: acabaram`, a caixinha "Acabaram os 7 dias" do Caderno): a sobra das verbas da criação só pode ser usada 7 dias (168 horas) depois do chargen. Na build de colar, o bloco `DRX start (Danger Rating X) — chargen budgets` (verbas, o que veio grátis e a sobra) só sai com o chargen aberto. Com o chargen encerrado e a caixinha desmarcada, o saldo final mostra o total (o mesmo do último colchete) e, entre parênteses, quanto dele é a sobra travada, e uma linha diz quando ela destrava (os IMG Tickets saem como sempre, pois só os créditos esperam):
   ```text
   Final balance 1736 (1185 locked) | IMG 3
