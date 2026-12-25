@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, fecharMesDoEmprestimo } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -3141,11 +3141,9 @@ function renderCaderno() {
 // O que o empréstimo faz ao fechar o mês agora (null sem saldo devedor): juros, isenção e para onde vão.
 function previaDoMesDoEmprestimo() {
   const rs = R.resumo;
-  const devedor = Math.max(0, rs.saldoDevedor || 0);
-  if (!devedor) return null;
-  const taxa = rs.jurosPor30Dias || 12.5;
-  const fim = fecharMesDoEmprestimo({ devedor, pagoNoMes: rs.pagoNoMes || 0, taxa, todoMes: !!rs.jurosTodoMes, saldoCreditos: R.conferencia.saldoFinal || 0, limite: rs.limiteEmprestimoAtual });
-  const semIe = rs.jurosTodoMes && jurosDoMes(devedor, rs.pagoNoMes || 0, taxa, false).isento;
+  const fim = mesDoEmprestimoAgora(R);
+  if (!fim) return null;
+  const semIe = rs.jurosTodoMes && jurosDoMes(rs.saldoDevedor, rs.pagoNoMes || 0, rs.jurosPor30Dias || 12.5, false).isento;
   return { registro: fim, texto: textoDoMes({ ...fim, noEmprestimo: fim.emprestimo }), semIe };
 }
 
@@ -5494,17 +5492,10 @@ function aoClicar(ev) {
       break;
     }
     case 'contrato-fechar-mes': {
-      // Fechar o mês do Tempo de contrato: passa o mês e cobra os juros do empréstimo pela regra (Loans, Interest
-      // Enforced, Cash Still Rules), do crédito, do empréstimo até o limite e o resto como dívida. No mês 7 (seis
-      // meses fechados, 180 dias), os 180 dias do Intensity Buybacks ficam marcados.
+      // Fechar o mês do Tempo de contrato: tudo em fecharMesDoContrato (motor), que passa o mês, cobra os juros do
+      // empréstimo pela regra e, no sexto mês fechado, marca os 180 dias.
       if (!E.chargenEncerrado) break;
-      const prev = previaDoMesDoEmprestimo();
-      aplicar((e) => {
-        const n = Math.max(0, Math.trunc(Number(e.mesesDeContrato) || 0)) + 1;
-        e.mesesDeContrato = n;
-        if (prev) e.emprestimos.push({ descricao: '', contrato: n, ...prev.registro });
-        if (n >= 6) e.passaram180Dias = true;
-      });
+      aplicar((e) => Object.assign(e, fecharMesDoContrato(e, D)));
       break;
     }
     case 'ir-fechar-mes': {

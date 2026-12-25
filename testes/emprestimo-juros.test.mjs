@@ -240,3 +240,160 @@ test('Tempo de contrato: meses fechados no texto e na build de colar; o mês do 
   e.chargenEncerrado = false;
   assert.equal(calcular(e, D).resumo.mesesDeContrato, 0);
 });
+
+// ---------------------------------------------------------------------------
+// Fechar o mês do contrato (fecharMesDoContrato): a função única que o botão chama.
+
+import { fecharMesDoContrato, mesDoEmprestimoAgora } from '../fonte/motor.js';
+import { codigoDaBuild, lerCodigoDaBuild } from '../fonte/saves.js';
+
+const fechar = (e, n = 1) => { let x = e; for (let i = 0; i < n; i++) x = fecharMesDoContrato(x, D); return x; };
+
+test('fecharMesDoContrato não mexe no estado recebido e não faz nada antes do chargen', () => {
+  const e = base();
+  e.emprestimos = [{ descricao: 'Banco', valor: 100 }];
+  const copia = JSON.stringify(e);
+  const novo = fecharMesDoContrato(e, D);
+  assert.equal(JSON.stringify(e), copia);
+  assert.equal(novo.mesesDeContrato, 1);
+  assert.equal(novo.emprestimos.length, 2);
+  assert.equal(novo.emprestimos[1].contrato, 1);
+  const aberto = base();
+  aberto.chargenEncerrado = false;
+  assert.equal(fecharMesDoContrato(aberto, D), aberto);
+  // Sem empréstimo, só passa o mês.
+  const sem = fecharMesDoContrato(base(), D);
+  assert.equal(sem.mesesDeContrato, 1);
+  assert.equal(sem.emprestimos.length, 0);
+});
+
+test('doze meses seguidos, sem Interest Enforced: os meses em que pagou o bastante saem sem juros, e a conta fecha', () => {
+  let e = base();
+  e.dr = 8;
+  e.emprestimos = [{ descricao: 'Banco', valor: 400 }];
+  const pagamentos = [100, 0, 30, 0, 200, 0, 0, 0, 0, 0, 0, 0];
+  const esperado = [];
+  for (const p of pagamentos) {
+    if (p) e.emprestimos.push({ descricao: '', valor: -p });
+    const R = calcular(e, D);
+    const j = jurosDoMes(R.resumo.saldoDevedor, R.resumo.pagoNoMes, 12.5, false);
+    esperado.push(j.isento ? 0 : j.juros);
+    e = fecharMesDoContrato(e, D);
+  }
+  const R = calcular(e, D);
+  assert.equal(R.resumo.mesesDeContrato, 12);
+  assert.equal(R.resumo.mesesDoEmprestimo, 12);
+  assert.equal(e.passaram180Dias, true);
+  assert.deepEqual(avisos(R).filter((x) => /^Mês \d+ do empréstimo/.test(x)), []);
+  assert.deepEqual(erros(R), []);
+  const meses = e.emprestimos.filter((a) => a.mes);
+  assert.deepEqual(meses.map((m) => (m.isento ? 0 : m.juros)), esperado);
+  // Mês 1: pagou 100 de 400 (falta 300, juros 38 < 50): sem juros. Mês 3: pagou 30 (juros 38): cobra.
+  assert.equal(meses[0].isento, true);
+  assert.equal(meses[2].isento, false);
+  assert.equal(meses[4].isento, true);
+  assert.equal(R.resumo.saldoDevedor, 400 - 330);
+  // O saldo de créditos é o budget, mais o empréstimo, menos os pagamentos e os juros cobrados.
+  const cobrados = meses.reduce((a, m) => a + m.credito + m.divida, 0);
+  assert.equal(R.conferencia.saldoFinal, R.conferencia.budgetInicial + 400 - 330 - cobrados);
+});
+
+test('doze meses seguidos, com Interest Enforced: juros todo mês, mesmo pagando', () => {
+  let e = base(['intensity/interest-enforced']);
+  e.dr = 8;
+  e.emprestimos = [{ descricao: 'Banco', valor: 400 }];
+  for (const p of [100, 0, 30, 0, 200, 0, 0, 0, 0, 0, 0, 0]) {
+    if (p) e.emprestimos.push({ descricao: '', valor: -p });
+    e = fecharMesDoContrato(e, D);
+  }
+  const meses = e.emprestimos.filter((a) => a.mes);
+  assert.equal(meses.length, 12);
+  assert.ok(meses.every((m) => !m.isento && m.todoMes && m.juros > 0));
+  assert.deepEqual(meses.map((m) => m.juros), [38, 38, 34, 34, 9, 9, 9, 9, 9, 9, 9, 9]);
+  const R = calcular(e, D);
+  assert.deepEqual(avisos(R).filter((x) => /^Mês \d+ do empréstimo/.test(x)), []);
+  assert.deepEqual(erros(R), []);
+});
+
+test('Cash Still Rules com Interest Enforced: 20% todo mês; acima do limite o que não sai do saldo vira dívida', () => {
+  let e = base(['intensity/cash-still-rules', 'intensity/interest-enforced']);
+  e.dr = 10;
+  e.compras = [{ id: 'outros-perks/template-stacking-i', escolha: ['1ª cópia na pessoa', '2ª cópia na pessoa', '3ª cópia na pessoa', '4ª cópia na pessoa', '5ª cópia na pessoa'] }];
+  const R0 = calcular(e, D);
+  const bonus = R0.resumo.bonusEmprestado;
+  assert.ok(bonus > R0.resumo.limiteEmprestimoAtual);
+  assert.equal(R0.resumo.jurosPor30Dias, 20);
+  assert.equal(R0.resumo.jurosTodoMes, true);
+  // Paga 100 (continua acima do limite) e gasta o resto dos créditos: os juros não entram no empréstimo, viram dívida.
+  e.emprestimos.push({ descricao: '', valor: -100 });
+  e.ajustes = [{ descricao: 'Gastos', valor: -(R0.conferencia.saldoFinal - 100) }];
+  assert.equal(calcular(e, D).conferencia.saldoFinal, 0);
+  e = fechar(e, 3);
+  const meses = e.emprestimos.filter((a) => a.mes);
+  assert.ok(meses.every((m) => m.taxa === 20 && m.todoMes && m.emprestimo === 0 && m.credito === 0 && m.divida === m.juros));
+  const R = calcular(e, D);
+  assert.ok(R.conferencia.divida);
+  assert.equal(R.conferencia.saldoFinal, -meses.reduce((a, m) => a + m.divida, 0));
+  assert.deepEqual(avisos(R).filter((x) => /^Mês \d+ do empréstimo/.test(x)), []);
+  // Recomprar as duas (3 pontos) depois dos 180 dias: o próximo mês é de 12,5%, com a isenção de volta.
+  e = fechar(e, 3);
+  e.passaram180Dias = true;
+  e.ajustes.push({ descricao: 'Missões', valor: 20000 });
+  e.recompras = [{ id: 'intensity/cash-still-rules', pontos: 2 }, { id: 'intensity/interest-enforced', pontos: 1 }];
+  const devedor = calcular(e, D).resumo.saldoDevedor;
+  e.emprestimos.push({ descricao: '', valor: -Math.ceil(devedor / 2) });
+  e = fechar(e, 1);
+  const ult = e.emprestimos[e.emprestimos.length - 1];
+  assert.equal(ult.taxa, 12.5);
+  assert.equal(ult.todoMes, false);
+  assert.equal(ult.isento, true);
+  assert.deepEqual(avisos(calcular(e, D)).filter((x) => /^Mês \d+ do empréstimo/.test(x)), []);
+});
+
+test('save antigo: sem meses de contrato, com o botão de juros de antes e empréstimo na criação, abre e continua', () => {
+  const e = base();
+  delete e.mesesDeContrato;
+  e.emprestimo = 100;
+  e.emprestimos = [
+    { descricao: 'Pagar empréstimo', valor: -20 },
+    { descricao: 'Juros somados ao empréstimo', valor: 10 },
+  ];
+  e.ajustes = [{ descricao: 'Juros do empréstimo', valor: -13 }];
+  const R = calcular(e, D);
+  assert.equal(R.resumo.mesesDeContrato, 0);
+  assert.equal(R.resumo.saldoDevedor, 90);
+  assert.ok(erros(R).some((x) => /^Empréstimo na criação \(100\)/.test(x)));
+  const novo = fechar(e, 2);
+  assert.equal(novo.mesesDeContrato, 2);
+  assert.deepEqual(novo.emprestimos.filter((a) => a.mes).map((m) => m.contrato), [1, 2]);
+  // O pagamento de 20 do save antigo conta no primeiro mês: 12 de juros, menos da metade de 20? Não (12 >= 10).
+  assert.equal(novo.emprestimos.find((a) => a.mes).isento, false);
+  assert.deepEqual(avisos(calcular(novo, D)).filter((x) => /^Mês \d+ do empréstimo/.test(x)), []);
+});
+
+test('vários meses passam pelo texto (pt e en), pelo código da build e pela build de colar sem perder nada', async () => {
+  let e = base(['intensity/interest-enforced']);
+  e.emprestimos = [{ descricao: 'Banco', valor: 300 }];
+  for (const p of [50, 0, 120]) {
+    if (p) e.emprestimos.push({ descricao: '', valor: -p });
+    e = fecharMesDoContrato(e, D);
+  }
+  e.emprestimos.push({ descricao: 'Viagem', valor: 40 });
+  e = fecharMesDoContrato(e, D);
+  const txt = exportarTexto(e, D);
+  for (const t of [txt, exportarTexto(e, D, { idioma: 'en' })]) {
+    const volta = importarTexto(t, D).estado;
+    assert.equal(volta.mesesDeContrato, 4);
+    assert.deepEqual(volta.emprestimos, e.emprestimos);
+    assert.equal(exportarTexto(volta, D), txt);
+    // Depois de importar, o próximo mês fecha igual.
+    assert.deepEqual(mesDoEmprestimoAgora(calcular(volta, D)), mesDoEmprestimoAgora(calcular(e, D)));
+  }
+  const codigo = await codigoDaBuild(e);
+  const doCodigo = await lerCodigoDaBuild(codigo);
+  assert.deepEqual(doCodigo.emprestimos, e.emprestimos);
+  assert.equal(doCodigo.mesesDeContrato, 4);
+  const colar = gerarBuildColar(calcular(e, D));
+  assert.equal((colar.match(/^Contract month \d: interest /gm) || []).length, 4);
+  assert.match(colar, /^Contract month 5 \(4 months since chargen\)$/m);
+});

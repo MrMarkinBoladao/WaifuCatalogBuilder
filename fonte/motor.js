@@ -1419,6 +1419,31 @@ export function regraDeJuros(estado, dados, idsIntensity) {
   };
 }
 
+// Fechar o mês do Tempo de contrato (Caderno): devolve o estado novo, sem mexer no que recebeu. Passa um mês de
+// contrato e fecha o mês do empréstimo pela regra de Loans (com Interest Enforced e Cash Still Rules), com o saldo e
+// o limite de agora. No sexto mês fechado (180 dias), marca os 180 dias do Intensity Buybacks. Outras coisas do mês
+// (salário, bônus de captura) entram aqui, como partes separadas do mesmo fechamento.
+export function fecharMesDoContrato(estado, dados) {
+  if (!estado || !estado.chargenEncerrado) return estado;
+  const R = calcular(estado, dados);
+  const e = JSON.parse(JSON.stringify(estado));
+  const n = Math.max(0, Math.trunc(Number(e.mesesDeContrato) || 0)) + 1;
+  e.mesesDeContrato = n;
+  e.emprestimos = Array.isArray(e.emprestimos) ? e.emprestimos : [];
+  const reg = mesDoEmprestimoAgora(R);
+  if (reg) e.emprestimos.push({ descricao: '', contrato: n, ...reg });
+  if (n >= 6) e.passaram180Dias = true;
+  return e;
+}
+
+// O registro do mês do empréstimo que fecharia agora (null sem saldo devedor), a partir do resultado de calcular.
+export function mesDoEmprestimoAgora(R) {
+  const rs = (R && R.resumo) || {};
+  const devedor = Math.max(0, Math.trunc(Number(rs.saldoDevedor) || 0));
+  if (!devedor) return null;
+  return fecharMesDoEmprestimo({ devedor, pagoNoMes: rs.pagoNoMes || 0, taxa: rs.jurosPor30Dias || 12.5, todoMes: !!rs.jurosTodoMes, saldoCreditos: (R.conferencia && R.conferencia.saldoFinal) || 0, limite: rs.limiteEmprestimoAtual });
+}
+
 // Mundos novos que sobem o limite de empréstimo: cada mundo conta uma vez, e o mundo inicial não é novo.
 export function mundosNovosVisitados(estado) {
   const inicial = normalizarNome((estado && estado.mundo) || '').toLowerCase();
