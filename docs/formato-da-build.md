@@ -286,6 +286,15 @@ Limite de empréstimo atual: 300
     10,000 USD per month, 54 months paid = 540,000 USD
     Capture bonus so far: 4,350,000 USD
     ```
+- **Origens na build de colar:** todas no mesmo molde, a do contractor, a do par da Couple’s Account (o do DR X também) e as da equipe, com quem é a origem na frente e o preço e o saldo no fim, como nas outras linhas:
+  ```text
+  Amanda Abelae as Konjiki no Yami (Substitute) of T6 from To Love-Ru -50 [2985]
+  Ana as Gray Fullbuster (Possess) of T6 from Fairy Tail -200 [2785]
+  Shiro (Walk-In) of T3 from No Game No Life -0 [2535]
+  Amanda Abelae (Drop-In) free [3035]
+  Ana (Extra, Copper-star) of T4 -10 [3025]
+  ```
+  Quem é o nome do campo Contractor (ou do par); sem nome, `You` e `Your SO`. No Walk-In a pessoa é o próprio personagem, então a linha não tem `as` (sem personagem, `You (Walk-In)`), e o nome dela fica no resumo da Couple’s Account (`Contractor 2: Ana as Shiro (No Game No Life) — Walk-In of T3`), de onde a importação o lê de volta. O Extra leva o nível do personagem comum (`Padrão`, em inglês `Standard`, `Copper-star` ou `Silver-star`) e o tier (2, 4 ou 7), e o resumo mostra `Ana — Extra of T4`. A importação da build de colar lê esse molde e o anterior (`Walked-In as Shiro of T3 from ...`, `Dropped-In`, `Ana: Dropped-In`, `Extra: Copper-star (tier 4)`).
 - **Contractors da conta** (Couple’s Account, DR X e With A Little Help From My Friends): o parceiro e os amigos são contractors, de igual para igual com o seu, na ordem escolhida na aba Origem. No DR X, o par de tier X ou Y é a outra metade da Couple’s Account e entra como Walk-in: no texto `wcb/1` ele continua em Companions com `entrada drx` e `papel contractor` (saves antigos com `papel companion` são lidos igual). Na build de colar ele sai de Companions e vai para a seção Origin, ao lado do contractor e na ordem escolhida, sem preço e sem saldo, e o resumo da Couple’s Account numera os dois sem `(SO)`:
   ```text
   Origin

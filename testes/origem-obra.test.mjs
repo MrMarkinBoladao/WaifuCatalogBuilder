@@ -66,46 +66,77 @@ test('Interactive: o "from" do Possess vira a obra da origem', () => {
 });
 
 // Walk-In: o contractor é um personagem canônico. Nome, obra e tier ficam anotados; o tier não tem preço.
-// A build para colar segue o formato do Interactive e do WaifuCatalogBuildFix.
-test('Walk-In com nome, obra e tier: custo 0 e build para colar "Walked-In as ... of T6 from ... -0"', () => {
+// Na build para colar, todas as origens no mesmo molde: "Gawr Gura (Walk-In) of T6 from Hololive -0".
+test('Walk-In com nome, obra e tier: custo 0 e build para colar "Gawr Gura (Walk-In) of T6 from ... -0"', () => {
   const r = calcular(base({ id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' }), dados);
   const l = linhaOrigem(r);
   assert.equal(l.custo, 0);
   assert.equal(l.obra, 'Hololive');
   assert.equal(l.companion, undefined);
-  assert.match(gerarBuildColar(r), /\nOrigin\nWalked-In as Gawr Gura of T6 from Hololive -0 \[\d+\]\n/);
+  assert.match(gerarBuildColar(r), /\nOrigin\nGawr Gura \(Walk-In\) of T6 from Hololive -0 \[\d+\]\n/);
   // O mesmo personagem em tier 10 continua custando 0.
   assert.equal(linhaOrigem(calcular(base({ id: 'origens/walk-in', escolha: 'Gawr Gura, tier 10', obra: 'Hololive' }), dados)).custo, 0);
 });
 
-test('Origens no formato do BuildFix: sem obra, com nome do contractor, Drop-In e Walk-In sem tier', () => {
+test('Origens no mesmo molde: sem obra, com nome do contractor, Drop-In e Walk-In sem tier', () => {
   const semObra = calcular(base({ id: 'origens/walk-in', escolha: 'Reimu Hakurei, tier X' }), dados);
-  assert.match(gerarBuildColar(semObra), /\nWalked-In as Reimu Hakurei of TX -0 \[\d+\]\n/);
+  assert.match(gerarBuildColar(semObra), /\nReimu Hakurei \(Walk-In\) of TX -0 \[\d+\]\n/);
   const comNome = base({ id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' });
   comNome.contractor = 'Alex';
-  assert.match(gerarBuildColar(calcular(comNome, dados)), /\nAlex: Walked-In as Gawr Gura of T6 from Hololive -0 \[\d+\]\n/);
+  assert.match(gerarBuildColar(calcular(comNome, dados)), /\nGawr Gura \(Walk-In\) of T6 from Hololive -0 \[\d+\]\n/);
   const possessNome = base({ id: 'origens/possess', escolha: 'Kafka, tier 8' });
   possessNome.contractor = 'Alex';
   assert.match(gerarBuildColar(calcular(possessNome, dados)), /\nAlex as Kafka \(Possess\) of T8 -200 \[\d+\]\n/);
-  assert.match(gerarBuildColar(calcular(base({ id: 'origens/drop-in', escolha: '' }), dados)), /\nOrigin\nDropped-In free \[\d+\]\n/);
-  // Sem tier o formato não fecha: fica a linha simples de antes.
+  assert.match(gerarBuildColar(calcular(base({ id: 'origens/drop-in', escolha: '' }), dados)), /\nOrigin\nYou \(Drop-In\) free \[\d+\]\n/);
+  // Walk-In sem tier, ou sem personagem: o mesmo molde, sem o tier.
   const soNome = calcular(base({ id: 'origens/walk-in', escolha: 'Reimu Hakurei', obra: 'Touhou Project' }), dados);
-  assert.match(gerarBuildColar(soNome), /\nWalk-In: Reimu Hakurei from Touhou Project free \[\d+\]\n/);
+  assert.match(gerarBuildColar(soNome), /\nReimu Hakurei \(Walk-In\) from Touhou Project -0 \[\d+\]\n/);
   const semNada = calcular(base({ id: 'origens/walk-in', escolha: '' }), dados);
   assert.equal(linhaOrigem(semNada).custo, 0);
-  assert.match(gerarBuildColar(semNada), /\nWalk-In free \[\d+\]\n/);
+  assert.match(gerarBuildColar(semNada), /\nOrigin\nYou \(Walk-In\) -0 \[\d+\]\n/);
 });
 
-test('Origens no formato do BuildFix voltam pelo importador do Interactive', () => {
+test('Origens no mesmo molde voltam pelo importador do Interactive', () => {
   for (const origem of [
+    { id: 'origens/walk-in', escolha: 'Reimu Hakurei', obra: 'Touhou Project' },
+    { id: 'origens/walk-in', escolha: '' },
+    { id: 'origens/extra', escolha: 'Padrão (tier 2)' },
+    { id: 'origens/extra', escolha: 'Copper-star (tier 4)' },
+    { id: 'origens/extra', escolha: 'Silver-star (tier 7)' },
     { id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' },
     { id: 'origens/possess', escolha: 'Kaname Madoka, tier 6', obra: 'Puella Magi Madoka Magica' },
     { id: 'origens/substitute', escolha: 'Reimu Hakurei, tier 5', obra: 'Touhou Project' },
     { id: 'origens/drop-in', escolha: '' },
   ]) {
     const texto = gerarBuildColar(calcular(base(origem), dados));
-    assert.deepEqual(importarDoInteractive(texto, dados).estado.origem, origem, origem.id);
+    assert.deepEqual(importarDoInteractive(texto, dados).estado.origem, origem, origem.id + ' ' + origem.escolha);
   }
+});
+
+test('Extra: a linha diz de quem é, o nível e o tier; em inglês o nível sai traduzido', () => {
+  const r = calcular(base({ id: 'origens/extra', escolha: 'Copper-star (tier 4)' }), dados);
+  assert.match(gerarBuildColar(r), /\nOrigin\nYou \(Extra, Copper-star\) of T4 -10 \[\d+\]\n/);
+  const e = base({ id: 'origens/extra', escolha: 'Padrão (tier 2)' });
+  e.contractor = 'Amanda Abelae';
+  const s = gerarBuildColar(calcular(e, dados));
+  assert.match(s, /\nAmanda Abelae \(Extra, Padrão\) of T2 -2 \[\d+\]\n/);
+  const en = gerarBuildColar(calcular(e, dados), { idioma: 'en', tmExato: (x) => (x === 'Padrão (tier 2)' ? 'Standard (tier 2)' : x) });
+  assert.match(en, /\nAmanda Abelae \(Extra, Standard\) of T2 -2 \[\d+\]\n/);
+  // A importação lê o nível em inglês, sem aviso de escolha a refazer.
+  const imp = importarDoInteractive(en, dados);
+  assert.deepEqual(imp.estado.origem, { id: 'origens/extra', escolha: 'Padrão (tier 2)' });
+  assert.equal(imp.estado.contractor, 'Amanda Abelae');
+  assert.ok(!imp.avisos.includes('extra'));
+});
+
+test('Origens no formato antigo da build de colar continuam voltando pela importação', () => {
+  const antigo = (linha) => importarDoInteractive('Starting World: Touhou [DR 7]\nStarting budget 590\n\nOrigin\n' + linha + '\n', dados).estado;
+  assert.deepEqual(antigo('Walked-In as Gawr Gura of T6 from Hololive -0 [590]').origem, { id: 'origens/walk-in', escolha: 'Gawr Gura, tier 6', obra: 'Hololive' });
+  assert.deepEqual(antigo('Dropped-In free [590]').origem, { id: 'origens/drop-in', escolha: '' });
+  const comNome = antigo('Alex: Dropped-In free [590]');
+  assert.deepEqual(comNome.origem, { id: 'origens/drop-in', escolha: '' });
+  assert.equal(comNome.contractor, 'Alex');
+  assert.deepEqual(antigo('Extra: Copper-star (tier 4) -10 [580]').origem, { id: 'origens/extra', escolha: 'Copper-star (tier 4)' });
 });
 
 test('Walk-In: texto do Builder leva nome, tier e obra e volta igual; saves antigos continuam abrindo', () => {
