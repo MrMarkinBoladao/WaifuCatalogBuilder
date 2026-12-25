@@ -285,6 +285,12 @@ Limite de empréstimo atual: 300
     10,000 USD per month, 54 months paid = 540,000 USD
     Capture bonus so far: 4,350,000 USD
     ```
+- **DR X, 7 dias** (Resumo `DR X, 7 dias: acabaram`, a caixinha "Acabaram os 7 dias" do Caderno): a sobra das verbas da criação só pode ser usada 7 dias (168 horas) depois do chargen. Na build de colar, o bloco `DRX start (Danger Rating X) — chargen budgets` (verbas, o que veio grátis e a sobra) só sai com o chargen aberto. Com o chargen encerrado e a caixinha desmarcada, o saldo final mostra o que já pode ser usado e a sobra travada, e uma linha diz quando ela destrava (os IMG Tickets saem como sempre, pois só os créditos esperam):
+  ```text
+  Final balance 551 (+1185 locked) | IMG 3
+  The remaining DRX budget (1185) unlocks when the 7 days (168 hours) pass.
+  ```
+  Depois dos 7 dias, nenhuma das duas linhas: `Final balance 1736`. A importação da build de colar marca a caixinha quando o chargen está encerrado e a sobra não aparece travada (e lê a última linha do bloco das verbas das builds antigas). O bloco `Couple’s Account (Cooperative) — contractors` traz só os dois contractors.
 
 ## Caderno: Pessoas e tags e PvP
 

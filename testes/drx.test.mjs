@@ -147,14 +147,12 @@ test('DR X: build para colar mostra as verbas', () => {
   assert.match(txt, /\nDRX start \(Danger Rating X\) — chargen budgets\nOrigin: 0 of 50 spent, 50 left\nBinding expansions and Lures: 0 of 275 spent, 275 left\nHeritages: 0 of 500 spent, 500 left\nSanctuaries & Strongholds: 0 of 650 spent, 650 left\nDiscretionary: 0 of 1560 spent, 1560 left\n/);
   assert.match(txt, /\nFree with DRX start: a single Binding-type control, all official Sensory Lures, all official Talents, both purchases of all official Defenses, Body Tune-Up, Everlasting Tune-Up and Parceira \(TX, Obra\), the DRX start companion, who shares the Couple’s Account\.\n/);
   assert.match(txt, /\nLeft in the DRX budgets: 3035\. When chargen ends, it goes to the regular account and can only be used after 7 days \(168 hours\)\.\n/);
-  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Teste — Drop-In\nContractor 2 \(SO\): Parceira \(Obra\) — Walk-In of TX, the DRX start companion\nPer person: Heritage, Template Stacking and Waifu Perks\./);
+  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Teste — Drop-In\nContractor 2 \(SO\): Parceira \(Obra\) — Walk-In of TX, the DRX start companion\n\n/);
+  assert.doesNotMatch(txt, /Per person/);
   assert.doesNotMatch(txt, /Danger Rating X budgets/);
-  // Verba perdida por Intensity aparece como "forfeited"; chargen encerrado muda a última linha.
-  const banida = calcular({ ...estadoDrx(), intensity: ['intensity/couples-account-cooperative', 'intensity/heritages-banned'], chargenEncerrado: true }, D);
-  const t2 = gerarBuildColar(banida);
-  assert.match(t2, /\nDRX start \(Danger Rating X\) — chargen budgets, chargen closed\n/);
-  assert.match(t2, /\nHeritages: forfeited \(Heritages Banned\)\n/);
-  assert.match(t2, /\nDRX budget leftover: \d+, in the regular account, usable 7 days \(168 hours\) after chargen\.\n/);
+  // Verba perdida por Intensity aparece como "forfeited".
+  const banida = calcular({ ...estadoDrx(), intensity: ['intensity/couples-account-cooperative', 'intensity/heritages-banned'] }, D);
+  assert.match(gerarBuildColar(banida), /\nHeritages: forfeited \(Heritages Banned\)\n/);
 });
 
 test('DR X: em inglês, avisos saem sem português', () => {
@@ -452,7 +450,9 @@ test('DR X, 7 dias: depois do prazo a sobra pode ser usada', () => {
   assert.equal(R.resumo.drx.reservado, 0);
   assert.equal(R.resumo.drx.sobraDaCriacao, 3035);
   assert.equal(R.resumo.drx.livreAgora, 2535);
-  assert.match(gerarBuildColar(R), /the 7 days \(168 hours\) have passed, so it can be used now/);
+  const txt = gerarBuildColar(R);
+  assert.doesNotMatch(txt, /DRX start \(Danger Rating X\)|locked|unlocks|Free with DRX start|Discretionary/);
+  assert.match(txt, new RegExp('\nFinal balance ' + R.conferencia.saldoFinal + '\n'));
 });
 
 test('DR X, 7 dias: marcado com o chargen aberto só avisa; save antigo fica desmarcado', () => {
@@ -548,4 +548,65 @@ test('DR X: depois do chargen as compras novas não contam nas verbas, e a inter
   assert.match(fonteInterface, /if \(E\.chargenEncerrado\) return '<div class="painel-bloco"><h2>' \+ esc\(t\('contrato\.drxVerbas'\)\)/);
   assert.ok(TEXTOS.pt['contrato.drxVerbasEncerradas'] && TEXTOS.en['contrato.drxVerbasEncerradas']);
   assert.ok(!PT.test(TEXTOS.en['contrato.drxVerbasEncerradas']));
+});
+
+// ---------------------------------------------------------------------------
+// Copiar build: o bloco das verbas do DR X só sai com o chargen aberto. Encerrado e dentro dos 7 dias, a sobra da
+// criação aparece travada no saldo final; depois dos 7 dias, nada disso.
+test('DR X, Copiar build: chargen aberto mostra o bloco das verbas, sem trava no saldo', () => {
+  const txt = gerarBuildColar(calcular(estadoDrx(), D));
+  assert.match(txt, /\nDRX start \(Danger Rating X\) — chargen budgets\n/);
+  assert.match(txt, /\nLeft in the DRX budgets: 3035\./);
+  assert.match(txt, /\nFinal balance 3035\n/);
+  assert.doesNotMatch(txt, /locked|unlocks/);
+});
+
+test('DR X, Copiar build: encerrado e dentro dos 7 dias, o bloco sai e o saldo mostra a sobra travada', async () => {
+  const { importarDoInteractive } = await import('../fonte/interactive.js');
+  const e = drxDepoisDoChargen();
+  e.missoes = [{ nome: 'Missão', local: 'Mundo', escopo: 'quick', situacao: 'concluida', creditos: 600 }];
+  const R = calcular(e, D);
+  const txt = gerarBuildColar(R);
+  assert.doesNotMatch(txt, /DRX start \(Danger Rating X\)|Free with DRX start|Discretionary|Left in the DRX|Per person/);
+  assert.match(txt, /\nFinal balance 600 \(\+3035 locked\)\nThe remaining DRX budget \(3035\) unlocks when the 7 days \(168 hours\) pass\.\n/);
+  assert.equal(R.conferencia.saldoFinal, 3635);
+  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: .*\nContractor 2 \(SO\): .*\n/);
+  // A importação lê a trava: os 7 dias ainda não passaram.
+  const res = importarDoInteractive(txt, D);
+  assert.equal(res.estado.drx, true);
+  assert.equal(res.estado.chargenEncerrado, true);
+  assert.equal(res.estado.drxSeteDias, false);
+  assert.ok(!res.fora.some((f) => /locked|unlocks/.test(f.texto)), JSON.stringify(res.fora));
+});
+
+test('DR X, Copiar build: com IMG Tickets, o saldo travado mostra o IMG também', () => {
+  const e = drxDepoisDoChargen();
+  e.ajustes = [{ descricao: 'Ganho', valor: 10, img: 2 }];
+  const R = calcular(e, D);
+  assert.ok(R.conferencia.img.ganhos > 0, 'o ajuste deu IMG');
+  assert.match(gerarBuildColar(R), /\nFinal balance 10 \(\+3035 locked\) \| IMG 2\n/);
+});
+
+test('DR X, Copiar build: depois dos 7 dias a importação marca os 7 dias; textos antigos também', async () => {
+  const { importarDoInteractive } = await import('../fonte/interactive.js');
+  const e = drxDepoisDoChargen();
+  e.drxSeteDias = true;
+  const txt = gerarBuildColar(calcular(e, D));
+  const res = importarDoInteractive(txt, D);
+  assert.equal(res.estado.chargenEncerrado, true);
+  assert.equal(res.estado.drxSeteDias, true);
+  // Com o chargen aberto a marca fica desligada.
+  assert.equal(importarDoInteractive(gerarBuildColar(calcular(estadoDrx(), D)), D).estado.drxSeteDias, false);
+  // Builds antigas: a última linha do bloco das verbas dizia se os 7 dias tinham passado.
+  const velho = (fim) => 'Starting World: Mundo [DR 4]\nStart mode: Danger Rating X (DRX start)\nStarting budget 3035\nChargen finished\n\nDRX start (Danger Rating X) — chargen budgets, chargen closed\n' + fim + '\n\nFinal balance 3035\n';
+  assert.equal(importarDoInteractive(velho('DRX budget leftover: 3035, in the regular account, usable 7 days (168 hours) after chargen.'), D).estado.drxSeteDias, false);
+  assert.equal(importarDoInteractive(velho('DRX budget leftover: 3035, in the regular account; the 7 days (168 hours) have passed, so it can be used now.'), D).estado.drxSeteDias, true);
+});
+
+test('Copiar build fora do DR X não muda: sem trava no saldo e sem marca dos 7 dias', async () => {
+  const { importarDoInteractive } = await import('../fonte/interactive.js');
+  const e = { ...estadoDrx(), drx: false, companions: [], chargenEncerrado: true };
+  const txt = gerarBuildColar(calcular(e, D));
+  assert.doesNotMatch(txt, /locked|unlocks|DRX/);
+  assert.equal(importarDoInteractive(txt, D).estado.drxSeteDias, false);
 });

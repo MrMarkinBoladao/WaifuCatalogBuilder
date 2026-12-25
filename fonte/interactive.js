@@ -132,6 +132,7 @@ export function importarDoInteractive(texto, dados) {
   let tierOrigem = null;
   let budgetInteractive = null;
   let missaoAtual = null;
+  let sobraDrxTravada = false;
   const perksDoBloco = []; // { titulo, dona, texto } do bloco "Waifu Perks"
   const compras = new Map();
   const comprar = (op, qtd, escolha, extra) => {
@@ -164,6 +165,10 @@ export function importarDoInteractive(texto, dados) {
     // Copiar build do Builder: "Chargen finished", com ", 180+ days have passed" quando os 180 dias do Intensity
     // Buybacks estão marcados no Caderno.
     if ((m = t.match(RX_INT.chargen))) { estado.chargenEncerrado = true; if (m[1]) estado.passaram180Dias = true; continue; }
+    // Copiar build do Builder no DR X, com o chargen encerrado: "Final balance 551 (+1185 locked)" e a linha que diz
+    // quando a sobra destrava ficam até os 7 dias; sem elas, os 7 dias passaram. As builds antigas diziam isso na
+    // última linha do bloco das verbas ("DRX budget leftover: ...").
+    if (/^Final balance -?\d+ \(\+\d+ locked\)/.test(t) || /^The remaining DRX budget \(\d+\) unlocks\b/.test(t) || /^DRX budget leftover: .*usable 7 days\b/.test(t)) { sobraDrxTravada = true; continue; }
     // Copiar build do Builder: "Contract month 3 (2 months since chargen)", o Tempo de contrato do Caderno.
     if ((m = t.match(/^Contract month \d+ \((\d+) months? since chargen\)$/))) { estado.mesesDeContrato = parseInt(m[1], 10); continue; }
     // Copiar build do Builder: o bloco do salário, perto do saldo. "Contractor Salary: 4 years 6 months of contract",
@@ -345,6 +350,8 @@ export function importarDoInteractive(texto, dados) {
     dona.waifuPerks = (dona.waifuPerks || []).concat([perk.titulo]);
     trazidas.push({ de: w.titulo, para: 'Waifu Perk ' + perk.titulo + ' (' + (dona === estado.origem ? 'Origin' : dona === estado.origemParceiro ? 'Partner Origin' : dona.nome) + ')' });
   }
+  // "Acabaram os 7 dias" do DR X (Caderno): marcada quando o chargen está encerrado e a sobra não aparece travada.
+  if (estado.drx && estado.chargenEncerrado) estado.drxSeteDias = !sobraDrxTravada;
   if (!estado.mundo && !estado.origem && !estado.compras.length && !estado.companions.length) return { erro: 'vazio' };
   return { estado, trazidas, fora, avisos, budgetInteractive };
 }
