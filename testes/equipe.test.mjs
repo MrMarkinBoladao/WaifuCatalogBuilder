@@ -61,7 +61,7 @@ test('My Friends: a equipe fica registrada e não mexe no saldo', () => {
   assert.equal(com.conferencia.saldoFinal, so.conferencia.saldoFinal);
   assert.deepEqual(com.resumo.equipe.map((m) => [m.nome, m.origem, m.escolha, m.obra]), [['Bruno', 'Drop-In', '', ''], ['Carla', 'Possess', 'Reimu Hakurei, tier 5', 'Touhou Project']]);
   const s = gerarBuildColar(com);
-  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nBruno: Dropped-In\nCarla as Reimu Hakurei \(Possess\) of T5 from Touhou Project\n/);
+  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nBruno \(Drop-In\)\nCarla as Reimu Hakurei \(Possess\) of T5 from Touhou Project\n/);
 
   const fora = calcular(base({ equipe }), dados);
   assert.deepEqual(fora.resumo.equipe, []);

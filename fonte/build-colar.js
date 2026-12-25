@@ -126,31 +126,43 @@ function linhasBatalhaPvpColar(l, n) {
   return out;
 }
 
-// Origens no formato do Interactive e do WaifuCatalogBuildFix:
+// Origens, todas no mesmo molde (o do par do DR X), com quem é a origem na frente:
 //   You as Gray Fullbuster (Possess) of T6 from Fairy Tail
-//   You as Reimu Hakurei (Substitute) of T5 from Touhou Project
-//   Walked-In as Gawr Gura of T6 from Hololive
-//   Dropped-In
-// quem é quem fica no lugar de "You" (o nome do contractor, do parceiro ou do membro); rotulo vai na frente de
-// Walked-In e Dropped-In ("Ana: Dropped-In"). Sem nome ou sem tier o formato não fecha e devolve null.
-const TIPO_DE_ORIGEM = { 'origens/possess': 'Possess', 'origens/substitute': 'Substitute', 'origens/walk-in': 'Walk-In', 'origens/drop-in': 'Drop-In' };
+//   Ana as Reimu Hakurei (Substitute) of T5 from Touhou Project
+//   Gawr Gura (Walk-In) of T6 from Hololive        (no Walk-In a pessoa é o próprio personagem: sem "as")
+//   You (Drop-In)
+//   Ana (Extra, Copper-star) of T4
+// quem é o nome do contractor, do parceiro ou do membro (sem nome: "You" e "Your SO"). Possess e Substitute sem nome ou
+// sem tier não fecham o formato e devolvem null. A importação lê também o formato antigo ("Walked-In as ...",
+// "Dropped-In", "Ana: Dropped-In").
+const TIPO_DE_ORIGEM = { 'origens/possess': 'Possess', 'origens/substitute': 'Substitute', 'origens/walk-in': 'Walk-In', 'origens/drop-in': 'Drop-In', 'origens/extra': 'Extra' };
 
-function origemNoFormatoInteractive(id, quem, rotulo, escolha, obra) {
+function origemNoFormatoInteractive(id, quem, escolha, obra) {
   const tipo = TIPO_DE_ORIGEM[id];
   if (!tipo) return null;
-  const antes = rotulo ? rotulo + ': ' : '';
-  if (tipo === 'Drop-In') return antes + 'Dropped-In';
-  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
-  if (!m || !m[1].trim()) return null;
   const de = obra ? ' from ' + obra : '';
-  if (tipo === 'Walk-In') return antes + 'Walked-In as ' + m[1].trim() + ' of T' + m[2].toUpperCase() + de;
+  if (tipo === 'Drop-In') return quem + ' (Drop-In)';
+  if (tipo === 'Extra') {
+    // O nível do personagem comum e o tier dele: "Copper-star (tier 4)" vira "(Extra, Copper-star) of T4".
+    const v = String(TR.exato(String(escolha || '').trim()) || '').trim();
+    const mx = /^(.*?)\s*\(tier\s+([0-9]+)\)\s*$/i.exec(v);
+    if (mx && mx[1].trim()) return quem + ' (Extra, ' + mx[1].trim() + ') of T' + mx[2];
+    return quem + ' (Extra' + (v ? ', ' + v : '') + ')';
+  }
+  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
+  if (tipo === 'Walk-In') {
+    if (m && m[1].trim()) return m[1].trim() + ' (Walk-In) of T' + m[2].toUpperCase() + de;
+    const personagem = String(escolha || '').trim();
+    return personagem ? personagem + ' (Walk-In)' + de : quem + ' (Walk-In)';
+  }
+  if (!m || !m[1].trim()) return null;
   return quem + ' as ' + m[1].trim() + ' (' + tipo + ') of T' + m[2].toUpperCase() + de;
 }
 
 function linhaOrigemColar(l, rs) {
   const parceiro = l.categoria === 'origens-parceiro';
   const nome = parceiro ? l.parceiro : rs.contractor;
-  const s = origemNoFormatoInteractive(l.op && l.op.id, nome || (parceiro ? 'Your SO' : 'You'), nome || (parceiro ? 'Your SO' : ''), (l.escolha || []).join(', '), l.obra);
+  const s = origemNoFormatoInteractive(l.op && l.op.id, nome || (parceiro ? 'Your SO' : 'You'), (l.escolha || []).join(', '), l.obra);
   if (!s) return null;
   if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
   const custo = l.op && l.op.id === 'origens/walk-in' && !(l.custo > 0) && !(l.custoImg > 0) ? '-0' : custoColar(l);
@@ -305,17 +317,21 @@ function linhaParceiraDrxNaOrigem(l) {
   return l.nome + ' (Walk-In) of T' + tierDaParceiraDrx(l) + (l.obra && l.obra !== '-' ? ' from ' + l.obra : '');
 }
 
-// "Possess of T7", "Walk-In of T6", "Drop-In": a origem de cada contractor no resumo do fim.
+// "Possess of T7", "Walk-In of T6", "Extra of T4", "Drop-In": a origem de cada contractor no resumo do fim.
 function descricaoDaOrigem(id, nomeOrigem, escolha) {
-  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
-  return (nomeOrigem || 'origin not set') + (m ? ' of T' + m[2].toUpperCase() : '');
+  const m = id === 'origens/extra' ? /\(tier\s+([0-9]+)\)\s*$/i.exec(String(escolha || '')) : /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
+  return (nomeOrigem || 'origin not set') + (m ? ' of T' + m[m.length - 1].toUpperCase() : '');
 }
 
-function pessoaColar(nome, escolha, obra) {
+// Quem é o contractor no resumo do fim: "Nome as Personagem (Obra)", ou só o personagem quando não há nome. No
+// Drop-In e no Extra, só o nome: eles não são um personagem. No Walk-In o nome fica aqui (a linha da origem só tem o
+// personagem), e a importação o lê de volta.
+function pessoaColar(nome, escolha, obra, id) {
+  if (id === 'origens/drop-in' || id === 'origens/extra') return nome || 'You';
   const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(escolha || ''));
   const personagem = (m ? m[1] : String(escolha || '')).trim();
   const quem = personagem ? (nome ? nome + ' as ' + personagem : personagem) : nome || 'You';
-  return quem + (obra ? ' (' + obra + ')' : '');
+  return quem + (obra && personagem ? ' (' + obra + ')' : '');
 }
 
 // Tier da companion do contrato do DR X: o de depois do Power Swap ou dos Waifu Perks, quando ela chega a X ou Y assim.
@@ -334,10 +350,10 @@ function resumoDoCasalColar(r, rs) {
   const out = ['Couple’s Account (Cooperative) — contractors'];
   const nC = numeroContractorColar(rs, 'contractor') || 1;
   const nP = numeroContractorColar(rs, 'parceiro') || 2;
-  const c1 = lc ? pessoaColar(rs.contractor || '', (lc.escolha || []).join(', '), lc.obra) + ' — ' + descricaoDaOrigem(lc.op && lc.op.id, lc.nome, (lc.escolha || []).join(', ')) : (rs.contractor || 'You') + ' — origin not set';
+  const c1 = lc ? pessoaColar(rs.contractor || '', (lc.escolha || []).join(', '), lc.obra, lc.op && lc.op.id) + ' — ' + descricaoDaOrigem(lc.op && lc.op.id, lc.nome, (lc.escolha || []).join(', ')) : (rs.contractor || 'You') + ' — origin not set';
   const linhaC = 'Contractor ' + nC + ': ' + c1;
   let linhaP;
-  if (lp) linhaP = 'Contractor ' + nP + ': ' + pessoaColar(lp.parceiro || 'Your SO', (lp.escolha || []).join(', '), lp.obra) + ' — ' + descricaoDaOrigem(lp.op && lp.op.id, lp.nome, (lp.escolha || []).join(', '));
+  if (lp) linhaP = 'Contractor ' + nP + ': ' + pessoaColar(lp.parceiro || 'Your SO', (lp.escolha || []).join(', '), lp.obra, lp.op && lp.op.id) + ' — ' + descricaoDaOrigem(lp.op && lp.op.id, lp.nome, (lp.escolha || []).join(', '));
   else if (companionDrx) linhaP = 'Contractor ' + nP + ': ' + companionDrx.nome + (companionDrx.obra && companionDrx.obra !== '-' ? ' (' + companionDrx.obra + ')' : '') + ' — Walk-In of T' + tierDaParceiraDrx(companionDrx);
   else linhaP = 'Contractor ' + nP + ': not set';
   if (nP < nC) out.push(linhaP, linhaC); else out.push(linhaC, linhaP);
@@ -443,7 +459,7 @@ export function gerarBuildColar(r, opcoes = {}) {
     equipe.forEach((m, k) => {
       const n = ordemEq.indexOf('eq:' + (m.indice != null ? m.indice : k));
       const quem = m.nome || 'Contractor ' + (n < 0 ? k + 2 : n + 1);
-      const formato = origemNoFormatoInteractive(m.id, quem, quem, m.escolha, m.obra);
+      const formato = origemNoFormatoInteractive(m.id, quem, m.escolha, m.obra);
       const atual = m.tierAtual != null ? '  Current tier: ' + rotuloDeTiers(...(m.companion && m.companion.tier != null ? [m.companion.tier] : []), m.tierAtual) : '';
       if (formato) { out.push(formato); if (atual) out.push(atual); return; }
       const origem = m.origem ? m.origem + (m.escolha ? ': ' + m.escolha : '') + (m.obra ? ' from ' + m.obra : '') : 'origin not set';

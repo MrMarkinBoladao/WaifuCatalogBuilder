@@ -143,7 +143,7 @@ test('DR X: build para colar mostra as verbas', () => {
   const R = calcular(e, D);
   const txt = gerarBuildColar(R);
   // O par do DR X é contractor: vai na seção Origin, ao lado do contractor, sem preço nem saldo, e sai de Companions.
-  assert.match(txt, /\nOrigin\nTeste: Dropped-In free \[3035\]\nParceira \(Walk-In\) of TX from Obra\n\n/);
+  assert.match(txt, /\nOrigin\nTeste \(Drop-In\) free \[3035\]\nParceira \(Walk-In\) of TX from Obra\n\n/);
   assert.doesNotMatch(txt, /\nCompanions\n/);
   assert.doesNotMatch(txt, /companion/i);
   // Resumo no fim, no padrão do WaifuCatalogBuildFix, com as verbas do documento oficial.

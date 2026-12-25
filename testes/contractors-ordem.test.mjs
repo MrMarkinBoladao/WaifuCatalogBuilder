@@ -102,7 +102,7 @@ test('Couple’s Account: com o parceiro como Contractor 1, as origens trocam de
 test('With A Little Help: o amigo é Contractor N na ordem escolhida', () => {
   const e = casal({ intensity: [ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, 'intensity/hardcore'], equipe: [{ nome: '', id: 'origens/drop-in', escolha: '' }], ordemContractors: ['eq:0', 'contractor', 'parceiro'] });
   const s = gerarBuildColar(calcular(e, D));
-  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nContractor 1: Dropped-In\n/);
+  assert.match(s, /\nTeam \(With A Little Help From My Friends\)\nContractor 1 \(Drop-In\)\n/);
   assert.match(s, /\nContractor 2: Kaname Madoka \(Madoka Magica\) — Possess of T6\nContractor 3: Ana as Akemi Homura/);
 });
 
@@ -127,4 +127,24 @@ test('site: o papel do par do DR X fica travado como Contractor, saves antigos m
   assert.match(fonte, /painelContractors\(\) \+/);
   const idiomas = readFileSync(new URL('../fonte/idiomas.js', import.meta.url), 'utf8');
   for (const k of ['cp.papel.contractorN', 'contratos.titulo', 'contratos.trocar', 'contratos.parDrxTitulo']) assert.equal((idiomas.match(new RegExp("'" + k.replace(/\./g, '\\.') + "'", 'g')) || []).length, 2, k);
+});
+
+// Todas as origens no mesmo molde, a sua e a do par: "Quem as Personagem (Origem)", "Personagem (Walk-In)",
+// "Quem (Drop-In)" e "Quem (Extra, nível) of Tn". O Extra do par diz que é dele.
+test('Couple’s Account: as origens do contractor e do par saem no mesmo molde e voltam pela importação', () => {
+  const e = casal({ contractor: 'Amanda Abelae', origem: { id: 'origens/substitute', escolha: 'Konjiki no Yami, tier 6', obra: 'To Love-Ru' }, origemParceiro: { nome: 'Ana', id: 'origens/extra', escolha: 'Copper-star (tier 4)' } });
+  const s = gerarBuildColar(calcular(e, D));
+  assert.match(s, /\nAmanda Abelae as Konjiki no Yami \(Substitute\) of T6 from To Love-Ru -\d+ \[\d+\]\nAna \(Extra, Copper-star\) of T4 -10 \[\d+\]\n/);
+  assert.match(s, /\nContractor 2: Ana — Extra of T4\n/);
+  const imp = importarDoInteractive(s, D).estado;
+  assert.deepEqual(imp.origem, e.origem);
+  assert.deepEqual(imp.origemParceiro, e.origemParceiro);
+  // O par com Walk-In vem primeiro: a linha só tem o personagem, e o nome dele volta pelo resumo.
+  const w = casal({ contractor: 'Amanda Abelae', origemParceiro: { nome: 'Ana', id: 'origens/walk-in', escolha: 'Shiro, tier 3', obra: 'No Game No Life' }, ordemContractors: ['parceiro', 'contractor'] });
+  const sw = gerarBuildColar(calcular(w, D));
+  assert.match(sw, /\nShiro \(Walk-In\) of T3 from No Game No Life -0 \[\d+\]\nAmanda Abelae as Kaname Madoka \(Possess\) of T6 from Madoka Magica -\d+ \[\d+\]\n/);
+  const iw = importarDoInteractive(sw, D).estado;
+  assert.deepEqual(iw.origem, w.origem);
+  assert.deepEqual(iw.origemParceiro, w.origemParceiro);
+  assert.deepEqual(iw.ordemContractors, ['parceiro', 'contractor']);
 });

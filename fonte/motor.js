@@ -1050,7 +1050,7 @@ export function usaJoiaPorPadrao(l, nFormas = 1) {
 }
 
 // Nome de quem é o contractor no texto da build e no Tempest, pela mesma regra do "You" do texto da build (formato do BuildFix): no
-// Walk-In o contractor é o próprio personagem ("Walked-In as Gawr Gura"); no Possess e no Substitute ele continua
+// Walk-In o contractor é o próprio personagem ("Gawr Gura (Walk-In)"); no Possess e no Substitute ele continua
 // sendo "You" ("You as X (Possess)"), ou o nome do campo Contractor quando preenchido.
 export function nomeDoContractor(estado) {
   const o = (estado && estado.origem) || {};

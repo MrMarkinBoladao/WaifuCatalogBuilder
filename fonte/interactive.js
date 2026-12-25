@@ -40,6 +40,12 @@ const RX_INT = {
   valor: /^(.*?)\s+(free|[-+]?\d+(?:\.\d+)?)$/,
   capturados: /^Companions captured\b/,
   walkIn: new RegExp('^Walked-In as (.*) of T' + TIER + '(?: from (.*))?$'),
+  // Copiar build do Builder, todas as origens no mesmo molde: "Gawr Gura (Walk-In) of T6 from Hololive",
+  // "Ana (Drop-In)", "Ana (Extra, Copper-star) of T4" (e "Reimu Hakurei (Walk-In) from Touhou Project" sem tier).
+  walkInNovo: new RegExp('^(.+?) \\(Walk-In\\)(?: of T' + TIER + ')?(?: from (.*))?$'),
+  dropIn: /^(.+?) \(Drop-In\)$/,
+  extraNovo: /^(.+?) \(Extra(?:,\s*([^)]*))?\)(?: of T(\d+))?$/,
+  extraAntigo: /^Extra: (.+)$/,
   extra: /^['’]?Extra['’]? with (-?\d+(?:\.\d+)?) additional cost$/,
   substitute: new RegExp('^(.*) \\(Substitute\\) of T' + TIER + '(?: from (.*))?$'),
   possess: new RegExp('^(.*) \\(Possess\\) of T' + TIER + '(?: from (.*))?$'),
@@ -97,6 +103,20 @@ function partirItem(resto) {
   return { titulo: s, qtd, detalhe };
 }
 
+// O nível do Extra na build de colar ("Copper-star" e "of T4", ou "Copper-star (tier 4)" no formato antigo) de volta
+// para o valor da escolha da origem ("Copper-star (tier 4)"). Pelo tier e, sem ele, pelo nome do nível (em português
+// ou em inglês: "Padrão" ou "Standard"). Sem par, a escolha fica vazia e a importação avisa.
+function nivelDoExtra(dados, nivel, tier) {
+  const op = ((dados.categorias.origens || {}).opcoes || []).find((o) => o.id === 'origens/extra');
+  const valores = ((op && op.escolha && op.escolha.opcoes) || []).map((x) => x.valor);
+  const tierDe = (v) => { const m = /\(tier\s+(\d+)\)\s*$/i.exec(v); return m ? m[1] : null; };
+  const texto = String(nivel || '').trim();
+  const t = tier || tierDe(texto);
+  if (t) { const v = valores.find((x) => tierDe(x) === String(t)); if (v) return v; }
+  const nome = normalizarNome(texto.replace(/\s*\(tier\s+\d+\)\s*$/i, '')).replace(/^standard$/, normalizarNome('Padrão'));
+  return valores.find((x) => normalizarNome(x.replace(/\s*\(tier\s+\d+\)\s*$/i, '')) === nome) || '';
+}
+
 function indiceDeNomes(dados) {
   const porNome = new Map();
   for (const cat of Object.values(dados.categorias)) {
@@ -137,6 +157,7 @@ export function importarDoInteractive(texto, dados) {
   const ordemVista = []; // 'contractor' e 'parceiro', na ordem em que as origens aparecem
   let donoDaOrigem = ''; // quem a primeira origem disse ser (para trocar se o contractor vier depois)
   const perksDoBloco = []; // { titulo, dona, texto } do bloco "Waifu Perks"
+  const nomesDoWalkIn = []; // { nome, personagem } do resumo da Couple's Account
   const compras = new Map();
   const comprar = (op, qtd, escolha, extra) => {
     const k = op.id + '|' + (escolha || '') + '|' + JSON.stringify(extra || null);
@@ -182,6 +203,9 @@ export function importarDoInteractive(texto, dados) {
     if ((m = t.match(RX_INT.emprestimo))) { estado.emprestimo = Math.round(Number(m[1])); continue; }
     if ((m = t.match(RX_INT.intensidade))) { secao = 'Intensity'; modo = 'intensidade'; continue; }
     if (CABECALHOS_INTERACTIVE.has(t)) { secao = t; modo = null; continue; }
+    // Bloco da equipe (With A Little Help From My Friends) da build de colar: as origens dos amigos ficam como estão.
+    if (/^Team \(With A Little Help From My Friends\)$/.test(t)) { secao = 'Team'; modo = null; continue; }
+    if (secao === 'Team') continue;
     if (modo === 'mods' && !/^Mission Rewards\b/.test(t)) {
       const mm = t.match(/^(.*?)\s*\[([-+]?\d+(?:\.\d+)?)\]$/);
       if (mm) { estado.ajustes.push({ descricao: mm[1].trim(), valor: Math.round(Number(mm[2])) }); trazidas.push({ de: mm[1].trim(), para: 'Specific credit modifiers' }); }
@@ -190,6 +214,9 @@ export function importarDoInteractive(texto, dados) {
     }
     const s = t.match(RX_INT.saldo);
     if (!s) {
+      // Resumo da Couple's Account no fim: "Contractor 2: Ana as Gawr Gura (Hololive) — Walk-In of T6". A linha do
+      // Walk-In só traz o personagem; o nome de quem fez o Walk-In vem daqui.
+      if ((m = t.match(/^Contractor \d+: (.+?) as (.+?)(?: \([^)]*\))? — Walk-In\b/))) { nomesDoWalkIn.push({ nome: m[1].trim(), personagem: m[2].trim() }); continue; }
       // Copiar build do Builder no DR X: o par entra na seção Origin como Walk-in, sem preço e sem saldo.
       if (estado.drx && (m = t.match(new RegExp('^(.+?) \\(Walk-In\\) of T' + TIER + '(?: from (.*))?$')))) {
         estado.companions.push({ nome: m[1].trim(), obra: (m[3] || '').trim(), tier: tierInteractive(m[2]), entrada: 'drx', papel: 'contractor', estado: 'no séquito' });
@@ -289,6 +316,19 @@ export function importarDoInteractive(texto, dados) {
     const tirarDono = (x) => { const md = x.match(/^(.*?)\s+as\s+/i); if (md) dono = md[1].trim(); return x.replace(/^.*?\bas\s+/i, '').trim(); };
     if (linhaOrigem === 'Dropped-In') origem = { id: 'origens/drop-in' };
     else if ((m = linhaOrigem.match(RX_INT.walkIn))) { origem = { id: 'origens/walk-in', escolha: m[1].trim() + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierDaLinha = tierInteractive(m[2]); }
+    else if ((m = linhaOrigem.match(RX_INT.dropIn))) { origem = { id: 'origens/drop-in' }; dono = m[1].trim(); }
+    else if ((m = linhaOrigem.match(RX_INT.extraNovo)) || (m = linhaOrigem.match(RX_INT.extraAntigo))) {
+      const novo = m.length > 2;
+      if (novo) dono = m[1].trim();
+      origem = { id: 'origens/extra', escolha: nivelDoExtra(dados, novo ? m[2] : m[1], novo ? m[3] : null) };
+    }
+    else if ((m = linhaOrigem.match(RX_INT.walkInNovo))) {
+      // Sem personagem, a linha traz quem fez o Walk-In: "You (Walk-In)", "Your SO (Walk-In)" ou o nome do contractor.
+      const semPersonagem = !m[2] && !m[3] && (/^(you|your so)$/i.test(m[1].trim()) || (!!nomeDoContractorNoTexto && normalizarNome(m[1]) === normalizarNome(nomeDoContractorNoTexto)));
+      if (semPersonagem) { dono = m[1].trim(); origem = { id: 'origens/walk-in', escolha: '' }; }
+      else origem = { id: 'origens/walk-in', escolha: m[1].trim() + (m[2] ? ', tier ' + tierInteractive(m[2]) : ''), obra: (m[3] || '').trim() };
+      if (m[2]) tierDaLinha = tierInteractive(m[2]);
+    }
     else if ((m = linhaOrigem.match(RX_INT.extra))) origem = { id: 'origens/extra' };
     else if ((m = linhaOrigem.match(RX_INT.substitute))) { origem = { id: 'origens/substitute', escolha: tirarDono(m[1]) + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierDaLinha = tierInteractive(m[2]); }
     else if ((m = linhaOrigem.match(RX_INT.possess))) { origem = { id: 'origens/possess', escolha: tirarDono(m[1]) + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierDaLinha = tierInteractive(m[2]); }
@@ -297,7 +337,7 @@ export function importarDoInteractive(texto, dados) {
       // É do contractor a origem de "You" ou do nome da linha "Contractor:".
       const doContractor = /^you$/i.test(dono) || (!!nomeDoContractorNoTexto && normalizarNome(dono) === normalizarNome(nomeDoContractorNoTexto));
       // Com o parceiro como Contractor 1, a origem dele vem primeiro: quando a do contractor aparece depois, as duas trocam.
-      if (doContractor && estado.origem && !estado.origemParceiro && donoDaOrigem && !/^you$/i.test(donoDaOrigem)) {
+      if (doContractor && estado.origem && !estado.origemParceiro && (donoDaOrigem ? !/^you$/i.test(donoDaOrigem) : estado.origem.id === 'origens/walk-in')) {
         estado.origemParceiro = { nome: /^your so$/i.test(donoDaOrigem) ? '' : donoDaOrigem, ...estado.origem };
         if (estado.contractor === donoDaOrigem) estado.contractor = '';
         if (estado.origem.id === 'origens/walk-in') estado.tierContractor = '';
@@ -320,7 +360,7 @@ export function importarDoInteractive(texto, dados) {
       if (nomeDoDono && !estado.contractor) estado.contractor = nomeDoDono;
       estado.origem = { id: origem.id, escolha: origem.escolha || '' };
       if (origem.obra) estado.origem.obra = origem.obra;
-      if (origem.id === 'origens/extra') avisos.push('extra');
+      if (origem.id === 'origens/extra' && !origem.escolha) avisos.push('extra');
       if (origem.id === 'origens/walk-in' && tierOrigem != null) estado.tierContractor = String(tierOrigem);
       trazidas.push({ de: resto, para: (dados.categorias.origens.opcoes.find((o) => o.id === origem.id) || {}).nome + (origem.escolha ? ' [' + origem.escolha + ']' : '') });
       continue;
@@ -375,6 +415,11 @@ export function importarDoInteractive(texto, dados) {
     dona.waifuPerks = (dona.waifuPerks || []).concat([perk.titulo]);
     trazidas.push({ de: w.titulo, para: 'Waifu Perk ' + perk.titulo + ' (' + (dona === estado.origem ? 'Origin' : dona === estado.origemParceiro ? 'Partner Origin' : dona.nome) + ')' });
   }
+  // Walk-In sem nome na linha da origem: o nome volta do resumo da Couple's Account, pelo personagem.
+  const personagemDe = (o) => String((o && o.escolha) || '').replace(/,\s*tier\s+\S+\s*$/i, '').trim();
+  const nomeDoWalkIn = (o) => (o && o.id === 'origens/walk-in' ? (nomesDoWalkIn.find((x) => normalizarNome(x.personagem) === normalizarNome(personagemDe(o))) || {}).nome : '');
+  if (estado.origemParceiro && !estado.origemParceiro.nome && nomeDoWalkIn(estado.origemParceiro)) estado.origemParceiro.nome = nomeDoWalkIn(estado.origemParceiro);
+  if (estado.origem && !estado.contractor && nomeDoWalkIn(estado.origem)) estado.contractor = nomeDoWalkIn(estado.origem);
   // O parceiro veio antes do contractor na seção Origin: ele é o Contractor 1.
   if (ordemVista[0] === 'parceiro' && ordemVista.includes('contractor')) estado.ordemContractors = ['parceiro', 'contractor'];
   // "Acabaram os 7 dias" do DR X (Caderno): marcada quando o chargen está encerrado e a sobra não aparece travada.
