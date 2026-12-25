@@ -1149,6 +1149,7 @@
   "raizPorHeritageCompleta": "intensity/ancestral-diversity",
   "bonusViraEmprestimo": "intensity/cash-still-rules",
   "jurosBonusViraEmprestimo": 20,
+  "jurosTodoMes": "intensity/interest-enforced",
   "umaCopiaPorPessoa": {
    "intensity": "intensity/one-each",
    "id": "outros-perks/template-stacking-i"

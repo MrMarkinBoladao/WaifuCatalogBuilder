@@ -182,6 +182,11 @@ export function lerItemDeMissao(tipo, v, buscarPerk) {
 }
 
 export function linhaDeEmprestimo(l) {
+  if (l.mes) {
+    // Mês do empréstimo (botão Passaram 30 dias): os juros, se o mês saiu sem juros e para onde foram.
+    return ['- ' + limparTexto(l.nome), 'mes ' + l.mes].concat(l.contrato ? ['contrato ' + l.contrato] : [], ['juros ' + l.juros]).concat(l.isento ? ['isento sim'] : [], l.todoMes ? ['todo-mes sim'] : [],
+      ['taxa ' + l.taxa, 'pago ' + l.pago, 'do-saldo ' + l.credito, 'no-emprestimo ' + l.noEmprestimo, 'divida ' + l.divida, 'devedor ' + l.devedor, 'saldo ' + l.saldo]).join(' | ');
+  }
   return ['- ' + limparTexto(l.nome), 'valor ' + sinalTxt(l.valor)].concat(l.paga ? ['paga ' + limparTexto(l.paga)] : [], ['devedor ' + l.devedor, 'saldo ' + l.saldo]).join(' | ');
 }
 
@@ -256,6 +261,7 @@ function renderizarEmPortugues(r, dados) {
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
   if (rs.passaram180Dias) out.push('180 dias como contractor: passaram');
+  if (rs.mesesDeContrato) out.push('Meses de contrato: ' + rs.mesesDeContrato);
   // Tempest Jewelry: quem usa joia. Só sai o que foge do padrão: contractor e parceiro marcados, e as pessoas do
   // séquito marcadas ou desmarcadas à mão ("Tempest, quem usa: contractor | com joia: Ana; Bruno | sem joia: Carla").
   if (rs.tempest) {
@@ -452,6 +458,7 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
     else if (m[1] === 'DR X, 7 dias') estado.drxSeteDias = /acabaram/i.test(v);
     else if (m[1] === '180 dias como contractor') estado.passaram180Dias = /passaram/i.test(v);
+    else if (m[1] === 'Meses de contrato') estado.mesesDeContrato = Math.max(0, Math.trunc(numero(v) || 0));
     else if (m[1] === 'Tempest, quem usa') {
       // "contractor, parceiro | com joia: Ana; Bruno | sem joia: Carla"; saves antigos traziam "séquito N".
       const partes = v.split('|').map((x) => x.trim());
@@ -740,7 +747,14 @@ export function importarTexto(texto, dados) {
   for (const l of blocos.get('Loans') || []) {
     if (!l.startsWith('- ')) continue;
     const c = camposDe(l);
-    const em = { descricao: c.nome, valor: numero(c.valor) || 0 };
+    if (c.mes != null) {
+      const n = (x) => Math.max(0, Math.trunc(numero(x) || 0));
+      estado.emprestimos.push({ descricao: /^(Loan|Contract) month \d+$/.test(c.nome) ? '' : c.nome, mes: true, ...(numero(c.contrato) > 0 ? { contrato: Math.trunc(numero(c.contrato)) } : {}), juros: n(c.juros), isento: c.isento === 'sim', todoMes: c['todo-mes'] === 'sim', taxa: numero(c.taxa) || 0, pago: n(c.pago),
+        credito: n(c['do-saldo']), emprestimo: n(c['no-emprestimo']), divida: n(c.divida) });
+      continue;
+    }
+    // "Loan payment" é o nome que o motor dá a um pagamento sem descrição (os botões Pagar e Pagar tudo).
+    const em = { descricao: c.nome === 'Loan payment' && (numero(c.valor) || 0) < 0 ? '' : c.nome, valor: numero(c.valor) || 0 };
     if (c.paga) em.paga = c.paga;
     estado.emprestimos.push(em);
   }
@@ -859,7 +873,7 @@ const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', '
 const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
   'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
-  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', '180 dias como contractor': '180 days as contractor', 'Tempest, quem usa': 'Tempest, wearing',
+  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', '180 dias como contractor': '180 days as contractor', 'Meses de contrato': 'Contract months', 'Tempest, quem usa': 'Tempest, wearing',
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
   'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
@@ -882,6 +896,7 @@ const TXEN_CAMPOS = {
   condicao: 'condition', outras: 'other', tipo: 'type', resultado: 'result', quando: 'when', oponente: 'opponent', estilo: 'style', premio: 'prize',
   aposta: 'wager', perda: 'loss', aliados: 'allies', lutaram: 'fought', baixas: 'casualties', conheceu: 'met', notas: 'notes', valor: 'value',
   devedor: 'owed', pontos: 'points', origem: 'origin', paga: 'pays',
+  mes: 'month', contrato: 'contract', juros: 'interest', isento: 'waived', 'todo-mes': 'every-month', taxa: 'rate', pago: 'paid', 'do-saldo': 'from-balance', 'no-emprestimo': 'onto-loan', divida: 'debt',
 };
 const TXEN_VALORES = {
   entrada: { compra: 'buy', captura: 'capture', andamento: 'capture-in-progress', gratis: 'free', origem: 'origin' },
@@ -891,6 +906,8 @@ const TXEN_VALORES = {
   tipo: { invadido: 'invaded', invasao: 'invasion', 'contra-invasao': 'counter-invasion', aliado: 'ally', arranjada: 'arranged', duelo: 'duel', outro: 'other' },
   resultado: { vitoria: 'won', derrota: 'lost', andamento: 'ongoing' },
   obrigatoria: { sim: 'yes' },
+  isento: { sim: 'yes' },
+  'todo-mes': { sim: 'yes' },
   pessoa: { parceiro: 'partner' },
 };
 const TXEN_SWAP = { nova: 'new', comprada: 'bought', outra: 'other' };

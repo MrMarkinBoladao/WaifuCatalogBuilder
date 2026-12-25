@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -256,6 +256,7 @@ function normalizarEstado(e) {
   out.drx = out.drx === true;
   out.drxSeteDias = out.drxSeteDias === true;
   out.passaram180Dias = out.passaram180Dias === true;
+  out.mesesDeContrato = Math.max(0, Math.trunc(Number(out.mesesDeContrato) || 0));
   out.tempest = normalizarTempest(out.tempest);
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   out.emprestimoNome = typeof out.emprestimoNome === 'string' ? out.emprestimoNome : '';
@@ -2108,9 +2109,14 @@ function renderContrato() {
     '<label class="campo">' + esc(t('contrato.condicao')) + '<input type="text" data-a="campo" data-k="condicao" value="' + esc(E.condicao) + '"></label>' +
     '<label class="campo">' + esc(t(E.drx ? 'contrato.drMundo' : 'contrato.dr')) + '<select data-a="campo-num" data-k="dr">' +
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<option value="' + n + '"' + (E.dr === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
-    '<label class="campo">' + esc(t('contrato.emprestimo')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="emprestimo" value="' + esc(E.emprestimo) + '"></label>' +
-    '<label class="campo">' + esc(t('contrato.emprestimoNome')) + '<input type="text" maxlength="200" data-a="campo" data-k="emprestimoNome" value="' + esc(E.emprestimoNome || '') + '" placeholder="' + esc(t('caderno.emprestimoCriacao')) + '"></label>' +
+    // Empréstimo na criação: o livro só tem empréstimo depois do chargen (Loans). O campo só aparece em save antigo
+    // ou build importada que já tem um, para poder zerar.
+    (E.emprestimo > 0
+      ? '<label class="campo">' + esc(t('contrato.emprestimo')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="emprestimo" value="' + esc(E.emprestimo) + '"></label>' +
+        '<label class="campo">' + esc(t('contrato.emprestimoNome')) + '<input type="text" maxlength="200" data-a="campo" data-k="emprestimoNome" value="' + esc(E.emprestimoNome || '') + '" placeholder="' + esc(t('caderno.emprestimoCriacao')) + '"></label>'
+      : '') +
     '</div>' +
+    (E.emprestimo > 0 ? '<p class="faixa bloqueio">' + svgIcone('cadeado') + '<span>' + esc(t('contrato.emprestimoForaDaRegra')) + '</span></p>' : '') +
     '<p class="dica">' + esc(t('contrato.limite', emprestimoMax == null ? '?' : emprestimoMax)) + ' ' + esc(t('contrato.ondePagar')) + ' <button class="btn mini link" data-a="aba" data-id="caderno" data-topo="1">' + esc(t('aba.caderno')) + ' →</button></p></div>' +
     renderVerbasDrx() +
     renderMundos() +
@@ -2951,6 +2957,20 @@ function renderCaderno() {
     h += '<label class="check grande"><input type="checkbox" data-a="recompras-180-dias" data-foco="recompras-180-dias"' + (E.passaram180Dias ? ' checked' : '') + '> <b>' + esc(t('caderno.recompras180')) + '</b></label>' +
       '<p class="dica">' + esc(t(E.passaram180Dias ? 'caderno.recompras180Feito' : 'caderno.recompras180Dica')) + '</p>';
   }
+  // Tempo de contrato: o mês da história desde o chargen. Fechar o mês cobra os juros do empréstimo pelas regras
+  // (Loans, Interest Enforced, Cash Still Rules) e passa para o mês seguinte; no mês 7 (180 dias) libera os buybacks.
+  if (E.chargenEncerrado) {
+    const fechados = Math.max(0, Math.trunc(Number(E.mesesDeContrato) || 0));
+    const prev = previaDoMesDoEmprestimo();
+    h += '<div class="tempo-contrato" id="tempo-contrato"><h3>' + esc(t('caderno.tempoContrato')) + '</h3>' +
+      '<p class="mes-contrato"><b>' + esc(t('caderno.mesContrato', fechados + 1)) + '</b></p>' +
+      '<p class="dica">' + esc(t('caderno.fecharMesDica')) + '</p>' +
+      (prev ? '<p>' + esc(t('caderno.previaEmprestimo')) + ' <b>' + esc(prev.texto) + '</b>' + (prev.semIe ? ' ' + esc(t('caderno.previaSemIe')) : '') + '</p>' : '') +
+      (fechados < 6 ? '<p class="dica">' + esc(t('caderno.mes7', 6 - fechados)) + '</p>' : '') +
+      '<div class="linha-botoes"><button class="btn primario" data-a="contrato-fechar-mes">' + esc(t('caderno.fecharMes')) + '</button></div>' +
+      '<div class="formulario"><label class="campo">' + esc(t('caderno.mesesFechados')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="mesesDeContrato" value="' + esc(fechados) + '"></label></div>' +
+      '<p class="dica">' + esc(t('caderno.avisoSeteDias')) + '</p></div>';
+  }
   if (E.chargenEncerrado) {
     const mud = mudancasDesdeAFoto();
     if (mud) {
@@ -2981,20 +3001,23 @@ function renderCaderno() {
     campoLista('vm-dr', t('contrato.dr'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [n, n]), 1) + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="visita-manual">' + esc(t('caderno.adicionarMundo')) + '</button></div></div>';
 
-  // Empréstimos: um saldo só (Loans). O empréstimo na criação e o signing bonus gasto com Cash Still Rules
-  // entram nele e aparecem na lista, sem botão de remover (mudam na aba Contrato ou nas compras).
-  const taxa = temIntensity('intensity/cash-still-rules') ? 20 : 12.5;
+  // Empréstimos: um saldo só (Loans). O empréstimo na criação (save antigo) e o signing bonus gasto com Cash Still
+  // Rules entram nele e aparecem na lista, sem botão de remover (mudam na aba Contrato ou nas compras). Depois do
+  // chargen: pegar até o limite e pagar o quanto quiser (ou tudo). O mês fecha no Tempo de contrato, no topo.
+  const regraJ = rs.regraDeJuros || {};
+  const taxa = rs.jurosPor30Dias || 12.5;
+  const taxaTxt = idiomaAtual() === 'pt' ? String(taxa).replace('.', ',') : String(taxa);
   const devedor = Math.max(0, rs.saldoDevedor || 0);
   const saldoCreditos = R.conferencia.saldoFinal || 0;
-  const juros = Math.ceil((devedor * taxa) / 100);
-  const divJuros = dividirJuros(juros, saldoCreditos, devedor, rs.limiteEmprestimoAtual);
-  const pagarTudo = Math.min(devedor, Math.max(0, saldoCreditos));
-  // Cada empréstimo com o nome dele, quanto falta e um botão Pagar; os pagamentos aparecem depois, com Remover.
+  const creditos = Math.max(0, saldoCreditos);
+  const limiteAt = rs.limiteEmprestimoAtual;
+  const cabe = limiteAt == null ? null : Math.max(0, limiteAt - devedor);
+  const overcap = limiteAt != null && devedor > limiteAt;
+  const pagarTudo = Math.min(devedor, creditos);
+  const pagoNoMes = rs.pagoNoMes || 0;
   const abertos = rs.emprestimosAbertos || [];
   const temFixas = abertos.some((l) => l.chave === 'criacao' || l.chave === 'bonus');
-  const creditos = Math.max(0, saldoCreditos);
-  const nomeDaLinha = (l) => (l.chave === 'criacao' ? l.nome || t('caderno.emprestimoCriacao') : l.chave === 'bonus' ? t('caderno.bonusEmprestado') : l.nome || t('caderno.pegar'));
-  let semCreditoParaPagar = false;
+  const nomeDaLinha = (l) => (l.chave === 'criacao' ? l.nome || t('caderno.emprestimoCriacao') : l.chave === 'bonus' ? t('caderno.bonusEmprestado') : l.mes ? t('caderno.jurosDoMes', l.contrato || l.mes) : l.nome || t('caderno.pegar'));
   const linhaAberta = (l) => {
     const nome = nomeDaLinha(l);
     const quanto = Math.min(l.resta, creditos);
@@ -3002,30 +3025,60 @@ function renderCaderno() {
     if (E.chargenEncerrado && l.resta > 0) {
       if (quanto > 0) pagar = ' <button class="btn mini" data-a="emprestimo-pagar-linha" data-id="' + quanto + '" data-k="' + esc(l.ref) + '" data-nome="' + esc(nome) + '" aria-label="' + esc(t('caderno.pagarEste', nome)) + '">' + esc(quanto >= l.resta ? t('caderno.pagarLinha', fmt(quanto)) : t('caderno.pagarParte', fmt(quanto))) + '</button>';
       else {
-        semCreditoParaPagar = true;
         pagar = ' <button class="btn mini" disabled title="' + esc(t('caderno.semCreditoParaPagar')) + '">' + esc(t('caderno.pagarLinha', fmt(l.resta))) + '</button>';
       }
     }
     const resta = l.resta <= 0 ? ' <span class="selo-estado gratis">' + esc(t('caderno.quitado')) + '</span>' : l.resta < l.valor ? ' <span class="dica">' + esc(t('caderno.falta', fmt(l.resta))) + '</span>' : '';
     const extra = l.chave === 'criacao' ? ' <button class="btn mini link" data-a="aba" data-id="contrato" data-topo="1">' + esc(t('caderno.mudarNaCriacao')) + '</button>'
-      : typeof l.chave === 'number' ? ' <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + l.chave + '">' + esc(t('op.remover')) + '</button>' : '';
+      : typeof l.chave === 'number' && !l.mes ? ' <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + l.chave + '">' + esc(t('op.remover')) + '</button>' : '';
     return '<li><b>' + esc(nome) + '</b> ' + esc(comSinal(l.valor)) + resta + pagar + extra + '</li>';
   };
-  const pagamentos = E.emprestimos.map((a, i) => [a, i]).filter(([a]) => Math.trunc(Number(a && a.valor) || 0) < 0)
-    .map(([a, i]) => '<li>' + esc(a.descricao || '-') + ' <b>' + esc(comSinal(a.valor)) + '</b> <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>');
-  const itens = abertos.map(linhaAberta).concat(pagamentos);
+  // Pagamentos e meses fechados, na ordem em que aconteceram, cada um com Remover.
+  const blocoEm = R.blocos.find((b) => b.categoria === 'emprestimos');
+  const linhasEm = blocoEm ? blocoEm.linhas : [];
+  let k = 0;
+  const historico = [];
+  E.emprestimos.forEach((a, i) => {
+    if (!a || (!a.mes && !Math.trunc(Number(a.valor) || 0))) return;
+    const l = linhasEm[k++];
+    if (!l || (!l.mes && l.valor > 0)) return;
+    const rem = ' <button class="btn mini perigo" data-a="emprestimo-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button>';
+    if (l.mes) historico.push('<li><b>' + esc(a.descricao || (l.contrato ? t('caderno.mesContratoCurto', l.contrato) : t('caderno.mesDesc', l.mes))) + ':</b> ' + esc(textoDoMes(l)) + rem + '</li>');
+    else historico.push('<li>' + esc(a.descricao || t('caderno.pagamento')) + ' <b>' + esc(comSinal(l.valor)) + '</b>' + rem + '</li>');
+  });
+  const itens = abertos.map(linhaAberta);
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.emprestimos')) + '</h2>' +
-    '<div class="numeros"><span>' + esc(t('caderno.devedor')) + ' <b>' + fmt(rs.saldoDevedor) + '</b></span><span>' + esc(t('caderno.limite')) + ' <b>' + (rs.limiteEmprestimoAtual == null ? '?' : fmt(rs.limiteEmprestimoAtual)) + '</b></span></div>' +
-    '<p class="dica">' + esc(t('caderno.emprestimosDica', String(taxa).replace('.', ','))) + (temFixas ? ' ' + esc(t('caderno.umSaldoSo')) : '') + '</p>' +
+    '<div class="numeros"><span>' + esc(t('caderno.devedor')) + ' <b>' + fmt(rs.saldoDevedor) + '</b></span><span>' + esc(t('caderno.limite')) + ' <b>' + (limiteAt == null ? '?' : fmt(limiteAt)) + '</b></span>' +
+    (E.chargenEncerrado ? '<span>' + esc(t('caderno.cabe')) + ' <b>' + (cabe == null ? '?' : fmt(cabe)) + '</b></span><span>' + esc(t('caderno.pagoNoMes')) + ' <b>' + fmt(pagoNoMes) + '</b></span>' : '') + '</div>' +
+    '<p class="dica">' + esc(t(rs.jurosTodoMes ? 'caderno.regraTodoMes' : 'caderno.regraIsencao', taxaTxt)) + (temFixas ? ' ' + esc(t('caderno.umSaldoSo')) : '') + '</p>' +
+    (regraJ.cashStillRules ? '<p class="dica">' + esc(t('caderno.regraCsr', taxaTxt)) + '</p>' : regraJ.cashStillRulesRecomprada ? '<p class="dica">' + esc(t('caderno.csrRecomprada', taxaTxt)) + '</p>' : '') +
+    (regraJ.interestEnforcedRecomprada ? '<p class="dica">' + esc(t('caderno.ieRecomprada')) + '</p>' : '') +
+    (overcap ? '<p class="faixa saldo">' + svgIcone('moedas') + '<span>' + esc(t('caderno.overcap', fmt(devedor - limiteAt))) + '</span></p>' : '') +
     (itens.length ? '<ul class="lista-meus">' + itens.join('') + '</ul>' : '') +
-    (devedor > 0 && !E.chargenEncerrado ? '<p class="dica">' + esc(t('caderno.pagarDepois')) + '</p>' : '') +
-    (semCreditoParaPagar ? '<p class="dica">' + esc(t('caderno.semCreditoParaPagar')) + '</p>' : '') +
-    '<div class="formulario">' + campoTexto('em-desc', t('caderno.descricao'), '') + campoNumero('em-valor', t('caderno.valor'), '') + '</div>' +
-    '<div class="linha-botoes"><button class="btn" data-a="emprestimo-pegar">' + esc(t('caderno.pegar')) + '</button><button class="btn" data-a="emprestimo-pagar">' + esc(t('caderno.pagar')) + '</button>' +
-    (E.chargenEncerrado && pagarTudo > 0 ? '<button class="btn" data-a="emprestimo-quitar" data-id="' + pagarTudo + '">' + esc(t(pagarTudo >= devedor ? 'caderno.quitar' : 'caderno.pagarQuanto', fmt(pagarTudo))) + '</button>' : '') +
-    (E.chargenEncerrado && juros > 0 ? '<button class="btn" data-a="juros" data-id="' + divJuros.credito + ':' + divJuros.emprestimo + ':' + divJuros.divida + '">' + esc(t('caderno.juros', fmt(juros))) + '</button>' : '') + '</div>' +
-    (E.chargenEncerrado && juros > 0 && divJuros.credito < juros ? '<p class="dica">' + esc(t('caderno.jurosSemCredito', fmt(divJuros.credito), fmt(divJuros.emprestimo), fmt(divJuros.divida))) + '</p>' : '') +
-    '</div>';
+    (historico.length ? '<h3>' + esc(t('caderno.historico')) + '</h3><ul class="lista-meus">' + historico.join('') + '</ul>' : '');
+  if (!E.chargenEncerrado) {
+    h += '<p class="dica">' + esc(t('caderno.soDepoisDoChargen')) + '</p>';
+  } else {
+    // Pegar: até o que cabe no limite.
+    h += '<h3>' + esc(t('caderno.pegar')) + '</h3>' +
+      (cabe === 0 ? '<p class="dica">' + esc(t(overcap ? 'caderno.semPegarOvercap' : 'caderno.semPegarLimite')) + '</p>'
+        : '<div class="formulario">' + campoTexto('em-desc', t('caderno.nomeOpcional'), '') + campoNumero('em-valor', cabe == null ? t('caderno.quantoPegar') : t('caderno.quantoPegarAte', fmt(cabe)), '') + '</div>' +
+          '<div class="linha-botoes"><button class="btn" data-a="emprestimo-pegar">' + esc(t('caderno.pegar')) + '</button></div>');
+    if (devedor > 0) {
+      // Pagar: o valor que quiser (até o que tem e o que falta) ou tudo.
+      h += '<h3>' + esc(t('caderno.pagar')) + '</h3>' +
+        (creditos > 0
+          ? '<div class="formulario">' + campoNumero('em-pagar', t('caderno.quantoPagar', fmt(pagarTudo)), '') + '</div>' +
+            '<div class="linha-botoes"><button class="btn" data-a="emprestimo-pagar">' + esc(t('caderno.pagar')) + '</button>' +
+            '<button class="btn" data-a="emprestimo-quitar" data-id="' + pagarTudo + '">' + esc(t(pagarTudo >= devedor ? 'caderno.quitar' : 'caderno.pagarQuanto', fmt(pagarTudo))) + '</button></div>'
+          : '<p class="dica">' + esc(t('caderno.semCreditoParaPagar')) + '</p>');
+      // O mês fecha no Tempo de contrato (topo do Caderno); aqui só o que vai acontecer com o empréstimo.
+      const prev = previaDoMesDoEmprestimo();
+      if (prev) h += '<h3>' + esc(t('caderno.noFimDoMes')) + '</h3><p><b>' + esc(prev.texto) + '</b>' + (prev.semIe ? ' ' + esc(t('caderno.previaSemIe')) : '') + '</p>' +
+        '<div class="linha-botoes"><button class="btn mini link" data-a="ir-fechar-mes">' + esc(t('caderno.irFecharMes')) + '</button></div>';
+    }
+  }
+  h += '</div>';
 
   // Ajustes (créditos e IMG)
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.ajustes')) + '</h2><p class="dica">' + esc(t('caderno.ajustesDica')) + '</p>' +
@@ -3083,6 +3136,26 @@ function renderCaderno() {
   } else h += '<p class="vazio">' + esc(t('cp.vazio')) + '</p>';
   h += '<div class="linha-botoes"><button class="btn" data-a="aba" data-id="companions" data-topo="1">' + esc(t('caderno.irCompanions')) + '</button></div></div>';
   return h;
+}
+
+// O que o empréstimo faz ao fechar o mês agora (null sem saldo devedor): juros, isenção e para onde vão.
+function previaDoMesDoEmprestimo() {
+  const rs = R.resumo;
+  const fim = mesDoEmprestimoAgora(R);
+  if (!fim) return null;
+  const semIe = rs.jurosTodoMes && jurosDoMes(rs.saldoDevedor, rs.pagoNoMes || 0, rs.jurosPor30Dias || 12.5, false).isento;
+  return { registro: fim, texto: textoDoMes({ ...fim, noEmprestimo: fim.emprestimo }), semIe };
+}
+
+// O que aconteceu (ou vai acontecer) num mês do empréstimo, em uma frase: sem juros, juros e para onde foram.
+function textoDoMes(l) {
+  if (l.isento) return t('caderno.mesIsento', fmt(l.juros), fmt(l.pago));
+  if (!l.juros) return t('caderno.mesSemDivida');
+  const partes = [];
+  if (l.credito) partes.push(t('caderno.mesDoSaldo', fmt(l.credito)));
+  if (l.noEmprestimo) partes.push(t('caderno.mesNoEmprestimo', fmt(l.noEmprestimo)));
+  if (l.divida) partes.push(t('caderno.mesDivida', fmt(l.divida)));
+  return t(l.todoMes ? 'caderno.mesJurosIe' : 'caderno.mesJuros', fmt(l.juros)) + (partes.length ? ' (' + partes.join(', ') + ')' : '');
 }
 
 function resultadosDeVisita() {
@@ -4346,7 +4419,9 @@ function renderPrincipal() {
 // Livro-caixa
 
 function celulaLinha(l) {
-  let nome = esc(l.nome);
+  // Nomes que o motor dá às linhas de empréstimo sem descrição (botões Pagar e Passaram 30 dias), no idioma da tela.
+  const nomeEm = l.tipo !== 'emprestimo' ? l.nome : l.contrato && l.nome === 'Contract month ' + l.contrato ? t('caderno.mesContratoCurto', l.contrato) : l.mes && l.nome === 'Loan month ' + l.mes ? t('caderno.mesDesc', l.mes) : l.nome === 'Loan payment' ? t('caderno.pagamento') : l.nome;
+  let nome = esc(nomeEm);
   if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']' + ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra ? ' · ' + esc(l.obra) : '') + (l.parceiro ? ' · ' + esc(l.parceiro) : '') + '</span>';
   if (l.quantidade > 1) nome += ' ×' + l.quantidade;
   if (l.tipo === 'recompra') nome += ' <span class="nota">(' + esc(t('caderno.recompraPontos', l.pontos)) + ')</span>';
@@ -4371,6 +4446,7 @@ function renderLivro() {
         else if (l.tipo === 'waifuPerk') valor = valorDaLinhaWaifuPerk(l);
         else if (l.tipo === 'batalhaPvp') valor = ([l.ganho ? '+' + l.ganho : '', l.aposta ? '−' + l.aposta : ''].filter(Boolean).join(' ') || '0') + (l.resultado !== 'vitoria' ? ' (' + t('pvpd.res.' + l.resultado) + ')' : '');
         else if (l.tipo === 'missao') valor = (l.ganho ? '+' + l.ganho : '0') + (l.ganhoImg ? ' +' + l.ganhoImg + ' IMG' : '') + (l.situacao !== 'concluida' ? ' (' + t('missoes.sit.' + l.situacao) + ')' : '');
+        else if (l.tipo === 'emprestimo' && l.mes) valor = l.isento ? '0 (' + t('caderno.semJurosCurto') + ')' : (l.valor ? comSinal(l.valor) : '0') + (l.noEmprestimo ? ' (+' + l.noEmprestimo + ' ' + t('caderno.noEmprestimoCurto') + ')' : '');
         else if (l.tipo === 'emprestimo') valor = comSinal(l.valor);
         else if (l.tipo === 'ajuste') valor = comSinal(l.valor) + (l.img ? ' ' + comSinal(l.img) + ' IMG' : '');
         else valor = [l.custo > 0 ? '−' + l.custo : l.custo < 0 ? '+' + -l.custo : '', l.custoImg > 0 ? '−' + l.custoImg + ' IMG' : l.custoImg < 0 ? '+' + -l.custoImg + ' IMG' : ''].filter(Boolean).join(' ') || '0';
@@ -5395,12 +5471,36 @@ function aoClicar(ev) {
       break;
     }
     case 'visita-remover': aplicar((e) => e.mundosVisitados.splice(i, 1)); break;
-    case 'emprestimo-pegar':
-    case 'emprestimo-pagar': {
-      const v = Math.abs(parseInt(($('#em-valor') || {}).value, 10) || 0);
+    case 'emprestimo-pegar': {
+      // Só depois do chargen, e só o que cabe no limite de empréstimo (Loans).
+      if (!E.chargenEncerrado) break;
+      let v = Math.abs(parseInt(($('#em-valor') || {}).value, 10) || 0);
+      const rsP = R.resumo;
+      if (rsP.limiteEmprestimoAtual != null) v = Math.min(v, Math.max(0, rsP.limiteEmprestimoAtual - Math.max(0, rsP.saldoDevedor || 0)));
       if (!v) break;
-      const desc = (($('#em-desc') || {}).value || '').trim() || t(a === 'emprestimo-pegar' ? 'caderno.pegar' : 'caderno.pagar');
-      aplicar((e) => e.emprestimos.push({ descricao: desc, valor: a === 'emprestimo-pegar' ? v : -v }));
+      const desc = (($('#em-desc') || {}).value || '').trim() || t('caderno.pegar');
+      aplicar((e) => e.emprestimos.push({ descricao: desc, valor: v }));
+      break;
+    }
+    case 'emprestimo-pagar': {
+      // O valor que a pessoa digitou, até o que ela tem de créditos e o que falta pagar.
+      if (!E.chargenEncerrado) break;
+      const pedido = Math.abs(parseInt(($('#em-pagar') || {}).value, 10) || 0);
+      const v = Math.min(pedido, Math.max(0, R.conferencia.saldoFinal || 0), Math.max(0, R.resumo.saldoDevedor || 0));
+      if (!v) break;
+      aplicar((e) => e.emprestimos.push({ descricao: '', valor: -v }));
+      break;
+    }
+    case 'contrato-fechar-mes': {
+      // Fechar o mês do Tempo de contrato: tudo em fecharMesDoContrato (motor), que passa o mês, cobra os juros do
+      // empréstimo pela regra e, no sexto mês fechado, marca os 180 dias.
+      if (!E.chargenEncerrado) break;
+      aplicar((e) => Object.assign(e, fecharMesDoContrato(e, D)));
+      break;
+    }
+    case 'ir-fechar-mes': {
+      const f = $('#tempo-contrato');
+      if (f && f.scrollIntoView) f.scrollIntoView({ block: 'center' });
       break;
     }
     case 'emprestimo-remover': aplicar((e) => e.emprestimos.splice(i, 1)); break;
@@ -5413,7 +5513,7 @@ function aoClicar(ev) {
     }
     case 'emprestimo-quitar': {
       const v = Math.abs(parseInt(id, 10) || 0);
-      if (v) aplicar((e) => e.emprestimos.push({ descricao: t('caderno.pagar'), valor: -v }));
+      if (v) aplicar((e) => e.emprestimos.push({ descricao: '', valor: -v }));
       break;
     }
     case 'juros': {
