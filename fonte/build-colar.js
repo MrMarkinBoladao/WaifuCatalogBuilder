@@ -25,7 +25,7 @@ const SECAO = {
   recompras: 'Intensity Buybacks',
 };
 
-const ENTRADA = { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin', yeet: 'yeeted', drx: 'Danger Rating X contract partner' };
+const ENTRADA = { compra: 'buy', captura: 'capture', andamento: 'capture in progress', gratis: 'free', origem: 'origin', yeet: 'yeeted', drx: 'Danger Rating X contract partner' };
 const PERK = { yeet: 'Yeet', 'slightly-used': 'Slightly Used', yoink: 'Yoink', 'yoink-gratis': 'Yoink (free)' };
 
 // Com o site em inglês, o que vem do motor em português (motivos dos descontos, avisos, valores de escolha dos
@@ -210,6 +210,8 @@ function linhaCompanionColar(l) {
   if (l.entrada === 'compra') valores.push(custoColar(l) + descontosColar(l));
   else if (l.gratisDe) valores.push('free (from ' + deColar(l.gratisDe) + ')');
   else if (l.entrada === 'captura') valores.push('+' + l.ganho + (l.ganhoImg > 0 ? ' +' + l.ganhoImg + ' IMG' : ''));
+  // Captura em andamento: o valor previsto aparece, mas o saldo entre colchetes não muda até a captura terminar.
+  else if (l.entrada === 'andamento') valores.push('(+' + (l.ganhoPrevisto || 0) + (l.ganhoImgPrevisto > 0 ? ' +' + l.ganhoImgPrevisto + ' IMG' : '') + ' when captured)');
   else valores.push('free');
   if (l.estado === 'vendida') valores.push('sold +' + l.venda + (l.vendaImg > 0 ? ' +' + l.vendaImg + ' IMG' : ''));
   return s + ' ' + valores.join(', ') + ' [' + l.saldo + ']';
@@ -440,6 +442,8 @@ export function gerarBuildColar(r, opcoes = {}) {
   const casal = blocoParceiro || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
   if (casal) out.push(...resumoDoCasalColar(r, rs), '');
   out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
+  const ea = c.emAndamento;
+  if (ea && ea.n > 0) out.push('Captures in progress (' + ea.n + '): +' + ea.creditos + (ea.img > 0 ? ' +' + ea.img + ' IMG' : '') + ' when captured, not in the balance yet');
   const avisos = r.avisos.filter((a) => a.etiqueta !== 'INFO');
   if (avisos.length) {
     out.push('');

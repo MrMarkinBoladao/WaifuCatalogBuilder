@@ -823,11 +823,27 @@ export function normalizarTempest(x) {
   };
 }
 
-// Quem do séquito entra na lista de quem usa joia: quem está no séquito, menos quem ainda não foi capturado (Yeet) e
-// a companion do contrato do DR X (ela é a outra metade da conta, como o parceiro, e tem a caixa dela).
+// Quem do séquito entra na lista de quem usa joia: quem está no séquito, menos quem ainda não foi capturado (Yeet e
+// captura em andamento) e a companion do contrato do DR X (ela é a outra metade da conta, como o parceiro, e tem a caixa dela).
 export function entraNaListaTempest(l) {
-  return (l.estado || 'no séquito') === 'no séquito' && l.entrada !== 'yeet' && l.entrada !== 'drx';
+  return (l.estado || 'no séquito') === 'no séquito' && l.entrada !== 'yeet' && l.entrada !== ENTRADA_CAPTURA_ANDAMENTO && l.entrada !== 'drx';
 }
+
+// Soma das capturas em andamento das linhas de companion: { n, creditos, img }.
+export function capturasEmAndamento(linhas) {
+  const r = { n: 0, creditos: 0, img: 0 };
+  for (const l of linhas || []) {
+    if (!l || l.entrada !== ENTRADA_CAPTURA_ANDAMENTO) continue;
+    r.n++;
+    r.creditos += l.ganhoPrevisto || 0;
+    r.img += l.ganhoImgPrevisto || 0;
+  }
+  return r;
+}
+
+// Captura em andamento: a pessoa já está na história e na build, mas a captura ainda não terminou. Os créditos (e IMG)
+// da captura aparecem como previstos e só entram no saldo quando a entrada vira Captura.
+export const ENTRADA_CAPTURA_ANDAMENTO = 'andamento';
 
 // Outras formas de capturar além das bindings, as que o documento marca com "Type: ... Capture": as heritages de
 // captura (a mordida do Dragon Thrall, o vírus da Machina, os laços da Theos, os Champions e o Glamour da Lunarian)
@@ -2371,6 +2387,14 @@ export function calcular(estadoEntrada, dados) {
         linha.ganho = pg.creditos;
         linha.ganhoImg = pg.img;
       }
+    } else if (linha.entrada === ENTRADA_CAPTURA_ANDAMENTO) {
+      // O mesmo valor da captura, só previsto: não soma no saldo até a captura terminar.
+      const pg = pagamento(eco, 'captura', t, intensity, figurante, parteCaptura);
+      if (!pg) aviso('ERRO', 'Companion ' + cp.nome + ': sem valor de captura para o tier ' + t + '.');
+      else {
+        linha.ganhoPrevisto = pg.creditos;
+        linha.ganhoImgPrevisto = pg.img;
+      }
     } else if (['gratis', 'origem', 'yeet'].includes(linha.entrada)) {
       /* custo 0 */
     } else if (linha.entrada === 'drx') {
@@ -3096,6 +3120,8 @@ export function calcular(estadoEntrada, dados) {
       saldoFinal: saldo,
       divida: dividas,
       img: { gastos: imgGastos, ganhos: imgGanhos, saldo: imgGanhos - imgGastos },
+      // Capturas em andamento: o que elas vão render quando terminarem (fora do saldo e do IMG acima).
+      emAndamento: capturasEmAndamento(companions),
     },
     avisos,
   };

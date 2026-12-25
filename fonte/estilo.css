@@ -427,6 +427,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .marca.ni { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
 .marca.falta { color: var(--danger); border-color: var(--danger); }
 .marca.grat { background: var(--success-soft); border-color: color-mix(in srgb, var(--success) 40%, transparent); color: var(--success); }
+.marca.andamento { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 45%, transparent); color: var(--text); font-weight: 600; }
 .marca.rep { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); background: var(--info-soft); }
 .marca.desc { color: var(--success); border-color: color-mix(in srgb, var(--success) 35%, transparent); cursor: help; }
 .selo-estado { font-weight: 700; border-color: transparent; }

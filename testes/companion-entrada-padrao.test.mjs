@@ -22,7 +22,7 @@ test('sem escolha anterior, companion nova começa em Captura', () => {
 });
 
 test('a última entrada usada ao adicionar volta na próxima companion', () => {
-  for (const x of ['compra', 'captura', 'gratis', 'origem', 'yeet']) assert.equal(entradaInicial({ entradaCompanion: x }, {}), x);
+  for (const x of ['compra', 'captura', 'andamento', 'gratis', 'origem', 'yeet']) assert.equal(entradaInicial({ entradaCompanion: x }, {}), x);
   assert.equal(entradaInicial({ entradaCompanion: 'drx' }, { drx: true }), 'drx');
   assert.equal(entradaInicial({ entradaCompanion: 'drx' }, {}), 'captura', 'DR X só vale numa build de DR X');
 });
