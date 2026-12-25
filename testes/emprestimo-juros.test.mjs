@@ -231,7 +231,9 @@ test('Tempo de contrato: meses fechados no texto e na build de colar; o mês do 
   assert.match(en, /\| month 1 \| contract 3 \| interest 13 \|/);
   assert.equal(importarTexto(en, D).estado.mesesDeContrato, 3);
   const colar = gerarBuildColar(R);
-  assert.match(colar, /^Chargen finished\nContract month 4 \(3 months since chargen\)$/m);
+  // O tempo de contrato vai no bloco do salário, perto do saldo; a linha do chargen fica como era.
+  assert.match(colar, /^Chargen finished\n/m);
+  assert.match(colar, /^Contractor Salary: 3 months of contract\n10,000 USD per month, 3 months paid = 30,000 USD\nCapture bonus so far: 0 USD$/m);
   assert.match(colar, /^Contract month 3: interest 13 \(12\.5%; 13 from the balance\) \[\d+\] \(owed 100\)$/m);
   // A build de colar volta com o tempo de contrato.
   const im = importarDoInteractive(colar, D);
@@ -395,5 +397,5 @@ test('vários meses passam pelo texto (pt e en), pelo código da build e pela bu
   assert.equal(doCodigo.mesesDeContrato, 4);
   const colar = gerarBuildColar(calcular(e, D));
   assert.equal((colar.match(/^Contract month \d: interest /gm) || []).length, 4);
-  assert.match(colar, /^Contract month 5 \(4 months since chargen\)$/m);
+  assert.match(colar, /^10,000 USD per month, 4 months paid = 40,000 USD$/m);
 });

@@ -191,6 +191,22 @@ function linhaOpcaoColar(l, rs) {
   return s + ' ' + custoColar(l) + descontosColar(l) + ' [' + l.saldo + ']';
 }
 
+// "4 years 6 months", "1 year", "6 months": 12 meses de contrato de 30 dias = 1 ano.
+const numeroEn = (n) => Number(n).toLocaleString('en-US');
+function tempoColar(meses) {
+  const anos = Math.floor(meses / 12);
+  const resto = meses % 12;
+  return [anos ? numeroEn(anos) + ' year' + (anos === 1 ? '' : 's') : '', resto ? resto + ' month' + (resto === 1 ? '' : 's') : ''].filter(Boolean).join(' ');
+}
+
+function salarioColar(sal) {
+  return [
+    'Contractor Salary: ' + tempoColar(sal.mesesFechados) + ' of contract',
+    numeroEn(sal.usdPorMes) + ' USD per month, ' + numeroEn(sal.mesesFechados) + ' month' + (sal.mesesFechados === 1 ? '' : 's') + ' paid = ' + numeroEn(sal.salarioUsd) + ' USD',
+    'Capture bonus so far: ' + numeroEn(sal.bonusUsd) + ' USD',
+  ];
+}
+
 // Marca da companion que veio de graça: de onde ela veio, para não repetir o "free" do valor.
 const MARCA_PVP = { clone: 'clone', captura: 'captured', pvp: 'PvP' };
 function linhaCompanionColar(l) {
@@ -362,8 +378,6 @@ export function gerarBuildColar(r, opcoes = {}) {
   out.push('Starting budget ' + c.budgetInicial);
   // Com os 180 dias do Intensity Buybacks marcados no Caderno, na mesma linha do chargen.
   if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias ? ', 180+ days have passed' : ''));
-  // Tempo de contrato (Caderno): o mês da história que está correndo, contado em meses de 30 dias desde o chargen.
-  if (rs.chargenEncerrado && rs.mesesDeContrato) out.push('Contract month ' + (rs.mesesDeContrato + 1) + ' (' + rs.mesesDeContrato + ' month' + (rs.mesesDeContrato === 1 ? '' : 's') + ' since chargen)');
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
   if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
   if (rs.emprestimo > 0) out.push('Loan +' + rs.emprestimo + ' [' + (c.budgetInicial + rs.emprestimo) + ']');
@@ -460,6 +474,9 @@ export function gerarBuildColar(r, opcoes = {}) {
   if (rs.drx) out.push(...resumoDrxColar(r, rs), '');
   const casal = blocoParceiro || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
   if (casal) out.push(...resumoDoCasalColar(r, rs), '');
+  // Contractor Salary e Tempo de contrato (Caderno), perto do saldo: o tempo em anos e meses, o salário dos meses
+  // fechados e o bônus de captura somado, sem nomes nem uma linha por mês.
+  if (rs.chargenEncerrado && rs.salario && rs.salario.mesesFechados > 0) out.push(...salarioColar(rs.salario), '');
   out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
   const ea = c.emAndamento;
   if (ea && ea.n > 0) out.push('Captures in progress (' + ea.n + '): +' + ea.creditos + (ea.img > 0 ? ' +' + ea.img + ' IMG' : '') + ' when captured, not in the balance yet');
