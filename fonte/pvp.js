@@ -102,7 +102,7 @@ export function calcularValoresPvp(r, estado, dados) {
   for (const cp of sequito) {
     if (!cp || !String(cp.nome || '').trim()) continue;
     const chave = chaveMembroPvp(cp.nome, vistas);
-    const ativo = (cp.estado || 'no séquito') === 'no séquito' && cp.entrada !== 'yeet';
+    const ativo = (cp.estado || 'no séquito') === 'no séquito' && cp.entrada !== 'yeet' && cp.entrada !== 'andamento';
     const tier1a = tierComWaifuPerks(cp, dados); // passo 1a: com os Waifu Perks
     const tier = op.tiers[chave] != null ? op.tiers[chave] : tier1a;
     membros.push({ chave, nome: cp.nome, tipo: cp.papel || 'companion', estado: cp.estado || 'no séquito', tier1a, tier, conta: ativo && tier != null, naForca: ativo && !op.fora[chave], mexido: op.tiers[chave] != null });

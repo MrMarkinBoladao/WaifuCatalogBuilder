@@ -1204,7 +1204,7 @@ function painelTempest(tp) {
   h += '<fieldset class="grupo-campos tempest-pessoas"><legend>' + esc(t('tj.sequito')) + '</legend>';
   if (!u.pessoas.length) h += '<p class="dica">' + esc(t('tj.pessoasVazio')) + '</p>';
   for (const p of u.pessoas) {
-    const tipo = p.papel === 'familiar' ? t('tj.familiar') : p.entrada === 'captura' ? t('tj.capturada') : p.entrada === 'compra' ? t('tj.comprada') : p.entrada === 'gratis' ? (p.origemPvp ? t('tj.pvp.' + p.origemPvp) : t('tj.missao')) : '';
+    const tipo = p.papel === 'familiar' ? t('tj.familiar') : p.entrada === 'captura' ? t('tj.capturada') : p.entrada === 'andamento' ? t('tj.andamento') : p.entrada === 'compra' ? t('tj.comprada') : p.entrada === 'gratis' ? (p.origemPvp ? t('tj.pvp.' + p.origemPvp) : t('tj.missao')) : '';
     h += '<label class="check"><input type="checkbox" data-a="tempest-pessoa" data-k="' + esc(p.chave) + '" data-foco="tempest-pessoa:' + esc(p.chave) + '"' + (p.usa ? ' checked' : '') + '> ' +
       esc(p.nome) + (tipo ? ' <span class="tempest-tipo">(' + esc(tipo) + ')</span>' : '') + '</label>';
   }
@@ -1986,7 +1986,7 @@ const ENTRADA_PADRAO_COMPANION = 'captura';
 // A última entrada escolhida ao adicionar uma companion fica nas preferências; sem ela (ou se não vale mais nesta build), Captura.
 function entradaInicialDeCompanion() {
   const u = prefs.entradaCompanion;
-  const validas = ['compra', 'captura', 'gratis', 'origem', 'yeet'].concat(E.drx ? ['drx'] : []);
+  const validas = ['compra', 'captura', 'andamento', 'gratis', 'origem', 'yeet'].concat(E.drx ? ['drx'] : []);
   return validas.includes(u) ? u : ENTRADA_PADRAO_COMPANION;
 }
 
@@ -2021,7 +2021,7 @@ function renderCompanions() {
     '</fieldset>' +
     '<fieldset class="grupo-campos"><legend>' + esc(t('cp.secaoComo')) + '</legend>' +
     (gEd ? '' : '<label class="campo">' + esc(t('cp.entrada')) + '<select id="cp-entrada">' +
-    ['compra', 'captura', 'gratis', 'origem', 'yeet'].concat(E.drx || v.entrada === 'drx' ? ['drx'] : []).map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>') +
+    ['compra', 'captura', 'andamento', 'gratis', 'origem', 'yeet'].concat(E.drx || v.entrada === 'drx' ? ['drx'] : []).map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>') +
     '<label class="campo">' + esc(t('cp.papel')) + '<select id="cp-papel">' +
     ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('') + '</select></label>' +
     '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(v.de || '') + '"></label>' +
@@ -2054,13 +2054,14 @@ function renderCompanions() {
               (l && l.tierFinal != null
                 ? '<span class="selo-tier tier-' + esc(String(l.tierFinal).toLowerCase()) + '" title="' + esc(t('wp.tierFinal', c.tier, l.tierFinal)) + '">T' + esc(c.tier) + ' → T' + esc(l.tierFinal) + '</span>'
                 : '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span>') + setas + '</div>' +
-              '<div class="marcas"><span class="marca">' + esc(t('cp.entrada.' + c.entrada)) + '</span><span class="marca">' + esc(t('cp.papel.' + c.papel)) + '</span>' +
+              '<div class="marcas"><span class="marca' + (c.entrada === 'andamento' ? ' andamento' : '') + '">' + esc(t('cp.entrada.' + c.entrada)) + '</span><span class="marca">' + esc(t('cp.papel.' + c.papel)) + '</span>' +
               (tierAtualValido(c, c.tier) != null ? '<span class="marca">' + esc(t('cp.tierAtual', tierAtualValido(c, c.tier))) + '</span>' : '') +
               (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') +
               (c.perk ? '<span class="marca grat">' + esc(t('cp.perk.' + c.perk)) + '</span>' : '') + '</div>' +
               '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), t('cp.papel.' + c.papel))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.perk ? ' ' + esc(t('cp.comPerk', t('cp.perk.' + c.perk))) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
               perksNoCartao(c, i) +
               '<div class="cp-rodape"><span class="preco numero">' + esc(valores) + '</span><div class="controles">' +
+              (c.entrada === 'andamento' ? '<button class="btn mini primario" data-a="cp-concluir-captura" data-i="' + i + '" data-foco="cp-concluir-captura:' + i + '" title="' + esc(t('cp.concluirCapturaDica')) + '" aria-label="' + esc(t('cp.concluirCaptura') + ': ' + c.nome) + '">' + svgIcone('ok') + esc(t('cp.concluirCaptura')) + '</button>' : '') +
               '<button class="btn mini" data-a="cp-editar" data-i="' + i + '" data-foco="cp-editar:' + i + '">' + svgIcone('editar') + esc(t('cp.editar')) + '</button>' +
               '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '" aria-label="' + esc(t('op.remover') + ': ' + c.nome) + '">' + svgIcone('lixeira') + esc(t('op.remover')) + '</button></div></div></article>'
             );
@@ -3952,6 +3953,8 @@ function valorDaLinhaCompanion(l) {
   if (l.custo) p.push('−' + l.custo);
   if (l.custoImg) p.push('−' + l.custoImg + ' IMG');
   if (l.ganho || l.ganhoImg) p.push('+' + (l.ganho || 0) + (l.ganhoImg ? ' + ' + l.ganhoImg + ' IMG' : ''));
+  // Captura em andamento: o que ela vai render, entre parênteses porque ainda não está no saldo.
+  if (l.entrada === 'andamento') p.push(t('cp.previsto', '+' + (l.ganhoPrevisto || 0) + (l.ganhoImgPrevisto ? ' + ' + l.ganhoImgPrevisto + ' IMG' : '')));
   if (l.venda || l.vendaImg) p.push('+' + (l.venda || 0) + (l.vendaImg ? ' + ' + l.vendaImg + ' IMG' : ''));
   return p.join('  ') || '0';
 }
@@ -4046,6 +4049,7 @@ function cartaoDeSaldo() {
     item(t('topo.dr'), R.resumo.drx ? 'X' : R.resumo.dr) +
     (c.img.gastos > 0 || c.img.ganhos > 0 ? item(t('topo.img'), comSinal(c.img.saldo)) : '') +
     (devedor > 0 ? item(t('saldo.divida'), fmt(devedor), 'ruim') : '') +
+    (c.emAndamento && c.emAndamento.n > 0 ? item(t('saldo.emAndamento', c.emAndamento.n), t('cp.previsto', '+' + fmt(c.emAndamento.creditos) + (c.emAndamento.img ? ' + ' + c.emAndamento.img + ' IMG' : ''))) : '') +
     '</dl>' +
     '<div class="cs-alertas">' + alertas.join('') + '</div>' +
     '</section>';
@@ -5240,6 +5244,7 @@ function aoClicar(ev) {
       } else { mensagemMeus = { erro: true, texto: t('codigo.colarFalhou') }; renderizarTudo(); }
       break;
     case 'cp-cancelar': companionEmEdicao = null; companionGanhaEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
+    case 'cp-concluir-captura': concluirCaptura(i); break;
     case 'cp-editar': companionEmEdicao = i; companionGanhaEmEdicao = null; renderizarTudo(); break;
     case 'ganho-editar': companionEmEdicao = null; mensagemCompanion = ''; companionGanhaEmEdicao = { de: el.getAttribute('data-de'), i, k: parseInt(el.getAttribute('data-k'), 10) }; renderizarTudo(); window.scrollTo(0, 0); break;
     case 'cp-remover': wpListaToda = -1; aplicar((e) => e.companions.splice(i, 1)); break;
@@ -5312,6 +5317,14 @@ function salvarCompanion() {
     else e.companions.push(novo);
   });
   renderizarTudo();
+}
+
+// Captura em andamento que terminou: a entrada vira Captura e os créditos (e IMG) previstos entram no saldo.
+function concluirCaptura(i) {
+  if (!E.companions[i] || E.companions[i].entrada !== 'andamento') return;
+  aplicar((e) => {
+    if (e.companions[i] && e.companions[i].entrada === 'andamento') e.companions[i] = { ...e.companions[i], entrada: 'captura' };
+  });
 }
 
 // Edita uma companion ganha em missão ou PvP: a mudança vai para o item da missão ou da luta, que é o registro dela.

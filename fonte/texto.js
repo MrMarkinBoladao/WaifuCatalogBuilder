@@ -74,6 +74,10 @@ export function linhaDeCompanion(l) {
   } else if (l.entrada === 'captura') {
     campos.push('ganho ' + l.ganho);
     if (tem(l.ganhoImg)) campos.push('ganho-img ' + l.ganhoImg);
+  } else if (l.entrada === 'andamento') {
+    // Captura em andamento: o que a captura vai render, fora do saldo até ela terminar.
+    campos.push('previsto ' + (l.ganhoPrevisto || 0));
+    if (tem(l.ganhoImgPrevisto)) campos.push('previsto-img ' + l.ganhoImgPrevisto);
   } else {
     campos.push('custo 0');
   }
@@ -339,6 +343,11 @@ function renderizarEmPortugues(r, dados) {
     out.push('IMG gastos: ' + c.img.gastos);
     out.push('IMG ganhos: ' + c.img.ganhos);
     out.push('IMG saldo: ' + c.img.saldo);
+  }
+  if (c.emAndamento && c.emAndamento.n > 0) {
+    out.push('Capturas em andamento: ' + c.emAndamento.n);
+    out.push('Previsto das capturas: ' + c.emAndamento.creditos);
+    if (c.emAndamento.img > 0) out.push('IMG previsto das capturas: ' + c.emAndamento.img);
   }
   out.push('');
   out.push('## Avisos');
@@ -842,6 +851,7 @@ const TXEN_CHAVES = {
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
   'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
+  'Capturas em andamento': 'Captures in progress', 'Previsto das capturas': 'Expected from captures', 'IMG previsto das capturas': 'IMG expected from captures',
 };
 // Valor de uma chave que também muda de língua.
 const TXEN_VALOR_DA_CHAVE = {
@@ -854,14 +864,14 @@ const TXEN_VERBAS = { origem: 'origin', 'bindings e lures': 'bindings and lures'
 const TXEN_CAMPOS = {
   pessoa: 'person', parceiro: 'partner', obra: 'from', custo: 'cost', 'custo-img': 'cost-img', lista: 'list', desconto: 'discount', 'gratis-de': 'free-from',
   'sem-rebate': 'no-rebate', saldo: 'balance', 'tier-final': 'final-tier', 'tier-atual': 'current-tier', entrada: 'entry', papel: 'role', de: 'of', estado: 'status', acrescimo: 'surcharge',
-  ganho: 'gain', 'ganho-img': 'gain-img', venda: 'sale', 'venda-img': 'sale-img', 'preco-de': 'price-of', devolucao: 'refund', 'sem-devolucao': 'no-refund',
+  ganho: 'gain', 'ganho-img': 'gain-img', previsto: 'expected', 'previsto-img': 'expected-img', venda: 'sale', 'venda-img': 'sale-img', 'preco-de': 'price-of', devolucao: 'refund', 'sem-devolucao': 'no-refund',
   local: 'location', escopo: 'scope', categoria: 'category', situacao: 'state', recompensa: 'reward', obrigatoria: 'mandatory', objetivo: 'objective',
   condicao: 'condition', outras: 'other', tipo: 'type', resultado: 'result', quando: 'when', oponente: 'opponent', estilo: 'style', premio: 'prize',
   aposta: 'wager', perda: 'loss', aliados: 'allies', lutaram: 'fought', baixas: 'casualties', conheceu: 'met', notas: 'notes', valor: 'value',
   devedor: 'owed', pontos: 'points', origem: 'origin', paga: 'pays',
 };
 const TXEN_VALORES = {
-  entrada: { compra: 'buy', captura: 'capture', gratis: 'free', origem: 'origin' },
+  entrada: { compra: 'buy', captura: 'capture', andamento: 'capture-in-progress', gratis: 'free', origem: 'origin' },
   papel: { figurante: 'extra' },
   estado: { 'no séquito': 'in retinue', vendida: 'sold', morta: 'dead', exilada: 'exiled', trocada: 'traded', levada: 'taken' },
   situacao: { concluida: 'done', andamento: 'ongoing', falhou: 'failed' },
