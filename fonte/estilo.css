@@ -1028,6 +1028,22 @@ button.chip-alerta:hover { text-decoration: underline; }
   .tsh-estado { margin-left: 0; }
 }
 
+/* Power Swap: uma troca por linha, com o poder escolhido na lista e a conta do documento */
+.ps-item .campo.ps-quem { margin: 0; }
+.ps-item .campo.ps-quem select { width: 100%; max-width: 26em; }
+.ps-rotulo { margin: 0 0 4px; font-size: .82rem; font-weight: 600; color: var(--text-2); }
+.ps-alvo-ficha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 10px; background: var(--surface-2); }
+.ps-alvo-ficha .btn { margin-left: auto; }
+.ps-alvo .dica { margin: 4px 0 0; }
+.ps-conta ul { list-style: none; margin: 0; padding: 8px 10px; display: grid; gap: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: .88rem; }
+.ps-conta li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ps-conta li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ps-conta li .numero, .ps-conta li > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ps-conta .ps-total { padding-top: 4px; margin-top: 2px; border-top: 1px solid var(--border); font-weight: 700; }
+.ts-item-preco.devolve { color: var(--success); }
+.ps-ajuste > summary { cursor: pointer; font-size: .86rem; color: var(--text-2); min-height: 32px; display: flex; align-items: center; }
+.ps-ajuste .ps-campos { grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); margin-top: 6px; }
+
 /* Gerador de missões: lista do app da Company */
 .gerador-missoes .ofertas-missao { margin-top: 8px; }
 .gerador-missoes .mg-titulo { margin: 0 0 6px; }

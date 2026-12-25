@@ -297,20 +297,98 @@ export function normalizarTier(t) {
 // Power Swap: preço do tier novo (do dono original do poder) menos o do tier da pessoa no passo 1a.
 // Em quem já está no séquito soma 20% do preço do tier antigo. Em quem não foi comprado ('outra'),
 // não devolve crédito: o resultado negativo vira 0. swap = { de, para, situacao: 'nova'|'comprada'|'outra' }.
+// `auto` (opcional) traz o tier no passo 1a e a situação tirados da pessoa que recebe, para quando o swap não diz.
+// Tier imaginário (X, Y, Z) custa IMG: a conta é a mesma, em créditos e IMG separados (a parte de IMG de 20% que
+// não fecha um ticket vira créditos, 1 IMG = 1000).
 export const SITUACOES_SWAP = ['nova', 'comprada', 'outra'];
-export function custoPowerSwap(economia, swap) {
-  if (!swap) return { ok: false, motivo: 'informe o tier antigo e o tier novo' };
-  const de = normalizarTier(swap.de);
-  const para = normalizarTier(swap.para);
-  if (de == null || para == null) return { ok: false, motivo: 'informe o tier antigo e o tier novo' };
-  if (ehTierImaginario(de) || ehTierImaginario(para)) return { ok: false, motivo: 'tier imaginário: o Builder não calcula, informe o custo à mão' };
-  const situacao = SITUACOES_SWAP.includes(swap.situacao) ? swap.situacao : 'nova';
-  const pDe = precoDoTier(economia, de).creditos;
-  const pPara = precoDoTier(economia, para).creditos;
-  let v = pPara - pDe;
-  if (situacao !== 'nova') v += Math.round(pDe * 0.2);
-  if (situacao === 'outra' && v < 0) v = 0;
-  return { ok: true, creditos: v, de, para, situacao };
+export function custoPowerSwap(economia, swap, auto) {
+  const s = swap || {};
+  const a = auto || {};
+  const deInformado = s.de !== undefined && s.de !== null && s.de !== '' ? normalizarTier(s.de) : null;
+  const de = deInformado != null ? deInformado : normalizarTier(a.de);
+  const para = normalizarTier(s.para);
+  if (de == null && para == null) return { ok: false, motivo: 'informe o tier antigo e o tier novo' };
+  if (para == null) return { ok: false, motivo: 'escolha de quem é o poder (o tier novo)', de };
+  if (de == null) return { ok: false, motivo: 'informe o tier antigo e o tier novo', para };
+  const situacaoInformada = SITUACOES_SWAP.includes(s.situacao) ? s.situacao : null;
+  const situacao = situacaoInformada || (SITUACOES_SWAP.includes(a.situacao) ? a.situacao : 'nova');
+  const pDe = precoDoTier(economia, de);
+  const pPara = precoDoTier(economia, para);
+  if (!pDe || !pPara) return { ok: false, motivo: 'tier sem preço na tabela' };
+  const cambio = (economia.tiersImaginarios && economia.tiersImaginarios.creditosPorImg) || 1000;
+  let creditos = pPara.creditos - pDe.creditos;
+  let img = pPara.img - pDe.img;
+  let taxaCreditos = 0;
+  let taxaImg = 0;
+  if (situacao !== 'nova') {
+    if (pDe.img) {
+      const v = pDe.img * 0.2;
+      taxaImg = Math.floor(v + 1e-9);
+      taxaCreditos = Math.round((v - taxaImg) * cambio);
+    } else taxaCreditos = Math.round(pDe.creditos * 0.2);
+  }
+  creditos += taxaCreditos;
+  img += taxaImg;
+  if (situacao === 'outra') {
+    if (creditos < 0) creditos = 0;
+    if (img < 0) img = 0;
+  }
+  return {
+    ok: true, creditos, img, de, para, situacao,
+    deAuto: deInformado == null, situacaoAuto: !situacaoInformada,
+    conta: { precoDe: pDe, precoPara: pPara, taxaCreditos, taxaImg },
+  };
+}
+
+// Quem recebe cada Power Swap e o que o Builder tira dessa pessoa: o tier dela no passo 1a (com os Waifu Perks e
+// com o Power Swap anterior na mesma pessoa, que este substitui) e a situação (na compra, já no séquito, não comprada).
+// A compra sem pessoa (saves de antes) é do contractor. Devolve { porCompra: Map(compra → contexto),
+// final: Map(chave da pessoa → { para, alvo }) }, com 'contractor' como chave do contractor.
+export function chaveDaPessoaDoSwap(c) {
+  const p = normalizarNome(pessoaDaCopia(c));
+  return !p || p === 'contractor' ? 'contractor' : p;
+}
+export function contextosDoPowerSwap(estado, dados) {
+  const ix = indexarDados(dados);
+  const porCompra = new Map();
+  const final = new Map();
+  const e = estado || {};
+  const chargenAberto = !e.chargenEncerrado;
+  const situacaoDeQuemComprou = chargenAberto ? 'nova' : 'comprada';
+  let companions = null;
+  const tierDaOrigem = (o, tierInformado) => {
+    const op = o && o.id ? ix.porId.get(o.id) : null;
+    const pessoa = pessoaDaOrigem(o, op, tierInformado);
+    let tier = tierInformado != null ? tierInformado : pessoa ? pessoa.tier : null;
+    if (tier != null && pessoa && Array.isArray(o.waifuPerks) && o.waifuPerks.length) tier = aplicarWaifuPerks({ ...pessoa, tier, waifuPerks: o.waifuPerks }, dados).tierFinal;
+    return tier;
+  };
+  const ultimo = new Map();
+  for (const c of e.compras || []) {
+    if (!c || c.id !== ID_POWER_SWAP) continue;
+    const chave = chaveDaPessoaDoSwap(c);
+    let ctx;
+    if (chave === 'contractor') {
+      const inf = e.tierContractor !== undefined && e.tierContractor !== '' && e.tierContractor !== null ? normalizarTier(e.tierContractor) : null;
+      ctx = { pessoa: 'contractor', tipo: 'contractor', de: tierDaOrigem(e.origem, inf), situacao: situacaoDeQuemComprou };
+    } else if (chave === 'parceiro') {
+      ctx = { pessoa: 'parceiro', tipo: 'parceiro', de: tierDaOrigem(e.origemParceiro, null), situacao: situacaoDeQuemComprou };
+    } else {
+      if (!companions) companions = (e.companions || []).concat(recompensasDeMissoes(e).companions, recompensasDePvp(e).companions);
+      const cp = companions.find((x) => x && normalizarNome(x.nome) === chave);
+      ctx = cp
+        ? { pessoa: cp.nome, tipo: 'companion', de: tierComWaifuPerks(cp, dados), situacao: (cp.entrada || 'compra') === 'compra' ? situacaoDeQuemComprou : 'outra', entrada: cp.entrada || 'compra' }
+        : { pessoa: pessoaDaCopia(c), tipo: 'fora', de: null, situacao: null };
+    }
+    if (ultimo.has(chave)) { ctx.de = ultimo.get(chave); ctx.trocaAnterior = true; }
+    porCompra.set(c, ctx);
+    const para = c.swap ? normalizarTier(c.swap.para) : null;
+    if (para != null) {
+      ultimo.set(chave, para);
+      final.set(chave, { para, alvo: c.swap.alvo || null, escolha: c.escolha || '' });
+    }
+  }
+  return { porCompra, final };
 }
 
 // ---------------------------------------------------------------------------
@@ -2034,6 +2112,10 @@ export function calcular(estadoEntrada, dados) {
     return pessoa ? aplicarWaifuPerks({ ...pessoa, tier: tierBase, waifuPerks: o.waifuPerks }, dados).tierFinal : tierBase;
   };
 
+  // Power Swaps da build: quem recebe, o tier dela no passo 1a e o tier novo.
+  const swapsDaBuild = contextosDoPowerSwap(estado, dados);
+  const swapDoContractor = swapsDaBuild.final.get('contractor');
+
   // Desconto por arquétipo: o preço do tier do contractor no passo 1a abate as heritages do arquétipo da origem,
   // na ordem do documento, com teto de 80% por perk, até acabar. Drop-In e Walk-In só com Power Swap.
   const arquetipos = lista(estado.arquetipos).filter((a) => ARQUETIPOS.includes(a));
@@ -2042,7 +2124,8 @@ export function calcular(estadoEntrada, dados) {
   {
     const linhaOrigem = (linhasPorCat.get('origens') || [])[0];
     const tierInformado = estado.tierContractor !== undefined && estado.tierContractor !== '' && estado.tierContractor !== null ? normalizarTier(estado.tierContractor) : null;
-    const tierC = comPerksDaOrigem(tierInformado != null ? tierInformado : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null);
+    // Com Power Swap, o tier do passo 1a é o do poder novo ("Your archetype qualification is affected by Power Swap").
+    const tierC = swapDoContractor ? swapDoContractor.para : comPerksDaOrigem(tierInformado != null ? tierInformado : linhaOrigem && linhaOrigem.companion ? linhaOrigem.companion.tier : null);
     // Power Swap no contractor (a compra sem pessoa, de saves de antes, conta como dele).
     const temPowerSwap = comprasValidas.some(({ c, op }) => op.id === ID_POWER_SWAP && ['', 'contractor'].includes(normalizarNome(pessoaDaCopia(c))));
     if (!origemOp) motivoSemArquetipo = 'sem origem';
@@ -2089,6 +2172,25 @@ export function calcular(estadoEntrada, dados) {
         pessoasDeRebate.set(chave, { nome: cp.nome, valor: Math.max(0, p.creditos - direto) });
       }
     }
+    // Power Swap muda o tier do passo 1a e o cânone de quem recebe ("This is a canonicity factor and thus affected by
+    // Power Swap"): o desconto que a pessoa dá passa a ser o preço do tier novo. O Walk-In que comprou Power Swap pagou
+    // para ser quem é, então conta (a mesma leitura que o documento dá para o desconto por arquétipo).
+    for (const [chave, sw] of swapsDaBuild.final) {
+      const atual = pessoasDeRebate.get(chave);
+      if (!atual) continue;
+      if (atual.silencioso && !/^(Walk-In|tier imaginário)/.test(atual.motivo)) continue;
+      const p = precoDoTier(eco, sw.para);
+      if (ehTierImaginario(sw.para)) { pessoasDeRebate.set(chave, { nome: atual.nome, motivo: 'tier imaginário', silencioso: true }); continue; }
+      if (!p) continue;
+      let direto = 0;
+      if (chave !== 'contractor') {
+        const cp = (estado.companions || []).find((x) => normalizarNome(x.nome) === chave);
+        const perk = cp && cp.entrada === 'compra' ? PERKS_DE_COMPRA[cp.perk] : null;
+        const pOrig = cp ? precoDoTier(eco, cp.tier) : null;
+        direto = perk && perk.percentual > 0 && pOrig ? Math.floor((pOrig.creditos * perk.percentual) / 100) : 0;
+      }
+      pessoasDeRebate.set(chave, { nome: atual.nome, valor: Math.max(0, p.creditos - direto), powerSwap: sw.para });
+    }
     for (const [k, v] of pessoasDeRebate) if (v.valor != null) saldoDeRebate.set(k, v.valor);
   }
   const semDireitoArquetipo = !origemOp || motivoSemArquetipo.includes('sem Power Swap');
@@ -2128,7 +2230,8 @@ export function calcular(estadoEntrada, dados) {
     // não sai da verba da origem nem esbarra no teto de Tier 8, que é do contractor.
     if (modoDrx && op.custo && op.custo.tipo === 'diferencaDeTier' && c.swap && (cfgDrx.tiersParceira || []).includes(String(normalizarTier(c.swap.para)))) {
       const sit = SITUACOES_SWAP.includes(c.swap.situacao) ? c.swap.situacao : 'nova';
-      linha.swap = { de: normalizarTier(c.swap.de), para: normalizarTier(c.swap.para), situacao: sit };
+      const ctxDrx = swapsDaBuild.porCompra.get(c) || {};
+      linha.swap = { de: c.swap.de != null && c.swap.de !== '' ? normalizarTier(c.swap.de) : normalizarTier(ctxDrx.de), para: normalizarTier(c.swap.para), situacao: sit };
       linha.lista = 0;
       linha.custo = 0;
       linha.desconto = 0;
@@ -2139,11 +2242,13 @@ export function calcular(estadoEntrada, dados) {
       continue;
     }
     if (op.custo && op.custo.tipo === 'diferencaDeTier') {
-      const ps = custoPowerSwap(eco, c.swap);
+      const ps = custoPowerSwap(eco, c.swap, swapsDaBuild.porCompra.get(c));
       if (ps.ok) {
         r.manual = false;
         linha.lista = ps.creditos * r.q;
+        linha.custoImg = ps.img * r.q;
         linha.swap = { de: ps.de, para: ps.para, situacao: ps.situacao };
+        linha.swapConta = { deAuto: ps.deAuto, situacaoAuto: ps.situacaoAuto, ...ps.conta };
       } else {
         aviso('AVISO', op.nome + ': ' + ps.motivo + (c.swap ? '.' : ' para o Builder calcular; por enquanto vale o custo informado à mão (' + (Math.trunc(Number(c.custoManual) || 0)) + ').'));
       }

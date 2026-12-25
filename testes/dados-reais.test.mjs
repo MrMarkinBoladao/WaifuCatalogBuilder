@@ -381,7 +381,13 @@ test('Power Swap: preço do tier novo menos o antigo, +20% no séquito, devoluç
   assert.equal(v(4, 10, 'outra'), 992);
   assert.equal(v(5, 5, 'outra'), 4);
   assert.equal(v(6, 2, 'outra'), 0);
-  assert.equal(custoPowerSwap(eco, { de: 4, para: 'X' }).ok, false);
+  // Tier imaginário: a mesma conta, com IMG (X = 2 IMG, Y = 5 IMG) separado dos créditos.
+  const x = custoPowerSwap(eco, { de: 4, para: 'X', situacao: 'nova' });
+  assert.deepEqual([x.ok, x.creditos, x.img], [true, -10, 2]);
+  const x2 = custoPowerSwap(eco, { de: 'X', para: 'Y', situacao: 'comprada' });
+  assert.deepEqual([x2.creditos, x2.img], [400, 3]); // 20% de 2 IMG = 0,4 IMG = 400 créditos
+  const x3 = custoPowerSwap(eco, { de: 10, para: 'X', situacao: 'outra' });
+  assert.deepEqual([x3.creditos, x3.img], [0, 2]);
 });
 
 test('Power Swap na build: custo calculado, devolução no saldo, campo swap no texto e volta na importação', async () => {
