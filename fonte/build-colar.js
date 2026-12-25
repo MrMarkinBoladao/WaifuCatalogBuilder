@@ -307,16 +307,16 @@ function resumoDoCasalColar(r, rs) {
   if (lp) out.push('Contractor 2 (SO): ' + pessoaColar(lp.parceiro || 'Your SO', (lp.escolha || []).join(', '), lp.obra) + ' — ' + descricaoDaOrigem(lp.op && lp.op.id, lp.nome, (lp.escolha || []).join(', ')));
   else if (companionDrx) out.push('Contractor 2 (SO): ' + companionDrx.nome + (companionDrx.obra && companionDrx.obra !== '-' ? ' (' + companionDrx.obra + ')' : '') + ' — Walk-In of T' + tierDaParceiraDrx(companionDrx) + ', the DRX start companion');
   else out.push('Contractor 2 (SO): not set');
-  out.push('Per person: Heritage, Template Stacking and Waifu Perks. Everything else in this build was bought once and works for both.');
   return out;
 }
 
-// O resumo das verbas do Danger Rating X no fim, no padrão do BuildFix, com as verbas do documento oficial.
+// O resumo das verbas do Danger Rating X no fim, no padrão do BuildFix, com as verbas do documento oficial. Só sai
+// com o chargen aberto: depois, a sobra vai para o saldo final (travada até os 7 dias).
 const NOMES_VERBAS_DRX = { origem: 'Origin', bindingsELures: 'Binding expansions and Lures', heritages: 'Heritages', sanctuaries: 'Sanctuaries & Strongholds', livre: 'Discretionary' };
 
 function resumoDrxColar(r, rs) {
   const v = rs.drx.verbas;
-  const out = ['DRX start (Danger Rating X) — chargen budgets' + (rs.chargenEncerrado ? ', chargen closed' : '')];
+  const out = ['DRX start (Danger Rating X) — chargen budgets'];
   let sobra = 0;
   for (const k of Object.keys(NOMES_VERBAS_DRX)) {
     const perdida = rs.drx.perdidas.find((p) => p.chave === k);
@@ -342,9 +342,7 @@ function resumoDrxColar(r, rs) {
   }
   out.push('Free with DRX start: ' + gratis.slice(0, -1).join(', ') + ' and ' + gratis[gratis.length - 1] + '.');
   const h = rs.drx.esperaHoras || 168;
-  if (!rs.chargenEncerrado) out.push('Left in the DRX budgets: ' + sobra + '. When chargen ends, it goes to the regular account and can only be used after 7 days (' + h + ' hours).');
-  else if (rs.drx.seteDias) out.push('DRX budget leftover: ' + sobra + ', in the regular account; the 7 days (' + h + ' hours) have passed, so it can be used now.');
-  else out.push('DRX budget leftover: ' + sobra + ', in the regular account, usable 7 days (' + h + ' hours) after chargen.');
+  out.push('Left in the DRX budgets: ' + sobra + '. When chargen ends, it goes to the regular account and can only be used after 7 days (' + h + ' hours).');
   return out;
 }
 
@@ -474,13 +472,19 @@ export function gerarBuildColar(r, opcoes = {}) {
     out.push('');
   }
   empurraEquipe();
-  if (rs.drx) out.push(...resumoDrxColar(r, rs), '');
+  // As verbas do DR X só valem para montar a build: com o chargen encerrado o bloco sai, e até os 7 dias a sobra da
+  // criação aparece travada no saldo final (a importação lê a trava; sem ela, os 7 dias passaram).
+  if (rs.drx && !rs.chargenEncerrado) out.push(...resumoDrxColar(r, rs), '');
   const casal = blocoParceiro || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
   if (casal) out.push(...resumoDoCasalColar(r, rs), '');
   // Contractor Salary e Tempo de contrato (Caderno), perto do saldo: o tempo em anos e meses, o salário dos meses
   // fechados e o bônus de captura somado, sem nomes nem uma linha por mês.
   if (rs.chargenEncerrado && rs.salario && rs.salario.mesesFechados > 0) out.push(...salarioColar(rs.salario), '');
-  out.push('Final balance ' + c.saldoFinal + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
+  const travado = rs.drx && rs.chargenEncerrado && !rs.drx.seteDias ? rs.drx.reservado || 0 : 0;
+  // Até os 7 dias: o que já pode ser usado e, entre parênteses, a sobra travada ("Final balance 551 (+1185 locked)").
+  // Pelo livro só os créditos esperam ("any leftover credits"); os IMG Tickets saem como sempre, quando há.
+  out.push('Final balance ' + (travado > 0 ? c.saldoFinal - travado + ' (+' + travado + ' locked)' : c.saldoFinal) + (c.img && (c.img.gastos > 0 || c.img.ganhos > 0) ? ' | IMG ' + c.img.saldo : '') + (c.divida ? ' (in debt)' : ''));
+  if (travado > 0) out.push('The remaining DRX budget (' + travado + ') unlocks when the 7 days (' + (rs.drx.esperaHoras || 168) + ' hours) pass.');
   const ea = c.emAndamento;
   if (ea && ea.n > 0) out.push('Captures in progress (' + ea.n + '): +' + ea.creditos + (ea.img > 0 ? ' +' + ea.img + ' IMG' : '') + ' when captured, not in the balance yet');
   const avisos = r.avisos.filter((a) => a.etiqueta !== 'INFO');
