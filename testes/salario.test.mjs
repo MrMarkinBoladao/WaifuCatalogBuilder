@@ -117,7 +117,7 @@ test('empréstimo e salário no mesmo Fechar o mês, com Interest Enforced, até
       assert.equal(R.conferencia.saldoFinal, antes.conferencia.saldoFinal - (reg.credito || 0));
       assert.equal(R.resumo.salario.salarioUsd, m * 10000);
       assert.equal(R.resumo.salario.bonusUsd, m >= 4 ? 15000 : 10000);
-      assert.equal(e.passaram180Dias, m >= 6);
+      assert.equal(R.resumo.passaram180Dias, m >= 6);
       if (m === 3) e.companions.push(captura('Megumin', 'KonoSuba', 6));
     }
     assert.deepEqual(e.companions.map((c) => c.bonusMes), [1, 4]);

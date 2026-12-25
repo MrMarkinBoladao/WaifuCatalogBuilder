@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -2954,8 +2954,10 @@ function renderCaderno() {
   // Intensity Buybacks: os 180 dias como contractor. Aparece depois do chargen; marcada, desbloqueia o Intensity
   // Buybacks lá embaixo.
   if (E.chargenEncerrado) {
-    h += '<label class="check grande"><input type="checkbox" data-a="recompras-180-dias" data-foco="recompras-180-dias"' + (E.passaram180Dias ? ' checked' : '') + '> <b>' + esc(t('caderno.recompras180')) + '</b></label>' +
-      '<p class="dica">' + esc(t(E.passaram180Dias ? 'caderno.recompras180Feito' : 'caderno.recompras180Dica')) + '</p>';
+    // Com 6 meses fechados no Tempo de contrato, a caixinha fica marcada sozinha (e travada enquanto a contagem der).
+    const peloContrato = passaram180PeloContrato(E);
+    h += '<label class="check grande"><input type="checkbox" data-a="recompras-180-dias" data-foco="recompras-180-dias"' + (jaPassaram180Dias(E) ? ' checked' : '') + (peloContrato ? ' disabled' : '') + '> <b>' + esc(t('caderno.recompras180')) + '</b></label>' +
+      '<p class="dica">' + esc(peloContrato ? t('caderno.recompras180Contrato', Math.trunc(Number(E.mesesDeContrato) || 0)) : t(E.passaram180Dias ? 'caderno.recompras180Feito' : 'caderno.recompras180Dica')) + '</p>';
   }
   // Tempo de contrato: o mês da história desde o chargen. Fechar o mês cobra os juros do empréstimo pelas regras
   // (Loans, Interest Enforced, Cash Still Rules) e passa para o mês seguinte; no mês 7 (180 dias) libera os buybacks.
@@ -2967,7 +2969,7 @@ function renderCaderno() {
       '<p class="dica">' + esc(t('caderno.fecharMesDica')) + '</p>' +
       (prev ? '<p>' + esc(t('caderno.previaEmprestimo')) + ' <b>' + esc(prev.texto) + '</b>' + (prev.semIe ? ' ' + esc(t('caderno.previaSemIe')) : '') + '</p>' : '') +
       previaDoSalario() +
-      (fechados < 6 ? '<p class="dica">' + esc(t('caderno.mes7', 6 - fechados)) + '</p>' : '') +
+      (fechados < 6 && !E.passaram180Dias ? '<p class="dica">' + esc(t('caderno.mes7', 6 - fechados)) + '</p>' : '') +
       '<div class="linha-botoes"><button class="btn primario" data-a="contrato-fechar-mes">' + esc(t('caderno.fecharMes')) + '</button></div>' +
       '<div class="formulario"><label class="campo">' + esc(t('caderno.mesesFechados')) + '<input type="number" min="0" inputmode="numeric" data-a="campo-num" data-k="mesesDeContrato" value="' + esc(fechados) + '"></label></div>' +
       '<p class="dica">' + esc(t('caderno.avisoSeteDias')) + '</p></div>';
@@ -3096,7 +3098,7 @@ function renderCaderno() {
     const pagos = E.recompras.reduce((a, r) => a + Math.max(0, parseInt(r.pontos, 10) || 0), 0);
     const porPonto = (D.economia.recompraIntensity && D.economia.recompraIntensity.precoPorPonto) || 500;
     // Bloqueado até marcar os 180 dias no topo do Caderno (só depois disso dá para pagar pontos).
-    const liberado = E.chargenEncerrado && E.passaram180Dias;
+    const liberado = jaPassaram180Dias(E);
     h += '<div class="painel-bloco"><h2>' + esc(t('caderno.recompras')) + '</h2>' +
       (!E.chargenEncerrado ? '' : liberado
         ? '<p class="faixa info">' + svgIcone('ok') + '<span>' + esc(t('caderno.recomprasLiberado')) + '</span></p>'
@@ -5593,7 +5595,7 @@ function aoClicar(ev) {
       break;
     }
     case 'recompra-adicionar': {
-      if (!E.chargenEncerrado || !E.passaram180Dias) break; // bloqueado até os 180 dias
+      if (!jaPassaram180Dias(E)) break; // bloqueado até os 180 dias
       const idR = (($('#rc-id') || {}).value || '').trim();
       const n = parseInt(($('#rc-pontos') || {}).value, 10) || 0;
       if (idR && n > 0) aplicar((e) => e.recompras.push({ id: idR, pontos: n }));
