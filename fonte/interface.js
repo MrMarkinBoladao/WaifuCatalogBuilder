@@ -2946,7 +2946,7 @@ function renderCaderno() {
         : t('caderno.drxSeteDiasDica', fmt(rs.drx.reservado || 0), fmt(Math.max(0, rs.drx.livreAgora)))) + '</p>';
   }
   // Intensity Buybacks: os 180 dias como contractor. Aparece depois do chargen; marcada, desbloqueia o Intensity
-  // Buybacks lá embaixo. Não sai no texto nem na build de colar.
+  // Buybacks lá embaixo.
   if (E.chargenEncerrado) {
     h += '<label class="check grande"><input type="checkbox" data-a="recompras-180-dias" data-foco="recompras-180-dias"' + (E.passaram180Dias ? ' checked' : '') + '> <b>' + esc(t('caderno.recompras180')) + '</b></label>' +
       '<p class="dica">' + esc(t(E.passaram180Dias ? 'caderno.recompras180Feito' : 'caderno.recompras180Dica')) + '</p>';

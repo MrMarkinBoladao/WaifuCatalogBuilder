@@ -361,6 +361,7 @@ export function gerarBuildColar(r, opcoes = {}) {
   if (rs.drx) out.push('Start mode: Danger Rating X (DRX start)');
   out.push('Starting budget ' + c.budgetInicial);
   if (rs.chargenEncerrado) out.push('Chargen finished');
+  if (rs.passaram180Dias) out.push('180 days as contractor: passed');
   const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
   if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
   if (c.emprestimo > 0) out.push('Loan +' + c.emprestimo + ' [' + (c.budgetInicial + c.emprestimo) + ']');

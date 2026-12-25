@@ -1202,7 +1202,7 @@ export function estadoVazio() {
     // Danger Rating X: a sobra das verbas da criação vai para a conta normal, mas só pode ser usada depois de 7 dias
     // (168 horas). Marcado quando o prazo passou.
     drxSeteDias: false,
-    // Intensity Buybacks: os 180 dias de contrato já passaram (desbloqueia os buybacks; não sai no texto nem na build de colar).
+    // Intensity Buybacks: os 180 dias de contrato já passaram (desbloqueia os buybacks).
     passaram180Dias: false,
     // Tempest Jewelry: quem usa joia, para o limite de joias sem uso. sequito null = contar o séquito sozinho.
     tempest: { contractor: false, parceiro: false, sequito: null, quem: {} },
@@ -3225,6 +3225,8 @@ export function calcular(estadoEntrada, dados) {
       tierContractor: estado.tierContractor === undefined || estado.tierContractor === null ? '' : String(estado.tierContractor),
       tiersDosContractors,
       chargenEncerrado: !!estado.chargenEncerrado,
+      // Os 180 dias como contractor (Intensity Buybacks): só contam com o chargen encerrado.
+      passaram180Dias: estado.passaram180Dias === true && !!estado.chargenEncerrado,
       mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
       limiteEmprestimoAtual: limiteAtual,
       saldoDevedor: devedor,

@@ -235,40 +235,51 @@ test('Intensity Buybacks: sem os 180 dias marcados, pontos pagos dão erro curto
   assert.deepEqual(de180(calcular({ ...e, recompras: [], passaram180Dias: false }, D)), []);
 });
 
-test('Intensity Buybacks: os 180 dias não saem no texto nem na build de colar, e voltam marcados ao importar', () => {
+test('Intensity Buybacks: os 180 dias no texto e na build de colar, e de volta ao importar', () => {
   const e = base(['intensity/snail-mail']);
   e.chargenEncerrado = true;
   e.ajustes = [{ descricao: 'Missões', valor: 5000 }];
   e.recompras = [{ id: 'intensity/snail-mail', pontos: 2 }];
-  const sem180 = (txt) => !/\b180\b.*\b(dias|days)\b/i.test(txt);
+  const linhas = { pt: '\n180 dias como contractor: passaram\n', en: '\n180 days as contractor: passed\n' };
   for (const idioma of ['pt', 'en']) {
     e.passaram180Dias = true;
     let txt = exportarTexto(e, D, { idioma });
-    assert.ok(sem180(txt), idioma);
+    assert.ok(txt.includes(linhas[idioma]), idioma);
+    assert.ok(!/antes dos 180|before the 180/.test(txt), idioma);
     assert.equal(importarTexto(txt, D).estado.passaram180Dias, true, idioma);
     e.passaram180Dias = false;
     txt = exportarTexto(e, D, { idioma });
-    assert.ok(!sem180(txt), idioma);
+    assert.ok(!txt.includes(linhas[idioma]), idioma);
+    assert.ok(/antes dos 180|before the 180/.test(txt), idioma);
     assert.equal(importarTexto(txt, D).estado.passaram180Dias, false, idioma);
   }
+  // Linha logo abaixo de "DR X, 7 dias" / "Chargen" no Resumo.
   e.passaram180Dias = true;
-  assert.ok(sem180(gerarBuildColar(calcular(e, D))));
+  assert.match(exportarTexto(e, D), /\nChargen: encerrado\n180 dias como contractor: passaram\n/);
+  assert.match(gerarBuildColar(calcular(e, D)), /\nChargen finished\n180 days as contractor: passed\n/);
   e.passaram180Dias = false;
-  assert.ok(!sem180(gerarBuildColar(calcular(e, D))));
-  // Texto sem o bloco Avisos (escrito à mão): fica desmarcada.
+  assert.ok(!/180 days as contractor: passed/.test(gerarBuildColar(calcular(e, D))));
+  // Marcada sem pontos pagos: a linha sai e volta na importação.
+  const semPontos = { ...e, recompras: [], passaram180Dias: true };
+  assert.match(exportarTexto(semPontos, D), /180 dias como contractor: passaram/);
+  assert.equal(importarTexto(exportarTexto(semPontos, D), D).estado.passaram180Dias, true);
+  // Com o chargen aberto não sai.
+  const aberto = { ...e, chargenEncerrado: false, passaram180Dias: true };
+  assert.ok(!/180 dias como contractor/.test(exportarTexto(aberto, D)));
+  assert.ok(!/180 days as contractor/.test(gerarBuildColar(calcular(aberto, D))));
+  assert.equal(importarTexto(exportarTexto(aberto, D), D).estado.passaram180Dias, false);
+  // Texto da versão anterior (sem a linha): marcada quando o bloco Avisos veio sem o aviso dos 180 dias.
   e.passaram180Dias = true;
-  const semAvisos = exportarTexto(e, D).split('\n## Avisos')[0];
-  assert.equal(importarTexto(semAvisos, D).estado.passaram180Dias, false);
-  // Texto da versão anterior, com o aviso antigo dos 180 dias: fica desmarcada.
-  const antigo = exportarTexto(e, D).replace('## Avisos\n- nenhum', '## Avisos\n- [AVISO] Intensity Buybacks: só depois de 180 dias como contractor; o Builder não confere o tempo.');
-  assert.notEqual(antigo, exportarTexto(e, D));
+  const daVersaoAnterior = exportarTexto(e, D).replace('180 dias como contractor: passaram\n', '');
+  assert.ok(!/180 dias como contractor/.test(daVersaoAnterior));
+  assert.equal(importarTexto(daVersaoAnterior, D).estado.passaram180Dias, true);
+  assert.equal(importarTexto(daVersaoAnterior.split('\n## Avisos')[0], D).estado.passaram180Dias, false);
+  const antigo = daVersaoAnterior.replace('## Avisos\n- nenhum', '## Avisos\n- [AVISO] Intensity Buybacks: só depois de 180 dias como contractor; o Builder não confere o tempo.');
+  assert.notEqual(antigo, daVersaoAnterior);
   assert.equal(importarTexto(antigo, D).estado.passaram180Dias, false);
-  const antigoEn = exportarTexto(e, D, { idioma: 'en' }).replace('## Warnings\n- none', '## Warnings\n- [WARNING] Intensity Buybacks: only after 180 days as a contractor; the Builder does not check the time.');
-  assert.notEqual(antigoEn, exportarTexto(e, D, { idioma: 'en' }));
+  const antigoEn = exportarTexto(e, D, { idioma: 'en' }).replace('180 days as contractor: passed\n', '').replace('## Warnings\n- none', '## Warnings\n- [WARNING] Intensity Buybacks: only after 180 days as a contractor; the Builder does not check the time.');
+  assert.ok(antigoEn.includes('the Builder does not check the time'));
   assert.equal(importarTexto(antigoEn, D).estado.passaram180Dias, false);
-  // Sem pontos pagos ou com o chargen aberto, não há como saber: fica desmarcada.
-  assert.equal(importarTexto(exportarTexto({ ...e, recompras: [] }, D), D).estado.passaram180Dias, false);
-  assert.equal(importarTexto(exportarTexto({ ...e, chargenEncerrado: false }, D), D).estado.passaram180Dias, false);
 });
 
 test('Intensity Buybacks: erro dos 180 dias em inglês', () => {
