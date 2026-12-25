@@ -203,3 +203,82 @@ test('em inglês, os avisos das regras de Intensity saem sem português', () => 
     definirIdioma('pt');
   }
 });
+
+test('Intensity Buybacks: a caixinha dos 180 dias tira o aviso, e o aviso curto diz como tirar', () => {
+  const e = base(['intensity/snail-mail']);
+  e.chargenEncerrado = true;
+  e.ajustes = [{ descricao: 'Missões', valor: 5000 }];
+  e.recompras = [{ id: 'intensity/snail-mail', pontos: 2 }];
+  assert.equal(estadoVazio().passaram180Dias, false);
+  const de180 = (R) => R.avisos.filter((a) => /180 dias/.test(a.texto));
+  let R = calcular(e, D);
+  assert.equal(de180(R).length, 1);
+  assert.equal(de180(R)[0].etiqueta, 'AVISO');
+  assert.match(de180(R)[0].texto, /Se já passaram, marque a caixinha no Intensity Buybacks \(Caderno\)\.$/);
+  e.passaram180Dias = true;
+  R = calcular(e, D);
+  assert.deepEqual(de180(R), []);
+  assert.deepEqual(erros(R), []);
+  // A caixinha não muda o custo.
+  assert.equal(R.blocos.find((x) => x.categoria === 'recompras').subtotal.gastos, 1500);
+  // Save antigo sem o campo: aviso como antes.
+  const antigo = { ...e };
+  delete antigo.passaram180Dias;
+  assert.equal(de180(calcular(antigo, D)).length, 1);
+  // Com o chargen aberto, fica só o erro do chargen.
+  R = calcular({ ...e, chargenEncerrado: false }, D);
+  assert.deepEqual(de180(R), []);
+  assert.ok(erros(R).some((x) => /só existem depois do chargen/.test(x)));
+  // Sem Intensity Buybacks, nada de aviso, marcada ou não.
+  assert.deepEqual(de180(calcular({ ...e, recompras: [], passaram180Dias: false }, D)), []);
+});
+
+test('Intensity Buybacks: a caixinha não sai no texto nem na build de colar, e volta marcada ao importar', () => {
+  const e = base(['intensity/snail-mail']);
+  e.chargenEncerrado = true;
+  e.ajustes = [{ descricao: 'Missões', valor: 5000 }];
+  e.recompras = [{ id: 'intensity/snail-mail', pontos: 2 }];
+  const sem180 = (txt) => !/\b180\b.*\b(dias|days)\b/i.test(txt);
+  for (const idioma of ['pt', 'en']) {
+    e.passaram180Dias = true;
+    let txt = exportarTexto(e, D, { idioma });
+    assert.ok(sem180(txt), idioma);
+    assert.equal(importarTexto(txt, D).estado.passaram180Dias, true, idioma);
+    e.passaram180Dias = false;
+    txt = exportarTexto(e, D, { idioma });
+    assert.ok(!sem180(txt), idioma);
+    assert.equal(importarTexto(txt, D).estado.passaram180Dias, false, idioma);
+  }
+  e.passaram180Dias = true;
+  assert.ok(sem180(gerarBuildColar(calcular(e, D))));
+  e.passaram180Dias = false;
+  assert.ok(!sem180(gerarBuildColar(calcular(e, D))));
+  // Texto sem o bloco Avisos (escrito à mão): fica desmarcada.
+  e.passaram180Dias = true;
+  const semAvisos = exportarTexto(e, D).split('\n## Avisos')[0];
+  assert.equal(importarTexto(semAvisos, D).estado.passaram180Dias, false);
+  // Texto de antes da caixinha, com o aviso antigo: fica desmarcada.
+  const antigo = exportarTexto(e, D).replace('## Avisos\n- nenhum', '## Avisos\n- [AVISO] Intensity Buybacks: só depois de 180 dias como contractor; o Builder não confere o tempo.');
+  assert.notEqual(antigo, exportarTexto(e, D));
+  assert.equal(importarTexto(antigo, D).estado.passaram180Dias, false);
+  const antigoEn = exportarTexto(e, D, { idioma: 'en' }).replace('## Warnings\n- none', '## Warnings\n- [WARNING] Intensity Buybacks: only after 180 days as a contractor; the Builder does not check the time.');
+  assert.notEqual(antigoEn, exportarTexto(e, D, { idioma: 'en' }));
+  assert.equal(importarTexto(antigoEn, D).estado.passaram180Dias, false);
+  // Sem pontos pagos ou com o chargen aberto, não há como saber: fica desmarcada.
+  assert.equal(importarTexto(exportarTexto({ ...e, recompras: [] }, D), D).estado.passaram180Dias, false);
+  assert.equal(importarTexto(exportarTexto({ ...e, chargenEncerrado: false }, D), D).estado.passaram180Dias, false);
+});
+
+test('Intensity Buybacks: caixinha e aviso dos 180 dias em inglês', () => {
+  definirTraducaoDeDados(D.documento.traducaoEn);
+  definirIdioma('en');
+  try {
+    const e = base(['intensity/snail-mail']);
+    e.chargenEncerrado = true;
+    e.recompras = [{ id: 'intensity/snail-mail', pontos: 1 }];
+    const a = calcular(e, D).avisos.find((x) => /180/.test(x.texto));
+    assert.equal(tm(a.texto), 'Intensity Buybacks: only after 180 days as a contractor. If they have passed, tick the box in Intensity Buybacks (Notebook).');
+  } finally {
+    definirIdioma('pt');
+  }
+});

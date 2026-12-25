@@ -1202,6 +1202,8 @@ export function estadoVazio() {
     // Danger Rating X: a sobra das verbas da criação vai para a conta normal, mas só pode ser usada depois de 7 dias
     // (168 horas). Marcado quando o prazo passou.
     drxSeteDias: false,
+    // Intensity Buybacks: os 180 dias de contrato já passaram (só tira o aviso; não sai no texto nem na build de colar).
+    passaram180Dias: false,
     // Tempest Jewelry: quem usa joia, para o limite de joias sem uso. sequito null = contar o séquito sozinho.
     tempest: { contractor: false, parceiro: false, sequito: null, quem: {} },
     // { nome, local, escopo, categoria, situacao, creditos, img, itens, outras } — só as concluídas pagam.
@@ -3054,7 +3056,7 @@ export function calcular(estadoEntrada, dados) {
       return { tipo: 'recompra', nome, id: r.id, pontos, custo, saldo };
     });
     if (!estado.chargenEncerrado) aviso('ERRO', 'Intensity Buybacks só existem depois do chargen (marque "Chargen encerrado" no Caderno).');
-    else aviso('AVISO', 'Intensity Buybacks: só depois de ' + (cfgR.diasDeContrato || 180) + ' dias como contractor; o Builder não confere o tempo.');
+    else if (estado.passaram180Dias !== true) aviso('AVISO', 'Intensity Buybacks: só depois de ' + (cfgR.diasDeContrato || 180) + ' dias como contractor. Se já passaram, marque a caixinha no Intensity Buybacks (Caderno).');
     blocos.push({ categoria: 'recompras', titulo: 'Intensity Buybacks', linhas: ls, subtotal: { gastos: sg, ganhos: 0 } });
   }
   // Caderno: o que só vale na criação, e o que só existe depois dela

@@ -255,6 +255,7 @@ function normalizarEstado(e) {
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
   out.drxSeteDias = out.drxSeteDias === true;
+  out.passaram180Dias = out.passaram180Dias === true;
   out.tempest = normalizarTempest(out.tempest);
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   out.emprestimoNome = typeof out.emprestimoNome === 'string' ? out.emprestimoNome : '';
@@ -3032,7 +3033,10 @@ function renderCaderno() {
     const blocoR = R.blocos.find((b) => b.categoria === 'recompras');
     const pagos = E.recompras.reduce((a, r) => a + Math.max(0, parseInt(r.pontos, 10) || 0), 0);
     const porPonto = (D.economia.recompraIntensity && D.economia.recompraIntensity.precoPorPonto) || 500;
-    h += '<div class="painel-bloco"><h2>' + esc(t('caderno.recompras')) + '</h2><p class="dica">' + esc(t('caderno.recomprasDica', fmt(porPonto * (pagos + 1)))) + '</p>' +
+    // Caixinha dos 180 dias: só tira o aviso; não sai no texto nem na build de colar.
+    h += '<div class="painel-bloco"><h2>' + esc(t('caderno.recompras')) + '</h2>' +
+      '<label class="check grande"><input type="checkbox" data-a="recompras-180-dias" data-foco="recompras-180-dias"' + (E.chargenEncerrado && E.passaram180Dias ? ' checked' : '') + (E.chargenEncerrado ? '' : ' disabled') + '> <b>' + esc(t('caderno.recompras180')) + '</b></label>' +
+      '<p class="dica">' + esc(t('caderno.recomprasDica', fmt(porPonto * (pagos + 1)))) + '</p>' +
       (E.recompras.length ? '<ul class="lista-meus">' + E.recompras.map((r, i) => {
         const l = blocoR && blocoR.linhas[i];
         return '<li>' + esc(l ? l.nome : (IX.porId.get(r.id) || { nome: r.id }).nome) + ' <b>' + esc(t('caderno.recompraPontos', r.pontos)) + '</b>' + (l ? ' −' + esc(fmt(l.custo)) : '') +
@@ -5746,6 +5750,7 @@ function aoMudar(ev) {
       if (el.checked && !e.foto) e.foto = fotoDoEstado(e);
     }); break;
     case 'drx-sete-dias': aplicar((e) => { e.drxSeteDias = el.checked; }); break;
+    case 'recompras-180-dias': aplicar((e) => { e.passaram180Dias = el.checked; }); break;
     case 'tempest-usa': {
       const k = el.getAttribute('data-k');
       destaqueOpcao = ID_TEMPEST;
