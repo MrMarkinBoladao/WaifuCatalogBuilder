@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato, ordemDosContractors, moverContractor, ordemSemMembro } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -251,6 +251,9 @@ function normalizarEstado(e) {
   delete out.pvpNaHistoria;
   if (!out.origemParceiro || typeof out.origemParceiro !== 'object' || Array.isArray(out.origemParceiro)) out.origemParceiro = null;
   out.equipe = out.equipe.filter((m) => m && typeof m === 'object');
+  out.ordemContractors = Array.isArray(out.ordemContractors) ? out.ordemContractors.filter((k) => typeof k === 'string') : [];
+  // O par do DR X é contractor (a outra metade da Couple's Account): saves antigos o guardavam com papel Companion.
+  for (const c of out.companions) if (c && c.entrada === 'drx') { c.papel = 'contractor'; delete c.de; }
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
   out.dr = Number.isInteger(out.dr) && out.dr >= 1 && out.dr <= 10 ? out.dr : 1;
   out.drx = out.drx === true;
@@ -1864,6 +1867,8 @@ function renderOrigem() {
   const brindes = brindesPorId();
   return (
     '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('origem.dica')) + '</p>' + dicaOrigemDrx() + conviteEquipe() + '</div>' +
+    painelContractors() +
+    (ordemDosContractors(E).length > 1 ? '<h2 class="titulo-secao">' + esc(t('contratos.origemDe', numeroDoContractor('contractor'), E.contractor || t('contratos.voce'))) + '</h2>' : '') +
     painelArquetipo() +
     '<div class="opcoes">' +
     ops
@@ -1899,6 +1904,7 @@ function renderOrigem() {
       })
       .join('') +
     '</div>' +
+    painelParDrx() +
     painelParceiro() +
     painelEquipe()
   );
@@ -1954,6 +1960,85 @@ function editorDeOrigemExtra(alvo, o, rotuloNome) {
 
 const temIntensity = (id) => (E.intensity || []).includes(id) && !proibidaNoDrx(id);
 
+// Número do contractor na ordem escolhida (Contractor 1, 2, 3...): 'contractor', 'parceiro' ou 'eq:N'.
+function numeroDoContractor(chave) {
+  const i = ordemDosContractors(E).indexOf(chave);
+  return i < 0 ? null : i + 1;
+}
+const parDoDrx = () => (E.drx ? (E.companions || []).find((c) => c && c.entrada === 'drx') || null : null);
+
+// O papel que o cartão e as listas mostram. O par do DR X é contractor, igual a você, e leva o número dele.
+function rotuloDoPapel(c) {
+  if (c && (c.entrada === 'drx' || c.papel === 'contractor')) return t('cp.papel.contractorN', numeroDoContractor('parceiro') || 2);
+  return t('cp.papel.' + ((c && c.papel) || 'companion'));
+}
+
+// "Possess · Kaname Madoka · T6", "Drop-In": a origem de um contractor em poucas palavras.
+function resumoDaOrigem(o) {
+  if (!o || !o.id) return t('contratos.semOrigem');
+  const op = IX.porId.get(o.id);
+  const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(String(o.escolha || ''));
+  const partes = [op ? op.nome : o.id];
+  if (m && m[1].trim()) partes.push(m[1].trim(), 'T' + m[2].toUpperCase());
+  else if (o.escolha) partes.push(String(o.escolha));
+  return partes.join(' · ');
+}
+
+// Os contractors da conta, de igual para igual, na ordem escolhida: você, o parceiro da Couple's Account (no DR X, o
+// par que entra como Walk-in) e a equipe. As setas trocam quem é o Contractor 1, 2, 3...
+function painelContractors() {
+  const ordem = ordemDosContractors(E);
+  if (ordem.length < 2) return '';
+  const par = parDoDrx();
+  const linha = (chave, k) => {
+    let nome = '';
+    let origem = '';
+    let papel = '';
+    if (chave === 'contractor') {
+      nome = E.contractor || t('contratos.voce');
+      origem = resumoDaOrigem(E.origem);
+      papel = t('contratos.voce');
+    } else if (chave === 'parceiro' && E.drx) {
+      nome = (par && par.nome) || t('contratos.parSemNome');
+      origem = par ? 'Walk-In · ' + (par.obra ? par.obra + ' · ' : '') + 'T' + par.tier : t('contratos.semOrigem');
+      papel = t('contratos.parDrx');
+    } else if (chave === 'parceiro') {
+      const o = E.origemParceiro;
+      nome = (o && String(o.nome || '').trim()) || t('pessoas.parceiroNome');
+      origem = resumoDaOrigem(o);
+      papel = t('pessoas.parceiro');
+    } else {
+      const m = (E.equipe || [])[Number(chave.slice(3))] || {};
+      nome = String(m.nome || '').trim() || t('equipe.membro', k + 1);
+      origem = resumoDaOrigem(m);
+      papel = t('contratos.amigo');
+    }
+    const n = k + 1;
+    return '<li class="linha-contractor"><span class="marca">' + esc(t('contratos.numero', n)) + '</span> <b>' + esc(nome) + '</b> <span class="dica">' + esc(papel + ' · ' + origem) + '</span>' +
+      '<span class="ordem-missao">' +
+      '<button class="btn seta" data-a="ord-mover" data-id="' + esc(chave) + '" data-v="-1" data-foco="ord-subir:' + esc(chave) + '"' + (k === 0 ? ' disabled' : '') + ' title="' + esc(t('contratos.subir')) + '" aria-label="' + esc(t('contratos.subir') + ': ' + nome) + '">↑</button>' +
+      '<button class="btn seta" data-a="ord-mover" data-id="' + esc(chave) + '" data-v="1" data-foco="ord-descer:' + esc(chave) + '"' + (k === ordem.length - 1 ? ' disabled' : '') + ' title="' + esc(t('contratos.descer')) + '" aria-label="' + esc(t('contratos.descer') + ': ' + nome) + '">↓</button></span></li>';
+  };
+  return '<section class="painel-bloco painel-contractors" id="painel-contractors"><h2>' + esc(t('contratos.titulo')) + '</h2><p class="dica">' + esc(t(E.drx ? 'contratos.dicaDrx' : 'contratos.dica')) + '</p>' +
+    '<ol class="lista-contractors">' + ordem.map(linha).join('') + '</ol></section>';
+}
+
+// DR X: o par que fez o contrato entra como Walk-in, de graça, e é o outro contractor da conta. Ele é editado aqui,
+// ao lado da origem do contractor; os Waifu Perks e o Power Swap dele continuam nas abas de sempre.
+let rascunhoParDrx = { obra: '', tier: 'X' };
+function painelParDrx() {
+  if (!E.drx) return '';
+  const par = parDoDrx();
+  const v = par || { nome: '', obra: rascunhoParDrx.obra, tier: rascunhoParDrx.tier };
+  const tiers = ['X', 'Y'].concat(par && !['X', 'Y'].includes(String(par.tier)) ? [String(par.tier)] : []);
+  const n = numeroDoContractor('parceiro') || 2;
+  return '<section class="painel-bloco painel-equipe" id="painel-par-drx"><h2>' + esc(t('contratos.parDrxTitulo', n)) + '</h2><p class="dica">' + esc(t('contratos.parDrxDica')) + '</p>' +
+    '<div class="controles"><label class="campo largo">' + esc(t('cp.nome')) + '<input type="text" data-a="par-drx" data-k="nome" value="' + esc(v.nome || '') + '"></label>' +
+    '<label class="campo largo">' + esc(t('cp.obra')) + '<input type="text" data-a="par-drx" data-k="obra" value="' + esc(v.obra || '') + '"></label>' +
+    '<label class="campo">' + esc(t('cp.tier')) + '<select data-a="par-drx" data-k="tier" data-foco="par-drx:tier">' + tiers.map((x) => '<option value="' + x + '"' + (String(v.tier) === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>' +
+    '<p class="dica">' + esc(t('contratos.parDrxOrigem')) + '</p></section>';
+}
+
 function conviteEquipe() {
   if (temIntensity(ID_COUPLES_ACCOUNT) || temIntensity(ID_MY_FRIENDS)) return '';
   return '<p class="dica convite-equipe">' + esc(t('equipe.convite')) + ' <button class="btn mini link" data-a="aba" data-id="intensity" data-topo>' + esc(t('equipe.irIntensity')) + '</button></p>';
@@ -1966,7 +2051,7 @@ function painelParceiro() {
   const linhas = R.blocos.filter((b) => b.categoria === 'origens' || b.categoria === 'origens-parceiro').flatMap((b) => b.linhas).filter((l) => l.tipo !== 'waifuPerk');
   const paga = linhas.length === 2 ? linhas.find((l) => !l.naoPaga) : null;
   const rotulo = (l) => l.nome + (l.escolha && l.escolha.length ? ' (' + l.escolha.join(', ') + ')' : '');
-  return '<section class="painel-bloco painel-equipe" id="painel-parceiro"><h2>' + esc(t('equipe.parceiroTitulo')) + '</h2><p class="dica">' + esc(t('equipe.parceiroDica')) + '</p>' +
+  return '<section class="painel-bloco painel-equipe" id="painel-parceiro"><h2>' + esc(t('equipe.parceiroTitulo', numeroDoContractor('parceiro') || 2)) + '</h2><p class="dica">' + esc(t('equipe.parceiroDica')) + '</p>' +
     editorDeOrigemExtra('par', o, t('equipe.nomeParceiro')) +
     (paga ? '<p class="mensagem">' + esc(t('equipe.paga', rotulo(paga))) + '</p>' : '') + '</section>';
 }
@@ -1974,12 +2059,11 @@ function painelParceiro() {
 // With A Little Help From My Friends: os outros contractors da equipe, numerados depois do contractor e do parceiro.
 function painelEquipe() {
   if (!temIntensity(ID_MY_FRIENDS)) return '';
-  const base = temIntensity(ID_COUPLES_ACCOUNT) ? 3 : 2;
   const eq = E.equipe || [];
   return '<section class="painel-bloco painel-equipe" id="painel-equipe"><h2>' + esc(t('equipe.titulo')) + '</h2><p class="dica">' + esc(t('equipe.dica')) + '</p>' +
     (eq.length ? '' : '<p class="dica">' + esc(t('equipe.vazia')) + '</p>') +
     eq.map((m, k) => {
-      const rot = t('equipe.membro', base + k);
+      const rot = t('equipe.membro', numeroDoContractor('eq:' + k) || k + 2);
       return '<fieldset class="grupo-campos membro-equipe"><legend>' + esc(rot + (m.nome ? ': ' + m.nome : '')) + '</legend>' +
         editorDeOrigemExtra('eq:' + k, m, t('equipe.nome')) +
         '<button class="btn mini" data-a="eq-rem" data-i="' + k + '">' + esc(t('equipe.remover', m.nome || rot)) + '</button></fieldset>';
@@ -2208,9 +2292,7 @@ function renderCompanions() {
     '<fieldset class="grupo-campos"><legend>' + esc(t('cp.secaoComo')) + '</legend>' +
     (gEd ? '' : '<label class="campo">' + esc(t('cp.entrada')) + '<select id="cp-entrada">' +
     ['compra', 'captura', 'andamento', 'gratis', 'origem', 'yeet'].concat(E.drx || v.entrada === 'drx' ? ['drx'] : []).map((x) => '<option value="' + x + '"' + sel(x, v.entrada) + '>' + esc(t('cp.entrada.' + x)) + '</option>').join('') + '</select></label>') +
-    '<label class="campo">' + esc(t('cp.papel')) + '<select id="cp-papel">' +
-    ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('') + '</select></label>' +
-    '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(v.de || '') + '"></label>' +
+    camposDePapel(v, sel) +
     (gEd ? '' : '<label class="campo">' + esc(t('cp.perk')) + '<select id="cp-perk">' +
     [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + sel(x, v.perk || '') + (x && soYeet && !perkValeComSoYeet(x) && x !== (v.perk || '') ? ' disabled' : '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select></label>') +
     '<label class="campo">' + esc(t('cp.estado')) + '<select id="cp-estado">' +
@@ -2240,13 +2322,14 @@ function renderCompanions() {
               (l && l.tierFinal != null
                 ? '<span class="selo-tier tier-' + esc(String(l.tierFinal).toLowerCase()) + '" title="' + esc(t('wp.tierFinal', c.tier, l.tierFinal)) + '">T' + esc(c.tier) + ' → T' + esc(l.tierFinal) + '</span>'
                 : '<span class="selo-tier tier-' + esc(String(c.tier).toLowerCase()) + '" title="' + esc(t('tier.rotulo', c.tier)) + '">T' + esc(c.tier) + '</span>') + setas + '</div>' +
-              '<div class="marcas"><span class="marca' + (c.entrada === 'andamento' ? ' andamento' : '') + '">' + esc(t('cp.entrada.' + c.entrada)) + '</span><span class="marca">' + esc(t('cp.papel.' + c.papel)) + '</span>' +
+              '<div class="marcas"><span class="marca' + (c.entrada === 'andamento' ? ' andamento' : '') + '">' + esc(t('cp.entrada.' + c.entrada)) + '</span><span class="marca">' + esc(rotuloDoPapel(c)) + '</span>' +
               (tierAtualValido(c, c.tier) != null ? '<span class="marca">' + esc(t('cp.tierAtual', tierAtualValido(c, c.tier))) + '</span>' : '') +
               (fora ? '<span class="marca nc">' + esc(t('cp.estado.' + c.estado)) + '</span>' : '') +
               (c.perk ? '<span class="marca grat">' + esc(t('cp.perk.' + c.perk)) + '</span>' : '') + '</div>' +
-              '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), t('cp.papel.' + c.papel))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.perk ? ' ' + esc(t('cp.comPerk', t('cp.perk.' + c.perk))) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
+              '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), rotuloDoPapel(c))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.perk ? ' ' + esc(t('cp.comPerk', t('cp.perk.' + c.perk))) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
               perksNoCartao(c, i) +
               situacaoDaCaptura(c, i) +
+              (c.entrada === 'drx' && E.drx ? '<p class="dica">' + esc(t('contratos.parNoCartao')) + ' <button class="btn mini" data-a="ord-trocar-par" data-foco="ord-trocar-par">' + esc(t('contratos.trocar')) + '</button></p>' : '') +
               '<div class="cp-rodape"><span class="preco numero">' + esc(valores) + '</span><div class="controles">' +
               '<button class="btn mini" data-a="cp-editar" data-i="' + i + '" data-foco="cp-editar:' + i + '">' + svgIcone('editar') + esc(t('cp.editar')) + '</button>' +
               '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '" aria-label="' + esc(t('op.remover') + ': ' + c.nome) + '">' + svgIcone('lixeira') + esc(t('op.remover')) + '</button></div></div></article>'
@@ -2259,6 +2342,30 @@ function renderCompanions() {
   );
 }
 let mensagemCompanion = '';
+
+// Papel e mestre no formulário. O par do DR X é contractor: o papel fica travado e o mestre some (ele não é
+// companion, follower nem familiar de ninguém).
+function camposDePapel(v, sel) {
+  const par = v.entrada === 'drx';
+  const opcoes = par ? '<option value="contractor" selected>' + esc(rotuloDoPapel({ entrada: 'drx' })) + '</option>'
+    : ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('');
+  return '<label class="campo" id="cp-papel-campo">' + esc(t('cp.papel')) + '<select id="cp-papel"' + (par ? ' disabled' : '') + '>' + opcoes + '</select></label>' +
+    '<label class="campo" id="cp-de-campo"' + (par ? ' hidden' : '') + '>' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(par ? '' : v.de || '') + '"></label>';
+}
+
+// A entrada mudou no formulário: com "Contrato do DR X" o papel vira Contractor e trava; fora dela, volta a lista.
+function aoMudarEntradaDoForm(el) {
+  const campo = $('#cp-papel-campo');
+  if (!campo) return;
+  const papelAtual = $('#cp-papel') ? $('#cp-papel').value : 'companion';
+  const de = $('#cp-de') ? $('#cp-de').value : '';
+  const tmp = document.createElement('div');
+  tmp.innerHTML = camposDePapel({ entrada: el.value, papel: papelAtual === 'contractor' ? 'companion' : papelAtual, de }, (a, b) => (String(a) === String(b) ? ' selected' : ''));
+  const [novoPapel, novoDe] = [...tmp.children];
+  const deCampo = $('#cp-de-campo');
+  campo.replaceWith(novoPapel);
+  if (deCampo) deCampo.replaceWith(novoDe);
+}
 
 // Situação da captura direto no cartão, sem abrir o Editar: Capturada (os créditos entram no saldo) ou Em andamento
 // (só o valor previsto aparece). Só para quem entrou por Captura ou Captura em andamento.
@@ -3135,7 +3242,7 @@ function renderCaderno() {
     for (const c of E.companions.concat(ganhasC.map((g) => g.c))) cont[c.estado || 'no séquito'] = (cont[c.estado || 'no séquito'] || 0) + 1;
     h += '<div class="numeros">' + ESTADOS_COMPANION.filter((s) => cont[s]).map((s) => '<span><b>' + cont[s] + '</b> ' + esc(t('cp.estado.' + s)) + '</span>').join('') + '</div>' +
       '<table class="sequito"><thead><tr><th>' + esc(t('cp.nome')) + '</th><th>Tier</th><th>' + esc(t('cp.entrada')) + '</th><th>' + esc(t('cp.estado')) + '</th></tr></thead><tbody>' +
-      E.companions.map((c, i) => '<tr><td><b>' + esc(c.nome) + '</b><br><span class="dica">' + esc(c.obra || '') + (c.papel && c.papel !== 'companion' ? ' · ' + t('cp.papel.' + c.papel) : '') + '</span></td><td>T' + esc(c.tier) + '</td><td>' + esc(t('cp.entrada.' + (c.entrada || 'compra'))) + '</td><td><select data-a="cp-situacao" data-i="' + i + '" aria-label="' + esc(t('cp.estado')) + '">' +
+      E.companions.map((c, i) => '<tr><td><b>' + esc(c.nome) + '</b><br><span class="dica">' + esc(c.obra || '') + (c.papel && c.papel !== 'companion' ? ' · ' + rotuloDoPapel(c) : '') + '</span></td><td>T' + esc(c.tier) + '</td><td>' + esc(t('cp.entrada.' + (c.entrada || 'compra'))) + '</td><td><select data-a="cp-situacao" data-i="' + i + '" aria-label="' + esc(t('cp.estado')) + '">' +
         ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select></td></tr>').join('') +
       ganhasC.map((g) => '<tr><td><b>' + esc(g.c.nome) + '</b><br><span class="dica">' + esc(g.c.obra || '') + ((g.c.papel || 'companion') !== 'companion' ? ' · ' + t('cp.papel.' + g.c.papel) : '') + '</span></td><td>' + esc(rotuloTierGanho(g.c)) + '</td><td>' + esc(rotuloDeCompanionGanha(g)) + '</td><td>' + seletorDeSituacaoGanha(g) + '</td></tr>').join('') + '</tbody></table>';
   } else h += '<p class="vazio">' + esc(t('cp.vazio')) + '</p>';
@@ -3240,7 +3347,7 @@ function pessoasDaBuild() {
     const g = n < E.companions.length ? null : ganhas[n - E.companions.length];
     const ref = g ? { de: g.de, i: g.i, k: g.k } : { de: 'compra', i: n };
     const guardada = g ? g.c : E.companions[n];
-    lista.push({ rebate: cp.nome, nome: cp.nome, obra: cp.obra || '', personagem: cp.nome, papel: t('cp.papel.' + (cp.papel || 'companion')) + ((cp.estado || 'no séquito') !== 'no séquito' ? ' · ' + t('cp.estado.' + cp.estado) : ''), ativo, tier: cp.tier, ref,
+    lista.push({ rebate: cp.nome, nome: cp.nome, obra: cp.obra || '', personagem: cp.nome, papel: rotuloDoPapel(cp) + ((cp.estado || 'no séquito') !== 'no séquito' ? ' · ' + t('cp.estado.' + cp.estado) : ''), ativo, tier: cp.tier, ref,
       tierOriginal: guardada && guardada.tierOriginal != null ? guardada.tierOriginal : null, tierAtual: tierAtualValido(guardada, cp.tier) });
   });
   return lista;
@@ -5138,7 +5245,7 @@ function lerCompanionDoForm() {
   const g = (id) => ($('#' + id) ? $('#' + id).value.trim() : '');
   return {
     nome: g('cp-nome'), obra: g('cp-obra'), tier: g('cp-tier'), entrada: g('cp-entrada'),
-    papel: g('cp-papel'), de: g('cp-de'), estado: g('cp-estado'), perk: g('cp-perk'),
+    papel: g('cp-entrada') === 'drx' ? 'contractor' : g('cp-papel') === 'contractor' ? 'companion' : g('cp-papel'), de: g('cp-entrada') === 'drx' ? '' : g('cp-de'), estado: g('cp-estado'), perk: g('cp-perk'),
   };
 }
 
@@ -5335,7 +5442,14 @@ function aoClicar(ev) {
       break;
     }
     case 'eq-add': aplicar((e) => { e.equipe = (e.equipe || []).concat([{ nome: '', id: '', escolha: '' }]); }); break;
-    case 'eq-rem': aplicar((e) => { if (Array.isArray(e.equipe) && i != null) e.equipe.splice(i, 1); }); break;
+    case 'eq-rem': aplicar((e) => { if (Array.isArray(e.equipe) && i != null) { e.equipe.splice(i, 1); e.ordemContractors = ordemSemMembro(e.ordemContractors, i); } }); break;
+    case 'ord-mover': { const d = parseInt(el.getAttribute('data-v'), 10) || 0; aplicar((e) => { e.ordemContractors = moverContractor(e, id, d); }); break; }
+    case 'ord-trocar-par': aplicar((e) => {
+      const o = ordemDosContractors(e);
+      const a = o.indexOf('contractor');
+      const b = o.indexOf('parceiro');
+      if (a >= 0 && b >= 0) { o[a] = 'parceiro'; o[b] = 'contractor'; e.ordemContractors = o; }
+    }); break;
     case 'filtro-obra-personagem': {
       const inp = buscaDosResultados(el);
       filtroPersonagem.obra = id || '';
@@ -5757,6 +5871,7 @@ function salvarCompanionGanha() {
 function aoMudar(ev) {
   const el = ev.target;
   if (el && missoesLote && aoDigitarNoLote(el)) return;
+  if (el && el.id === 'cp-entrada') { aoMudarEntradaDoForm(el); return; }
   const a = el.getAttribute && el.getAttribute('data-a');
   if (!a) return;
   const id = el.getAttribute('data-id');
@@ -5922,6 +6037,25 @@ function aoMudar(ev) {
       if (el.checked && !e.foto) e.foto = fotoDoEstado(e);
     }); break;
     case 'drx-sete-dias': aplicar((e) => { e.drxSeteDias = el.checked; }); break;
+    case 'par-drx': {
+      const k = el.getAttribute('data-k');
+      const val = String(v || '').trim();
+      const atual = parDoDrx();
+      if (!atual && k !== 'nome') { rascunhoParDrx = { ...rascunhoParDrx, [k]: val }; renderizarTudo(); break; }
+      if (!atual && !val) break;
+      aplicar((e) => {
+        let c = (e.companions || []).find((x) => x && x.entrada === 'drx');
+        if (!c) { c = { nome: val, obra: rascunhoParDrx.obra || '', tier: rascunhoParDrx.tier || 'X', entrada: 'drx', papel: 'contractor', estado: 'no séquito' }; e.companions.push(c); return; }
+        if (k === 'nome') {
+          if (!val) return;
+          // Nome trocado: as compras feitas para ele (Power Swap, Template Stacking...) vão junto.
+          for (const cp of e.compras || []) if (cp && typeof cp.pessoa === 'string' && normalizarNome(cp.pessoa) === normalizarNome(c.nome)) cp.pessoa = val;
+          c.nome = val;
+        } else if (k === 'tier') c.tier = ['X', 'Y', 'Z'].includes(val) ? val : parseInt(val, 10);
+        else c.obra = val;
+      });
+      break;
+    }
     case 'recompras-180-dias': aplicar((e) => { e.passaram180Dias = el.checked; }); break;
     case 'tempest-usa': {
       const k = el.getAttribute('data-k');

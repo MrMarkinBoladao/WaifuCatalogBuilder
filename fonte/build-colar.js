@@ -25,7 +25,7 @@ const SECAO = {
   recompras: 'Intensity Buybacks',
 };
 
-const ENTRADA = { compra: 'buy', captura: 'capture', andamento: 'capture in progress', gratis: 'free', origem: 'origin', yeet: 'yeeted', drx: 'Danger Rating X contract partner' };
+const ENTRADA = { compra: 'buy', captura: 'capture', andamento: 'capture in progress', gratis: 'free', origem: 'origin', yeet: 'yeeted', drx: 'Danger Rating X Walk-In partner' };
 const PERK = { yeet: 'Yeet', 'slightly-used': 'Slightly Used', yoink: 'Yoink', 'yoink-gratis': 'Yoink (free)' };
 
 // Com o site em inglês, o que vem do motor em português (motivos dos descontos, avisos, valores de escolha dos
@@ -180,7 +180,7 @@ function linhaOpcaoColar(l, rs) {
   // Template Stacking: para quem é o template ("Template Stacking I: Saiyan (for Ana)").
   if (l.pessoa) s += ' (for ' + (l.pessoa === 'contractor' ? (rs && (rs.contractorQuem || rs.contractor)) || 'you' : l.pessoa === 'parceiro' ? 'your SO' : l.pessoa) + ')';
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
-  if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swapDaParceiraDrx ? ', the DRX start companion, free' : l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
+  if (l.swap) s += ' (T' + l.swap.de + ' → T' + l.swap.para + (l.swapDaParceiraDrx ? ', DRX start partner, free' : l.swap.situacao === 'comprada' ? ', already in retinue' : l.swap.situacao === 'outra' ? ', not bought' : '') + ')';
   if (l.quantidade > 1) s += ' x' + l.quantidade;
   // Devolução (Power Swap que baixa o tier): pode vir junto com um custo em IMG (poder de tier X, Y ou Z).
   if (l.custo < 0) return s + ((l.custoImg || 0) > 0 ? ' -' + l.custoImg + ' IMG,' : '') + ' +' + -l.custo + ' refund [' + l.saldo + ']';
@@ -257,22 +257,52 @@ function linhaWaifuPerkDaOrigemColar(l, saldo) {
 // O motor desconta a mais barata na própria linha; aqui o desconto vira essa linha, e o saldo no fim é o mesmo.
 const E_DESCONTO_DO_CASAL = (d) => /^Couple.s Account$/i.test(String(d.motivo || ''));
 
-function origensDoCasalColar(linhasC, linhasP, rs) {
+// Na ordem dos contractors (o botão de troca): com o parceiro como Contractor 1, as linhas dele vêm primeiro, e os
+// saldos entre colchetes seguem a ordem impressa.
+function origensDoCasalColar(linhasC, linhasP, rs, parceiroPrimeiro) {
   const out = [];
+  const todas = linhasC.concat(linhasP);
+  if (!todas.length) return out;
+  let saldo = todas[0].saldo + (todas[0].custo || 0);
   let devolvido = 0;
   const precos = [];
   const linhaCheia = (l, nomePessoa) => {
     const d = (l.descontos || []).filter(E_DESCONTO_DO_CASAL).reduce((a, x) => a + x.valor, 0);
     devolvido += d;
-    const cheia = { ...l, custo: (l.custo || 0) + d, descontos: (l.descontos || []).filter((x) => !E_DESCONTO_DO_CASAL(x)), saldo: l.saldo - devolvido };
+    saldo -= (l.custo || 0) + d;
+    const cheia = { ...l, custo: (l.custo || 0) + d, descontos: (l.descontos || []).filter((x) => !E_DESCONTO_DO_CASAL(x)), saldo };
     precos.push(nomePessoa + ' ' + cheia.custo);
     return linhaOpcaoColar(cheia, rs);
   };
-  for (const l of linhasC) out.push(l.tipo === 'waifuPerk' ? linhaWaifuPerkDaOrigemColar(l, l.saldo - devolvido) : linhaCheia(l, rs.contractorQuem || rs.contractor || 'You'));
-  for (const l of linhasP) out.push(l.tipo === 'waifuPerk' ? linhaWaifuPerkDaOrigemColar(l, l.saldo - devolvido) : linhaCheia(l, l.parceiro || 'Your SO'));
-  const ultima = linhasP.length ? linhasP[linhasP.length - 1] : linhasC[linhasC.length - 1];
-  if (devolvido > 0 && ultima) out.push('Couple’s Account: only the more expensive origin is paid (' + precos.join(', ') + ') +' + devolvido + ' [' + ultima.saldo + ']');
+  const imprimir = (ls, nomeDe) => {
+    for (const l of ls) {
+      if (l.tipo === 'waifuPerk') { saldo -= l.custo || 0; out.push(linhaWaifuPerkDaOrigemColar(l, saldo)); } else out.push(linhaCheia(l, nomeDe(l)));
+    }
+  };
+  const doC = () => imprimir(linhasC, () => rs.contractorQuem || rs.contractor || 'You');
+  const doP = () => imprimir(linhasP, (l) => l.parceiro || 'Your SO');
+  if (parceiroPrimeiro) { doP(); doC(); } else { doC(); doP(); }
+  if (devolvido > 0) out.push('Couple’s Account: only the more expensive origin is paid (' + precos.join(', ') + ') +' + devolvido + ' [' + (saldo + devolvido) + ']');
   return out;
+}
+
+// Ordem dos contractors (Contractor 1, 2, 3...) que o motor manda no resumo; sem ela, a natural.
+function ordemColar(rs) {
+  return Array.isArray(rs.ordemContractors) && rs.ordemContractors.length ? rs.ordemContractors : ['contractor', 'parceiro'];
+}
+function numeroContractorColar(rs, chave) {
+  const i = ordemColar(rs).indexOf(chave);
+  return i < 0 ? null : i + 1;
+}
+function parceiroPrimeiroColar(rs) {
+  const o = ordemColar(rs);
+  return o.includes('parceiro') && o.indexOf('parceiro') < o.indexOf('contractor');
+}
+
+// O par do DR X na seção Origin, de igual para igual com o contractor: entra como Walk-in e não custa nada, então a
+// linha vai sem preço e sem saldo ("Scarlet (Walk-In) of TY from Wolf of the Blood Moon").
+function linhaParceiraDrxNaOrigem(l) {
+  return l.nome + ' (Walk-In) of T' + tierDaParceiraDrx(l) + (l.obra && l.obra !== '-' ? ' from ' + l.obra : '');
 }
 
 // "Possess of T7", "Walk-In of T6", "Drop-In": a origem de cada contractor no resumo do fim.
@@ -302,11 +332,15 @@ function resumoDoCasalColar(r, rs) {
   const lp = linhasDe('origens-parceiro')[0];
   const companionDrx = r.blocos.flatMap((b) => b.linhas).find((l) => l.tipo === 'companion' && l.entrada === 'drx');
   const out = ['Couple’s Account (Cooperative) — contractors'];
+  const nC = numeroContractorColar(rs, 'contractor') || 1;
+  const nP = numeroContractorColar(rs, 'parceiro') || 2;
   const c1 = lc ? pessoaColar(rs.contractor || '', (lc.escolha || []).join(', '), lc.obra) + ' — ' + descricaoDaOrigem(lc.op && lc.op.id, lc.nome, (lc.escolha || []).join(', ')) : (rs.contractor || 'You') + ' — origin not set';
-  out.push('Contractor 1: ' + c1);
-  if (lp) out.push('Contractor 2 (SO): ' + pessoaColar(lp.parceiro || 'Your SO', (lp.escolha || []).join(', '), lp.obra) + ' — ' + descricaoDaOrigem(lp.op && lp.op.id, lp.nome, (lp.escolha || []).join(', ')));
-  else if (companionDrx) out.push('Contractor 2 (SO): ' + companionDrx.nome + (companionDrx.obra && companionDrx.obra !== '-' ? ' (' + companionDrx.obra + ')' : '') + ' — Walk-In of T' + tierDaParceiraDrx(companionDrx) + ', the DRX start companion');
-  else out.push('Contractor 2 (SO): not set');
+  const linhaC = 'Contractor ' + nC + ': ' + c1;
+  let linhaP;
+  if (lp) linhaP = 'Contractor ' + nP + ': ' + pessoaColar(lp.parceiro || 'Your SO', (lp.escolha || []).join(', '), lp.obra) + ' — ' + descricaoDaOrigem(lp.op && lp.op.id, lp.nome, (lp.escolha || []).join(', '));
+  else if (companionDrx) linhaP = 'Contractor ' + nP + ': ' + companionDrx.nome + (companionDrx.obra && companionDrx.obra !== '-' ? ' (' + companionDrx.obra + ')' : '') + ' — Walk-In of T' + tierDaParceiraDrx(companionDrx);
+  else linhaP = 'Contractor ' + nP + ': not set';
+  if (nP < nC) out.push(linhaP, linhaC); else out.push(linhaC, linhaP);
   return out;
 }
 
@@ -337,7 +371,7 @@ function resumoDrxColar(r, rs) {
   const gratis = ['a single Binding-type control', 'all official Sensory Lures', 'all official Talents', 'both purchases of all official Defenses', 'Body Tune-Up', 'Everlasting Tune-Up'];
   if (companion) {
     const swap = companion.tierDrx != null ? ', Power Swapped from T' + (companion.tier == null ? '?' : companion.tier) : '';
-    gratis.push(companion.nome + ' (T' + tierDaParceiraDrx(companion) + swap + (companion.obra && companion.obra !== '-' ? ', ' + companion.obra : '') + '), the DRX start companion, who shares the Couple’s Account');
+    gratis.push(companion.nome + ' as Contractor ' + (numeroContractorColar(rs, 'parceiro') || 2) + ' (Walk-In of T' + tierDaParceiraDrx(companion) + swap + ')');
     if (rs.drx.yoinkGratis) gratis.push('Yoink for ' + companion.nome + ', since the build starts in their homeworld');
   }
   out.push('Free with DRX start: ' + gratis.slice(0, -1).join(', ') + ' and ' + gratis[gratis.length - 1] + '.');
@@ -405,8 +439,10 @@ export function gerarBuildColar(r, opcoes = {}) {
     if (equipeFeita) return;
     equipeFeita = true;
     out.push('Team (With A Little Help From My Friends)');
+    const ordemEq = ordemColar(rs);
     equipe.forEach((m, k) => {
-      const quem = m.nome || 'Member ' + (k + 2);
+      const n = ordemEq.indexOf('eq:' + (m.indice != null ? m.indice : k));
+      const quem = m.nome || 'Contractor ' + (n < 0 ? k + 2 : n + 1);
       const formato = origemNoFormatoInteractive(m.id, quem, quem, m.escolha, m.obra);
       const atual = m.tierAtual != null ? '  Current tier: ' + rotuloDeTiers(...(m.companion && m.companion.tier != null ? [m.companion.tier] : []), m.tierAtual) : '';
       if (formato) { out.push(formato); if (atual) out.push(atual); return; }
@@ -417,8 +453,12 @@ export function gerarBuildColar(r, opcoes = {}) {
     out.push('');
   };
   const blocoParceiro = r.blocos.find((b) => b.categoria === 'origens-parceiro' && b.linhas.length);
+  // O par do DR X é contractor: sai na seção Origin, ao lado do contractor, e não em Companions.
+  const parDrx = rs.drx ? r.blocos.flatMap((b) => b.linhas).find((l) => l.tipo === 'companion' && l.entrada === 'drx') : null;
+  const parPrimeiro = parceiroPrimeiroColar(rs);
   for (const b of r.blocos) {
-    if (!b.linhas.length) continue;
+    const linhasDoBloco = parDrx && b.categoria === 'companions' ? b.linhas.filter((l) => l !== parDrx) : b.linhas;
+    if (!linhasDoBloco.length && !(parDrx && b.categoria === 'origens')) continue;
     if (b.categoria === 'origens-parceiro' && blocoParceiro) continue; // já saiu junto da origem do contractor
     if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') empurraEquipe();
     out.push(SECAO[b.categoria] || b.titulo);
@@ -430,23 +470,24 @@ export function gerarBuildColar(r, opcoes = {}) {
       if (tdc.parceiro && tdc.parceiro.atual != null && blocoParceiro) out.push('SO current tier: ' + rotuloDeTiers(...[tdc.parceiro.base].filter((x) => x != null), tdc.parceiro.atual));
       if (rs.arquetipos && rs.arquetipos.length) out.push('Archetypes: ' + rs.arquetipos.join(', '));
       if (blocoParceiro) {
-        out.push(...origensDoCasalColar(b.linhas, blocoParceiro.linhas, rs));
+        out.push(...origensDoCasalColar(b.linhas, blocoParceiro.linhas, rs, parPrimeiro));
         out.push('');
         continue;
       }
+      if (parDrx && parPrimeiro) out.push(linhaParceiraDrxNaOrigem(parDrx));
     }
     // Cópias grátis de uma opção que também foi comprada (o segundo nível de uma Defense) vão na linha da compra.
     const juntas = new Map(); // linha da compra -> cópias grátis
     const dobradas = new Set();
-    for (const l of b.linhas) {
+    for (const l of linhasDoBloco) {
       if (l.tipo !== 'opcao' || l.gratisDe || !l.op || l.custo < 0 || l.reembolsoTotal || l.swap || l.pessoa) continue;
       const chave = (l.escolha || []).join('|');
-      const gs = b.linhas.filter((g) => g.tipo === 'opcao' && g.gratisDe && g.op && g.op.id === l.op.id && !dobradas.has(g) && (g.escolha || []).join('|') === chave);
+      const gs = linhasDoBloco.filter((g) => g.tipo === 'opcao' && g.gratisDe && g.op && g.op.id === l.op.id && !dobradas.has(g) && (g.escolha || []).join('|') === chave);
       if (!gs.length) continue;
       gs.forEach((g) => dobradas.add(g));
       juntas.set(l, gs);
     }
-    for (const l of b.linhas) {
+    for (const l of linhasDoBloco) {
       if (dobradas.has(l)) continue;
       if (juntas.has(l)) { out.push(linhaCompraComGratisColar(l, juntas.get(l), rs)); continue; }
       if (l.tipo === 'missao') {
@@ -454,7 +495,7 @@ export function gerarBuildColar(r, opcoes = {}) {
         const sit = l.situacao === 'andamento' ? ' (in progress, reward ' + l.recompensa + ')' : l.situacao === 'falhou' ? ' (failed)' : '';
         out.push(l.nome + (l.local ? ' in ' + l.local : '') + (sit || ' +' + l.ganho) + (extra && !sit ? ' (' + extra + ')' : '') + ' [' + l.saldo + ']');
       } else if (l.tipo === 'batalhaPvp') {
-        const k = b.linhas.indexOf(l);
+        const k = linhasDoBloco.indexOf(l);
         if (k > 0) out.push('');
         out.push(...linhasBatalhaPvpColar(l, k + 1));
       } else if (l.tipo === 'emprestimo' && l.mes) {
@@ -468,6 +509,7 @@ export function gerarBuildColar(r, opcoes = {}) {
         out.push(l.nome + ' ' + comSinalColar(l.valor) + (l.img ? ' ' + (l.img > 0 ? '+' : '') + l.img + ' IMG' : '') + ' [' + l.saldo + ']');
       } else out.push(l.tipo === 'companion' ? linhaCompanionColar(l) : l.tipo === 'waifuPerk' ? (l.dono ? linhaWaifuPerkDaOrigemColar(l) : linhaWaifuPerkColar(l)) : linhaOpcaoColar(l, rs));
     }
+    if (parDrx && b.categoria === 'origens' && !parPrimeiro) out.push(linhaParceiraDrxNaOrigem(parDrx));
     if (b.categoria === 'bindings' && rs.tempest) out.push(linhaTempestColar(rs.tempest));
     out.push('');
   }

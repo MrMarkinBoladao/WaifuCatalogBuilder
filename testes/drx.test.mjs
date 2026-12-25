@@ -108,7 +108,7 @@ test('DR X: a companion do contrato é tier X ou Y, única, e não pode ser vend
   e.companions[0].estado = 'vendida';
   assert.ok(erros(calcular(e, D)).some((x) => /não pode ser vendida/.test(x)));
   e.companions = [];
-  assert.ok(erros(calcular(e, D)).some((x) => /falta a companion/.test(x)));
+  assert.ok(erros(calcular(e, D)).some((x) => /falta o par/.test(x)));
 });
 
 test('DR X: entrada de contrato fora do DR X é erro, e a criação não compra companions', () => {
@@ -142,12 +142,15 @@ test('DR X: build para colar mostra as verbas', () => {
   const e = estadoDrx();
   const R = calcular(e, D);
   const txt = gerarBuildColar(R);
-  assert.match(txt, /Danger Rating X contract partner/);
+  // O par do DR X é contractor: vai na seção Origin, ao lado do contractor, sem preço nem saldo, e sai de Companions.
+  assert.match(txt, /\nOrigin\nTeste: Dropped-In free \[3035\]\nParceira \(Walk-In\) of TX from Obra\n\n/);
+  assert.doesNotMatch(txt, /\nCompanions\n/);
+  assert.doesNotMatch(txt, /companion/i);
   // Resumo no fim, no padrão do WaifuCatalogBuildFix, com as verbas do documento oficial.
   assert.match(txt, /\nDRX start \(Danger Rating X\) — chargen budgets\nOrigin: 0 of 50 spent, 50 left\nBinding expansions and Lures: 0 of 275 spent, 275 left\nHeritages: 0 of 500 spent, 500 left\nSanctuaries & Strongholds: 0 of 650 spent, 650 left\nDiscretionary: 0 of 1560 spent, 1560 left\n/);
-  assert.match(txt, /\nFree with DRX start: a single Binding-type control, all official Sensory Lures, all official Talents, both purchases of all official Defenses, Body Tune-Up, Everlasting Tune-Up and Parceira \(TX, Obra\), the DRX start companion, who shares the Couple’s Account\.\n/);
+  assert.match(txt, /\nFree with DRX start: a single Binding-type control, all official Sensory Lures, all official Talents, both purchases of all official Defenses, Body Tune-Up, Everlasting Tune-Up and Parceira as Contractor 2 \(Walk-In of TX\)\.\n/);
   assert.match(txt, /\nLeft in the DRX budgets: 3035\. When chargen ends, it goes to the regular account and can only be used after 7 days \(168 hours\)\.\n/);
-  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Teste — Drop-In\nContractor 2 \(SO\): Parceira \(Obra\) — Walk-In of TX, the DRX start companion\n\n/);
+  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Teste — Drop-In\nContractor 2: Parceira \(Obra\) — Walk-In of TX\n\n/);
   assert.doesNotMatch(txt, /Per person/);
   assert.doesNotMatch(txt, /Danger Rating X budgets/);
   // Verba perdida por Intensity aparece como "forfeited".
@@ -318,10 +321,11 @@ test('DR X: os Waifu Perks da companion do contrato saem da livre, e um perk que
   e.companions[0].tier = 9;
   e.companions[0].waifuPerks = ['Ascensão'];
   const R = calcular(e, DW);
-  assert.ok(!erros(R).some((x) => /companion do contrato é de tier/.test(x)), erros(R).join('\n'));
+  assert.ok(!erros(R).some((x) => /par do contrato é de tier/.test(x)), erros(R).join('\n'));
   assert.equal(R.resumo.drx.verbas.livre.gasto, 100);
   assert.equal(R.resumo.drx.verbas.origem.gasto, 0);
-  assert.match(gerarBuildColar(R), /Walk-In of TX, the DRX start companion/);
+  assert.match(gerarBuildColar(R), /\nContractor 2: Parceira \(Obra\) — Walk-In of TX\n/);
+  assert.match(gerarBuildColar(R), /\nParceira \(Walk-In\) of TX from Obra\n/);
 });
 
 test('DR X: Power Swap de outra companion para X ou Y é o da companion do contrato, de graça e fora do teto', () => {
@@ -335,8 +339,8 @@ test('DR X: Power Swap de outra companion para X ou Y é o da companion do contr
   assert.equal(R.resumo.drx.verbas.origem.gasto, 0);
   assert.equal(R.resumo.drx.livreRestante, 1560);
   const txt = gerarBuildColar(R);
-  assert.match(txt, /\(T9 → TX, the DRX start companion, free\)/);
-  assert.match(txt, /Parceira \(TX, Power Swapped from T9, Obra\), the DRX start companion/);
+  assert.match(txt, /\(T9 → TX, DRX start partner, free\)/);
+  assert.match(txt, /Parceira as Contractor 2 \(Walk-In of TX, Power Swapped from T9\)/);
   // sem o Power Swap, tier 9 não vale
   e.compras = [];
   assert.ok(erros(calcular(e, D)).some((x) => /tier 9 não vale/.test(x)));
@@ -570,7 +574,7 @@ test('DR X, Copiar build: encerrado e dentro dos 7 dias, o bloco sai e o saldo m
   assert.doesNotMatch(txt, /DRX start \(Danger Rating X\)|Free with DRX start|Discretionary|Left in the DRX|Per person/);
   assert.match(txt, /\nFinal balance 3635 \(3035 locked\)\nThe remaining DRX budget \(3035\) unlocks when the 7 days \(168 hours\) pass\.\n/);
   assert.equal(R.conferencia.saldoFinal, 3635);
-  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: .*\nContractor 2 \(SO\): .*\n/);
+  assert.match(txt, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: .*\nContractor 2: .*\n/);
   // A importação lê a trava: os 7 dias ainda não passaram.
   const res = importarDoInteractive(txt, D);
   assert.equal(res.estado.drx, true);

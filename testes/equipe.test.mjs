@@ -78,7 +78,7 @@ test('build para colar: o bloco do parceiro diz quem é e que só a mais cara é
   assert.equal(Number(b) + 50, Number(c));
   assert.equal(Number(c), r.conferencia.saldoFinal);
   assert.doesNotMatch(s, /Partner Origin/);
-  assert.match(s, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Kaname Madoka \(Madoka Magica\) — Possess of T6\nContractor 2 \(SO\): Ana as Akemi Homura \(Madoka Magica\) — Substitute of T7\n\n/);
+  assert.match(s, /\nCouple’s Account \(Cooperative\) — contractors\nContractor 1: Kaname Madoka \(Madoka Magica\) — Possess of T6\nContractor 2: Ana as Akemi Homura \(Madoka Magica\) — Substitute of T7\n\n/);
   assert.doesNotMatch(s, /Per person/);
 });
 

@@ -133,6 +133,9 @@ export function importarDoInteractive(texto, dados) {
   let budgetInteractive = null;
   let missaoAtual = null;
   let sobraDrxTravada = false;
+  let nomeDoContractorNoTexto = ''; // "Contractor: Ana" no começo do Copiar build
+  const ordemVista = []; // 'contractor' e 'parceiro', na ordem em que as origens aparecem
+  let donoDaOrigem = ''; // quem a primeira origem disse ser (para trocar se o contractor vier depois)
   const perksDoBloco = []; // { titulo, dona, texto } do bloco "Waifu Perks"
   const compras = new Map();
   const comprar = (op, qtd, escolha, extra) => {
@@ -161,6 +164,7 @@ export function importarDoInteractive(texto, dados) {
       continue;
     }
     if (/^Start mode:\s*Danger Rating X\b/i.test(t)) { estado.drx = true; continue; }
+    if ((m = t.match(/^Contractor:\s*(.+)$/))) { nomeDoContractorNoTexto = m[1].trim(); continue; }
     if ((m = t.match(RX_INT.budget))) { budgetInteractive = Number(m[1]); continue; }
     // Copiar build do Builder: "Chargen finished", com ", 180+ days have passed" quando os 180 dias do Intensity
     // Buybacks estão marcados no Caderno.
@@ -186,6 +190,13 @@ export function importarDoInteractive(texto, dados) {
     }
     const s = t.match(RX_INT.saldo);
     if (!s) {
+      // Copiar build do Builder no DR X: o par entra na seção Origin como Walk-in, sem preço e sem saldo.
+      if (estado.drx && (m = t.match(new RegExp('^(.+?) \\(Walk-In\\) of T' + TIER + '(?: from (.*))?$')))) {
+        estado.companions.push({ nome: m[1].trim(), obra: (m[3] || '').trim(), tier: tierInteractive(m[2]), entrada: 'drx', papel: 'contractor', estado: 'no séquito' });
+        ordemVista.push('parceiro');
+        trazidas.push({ de: t, para: m[1].trim() + ' (T' + tierInteractive(m[2]) + ', Contractor)' });
+        continue;
+      }
       // A linha da base do DR X no Copiar build não é uma opção de Intensity.
       if (modo === 'intensidade' && /^Danger Rating X base value\b/i.test(t)) { estado.drx = true; continue; }
       if (modo === 'intensidade' && (m = t.match(RX_INT.opcaoInt))) {
@@ -283,15 +294,29 @@ export function importarDoInteractive(texto, dados) {
     else if ((m = linhaOrigem.match(RX_INT.possess))) { origem = { id: 'origens/possess', escolha: tirarDono(m[1]) + ', tier ' + tierInteractive(m[2]), obra: (m[3] || '').trim() }; tierDaLinha = tierInteractive(m[2]); }
     if (origem) {
       const nomeDoDono = /^(you|your so)$/i.test(dono) ? '' : dono;
+      // É do contractor a origem de "You" ou do nome da linha "Contractor:".
+      const doContractor = /^you$/i.test(dono) || (!!nomeDoContractorNoTexto && normalizarNome(dono) === normalizarNome(nomeDoContractorNoTexto));
+      // Com o parceiro como Contractor 1, a origem dele vem primeiro: quando a do contractor aparece depois, as duas trocam.
+      if (doContractor && estado.origem && !estado.origemParceiro && donoDaOrigem && !/^you$/i.test(donoDaOrigem)) {
+        estado.origemParceiro = { nome: /^your so$/i.test(donoDaOrigem) ? '' : donoDaOrigem, ...estado.origem };
+        if (estado.contractor === donoDaOrigem) estado.contractor = '';
+        if (estado.origem.id === 'origens/walk-in') estado.tierContractor = '';
+        estado.origem = null;
+        ordemVista.length = 0;
+        ordemVista.push('parceiro');
+      }
       // A segunda origem (ou a de "Your SO") é a do parceiro da Couple's Account.
-      if (estado.origem || /^Your SO\b/i.test(resto)) {
+      if (estado.origem || /^Your SO\b/i.test(resto) || (!doContractor && dono && nomeDoContractorNoTexto)) {
         if (estado.origemParceiro) { fora.push({ secao: 'Origin', texto: t, motivo: 'semPar' }); continue; }
         estado.origemParceiro = { nome: nomeDoDono, id: origem.id, escolha: origem.escolha || '' };
         if (origem.obra) estado.origemParceiro.obra = origem.obra;
         trazidas.push({ de: resto, para: 'Partner Origin' });
+        ordemVista.push('parceiro');
         continue;
       }
       tierOrigem = tierDaLinha;
+      donoDaOrigem = dono;
+      ordemVista.push('contractor');
       if (nomeDoDono && !estado.contractor) estado.contractor = nomeDoDono;
       estado.origem = { id: origem.id, escolha: origem.escolha || '' };
       if (origem.obra) estado.origem.obra = origem.obra;
@@ -350,6 +375,8 @@ export function importarDoInteractive(texto, dados) {
     dona.waifuPerks = (dona.waifuPerks || []).concat([perk.titulo]);
     trazidas.push({ de: w.titulo, para: 'Waifu Perk ' + perk.titulo + ' (' + (dona === estado.origem ? 'Origin' : dona === estado.origemParceiro ? 'Partner Origin' : dona.nome) + ')' });
   }
+  // O parceiro veio antes do contractor na seção Origin: ele é o Contractor 1.
+  if (ordemVista[0] === 'parceiro' && ordemVista.includes('contractor')) estado.ordemContractors = ['parceiro', 'contractor'];
   // "Acabaram os 7 dias" do DR X (Caderno): marcada quando o chargen está encerrado e a sobra não aparece travada.
   if (estado.drx && estado.chargenEncerrado) estado.drxSeteDias = !sobraDrxTravada;
   if (!estado.mundo && !estado.origem && !estado.compras.length && !estado.companions.length) return { erro: 'vazio' };

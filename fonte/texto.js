@@ -264,6 +264,12 @@ function renderizarEmPortugues(r, dados) {
   if (rs.tiersDosContractors && rs.tiersDosContractors.contractor && rs.tiersDosContractors.contractor.atual != null) out.push('Tier atual do contractor: ' + rs.tiersDosContractors.contractor.atual);
   if (rs.chargenEncerrado) out.push('Chargen: encerrado');
   if (rs.drx && rs.drx.seteDias) out.push('DR X, 7 dias: acabaram');
+  // Ordem dos contractors (botão de troca): só sai quando foge da natural (você, o parceiro e a equipe).
+  {
+    const ordem = rs.ordemContractors || [];
+    const natural = ['contractor'].concat(ordem.filter((k) => k === 'parceiro'), ordem.filter((k) => /^eq:/.test(k)).sort((a, b) => Number(a.slice(3)) - Number(b.slice(3))));
+    if (ordem.length > 1 && ordem.join('|') !== natural.join('|')) out.push('Ordem dos contractors: ' + ordem.map((k) => (k === 'parceiro' ? 'partner' : k === 'contractor' ? 'contractor' : 'team ' + (Number(k.slice(3)) + 1))).join(', '));
+  }
   // Só a marca feita à mão: a do Tempo de contrato volta pela linha Meses de contrato.
   if (rs.passaram180Marcado) out.push('180 dias como contractor: passaram');
   if (rs.mesesDeContrato) out.push('Meses de contrato: ' + rs.mesesDeContrato);
@@ -467,6 +473,12 @@ export function importarTexto(texto, dados) {
     else if (m[1] === 'Tier atual do contractor') { if (normalizarTier(v) != null) estado.tierAtualContractor = normalizarTier(v); }
     else if (m[1] === 'Chargen') estado.chargenEncerrado = /encerrado/i.test(v);
     else if (m[1] === 'DR X, 7 dias') estado.drxSeteDias = /acabaram/i.test(v);
+    else if (m[1] === 'Ordem dos contractors') {
+      estado.ordemContractors = v.split(',').map((x) => x.trim().toLowerCase()).map((x) => {
+        const mt = /^team\s+(\d+)$/.exec(x);
+        return x === 'partner' ? 'parceiro' : x === 'contractor' ? 'contractor' : mt ? 'eq:' + (Number(mt[1]) - 1) : '';
+      }).filter(Boolean);
+    }
     else if (m[1] === '180 dias como contractor') estado.passaram180Dias = /passaram/i.test(v);
     else if (m[1] === 'Meses de contrato') estado.mesesDeContrato = Math.max(0, Math.trunc(numero(v) || 0));
     else if (m[1] === 'Tempest, quem usa') {
@@ -885,7 +897,7 @@ const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', '
 const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
   'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
-  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', '180 dias como contractor': '180 days as contractor', 'Meses de contrato': 'Contract months', 'Salário pago (USD)': 'Salary paid (USD)', 'Bônus de captura (USD)': 'Capture bonus (USD)', 'Tempest, quem usa': 'Tempest, wearing',
+  'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', 'Ordem dos contractors': 'Contractor order', '180 dias como contractor': '180 days as contractor', 'Meses de contrato': 'Contract months', 'Salário pago (USD)': 'Salary paid (USD)', 'Bônus de captura (USD)': 'Capture bonus (USD)', 'Tempest, quem usa': 'Tempest, wearing',
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
   'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
