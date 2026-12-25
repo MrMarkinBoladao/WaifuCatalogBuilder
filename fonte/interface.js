@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -1098,6 +1098,9 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
   } else if (op.id === ID_TEMPLATE_I && compras.length) {
     // Template Stacking I: um template por linha (pessoa, template e tier 5), com as regras em cima.
     corpo = painelTemplates(op, compras);
+  } else if (op.id === ID_POWER_SWAP && compras.length) {
+    // Power Swap: uma troca por linha (quem recebe, o poder escolhido na lista e a conta), com as regras em cima.
+    corpo = painelPowerSwap(op, compras);
   } else if (op.id === ID_TEMPLATE_II) {
     // Template Stacking II se marca em cada template, no cartão do Template Stacking I.
     corpo = painelTemplateII(compras);
@@ -1466,6 +1469,182 @@ function painelTemplates(op, compras) {
   });
   h += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(ID_TEMPLATE_I) + '" data-foco="adicionar:' + esc(ID_TEMPLATE_I) + '">' + svgIcone('mais') + esc(t('ts.adicionar')) + '</button>' +
     '<span class="dica numero">' + esc(t('ts.total', compras.length, fmt(total))) + '</span></div></div>';
+  return h;
+}
+
+// ---------------------------------------------------------------------------
+// Power Swap: um cartão só, uma troca por linha. Quem recebe sai da build; o poder novo sai da busca (banco oficial,
+// Interactive, Meus personagens e a própria build). O tier da pessoa no passo 1a e a situação o Builder tira da build.
+
+// O poder escolhido: o guardado na compra ou, num save de antes (nome digitado), o personagem do banco com esse nome.
+function alvoDoSwap(c) {
+  const sw = c && c.swap;
+  if (sw && sw.alvo && sw.alvo.nome) return { ...sw.alvo, tags: Array.isArray(sw.alvo.tags) ? sw.alvo.tags : [] };
+  const txt = String(Array.isArray(c && c.escolha) ? c.escolha[0] || '' : (c && c.escolha) || '').trim();
+  if (!txt) return null;
+  const m = /^(.*?)\s*\((?:T\s*)?([0-9]+|[XYZ])\)\s*$/i.exec(txt) || /^(.*?)\s*\(([^)]*)\)\s*$/.exec(txt);
+  const nome = (m ? m[1] : txt).trim();
+  const obra = m && !/^(?:T\s*)?([0-9]+|[XYZ])$/i.test(m[2]) ? m[2].trim() : '';
+  const achado = acharNoBanco(nome, obra) || (obra ? acharNoBanco(nome, '') : null);
+  if (achado) return { nome: achado.nome, obra: achado.obra, tier: achado.tier, tags: achado.tags, fonte: achado.meu ? 'meu' : achado.oficial ? 'oficial' : 'interactive', legado: true };
+  return { nome: nome || txt, obra, texto: txt, tier: sw && sw.para != null ? sw.para : null, tags: [], fonte: 'texto', legado: true };
+}
+
+// Power Swap da pessoa (o último com poder escolhido): é o que vale para o cânone dela.
+function swapDaPessoa(p) {
+  if (!p || !E || !Array.isArray(E.compras)) return null;
+  const chave = p.rebate === 'contractor' ? 'contractor' : normalizarNome(p.nome);
+  let achado = null;
+  for (const c of E.compras) if (c && c.id === ID_POWER_SWAP && chaveDaPessoaDoSwap(c) === chave && c.swap && c.swap.para != null) achado = c;
+  return achado ? alvoDoSwap(achado) : null;
+}
+
+// Pessoas da build que têm um poder para copiar (a origem do contractor quando é personagem, o parceiro e as companions).
+function pessoasDaBuildParaSwap() {
+  const out = [];
+  const p0 = pessoasDaBuild()[0];
+  if (p0 && p0.personagem) out.push({ chave: 'contractor', nome: p0.personagem, obra: p0.obra || '', tier: normalizarTier(p0.tier) });
+  for (const cp of companionsDaBuild()) {
+    const nome = cp && String(cp.nome || '').trim();
+    if (!nome || out.some((x) => normalizarNome(x.nome) === normalizarNome(nome))) continue;
+    out.push({ chave: nome, nome, obra: cp.obra || '', tier: normalizarTier(cp.tier) });
+  }
+  return out.map((x, n) => {
+    const achado = acharNoBanco(x.nome, x.obra);
+    return { i: 'b:' + n, nome: x.nome, obra: x.obra || (achado ? achado.obra : ''), sub: achado ? achado.sub : '', tier: x.tier != null ? x.tier : achado ? achado.tier : '', tags: achado ? achado.tags.slice() : [], daBuild: true, chave: x.chave };
+  });
+}
+
+function resultadosDaBuildParaSwap(q, idx) {
+  const c = E.compras[idx];
+  const quem = c ? chaveDaPessoaDoSwap(c) : '';
+  const termos = semAcento(q || '').split(/\s+/).filter(Boolean);
+  return pessoasDaBuildParaSwap().filter((p) => normalizarNome(p.chave) !== quem && (!termos.length || termos.every((tt) => semAcento(p.nome + ' ' + p.obra).includes(tt)))).slice(0, 6);
+}
+
+function rotuloDaFonte(f) {
+  return f === 'meu' ? t('meus.ficha') : f === 'oficial' ? t('banco.oficial') : f === 'interactive' ? t('banco.interactive') : f === 'build' ? t('ps.daBuild') : t('ps.digitado');
+}
+
+// Preço de um lado da conta: "1000" ou "2 IMG".
+function precoDoLado(p) {
+  if (!p) return '?';
+  return p.img ? fmt(p.img) + ' IMG' : fmt(p.creditos);
+}
+
+// Valor final de uma troca, no jeito do livro-caixa: −900 (paga), +48 (devolve), 2 IMG.
+function valorDoSwap(l) {
+  if (!l) return '';
+  const partes = [];
+  const cred = l.custo || 0;
+  if (cred > 0) partes.push('−' + fmt(cred));
+  else if (cred < 0) partes.push('+' + fmt(-cred));
+  const img = l.custoImg || 0;
+  if (img > 0) partes.push('−' + fmt(img) + ' IMG');
+  else if (img < 0) partes.push('+' + fmt(-img) + ' IMG');
+  return partes.join('  ') || '0';
+}
+
+// O total da conta dito por extenso: "você paga 900", "volta 48", "você paga 2 IMG, volta 20".
+function totalDoSwapEmPalavras(l) {
+  const paga = [];
+  const volta = [];
+  const cred = l.custo || 0;
+  const img = l.custoImg || 0;
+  if (img > 0) paga.push(fmt(img) + ' IMG'); else if (img < 0) volta.push(fmt(-img) + ' IMG');
+  if (cred > 0) paga.push(fmt(cred)); else if (cred < 0) volta.push(fmt(-cred));
+  const partes = [];
+  if (paga.length) partes.push(t('ps.paga', paga.join(' + ')));
+  if (volta.length) partes.push(t('ps.volta', volta.join(' + ')));
+  return partes.join(', ') || t('ps.semCusto');
+}
+
+function regrasDoPowerSwap() {
+  const itens = [t('ps.regra1'), t('ps.regra2'), t('ps.regra3'), t('ps.regra4'), t('ps.regra5'), t('ps.regra6')];
+  return '<div class="ts-regras"><p class="ts-regras-titulo">' + svgIcone('info') + '<b>' + esc(t('ts.comoFunciona')) + '</b></p>' +
+    '<ul>' + itens.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+}
+
+function painelPowerSwap(op, compras) {
+  let h = regrasDoPowerSwap();
+  if (!compras.length) return h;
+  const pessoas = pessoasParaTemplate();
+  const linhas = linhasDeTemplate(ID_POWER_SWAP);
+  const ctx = contextosDoPowerSwap(E, D);
+  const tiersDrx = (D.economia.dangerRatingX || {}).tiersParceira || [];
+  h += '<div class="ts-lista ps-lista">';
+  compras.forEach(({ c, idx }, k) => {
+    const l = linhas[k];
+    const sw = c.swap || {};
+    const cx = ctx.porCompra.get(c) || {};
+    const quem = pessoaDaCompraPorPessoa(op, c) || 'contractor';
+    const conhecida = pessoas.some((p) => normalizarNome(p.chave) === normalizarNome(quem));
+    const opcoes = (conhecida ? pessoas : pessoas.concat([{ chave: quem, rotulo: t('ts.foraDaBuild', quem) }]))
+      .map((p) => '<option value="' + esc(p.chave) + '"' + (normalizarNome(p.chave) === normalizarNome(quem) ? ' selected' : '') + '>' + esc(p.rotulo) + '</option>').join('');
+    const nomeQuem = nomeDaPessoaTemplate(quem);
+    const alvo = alvoDoSwap(c);
+    const drx = !!(E.drx && sw.para != null && tiersDrx.includes(String(normalizarTier(sw.para))));
+    const ps = l && l.swap ? { ok: true, de: l.swap.de, para: l.swap.para, situacao: l.swap.situacao, ...(l.swapConta || {}) } : custoPowerSwap(D.economia, sw, cx);
+    // Cabeçalho: número da troca e o valor.
+    h += '<div class="ts-item ps-item" id="ps-' + idx + '">' +
+      '<div class="ts-item-cabeca"><b>' + esc(t('ps.item', k + 1)) + '</b>' +
+      (l && (l.custo || l.custoImg) ? '<span class="ts-item-preco numero' + ((l.custo || 0) < 0 && !(l.custoImg > 0) ? ' devolve' : '') + '">' + esc(valorDoSwap(l)) + '</span>'
+        : l && drx ? '<span class="ts-item-preco"><span class="ficha bom">' + esc(t('ps.gratisDrx')) + '</span></span>'
+          : l && ps.ok ? '<span class="ts-item-preco numero">0</span>' : '') + '</div>';
+    // Quem recebe.
+    h += '<label class="campo ps-quem">' + esc(t('ps.quem')) + '<select data-a="compra-pessoa" data-i="' + idx + '" data-foco="compra-pessoa:' + idx + '">' + opcoes + '</select></label>';
+    // O poder novo: escolhido (com botão para trocar) ou a busca.
+    if (alvo && alvo.fonte !== 'texto') {
+      const defs = [...new Set((alvo.tags || []).map((tg) => TAG_DEFENSE[tg]).filter(Boolean))].map((id) => (IX.porId.get(id) || { nome: id }).nome.replace(/ Defense$/, ''));
+      h += '<div class="ps-alvo"><p class="ps-rotulo">' + esc(t('ps.poderDe')) + '</p><div class="ps-alvo-ficha">' +
+        '<span class="selo-tier tier-' + esc(String(alvo.tier == null ? '' : alvo.tier).toLowerCase()) + '">T' + esc(alvo.tier == null ? '?' : alvo.tier) + '</span>' +
+        '<span class="resultado-nome"><b>' + esc(alvo.nome) + '</b>' + (alvo.obra ? ' <span class="dica">' + esc(alvo.obra) + '</span>' : '') + '</span>' +
+        '<span class="ficha' + (alvo.fonte === 'interactive' || alvo.fonte === 'texto' ? '' : ' bom') + '">' + esc(rotuloDaFonte(alvo.fonte)) + '</span>' +
+        '<button class="btn mini" data-a="ps-alvo-limpar" data-i="' + idx + '" data-foco="ps-alvo-limpar:' + idx + '">' + esc(t('ps.trocarPoder')) + '</button></div>' +
+        (alvo.legado ? '<p class="dica">' + esc(t('ps.legadoAchado')) + '</p>' : '') +
+        (defs.length ? '<p class="dica ps-defesas">' + esc(t('ps.defesas', nomeQuem, defs.join(', '))) + '</p>' : '') + '</div>';
+    } else {
+      if (alvo && alvo.fonte === 'texto') h += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('ps.legadoTexto', alvo.texto || alvo.nome)) + '</span></p>';
+      h += buscaDePersonagemHtml('ps-' + idx, 'ps-alvo', String(idx), t('ps.buscar'));
+    }
+    // A conta, linha a linha, como o documento manda.
+    if (ps.ok && !drx) {
+      const pDe = precoDoTier(D.economia, ps.de);
+      const pPara = precoDoTier(D.economia, ps.para);
+      const taxa = (ps.taxaCreditos || 0) || (ps.taxaImg || 0);
+      const origemDe = ps.deAuto ? (cx.trocaAnterior ? t('ps.deTrocaAnterior') : cx.tipo === 'contractor' ? t('ps.deOrigem') : t('ps.deCartao')) : t('ps.deMao');
+      const linhasConta = [
+        '<li><span>' + esc(t('ps.contaPara', alvo ? alvo.nome : t('ps.dono'), ps.para)) + '</span><span class="numero">' + esc(precoDoLado(pPara)) + '</span></li>',
+        '<li><span>' + esc(t('ps.contaDe', nomeQuem, ps.de)) + ' <span class="dica">(' + esc(origemDe) + ')</span></span><span class="numero">− ' + esc(precoDoLado(pDe)) + '</span></li>',
+      ];
+      if (taxa) linhasConta.push('<li><span>' + esc(t('ps.contaTaxa', precoDoLado(pDe))) + '</span><span class="numero">+ ' + esc([ps.taxaImg ? fmt(ps.taxaImg) + ' IMG' : '', ps.taxaCreditos ? fmt(ps.taxaCreditos) : ''].filter(Boolean).join(' + ')) + '</span></li>');
+      const bruto = { c: pPara.creditos - pDe.creditos + (ps.taxaCreditos || 0), i: pPara.img - pDe.img + (ps.taxaImg || 0) };
+      if (ps.situacao === 'outra' && (bruto.c < 0 || bruto.i < 0)) linhasConta.push('<li class="dica"><span>' + esc(t('ps.contaSemDevolucao')) + '</span><span></span></li>');
+      h += '<div class="ps-conta"><p class="ps-rotulo">' + esc(t('ps.conta', t('swap.sit.' + ps.situacao))) + (ps.situacaoAuto ? ' <span class="dica">(' + esc(t('ps.automatico')) + ')</span>' : '') + '</p><ul>' + linhasConta.join('') +
+        '<li class="ps-total"><span>' + esc(t('ps.total')) + '</span><span class="numero">' + esc(l ? totalDoSwapEmPalavras(l) : '') + '</span></li></ul></div>';
+    } else if (drx) {
+      h += '<p class="dica dica-drx">' + esc(t('swap.drxParceira')) + '</p>';
+    } else if (!ps.ok && alvo && ps.para != null) {
+      h += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('ps.semTierDe', nomeQuem)) + '</span></p>';
+    }
+    // Ajuste à mão: tier antigo, tier novo e situação, com "automático" como padrão.
+    const autoDe = cx.de != null ? t('ps.autoValor', 'T' + cx.de) : t('ps.autoSem');
+    const autoSit = cx.situacao ? t('ps.autoValor', t('swap.sit.' + cx.situacao)) : t('ps.autoValor', t('swap.sit.nova'));
+    const opTier = (atual, rotAuto) => '<option value="">' + esc(rotAuto) + '</option>' + TIERS.map((x) => '<option value="' + x + '"' + (atual !== undefined && atual !== null && atual !== '' && String(atual) === x ? ' selected' : '') + '>T' + x + '</option>').join('');
+    const temAjuste = (sw.de != null && sw.de !== '') || !!sw.situacao || (sw.para != null && alvo && alvo.tier != null && String(sw.para) !== String(alvo.tier));
+    h += '<details class="ps-ajuste"' + (temAjuste || (!ps.ok && alvo) ? ' open' : '') + '><summary>' + esc(t('ps.ajustar')) + '</summary><div class="ts-item-campos ps-campos">' +
+      '<label class="campo">' + esc(t('swap.de')) + '<select data-a="swap" data-campo="de" data-i="' + idx + '" data-foco="swap-de:' + idx + '">' + opTier(sw.de, autoDe) + '</select></label>' +
+      '<label class="campo">' + esc(t('swap.para')) + '<select data-a="swap" data-campo="para" data-i="' + idx + '" data-foco="swap-para:' + idx + '">' + opTier(sw.para, t('ps.paraVazio')) + '</select></label>' +
+      '<label class="campo">' + esc(t('swap.situacao')) + '<select data-a="swap" data-campo="situacao" data-i="' + idx + '" data-foco="swap-sit:' + idx + '"><option value="">' + esc(autoSit) + '</option>' +
+      SITUACOES_SWAP.map((s) => '<option value="' + s + '"' + (sw.situacao === s ? ' selected' : '') + '>' + esc(t('swap.sit.' + s)) + '</option>').join('') + '</select></label>' +
+      '</div><p class="dica">' + esc(t('ps.ajusteDica')) + '</p></details>';
+    if (!ps.ok && !alvo && custoEhManual(op) && c.custoManual) {
+      h += '<label class="campo">' + esc(t('op.custoManual')) + '<input type="number" inputmode="numeric" data-a="custo-manual" data-i="' + idx + '" data-foco="custo-manual:' + idx + '" value="' + esc(c.custoManual || 0) + '"></label>';
+    }
+    h += '<div class="ts-item-acoes"><span class="dica">' + esc(ps.ok && ps.situacao !== 'nova' ? t('ps.semanaSemPoder') : '') + '</span>' +
+      '<button class="btn mini perigo" data-a="remover" data-i="' + idx + '" data-foco="remover:' + idx + '">' + esc(t('op.remover')) + '</button></div></div>';
+  });
+  h += '<div class="controles"><button class="btn mini" data-a="adicionar" data-id="' + esc(ID_POWER_SWAP) + '" data-foco="adicionar:' + esc(ID_POWER_SWAP) + '">' + svgIcone('mais') + esc(t('ps.adicionar')) + '</button></div></div>';
   return h;
 }
 
@@ -2947,13 +3126,15 @@ function mudarTierAtual(idx, v) {
 }
 
 function tagsDaPessoa(p) {
-  const achado = p.personagem ? acharNoBanco(p.personagem, p.obra) : null;
-  const base = achado ? achado.tags.slice() : [];
+  // Com Power Swap, a pessoa passa a ser "canônica" do poder novo: as tags (e os Defense Rebates) são as dele.
+  const swap = swapDaPessoa(p);
+  const achado = swap && swap.fonte !== 'texto' ? { ...swap, meu: swap.fonte === 'meu', oficial: swap.fonte === 'oficial' } : p.personagem ? acharNoBanco(p.personagem, p.obra) : null;
+  const base = achado ? (achado.tags || []).slice() : [];
   const adj = (E.tagsPessoas || {})[normalizarNome(p.nome)] || null;
   const menos = adj ? adj.menos : [];
   const mais = adj ? adj.mais : [];
   const efetivas = base.filter((x) => !menos.includes(x)).concat(mais.filter((x) => !base.includes(x)));
-  return { achado, base, adj, efetivas, mais, menos };
+  return { achado, base, adj, efetivas, mais, menos, swap };
 }
 
 function sugereRebatePessoa(p, idDefense) {
@@ -3096,7 +3277,7 @@ function renderPessoas() {
   h += painelTiersDosContractors();
   h += '<div class="opcoes">' + pessoas.map((p, idx) => {
     const tg = tagsDaPessoa(p);
-    const fonte = tg.achado ? (tg.achado.meu ? t('meus.ficha') : tg.achado.oficial ? t('banco.oficial') : t('banco.interactive')) : '';
+    const fonte = tg.swap && tg.swap.fonte !== 'texto' ? t('ps.tagsDoPoder', tg.swap.nome) : tg.achado ? (tg.achado.meu ? t('meus.ficha') : tg.achado.oficial ? t('banco.oficial') : t('banco.interactive')) : '';
     const chips = tg.efetivas.map((s) => {
       const def = TAG_DEFENSE[s];
       const vale = def && compradas.has(def) && p.ativo;
@@ -3873,10 +4054,16 @@ function resultadosDoBanco(q, acao, alvo) {
   const vazio = !String(q || '').trim();
   let lista;
   let topo = '';
+  // Power Swap: as pessoas da própria build vêm primeiro, também com a busca vazia.
+  const daBuild = acao === 'ps-alvo' ? resultadosDaBuildParaSwap(q, parseInt(alvo, 10)) : [];
   if (vazio) {
-    lista = recentesPersonagem.map((r) => acharNoBanco(r.nome, r.obra)).filter(Boolean);
+    lista = daBuild.concat(recentesPersonagem.map((r) => acharNoBanco(r.nome, r.obra)).filter(Boolean));
     if (!lista.length) return '';
-    topo = '<p class="dica rotulo-recentes">' + esc(t('banco.recentes')) + '</p>';
+    topo = '<p class="dica rotulo-recentes">' + esc(t(daBuild.length ? 'ps.sugestoes' : 'banco.recentes')) + '</p>';
+  } else if (daBuild.length) {
+    const achados = buscaDePersonagens(q);
+    lista = daBuild.concat(achados.lista);
+    topo = filtrosDePersonagem(achados.obras);
   } else {
     const achados = buscaDePersonagens(q);
     lista = achados.lista;
@@ -3890,7 +4077,7 @@ function resultadosDoBanco(q, acao, alvo) {
     return '<li><button class="btn resultado" data-a="' + (acao || 'cp-escolher') + '" data-id="' + esc(p.i) + '"' + da + '>' +
       '<span class="selo-tier tier-' + esc(String(p.tier).toLowerCase()) + '">T' + esc(p.tier) + '</span>' +
       '<span class="resultado-nome"><b>' + esc(p.nome) + '</b> <span class="dica">' + esc(p.obra + (p.sub ? ' · ' + p.sub : '')) + '</span></span>' +
-      (p.meu ? ' <span class="ficha bom" title="' + esc(t('meus.fichaDica')) + '">' + esc(t('meus.ficha')) + '</span>' : p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
+      (p.daBuild ? ' <span class="ficha bom">' + esc(t('ps.daBuild')) + '</span>' : p.meu ? ' <span class="ficha bom" title="' + esc(t('meus.fichaDica')) + '">' + esc(t('meus.ficha')) + '</span>' : p.oficial ? ' <span class="ficha bom" title="' + esc(t('banco.oficialDica')) + '">' + esc(t('banco.oficial')) + '</span>'
         : ' <span class="ficha" title="' + esc(t('banco.interactiveDica')) + '">' + esc(t('banco.interactive')) + '</span>') +
       (p.tierInteractive !== undefined ? ' <span class="dica">' + esc(t('banco.tierDiferente', p.tierInteractive)) + '</span>' : '') +
       (defs.length ? ' <span class="dica">' + esc(t('banco.rebates', defs.join(', '))) + '</span>' : '') +
@@ -5016,6 +5203,34 @@ function aoClicar(ev) {
       aplicar((e) => { e.arquetipos = ARQUETIPOS.filter((a) => (e.arquetipos || []).includes(a) || sug.includes(a)); });
       break;
     }
+    case 'ps-alvo': {
+      // Poder escolhido na busca do Power Swap: o tier novo e o nome vêm do personagem.
+      const k = parseInt(el.getAttribute('data-alvo'), 10);
+      const p = String(id).startsWith('b:') ? pessoasDaBuildParaSwap()[parseInt(String(id).slice(2), 10)] : personagemDoId(id);
+      if (!p || !Number.isInteger(k)) break;
+      if (!p.daBuild) lembrarPersonagem(p);
+      destaqueOpcao = ID_POWER_SWAP;
+      aplicar((e) => {
+        const c = e.compras[k];
+        if (!c || c.id !== ID_POWER_SWAP) return;
+        const sw = Object.assign({}, c.swap || {});
+        const tier = normalizarTier(p.tier);
+        if (tier != null) sw.para = tier; else delete sw.para;
+        sw.alvo = { nome: p.nome, obra: p.obra || '', tier: tier, fonte: p.daBuild ? 'build' : p.meu ? 'meu' : p.oficial ? 'oficial' : 'interactive', tags: (p.tags || []).slice() };
+        c.swap = sw;
+        c.escolha = p.nome + (p.obra ? ' (' + p.obra + ')' : '');
+        delete c.custoManual;
+      });
+      const f = $('#ps-' + k + ' [data-a="ps-alvo-limpar"]');
+      if (f) f.focus();
+      break;
+    }
+    case 'ps-alvo-limpar': aplicar((e) => {
+      const c = e.compras[i];
+      if (!c || c.id !== ID_POWER_SWAP) return;
+      if (c.swap) { delete c.swap.alvo; delete c.swap.para; if (!Object.keys(c.swap).length) delete c.swap; }
+      delete c.escolha;
+    }); { const f = $('#ps-' + i + '-busca'); if (f) f.focus(); } break;
     case 'cp-escolher': {
       const p = personagemDoId(id);
       if (!p) break;
@@ -5503,12 +5718,14 @@ function aoMudar(ev) {
       if (l.length) c.declaracoes = l; else delete c.declaracoes;
     }); break;
     case 'swap': aplicar((e) => {
+      // Vazio é "automático": o Builder tira da build o tier da pessoa e a situação.
       const c = e.compras[i];
-      const sw = Object.assign({ situacao: 'nova' }, c.swap || {});
+      const sw = Object.assign({}, c.swap || {});
       const campo = el.getAttribute('data-campo');
-      if (campo === 'situacao') sw.situacao = v;
+      if (!v) delete sw[campo];
+      else if (campo === 'situacao') sw.situacao = v;
       else sw[campo] = /^\d+$/.test(v) ? Number(v) : v;
-      if (!sw.de && !sw.para) delete c.swap; else c.swap = sw;
+      if (!Object.keys(sw).length) delete c.swap; else c.swap = sw;
     }); break;
     case 'custo-manual': aplicar((e) => { const n = parseInt(v, 10) || 0; if (n) e.compras[i].custoManual = n; else delete e.compras[i].custoManual; }); break;
     case 'desconto-manual': aplicar((e) => { const n = parseInt(v, 10) || 0; if (n > 0) e.compras[i].descontoManual = n; else delete e.compras[i].descontoManual; }); break;
