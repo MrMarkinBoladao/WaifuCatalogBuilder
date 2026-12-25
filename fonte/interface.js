@@ -2048,7 +2048,7 @@ function renderCompanions() {
               '<button class="btn seta" data-a="cp-subir" data-i="' + i + '" data-foco="cp-subir:' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + esc(t('cp.subir')) + '" aria-label="' + esc(t('cp.subir') + ': ' + c.nome) + '">↑</button>' +
               '<button class="btn seta" data-a="cp-descer" data-i="' + i + '" data-foco="cp-descer:' + i + '"' + (i === E.companions.length - 1 ? ' disabled' : '') + ' title="' + esc(t('cp.descer')) + '" aria-label="' + esc(t('cp.descer') + ': ' + c.nome) + '">↓</button></span>' : '';
             return (
-              '<article class="cartao-cp' + (fora ? ' fora' : '') + (companionEmEdicao === i ? ' editando' : '') + '">' +
+              '<article class="cartao-cp' + (fora ? ' fora' : '') + (c.entrada === 'andamento' ? ' andamento' : '') + (companionEmEdicao === i ? ' editando' : '') + '">' +
               '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
               '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
               (l && l.tierFinal != null
@@ -2060,8 +2060,8 @@ function renderCompanions() {
               (c.perk ? '<span class="marca grat">' + esc(t('cp.perk.' + c.perk)) + '</span>' : '') + '</div>' +
               '<p class="resumo">' + esc(t('cp.resumo', c.obra || '-', c.tier, t('cp.entrada.' + c.entrada), t('cp.papel.' + c.papel))) + (c.de ? ' ' + esc(t('cp.deMestre', c.de)) : '') + (c.perk ? ' ' + esc(t('cp.comPerk', t('cp.perk.' + c.perk))) : '') + (c.estado === 'vendida' ? ' ' + esc(t('cp.vendidaTxt')) : '') + '</p>' +
               perksNoCartao(c, i) +
+              situacaoDaCaptura(c, i) +
               '<div class="cp-rodape"><span class="preco numero">' + esc(valores) + '</span><div class="controles">' +
-              (c.entrada === 'andamento' ? '<button class="btn mini primario" data-a="cp-concluir-captura" data-i="' + i + '" data-foco="cp-concluir-captura:' + i + '" title="' + esc(t('cp.concluirCapturaDica')) + '" aria-label="' + esc(t('cp.concluirCaptura') + ': ' + c.nome) + '">' + svgIcone('ok') + esc(t('cp.concluirCaptura')) + '</button>' : '') +
               '<button class="btn mini" data-a="cp-editar" data-i="' + i + '" data-foco="cp-editar:' + i + '">' + svgIcone('editar') + esc(t('cp.editar')) + '</button>' +
               '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '" aria-label="' + esc(t('op.remover') + ': ' + c.nome) + '">' + svgIcone('lixeira') + esc(t('op.remover')) + '</button></div></div></article>'
             );
@@ -2073,6 +2073,15 @@ function renderCompanions() {
   );
 }
 let mensagemCompanion = '';
+
+// Situação da captura direto no cartão, sem abrir o Editar: Capturada (os créditos entram no saldo) ou Em andamento
+// (só o valor previsto aparece). Só para quem entrou por Captura ou Captura em andamento.
+function situacaoDaCaptura(c, i) {
+  if (c.entrada !== 'captura' && c.entrada !== 'andamento') return '';
+  const chip = (x) => '<button class="chip-filtro" data-a="cp-captura" data-i="' + i + '" data-v="' + x + '" data-foco="cp-captura:' + i + ':' + x + '" aria-pressed="' + (c.entrada === x ? 'true' : 'false') + '">' + esc(t('cp.capt.' + x)) + '</button>';
+  return '<div class="cp-captura filtros" role="group" aria-label="' + esc(t('cp.capturaSituacao') + ': ' + c.nome) + '" title="' + esc(t('cp.capturaSituacaoDica')) + '">' +
+    '<span class="filtros-rotulo">' + esc(t('cp.capturaSituacao')) + '</span>' + chip('captura') + chip('andamento') + '</div>';
+}
 
 // Selo de tier da companion ganha: do tier com que ela veio até o tier de hoje (com os Waifu Perks), como "T9 → T10".
 function seloDeTierGanho(c, l) {
@@ -5244,7 +5253,15 @@ function aoClicar(ev) {
       } else { mensagemMeus = { erro: true, texto: t('codigo.colarFalhou') }; renderizarTudo(); }
       break;
     case 'cp-cancelar': companionEmEdicao = null; companionGanhaEmEdicao = null; mensagemCompanion = ''; renderizarTudo(); break;
-    case 'cp-concluir-captura': concluirCaptura(i); break;
+    // Situação da captura direto no cartão: em andamento (só previsto) ou capturada (entra no saldo).
+    case 'cp-captura': {
+      const v = el.getAttribute('data-v');
+      aplicar((e) => {
+        const c = e.companions[i];
+        if (c && ['captura', 'andamento'].includes(c.entrada) && ['captura', 'andamento'].includes(v)) e.companions[i] = { ...c, entrada: v };
+      });
+      break;
+    }
     case 'cp-editar': companionEmEdicao = i; companionGanhaEmEdicao = null; renderizarTudo(); break;
     case 'ganho-editar': companionEmEdicao = null; mensagemCompanion = ''; companionGanhaEmEdicao = { de: el.getAttribute('data-de'), i, k: parseInt(el.getAttribute('data-k'), 10) }; renderizarTudo(); window.scrollTo(0, 0); break;
     case 'cp-remover': wpListaToda = -1; aplicar((e) => e.companions.splice(i, 1)); break;
@@ -5317,14 +5334,6 @@ function salvarCompanion() {
     else e.companions.push(novo);
   });
   renderizarTudo();
-}
-
-// Captura em andamento que terminou: a entrada vira Captura e os créditos (e IMG) previstos entram no saldo.
-function concluirCaptura(i) {
-  if (!E.companions[i] || E.companions[i].entrada !== 'andamento') return;
-  aplicar((e) => {
-    if (e.companions[i] && e.companions[i].entrada === 'andamento') e.companions[i] = { ...e.companions[i], entrada: 'captura' };
-  });
 }
 
 // Edita uma companion ganha em missão ou PvP: a mudança vai para o item da missão ou da luta, que é o registro dela.

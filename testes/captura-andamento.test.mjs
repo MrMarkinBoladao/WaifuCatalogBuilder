@@ -83,11 +83,15 @@ test('texto da build: a entrada volta igual ao importar, em português e em ingl
   assert.deepEqual(importarTexto(en, D).estado.companions.map((c) => c.entrada), ['captura', 'andamento', 'andamento']);
 });
 
-test('na aba Companions: opção no Como entrou, valor previsto no cartão e botão para concluir', () => {
+test('na aba Companions: opção no Como entrou, valor previsto e situação da captura direto no cartão', () => {
   const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
   assert.equal((fonte.match(/\['compra', 'captura', 'andamento', 'gratis', 'origem', 'yeet'\]/g) || []).length, 2, 'na lista do formulário e na entrada lembrada');
-  assert.match(fonte, /data-a="cp-concluir-captura"/);
-  assert.match(fonte, /case 'cp-concluir-captura': concluirCaptura\(i\)/);
-  assert.match(fonte, /entrada: 'captura' \}/);
+  const cartao = fonte.slice(fonte.indexOf('function situacaoDaCaptura('), fonte.indexOf('\n}\n', fonte.indexOf('function situacaoDaCaptura(')));
+  assert.match(cartao, /if \(c\.entrada !== 'captura' && c\.entrada !== 'andamento'\) return '';/, 'só para captura e em andamento');
+  assert.match(cartao, /data-a="cp-captura"[^\n]*aria-pressed/);
+  assert.match(cartao, /chip\('captura'\) \+ chip\('andamento'\)/);
+  assert.match(fonte, /perksNoCartao\(c, i\) \+\s*situacaoDaCaptura\(c, i\) \+/, 'no cartão, sem abrir o Editar');
+  assert.match(fonte, /case 'cp-captura': \{\n\s*const v = el\.getAttribute\('data-v'\);/);
+  assert.ok(!fonte.includes('cp-concluir-captura'), 'sem o botão antigo');
   assert.match(fonte, /t\('cp\.previsto'/);
 });

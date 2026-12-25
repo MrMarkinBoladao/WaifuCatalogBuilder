@@ -559,6 +559,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .cartao-cp .resumo { margin: 0; font-size: .84rem; }
 .cp-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
 .cp-rodape .controles { margin: 0; gap: 6px; }
+.cartao-cp.andamento { border-left: 4px solid var(--accent); }
+.cp-captura { margin: 4px 0 8px; }
 .cp-perks { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
 .cp-perks-titulo { margin: 0; font-size: .84rem; font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cp-perks .campo { margin: 0; min-width: 0; }
