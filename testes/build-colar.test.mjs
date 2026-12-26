@@ -62,3 +62,29 @@ test('compra e cópia grátis da mesma Defense saem numa linha só; o que só ve
     assert.deepEqual(ls.filter((x) => x.startsWith('Body Tune-Up')).map((x) => x.replace(/ \[\d+\]$/, '')), ['Body Tune-Up free (from IT’S ALIVE)'], idioma);
   }
 });
+
+test('ordem do texto: a build, depois a campanha (Worlds, missões, PvP, salário), depois o dinheiro (empréstimo, saldo, avisos)', async () => {
+  const { fecharMesDoContrato } = await import('../fonte/motor.js');
+  const { importarDoInteractive } = await import('../fonte/interactive.js');
+  const { estadoMedio } = await import('./exemplos.mjs');
+  let e = estadoMedio();
+  e.chargenEncerrado = true;
+  e.emprestimos = [{ descricao: 'Banco', valor: 100 }, { descricao: 'Pagamento', valor: -30 }];
+  e.batalhasPvp = [{ nome: 'Invasão do Kai', tipo: 'invasao', resultado: 'vitoria', creditos: 30 }];
+  e.missoes = [{ nome: 'Feita', local: 'Kanto', creditos: 40, escopo: 'quick', categoria: 'Retrievals' }];
+  e.ajustes = [{ descricao: 'Bonus', valor: 50 }];
+  e.mundosVisitados = [{ mundo: 'Fairy Tail', condicao: "Hundred Years' Quest", dr: 8 }];
+  for (let i = 0; i < 2; i++) e = fecharMesDoContrato(e, dados);
+  const R = calcular(e, dados);
+  const s = gerarBuildColar(R);
+  const titulos = ['\nIntensity [', '\nOrigin\n', '\nCompanions\n', '\nWorlds\n', '\nMission Rewards\n', '\nPvP Rewards\n', '\nContractor Salary: ', '\nLoans\nLoan balance: ', '\nSpecific credit modifiers\n', '\nFinal balance ', '\nWarnings\n'];
+  const pos = titulos.map((x) => s.indexOf(x));
+  assert.ok(pos.every((p, k) => p > 0 && (k === 0 || p > pos[k - 1])), titulos.map((x, k) => x.trim() + ' ' + pos[k]).join(' | '));
+  assert.ok(s.indexOf('Loan balance') > s.indexOf('Companions'), 'o saldo devedor saiu do cabeçalho');
+  // Os saldos entre colchetes continuam corridos de cima para baixo e terminam no saldo final.
+  const saldos = [...s.matchAll(/\[(-?\d+)\](?: \(owed \d+\))?$/gm)].map((m) => Number(m[1]));
+  assert.equal(saldos[saldos.length - 1], R.conferencia.saldoFinal);
+  // A importação lê na ordem nova o que já lia antes (os mundos e o tempo de contrato, aqui).
+  const im = importarDoInteractive(s, dados).estado;
+  assert.deepEqual([im.mundosVisitados.length, im.mesesDeContrato, im.chargenEncerrado], [1, 2, true]);
+});
