@@ -117,5 +117,5 @@ test('Caderno: botão "Estou aqui" em cada mundo e a lista de mundos disponívei
   assert.match(fonteUi, /case 'visita-aqui':/);
   assert.match(fonteUi, /fixarMundoAtual\(e\); e\.mundosVisitados\.push/);
   const idiomas = readFileSync(new URL('../fonte/idiomas.js', import.meta.url), 'utf8');
-  for (const k of ['caderno.mundosDisponiveis', 'caderno.estouAqui', 'caderno.estouAquiEm', 'caderno.voceEstaAqui', 'caderno.voltarPede']) assert.equal((idiomas.match(new RegExp("'" + k.replace('.', '\\.') + "'", 'g')) || []).length, 2, k);
+  for (const k of ['caderno.mundosDisponiveis', 'caderno.estouAqui', 'caderno.estouAquiEm', 'caderno.voceEstaAqui']) assert.equal((idiomas.match(new RegExp("'" + k.replace('.', '\\.') + "'", 'g')) || []).length, 2, k);
 });

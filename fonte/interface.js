@@ -3126,10 +3126,8 @@ function renderCaderno() {
     return '<li' + (aqui ? ' class="atual"' : '') + '>' + esc(m.mundo || t('caderno.semMundo')) + (m.condicao ? ' <span class="dica">' + esc(m.condicao) + '</span>' : '') + (m.dr ? ' <span class="ficha dr">DR ' + m.dr + '</span>' : '') + extra +
       (aqui ? ' <span class="ficha bom">' + esc(t('caderno.voceEstaAqui')) + '</span>' : ' <button class="btn mini" data-a="visita-aqui" data-i="' + k + '" aria-label="' + esc(t('caderno.estouAquiEm', m.mundo || t('caderno.semMundo'))) + '">' + esc(t('caderno.estouAqui')) + '</button>');
   };
-  const voltou = kAtual < E.mundosVisitados.length && !((R.posse || {})['outros-perks/we-will-meet-again'] > 0);
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.mundos')) + '</h2>' +
     '<p>' + esc(t('caderno.mundoAtual')) + ' <b>' + esc(atual.mundo || t('caderno.semMundo')) + '</b>' + (atual.condicao ? ' <span class="dica">' + esc(atual.condicao) + '</span>' : '') + (atual.dr ? ' <span class="ficha dr">DR ' + atual.dr + '</span>' : '') + '</p>' +
-    (voltou ? '<p class="dica">' + esc(t('caderno.voltarPede')) + '</p>' : '') +
     '<h3>' + esc(t('caderno.mundosDisponiveis')) + '</h3>' +
     '<ol class="lista-meus">' + itemDeMundo({ mundo: E.mundo, condicao: E.condicao, dr: E.dr }, 0, ' <span class="dica">' + esc(t('caderno.inicial')) + '</span>') + '</li>' +
     E.mundosVisitados.map((m, i) => itemDeMundo(m, i + 1, '') +
