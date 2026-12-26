@@ -430,17 +430,6 @@ export function gerarBuildColar(r, opcoes = {}) {
   const mesesNoSalario = rs.salario && rs.salario.mesesFechados > 0 ? rs.salario.mesesFechados : 0;
   if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias && mesesNoSalario < 6 ? ', 180+ days have passed' : ''));
   if (rs.emprestimo > 0) out.push('Loan +' + rs.emprestimo + ' [' + (c.budgetInicial + rs.emprestimo) + ']');
-  // Saldo devedor, limite e a regra dos juros (Loans, Cash Still Rules, Interest Enforced), para a LLM seguir a conta.
-  const temEmprestimo = (rs.saldoDevedor || 0) > 0 || r.blocos.some((b) => b.categoria === 'emprestimos');
-  if (temEmprestimo) {
-    const regra = rs.regraDeJuros || {};
-    const partes = [String(rs.jurosPor30Dias).replace(/\.0$/, '') + '% interest every 30 days on the current amount owed'];
-    if (rs.jurosTodoMes) partes.push('Interest Enforced: charged every month, even after payments');
-    else partes.push('no interest for a month if it is less than half of what was paid toward the principal that month');
-    if (regra.cashStillRulesRecomprada) partes.push('Cash Still Rules bought back');
-    if (regra.interestEnforcedRecomprada) partes.push('Interest Enforced bought back');
-    out.push('Loan balance: owed ' + rs.saldoDevedor + (rs.limiteEmprestimoAtual != null ? ' of a ' + rs.limiteEmprestimoAtual + ' limit' : '') + (rs.limiteEmprestimoAtual != null && rs.saldoDevedor > rs.limiteEmprestimoAtual ? ' (overcapped: no new loans)' : '') + '; ' + partes.join('; ') + (rs.mesesDoEmprestimo || rs.pagoNoMes ? '; paid toward the principal this month: ' + rs.pagoNoMes : ''));
-  }
   out.push('');
   out.push('Intensity [' + rs.intensity + ']');
   // O DR X troca a base da Intensity (1) por 6; sem esta linha as opções não somam o número do cabeçalho.
@@ -477,13 +466,14 @@ export function gerarBuildColar(r, opcoes = {}) {
     parNaOrigem = true;
     out.push(SECAO.origens || 'Origin', linhaParceiraDrxNaOrigem(parDrx), '');
   };
-  for (const b of r.blocos) {
+  // Um bloco de linhas do livro (compras, missões, lutas, empréstimos...). semTitulo: o título já saiu.
+  const empurraBloco = (b, semTitulo) => {
     const linhasDoBloco = parDrx && b.categoria === 'companions' ? b.linhas.filter((l) => l !== parDrx) : b.linhas;
-    if (!linhasDoBloco.length) continue;
+    if (!linhasDoBloco.length) return;
     if (b.categoria !== 'origens') empurraParSemOrigem();
-    if (b.categoria === 'origens-parceiro' && blocoParceiro) continue; // já saiu junto da origem do contractor
+    if (b.categoria === 'origens-parceiro' && blocoParceiro) return; // já saiu junto da origem do contractor
     if (b.categoria !== 'origens' && b.categoria !== 'origens-parceiro') empurraEquipe();
-    out.push(SECAO[b.categoria] || b.titulo);
+    if (!semTitulo) out.push(SECAO[b.categoria] || b.titulo);
     if (b.categoria === 'origens') {
       if (rs.tierContractor) out.push('Contractor tier: T' + rs.tierContractor);
       // Tier atual (Pessoas e tags, passo 3) do contractor e do parceiro: "Contractor current tier: T6 → T8".
@@ -494,7 +484,7 @@ export function gerarBuildColar(r, opcoes = {}) {
       if (blocoParceiro) {
         out.push(...origensDoCasalColar(b.linhas, blocoParceiro.linhas, rs, parPrimeiro));
         out.push('');
-        continue;
+        return;
       }
       if (parDrx && parPrimeiro) out.push(linhaParceiraDrxNaOrigem(parDrx));
     }
@@ -534,18 +524,21 @@ export function gerarBuildColar(r, opcoes = {}) {
     if (parDrx && b.categoria === 'origens' && !parPrimeiro) out.push(linhaParceiraDrxNaOrigem(parDrx));
     if (b.categoria === 'bindings' && rs.tempest) out.push(linhaTempestColar(rs.tempest));
     out.push('');
-  }
+  };
+  // Ordem do texto (pedido do Marcos): a build (cabeçalho, Intensity, compras, Couple's Account, verbas do DR X), a
+  // campanha (Worlds, Mission Rewards, PvP Rewards, salário) e o dinheiro (empréstimo, modificadores, buybacks, saldo
+  // final, avisos). Os blocos de dinheiro seguem a ordem do livro, então os saldos entre colchetes continuam corridos.
+  const DA_CAMPANHA = new Set(['missoes', 'batalhas-pvp', 'emprestimos', 'ajustes', 'recompras']);
+  const blocoDe = (cat) => r.blocos.find((b) => b.categoria === cat);
+  for (const b of r.blocos) if (!DA_CAMPANHA.has(b.categoria)) empurraBloco(b);
   empurraParSemOrigem();
   empurraEquipe();
+  const casal = blocoParceiro || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
+  if (casal) out.push(...resumoDoCasalColar(r, rs), '');
   // As verbas do DR X só valem para montar a build: com o chargen encerrado o bloco sai, e até os 7 dias a sobra da
   // criação aparece travada no saldo final (a importação lê a trava; sem ela, os 7 dias passaram).
   if (rs.drx && !rs.chargenEncerrado) out.push(...resumoDrxColar(r, rs), '');
-  const casal = blocoParceiro || rs.drx || r.intensity.linhas.some((l) => /^Couple.s Account \(Cooperative\)$/i.test(String(l.nome || '')));
-  if (casal) out.push(...resumoDoCasalColar(r, rs), '');
-  // Contractor Salary e Tempo de contrato (Caderno), perto do saldo: o tempo em anos e meses, o salário dos meses
-  // fechados e o bônus de captura somado, sem nomes nem uma linha por mês.
-  if (rs.chargenEncerrado && rs.salario && rs.salario.mesesFechados > 0) out.push(...salarioColar(rs.salario), '');
-  // Bloco Worlds, logo antes do saldo: onde o contractor está (botão "Estou aqui" do Caderno) e, embaixo, os mundos
+  // Bloco Worlds: onde o contractor está (botão "Estou aqui" do Caderno) e, embaixo, os mundos
   // disponíveis na ordem em que foram abertos, o inicial primeiro. Só aparece depois do primeiro mundo novo.
   if (rs.mundosVisitados && rs.mundosVisitados.length) {
     const nomeDoMundo = (m) => (m.mundo || '?') + (m.condicao ? ' (' + m.condicao + ')' : '') + (Number.isInteger(m.dr) ? ' [DR ' + m.dr + ']' : '');
@@ -555,6 +548,32 @@ export function gerarBuildColar(r, opcoes = {}) {
     for (const m of rs.mundosVisitados) out.push('- ' + nomeDoMundo(m));
     out.push('');
   }
+  // A campanha: missões e lutas de PvP, depois o salário e o tempo de contrato.
+  for (const cat of ['missoes', 'batalhas-pvp']) if (blocoDe(cat)) empurraBloco(blocoDe(cat));
+  // Contractor Salary e Tempo de contrato (Caderno), perto do saldo: o tempo em anos e meses, o salário dos meses
+  // fechados e o bônus de captura somado, sem nomes nem uma linha por mês.
+  if (rs.chargenEncerrado && rs.salario && rs.salario.mesesFechados > 0) out.push(...salarioColar(rs.salario), '');
+  let linhaSaldoDevedor = null;
+  // Saldo devedor, limite e a regra dos juros (Loans, Cash Still Rules, Interest Enforced), para a LLM seguir a conta.
+  const temEmprestimo = (rs.saldoDevedor || 0) > 0 || r.blocos.some((b) => b.categoria === 'emprestimos');
+  if (temEmprestimo) {
+    const regra = rs.regraDeJuros || {};
+    const partes = [String(rs.jurosPor30Dias).replace(/\.0$/, '') + '% interest every 30 days on the current amount owed'];
+    if (rs.jurosTodoMes) partes.push('Interest Enforced: charged every month, even after payments');
+    else partes.push('no interest for a month if it is less than half of what was paid toward the principal that month');
+    if (regra.cashStillRulesRecomprada) partes.push('Cash Still Rules bought back');
+    if (regra.interestEnforcedRecomprada) partes.push('Interest Enforced bought back');
+    linhaSaldoDevedor = 'Loan balance: owed ' + rs.saldoDevedor + (rs.limiteEmprestimoAtual != null ? ' of a ' + rs.limiteEmprestimoAtual + ' limit' : '') + (rs.limiteEmprestimoAtual != null && rs.saldoDevedor > rs.limiteEmprestimoAtual ? ' (overcapped: no new loans)' : '') + '; ' + partes.join('; ') + (rs.mesesDoEmprestimo || rs.pagoNoMes ? '; paid toward the principal this month: ' + rs.pagoNoMes : '');
+  }
+  // O dinheiro: o saldo devedor e a regra dos juros, os empréstimos e pagamentos depois do chargen, os modificadores
+  // de crédito e os Intensity Buybacks.
+  const blocoEmprestimos = blocoDe('emprestimos');
+  if (linhaSaldoDevedor) {
+    out.push(SECAO.emprestimos, linhaSaldoDevedor);
+    if (blocoEmprestimos && blocoEmprestimos.linhas.length) empurraBloco(blocoEmprestimos, true);
+    else out.push('');
+  } else if (blocoEmprestimos) empurraBloco(blocoEmprestimos);
+  for (const cat of ['ajustes', 'recompras']) if (blocoDe(cat)) empurraBloco(blocoDe(cat));
   const travado = rs.drx && rs.chargenEncerrado && !rs.drx.seteDias ? rs.drx.reservado || 0 : 0;
   // Até os 7 dias: o saldo total (o mesmo do último colchete) e, entre parênteses, quanto dele é a sobra travada
   // ("Final balance 1736 (1185 locked)"). Pelo livro só os créditos esperam ("any leftover credits"); os IMG Tickets
