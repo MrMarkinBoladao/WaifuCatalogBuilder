@@ -227,6 +227,8 @@ export function importarDoInteractive(texto, dados) {
     // e não trazia a lista: ele só passa, como passava.
     if ((m = t.match(/^Current World:\s*(.*)$/))) { if (!/—\s*worlds visited:/i.test(m[1])) mundoAtualNoTexto = m[1].trim(); continue; }
     if (/^Available worlds:$/i.test(t)) { modo = 'mundos'; mundosNoTexto = []; continue; }
+    // Título do bloco Worlds, perto do saldo (antes, as duas linhas ficavam no cabeçalho, sem título).
+    if (/^Worlds$/.test(t)) { secao = null; modo = null; continue; }
     if (/^Start mode:\s*Danger Rating X\b/i.test(t)) { estado.drx = true; continue; }
     if ((m = t.match(/^Contractor:\s*(.+)$/))) { nomeDoContractorNoTexto = m[1].trim(); continue; }
     if ((m = t.match(RX_INT.budget))) { budgetInteractive = Number(m[1]); continue; }

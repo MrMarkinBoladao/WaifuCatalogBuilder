@@ -429,16 +429,6 @@ export function gerarBuildColar(r, opcoes = {}) {
   // ou mais de contrato: com ele, os meses já dizem isso (e a importação refaz a caixinha por eles).
   const mesesNoSalario = rs.salario && rs.salario.mesesFechados > 0 ? rs.salario.mesesFechados : 0;
   if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias && mesesNoSalario < 6 ? ', 180+ days have passed' : ''));
-  // Onde o contractor está (botão "Estou aqui" do Caderno) e, embaixo, os mundos disponíveis na ordem em que foram
-  // abertos, o inicial primeiro. Só aparece depois do primeiro mundo novo.
-  if (rs.mundosVisitados && rs.mundosVisitados.length) {
-    const nomeDoMundo = (m) => (m.mundo || '?') + (m.condicao ? ' (' + m.condicao + ')' : '') + (Number.isInteger(m.dr) ? ' [DR ' + m.dr + ']' : '');
-    const atual = rs.mundoAtual || rs.mundosVisitados[rs.mundosVisitados.length - 1];
-    out.push('Current World: ' + nomeDoMundo(atual));
-    out.push('Available worlds:');
-    out.push('- ' + nomeDoMundo({ mundo: rs.mundo, condicao: rs.condicao, dr: rs.dr }) + ' — starting world');
-    for (const m of rs.mundosVisitados) out.push('- ' + nomeDoMundo(m));
-  }
   if (rs.emprestimo > 0) out.push('Loan +' + rs.emprestimo + ' [' + (c.budgetInicial + rs.emprestimo) + ']');
   // Saldo devedor, limite e a regra dos juros (Loans, Cash Still Rules, Interest Enforced), para a LLM seguir a conta.
   const temEmprestimo = (rs.saldoDevedor || 0) > 0 || r.blocos.some((b) => b.categoria === 'emprestimos');
@@ -555,6 +545,16 @@ export function gerarBuildColar(r, opcoes = {}) {
   // Contractor Salary e Tempo de contrato (Caderno), perto do saldo: o tempo em anos e meses, o salário dos meses
   // fechados e o bônus de captura somado, sem nomes nem uma linha por mês.
   if (rs.chargenEncerrado && rs.salario && rs.salario.mesesFechados > 0) out.push(...salarioColar(rs.salario), '');
+  // Bloco Worlds, logo antes do saldo: onde o contractor está (botão "Estou aqui" do Caderno) e, embaixo, os mundos
+  // disponíveis na ordem em que foram abertos, o inicial primeiro. Só aparece depois do primeiro mundo novo.
+  if (rs.mundosVisitados && rs.mundosVisitados.length) {
+    const nomeDoMundo = (m) => (m.mundo || '?') + (m.condicao ? ' (' + m.condicao + ')' : '') + (Number.isInteger(m.dr) ? ' [DR ' + m.dr + ']' : '');
+    const atual = rs.mundoAtual || rs.mundosVisitados[rs.mundosVisitados.length - 1];
+    out.push('Worlds', 'Current World: ' + nomeDoMundo(atual), 'Available worlds:');
+    out.push('- ' + nomeDoMundo({ mundo: rs.mundo, condicao: rs.condicao, dr: rs.dr }) + ' — starting world');
+    for (const m of rs.mundosVisitados) out.push('- ' + nomeDoMundo(m));
+    out.push('');
+  }
   const travado = rs.drx && rs.chargenEncerrado && !rs.drx.seteDias ? rs.drx.reservado || 0 : 0;
   // Até os 7 dias: o saldo total (o mesmo do último colchete) e, entre parênteses, quanto dele é a sobra travada
   // ("Final balance 1736 (1185 locked)"). Pelo livro só os créditos esperam ("any leftover credits"); os IMG Tickets

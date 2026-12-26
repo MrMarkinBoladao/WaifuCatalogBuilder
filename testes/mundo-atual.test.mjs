@@ -64,13 +64,18 @@ test('adicionar um mundo não muda o atual; tirar um mundo mantém a marca no me
 test('Copiar build: mundo atual e, embaixo, os mundos disponíveis', () => {
   const s = gerarBuildColar(calcular(build(2), D));
   assert.ok(s.includes([
+    '',
+    'Worlds',
     "Current World: Fairy Tail (Hundred Years' Quest) [DR 8]",
     'Available worlds:',
     '- My Hero Academia (Start of canon) [DR 5] — starting world',
     '- Real Life/History (19th century and earlier (no crisis)) [DR 3]',
     "- Fairy Tail (Hundred Years' Quest) [DR 8]",
     '- Akame ga Kill! [DR 6]',
-  ].join('\n') + '\n'), s);
+    '',
+    'Final balance ',
+  ].join('\n')), s);
+  assert.ok(s.startsWith('Contractor: Marcos\nStarting World: My Hero Academia (Start of canon) [DR 5]\nStarting budget '), 'cabeçalho só com o mundo inicial');
   assert.ok(!/worlds visited/.test(s));
   assert.ok(!/Current World|Available worlds/.test(gerarBuildColar(calcular(estadoVazio(), D))), 'sem mundo novo, nada muda');
 });
@@ -82,6 +87,12 @@ test('Copiar build volta pela importação com a lista e o mundo atual', () => {
     assert.deepEqual(im.mundosVisitados, build().mundosVisitados);
     assert.equal(im.mundoAtual, k);
   }
+  // Formato da versão anterior, com as duas linhas no cabeçalho, sem o título Worlds.
+  const antes = 'Starting World: My Hero Academia (Start of canon) [DR 5]\nStarting budget 225\nChargen finished\nCurrent World: Fairy Tail (Hundred Years\' Quest) [DR 8]\nAvailable worlds:\n- My Hero Academia (Start of canon) [DR 5] — starting world\n- Real Life/History (19th century and earlier (no crisis)) [DR 3]\n- Fairy Tail (Hundred Years\' Quest) [DR 8]\n- Akame ga Kill! [DR 6]\n\nFinal balance 225\n';
+  const ra = importarDoInteractive(antes, D);
+  assert.deepEqual(ra.estado.mundosVisitados, build().mundosVisitados);
+  assert.equal(ra.estado.mundoAtual, 2);
+  assert.deepEqual(ra.fora, []);
   // Formato antigo: a linha do mundo atual só passa (não havia lista), e a build abre igual.
   const velho = 'Contractor: Marcos\nStarting World: My Hero Academia [DR 5]\nStarting budget 225\nChargen finished\nCurrent World: Akame ga Kill! [DR 6] — worlds visited: 4\n\nFinal balance 225\n';
   const r = importarDoInteractive(velho, D);

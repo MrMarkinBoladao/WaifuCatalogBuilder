@@ -277,14 +277,15 @@ Limite de empréstimo atual: 300
 - **Specific credit modifiers:** `valor` positivo é crédito ganho; negativo é gasto (juros cobrados entram aqui). `img` (opcional) é IMG ganho (positivo) ou gasto (negativo), e entra no saldo de IMG da `Conferência`. `troca de IMG` marca a troca de IMG por créditos (regras-basicas.md#tiers-imaginários): só depois do chargen, `valor` tem de ser `img` × 1000 (o câmbio de `economia.json`), e a troca não pode deixar o saldo de IMG negativo; senão, `[ERRO]`.
 - **Mundos visitados:** cada mundo novo sobe o limite de empréstimo em 100, até 5.000. O mundo inicial e um mundo repetido não contam.
   - `Mundo atual: N` (em inglês `Current world: N`): onde o contractor está, marcado com o botão **Estou aqui** do Caderno. `N` é a posição na lista acima, contando de 1; `0` é o mundo inicial. Adicionar um mundo novo não muda o atual. Sem a linha (texto de antes do botão), o último mundo da lista é o atual.
-  - Na build de colar, depois de `Chargen finished`, só com algum mundo novo:
+  - Na build de colar, no bloco `Worlds`, logo antes de `Final balance` (depois do bloco do salário, quando há), só com algum mundo novo; o cabeçalho continua só com `Starting World`:
     ```
+    Worlds
     Current World: Fairy Tail (Hundred Years' Quest) [DR 8]
     Available worlds:
     - My Hero Academia (Start of canon) [DR 5] — starting world
     - Fairy Tail (Hundred Years' Quest) [DR 8]
     ```
-    A importação lê a lista e o mundo atual de volta (a condição entre parênteses é separada pela lista dos World Ratings). A linha da versão anterior (`Current World: ... — worlds visited: 4`) só passa.
+    A importação lê a lista e o mundo atual de volta (a condição entre parênteses é separada pela lista dos World Ratings), também da versão que punha as duas linhas no cabeçalho, sem o título. A linha mais antiga (`Current World: ... — worlds visited: 4`) só passa.
 - **Meses de contrato** (Resumo, em inglês `Contract months`): meses de 30 dias fechados desde o chargen no Tempo de contrato do Caderno. Com 6 meses fechados ou mais, os 180 dias do Intensity Buybacks contam sozinhos (venha a contagem do botão, do campo de correção, de save antigo ou da importação), e a caixinha aparece marcada e travada. Essa marca não é guardada: se a contagem cair abaixo de 6, ela sai; a linha `180 dias como contractor: passaram` só aparece quando a caixinha foi marcada à mão. A build de colar mostra o tempo no bloco do salário, perto do saldo final (abaixo); a linha do chargen não muda. A importação da build de colar lê esse bloco e também a linha `Contract month 4 (3 months since chargen)` da versão anterior.
 - **Contractor Salary** (regras-basicas.md#Contractor Salary): 10.000 USD por mês fechado e o bônus de captura, a soma dos preços de tabela das capturas de cada mês (tier X, Y e Z pela troca do IMG, 1 IMG = 1.000 créditos; só nesta conta, 1 crédito = 100 USD), com os Waifu Perks que a pessoa tinha quando o mês fechou (os perks *earned*). É dinheiro, fora do saldo de créditos. Contam as companions com `entrada captura` (qualquer `estado`) e as companions de uma invasão ou contra-invasão vencida no diário de PvP; compradas, recompensas de missão, clones de PvP e capturas em andamento não. O botão Fechar o mês põe cada captura que ainda não entrou num mês no mês que fecha, com o valor de agora (um Waifu Perk posto depois numa pessoa já contada não entra):
   - na linha da companion: `mes-do-bonus N | bonus V` (o mês fechado e o valor em créditos), antes de `saldo`. Em inglês: `bonus-month N | bonus V`.
