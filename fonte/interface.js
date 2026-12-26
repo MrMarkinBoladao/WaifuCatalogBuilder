@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato, ordemDosContractors, moverContractor, ordemSemMembro } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato, ordemDosContractors, moverContractor, ordemSemMembro, indiceDoMundoAtual } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -243,11 +243,27 @@ function aoMudarEndereco() {
   voltarARolagem(enderecoAtual());
 }
 
+// Adicionar um mundo novo não muda onde o contractor está: antes, um save sem marca (o último mundo era o atual)
+// ganha a marca no mundo em que estava.
+function fixarMundoAtual(e) {
+  e.mundoAtual = indiceDoMundoAtual(e);
+}
+
+// Tirar um mundo da lista mantém a marca no mesmo mundo; tirar o mundo atual põe a marca no mundo de antes dele.
+function removerMundoVisitado(e, i) {
+  if (!(Number.isInteger(i) && i >= 0 && i < e.mundosVisitados.length)) return;
+  const k = indiceDoMundoAtual(e);
+  e.mundosVisitados.splice(i, 1);
+  e.mundoAtual = k > i ? k - 1 : k;
+}
+
 function normalizarEstado(e) {
   const base = estadoVazio();
   const out = Object.assign(base, e || {});
   for (const k of ['intensity', 'compras', 'companions', 'arquetipos', 'missoes', 'emprestimos', 'ajustes', 'recompras', 'mundosVisitados', 'equipe', 'batalhasPvp']) if (!Array.isArray(out[k])) out[k] = [];
   out.batalhasPvp = out.batalhasPvp.filter((b) => b && typeof b === 'object');
+  // Onde o contractor está (Caderno). Sem marca (null), o último mundo da lista é o atual, como era antes do botão.
+  if (!(Number.isInteger(out.mundoAtual) && out.mundoAtual >= 0 && out.mundoAtual <= out.mundosVisitados.length)) out.mundoAtual = null;
   delete out.pvpNaHistoria;
   if (!out.origemParceiro || typeof out.origemParceiro !== 'object' || Array.isArray(out.origemParceiro)) out.origemParceiro = null;
   out.equipe = out.equipe.filter((m) => m && typeof m === 'object');
@@ -2544,7 +2560,7 @@ function renderMissoes() {
   if (ed) {
     h += '<div class="editor-meu"><h3>' + esc(missaoEmEdicao === -1 ? t('missoes.nova') : t('missoes.editar', ed.nome)) + '</h3><div class="formulario">' +
       campoTexto('mi-nome', t('missoes.nome'), ed.nome, ' largo') +
-      campoTexto('mi-local', t('missoes.local'), ed.local == null ? (E.mundosVisitados.length ? E.mundosVisitados[E.mundosVisitados.length - 1].mundo : E.mundo) : ed.local) +
+      campoTexto('mi-local', t('missoes.local'), ed.local == null ? localPadraoDeMissao() : ed.local) +
       campoLista('mi-escopo', t('missoes.escopo'), ESCOPOS_MISSAO.map((x) => [x, t('missoes.escopo.' + x)]), ed.escopo || 'quick') +
       campoLista('mi-categoria', t('missoes.categoria'), [['', '—']].concat(CATEGORIAS_MISSAO.map((x) => [x, x])), ed.categoria || '') +
       '<p class="dica largo" id="mi-categoria-dica">' + esc(ed.categoria ? t('missoes.cat.' + chaveCategoria(ed.categoria)) : t('missoes.categoriaDica')) + '</p>' +
@@ -2808,8 +2824,14 @@ function salvarMissao() {
 
 let missoesLote = null; // { linhas: [...], colar: '', todas: {...} } ou null
 
+// O mundo onde o contractor está (botão "Estou aqui" do Caderno).
+function nomeDoMundoAtual() {
+  const k = indiceDoMundoAtual(E);
+  return (k > 0 ? E.mundosVisitados[k - 1].mundo : E.mundo) || '';
+}
+
 function localPadraoDeMissao() {
-  return E.mundosVisitados.length ? E.mundosVisitados[E.mundosVisitados.length - 1].mundo : E.mundo || '';
+  return nomeDoMundoAtual();
 }
 
 function abrirLoteDeMissoes() {
@@ -3095,11 +3117,22 @@ function renderCaderno() {
   h += '</div>';
 
   // Mundos
-  const atual = rs.mundosVisitados.length ? rs.mundosVisitados[rs.mundosVisitados.length - 1] : { mundo: E.mundo, condicao: E.condicao, dr: E.dr };
+  // Mundo atual: o que o contractor marcou com "Estou aqui" (sem marca, em saves antigos, o último aberto). Embaixo,
+  // os mundos disponíveis, na ordem em que foram abertos, cada um com o botão para dizer que ele está ali.
+  const atual = rs.mundoAtual || { mundo: E.mundo, condicao: E.condicao, dr: E.dr, inicial: true, indice: 0 };
+  const kAtual = indiceDoMundoAtual(E);
+  const itemDeMundo = (m, k, extra) => {
+    const aqui = k === kAtual;
+    return '<li' + (aqui ? ' class="atual"' : '') + '>' + esc(m.mundo || t('caderno.semMundo')) + (m.condicao ? ' <span class="dica">' + esc(m.condicao) + '</span>' : '') + (m.dr ? ' <span class="ficha dr">DR ' + m.dr + '</span>' : '') + extra +
+      (aqui ? ' <span class="ficha bom">' + esc(t('caderno.voceEstaAqui')) + '</span>' : ' <button class="btn mini" data-a="visita-aqui" data-i="' + k + '" aria-label="' + esc(t('caderno.estouAquiEm', m.mundo || t('caderno.semMundo'))) + '">' + esc(t('caderno.estouAqui')) + '</button>');
+  };
+  const voltou = kAtual < E.mundosVisitados.length && !((R.posse || {})['outros-perks/we-will-meet-again'] > 0);
   h += '<div class="painel-bloco"><h2>' + esc(t('caderno.mundos')) + '</h2>' +
     '<p>' + esc(t('caderno.mundoAtual')) + ' <b>' + esc(atual.mundo || t('caderno.semMundo')) + '</b>' + (atual.condicao ? ' <span class="dica">' + esc(atual.condicao) + '</span>' : '') + (atual.dr ? ' <span class="ficha dr">DR ' + atual.dr + '</span>' : '') + '</p>' +
-    '<ol class="lista-meus"><li>' + esc(E.mundo || t('caderno.semMundo')) + (E.condicao ? ' <span class="dica">' + esc(E.condicao) + '</span>' : '') + ' <span class="ficha dr">DR ' + E.dr + '</span> <span class="dica">' + esc(t('caderno.inicial')) + '</span></li>' +
-    E.mundosVisitados.map((m, i) => '<li>' + esc(m.mundo) + (m.condicao ? ' <span class="dica">' + esc(m.condicao) + '</span>' : '') + (m.dr ? ' <span class="ficha dr">DR ' + m.dr + '</span>' : '') +
+    (voltou ? '<p class="dica">' + esc(t('caderno.voltarPede')) + '</p>' : '') +
+    '<h3>' + esc(t('caderno.mundosDisponiveis')) + '</h3>' +
+    '<ol class="lista-meus">' + itemDeMundo({ mundo: E.mundo, condicao: E.condicao, dr: E.dr }, 0, ' <span class="dica">' + esc(t('caderno.inicial')) + '</span>') + '</li>' +
+    E.mundosVisitados.map((m, i) => itemDeMundo(m, i + 1, '') +
       ' <button class="btn mini perigo" data-a="visita-remover" data-i="' + i + '">' + esc(t('op.remover')) + '</button></li>').join('') + '</ol>' +
     '<p class="dica">' + esc(t('caderno.mundosDica')) + '</p>' +
     '<div class="formulario">' +
@@ -3659,7 +3692,7 @@ let mensagemItemPvp = '';
 let pvpSug = { inv: '', ali: '', def: '', n: 0, pote: '', venc: 1 };
 
 function mundoAtual() {
-  return E.mundosVisitados.length ? E.mundosVisitados[E.mundosVisitados.length - 1].mundo : E.mundo || '';
+  return nomeDoMundoAtual();
 }
 
 // Valores sugeridos da calculadora para a luta em edição: a sua força entra sozinha no lado que é seu.
@@ -5128,7 +5161,7 @@ function guardarSalvamentos(daNuvem) {
 }
 
 function resumoDoSave() {
-  const mundoAtual = R.resumo.mundosVisitados && R.resumo.mundosVisitados.length ? R.resumo.mundosVisitados[R.resumo.mundosVisitados.length - 1].mundo : E.mundo;
+  const mundoAtual = R.resumo.mundoAtual ? R.resumo.mundoAtual.mundo : E.mundo;
   return { contractor: E.contractor || '', mundo: mundoAtual || '', intensity: R.resumo.intensity, saldo: R.conferencia.saldoFinal };
 }
 
@@ -5635,15 +5668,16 @@ function aoClicar(ev) {
     case 'refazer-foto': aplicar((e) => { e.foto = fotoDoEstado(e); }); break;
     case 'visita-escolher': {
       const m = listaDeMundos()[parseInt(id, 10)];
-      if (m) { filtroVisita.q = ''; aplicar((e) => e.mundosVisitados.push({ mundo: m[0], condicao: m[1], dr: m[2] })); }
+      if (m) { filtroVisita.q = ''; aplicar((e) => { fixarMundoAtual(e); e.mundosVisitados.push({ mundo: m[0], condicao: m[1], dr: m[2] }); }); }
       break;
     }
     case 'visita-manual': {
       const mundo = (($('#vm-mundo') || {}).value || '').trim();
-      if (mundo) aplicar((e) => e.mundosVisitados.push({ mundo, condicao: (($('#vm-cond') || {}).value || '').trim(), dr: parseInt(($('#vm-dr') || {}).value, 10) || 1 }));
+      if (mundo) aplicar((e) => { fixarMundoAtual(e); e.mundosVisitados.push({ mundo, condicao: (($('#vm-cond') || {}).value || '').trim(), dr: parseInt(($('#vm-dr') || {}).value, 10) || 1 }); });
       break;
     }
-    case 'visita-remover': aplicar((e) => e.mundosVisitados.splice(i, 1)); break;
+    case 'visita-remover': aplicar((e) => removerMundoVisitado(e, i)); break;
+    case 'visita-aqui': if (Number.isInteger(i) && i >= 0 && i <= E.mundosVisitados.length) aplicar((e) => { e.mundoAtual = i; }); break;
     case 'emprestimo-pegar': {
       // Só depois do chargen, e só o que cabe no limite de empréstimo (Loans).
       if (!E.chargenEncerrado) break;

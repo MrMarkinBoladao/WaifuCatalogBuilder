@@ -331,6 +331,9 @@ function renderizarEmPortugues(r, dados) {
   if (rs.mundosVisitados && rs.mundosVisitados.length) {
     out.push('## Mundos visitados');
     for (const m of rs.mundosVisitados) out.push('- ' + limparTexto(m.mundo) + (m.condicao ? ' [' + limparTexto(m.condicao) + ']' : '') + (m.dr ? ' | DR ' + m.dr : ''));
+    // Onde o contractor está, marcado com "Estou aqui" no Caderno: a posição na lista acima (0 é o mundo inicial).
+    // Sem a linha (saves de antes do botão), o último mundo da lista é o atual.
+    if (rs.mundoAtual && rs.mundoAtual.escolhido) out.push('Mundo atual: ' + rs.mundoAtual.indice);
     if (rs.limiteEmprestimoAtual != null) out.push('Limite de empréstimo atual: ' + rs.limiteEmprestimoAtual);
     out.push('');
   }
@@ -789,6 +792,10 @@ export function importarTexto(texto, dados) {
     const dr = partes.slice(1).map((p) => /^DR\s+(\d+)$/.exec(p)).find(Boolean);
     estado.mundosVisitados.push({ mundo: mm[1].trim(), condicao: mm[2] || '', dr: dr ? Number(dr[1]) : null });
   }
+  for (const l of blocos.get('Mundos visitados') || []) {
+    const ma = /^Mundo atual:\s*(\d+)$/.exec(l.trim());
+    if (ma && Number(ma[1]) <= estado.mundosVisitados.length) estado.mundoAtual = Number(ma[1]);
+  }
   for (const l of blocos.get('Pessoas e tags') || []) {
     if (!l.startsWith('- ')) continue;
     const partes = partirCampos(l.slice(2));
@@ -898,7 +905,7 @@ const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
   'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
   'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', 'Ordem dos contractors': 'Contractor order', '180 dias como contractor': '180 days as contractor', 'Meses de contrato': 'Contract months', 'Salário pago (USD)': 'Salary paid (USD)', 'Bônus de captura (USD)': 'Capture bonus (USD)', 'Tempest, quem usa': 'Tempest, wearing',
-  'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit',
+  'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit', 'Mundo atual': 'Current world',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
   'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
   'Capturas em andamento': 'Captures in progress', 'Previsto das capturas': 'Expected from captures', 'IMG previsto das capturas': 'IMG expected from captures',

@@ -139,6 +139,36 @@ function acharOpcao(porNome, titulo, categorias) {
   return null;
 }
 
+// Mundo da build de colar ("Fairy Tail (Hundred Years' Quest) [DR 8]") de volta para { mundo, condicao, dr }. A
+// condição vai entre parênteses no fim, mas há mundos e condições com parênteses no nome ("Mahouka (Irregular)",
+// "19th century and earlier (no crisis)"): primeiro a lista dos World Ratings decide; fora dela, o último par de
+// parênteses balanceado é a condição.
+function mundoDoColar(dados, texto) {
+  let t = String(texto || '').trim();
+  let dr = null;
+  const md = /\s*\[DR\s*(\d+)\]\s*$/i.exec(t);
+  if (md) { dr = parseInt(md[1], 10); t = t.slice(0, md.index).trim(); }
+  const lista = (dados && dados.mundos && Array.isArray(dados.mundos.mundos)) ? dados.mundos.mundos : [];
+  const n = normalizarNome(t);
+  const exato = lista.find((m) => normalizarNome(m[0]) === n && !m[1]);
+  if (exato) return { mundo: exato[0], condicao: '', dr };
+  const comCond = lista.find((m) => m[1] && normalizarNome(m[0] + ' (' + m[1] + ')') === n);
+  if (comCond) return { mundo: comCond[0], condicao: comCond[1], dr };
+  if (lista.some((m) => normalizarNome(m[0]) === n)) return { mundo: t, condicao: '', dr };
+  if (t.endsWith(')')) {
+    let prof = 0;
+    for (let i = t.length - 1; i >= 0; i--) {
+      if (t[i] === ')') prof++;
+      else if (t[i] === '(' && --prof === 0) {
+        const nome = t.slice(0, i).trim();
+        if (nome) return { mundo: nome, condicao: t.slice(i + 1, -1).trim(), dr };
+        break;
+      }
+    }
+  }
+  return { mundo: t, condicao: '', dr };
+}
+
 const CATEGORIAS_DE_COMPRA = ['heritages', 'bindings', 'lures', 'outros-controles', 'sanctuaries-e-strongholds', 'talents', 'defenses', 'outros-perks', 'servicos-e-missoes'];
 
 export function importarDoInteractive(texto, dados) {
@@ -154,6 +184,8 @@ export function importarDoInteractive(texto, dados) {
   let missaoAtual = null;
   let sobraDrxTravada = false;
   let nomeDoContractorNoTexto = ''; // "Contractor: Ana" no começo do Copiar build
+  let mundoAtualNoTexto = null; // "Current World: ..." do Copiar build
+  let mundosNoTexto = null; // linhas de "Available worlds:" do Copiar build
   const ordemVista = []; // 'contractor' e 'parceiro', na ordem em que as origens aparecem
   let donoDaOrigem = ''; // quem a primeira origem disse ser (para trocar se o contractor vier depois)
   const perksDoBloco = []; // { titulo, dona, texto } do bloco "Waifu Perks"
@@ -182,8 +214,19 @@ export function importarDoInteractive(texto, dados) {
       if (md && /^x$/i.test(md[1])) estado.drx = true;
       else if (md) estado.dr = parseInt(md[1], 10);
       else if (mc) estado.condicao = mc[2].trim();
+      // Copiar build do Builder: a condição vem entre parênteses antes do "[DR n]".
+      if (md && !estado.condicao) { const mw = mundoDoColar(dados, estado.mundo); estado.mundo = mw.mundo; estado.condicao = mw.condicao; }
       continue;
     }
+    // Copiar build do Builder: os mundos disponíveis, um por linha "- ", até a próxima linha que não é da lista.
+    if (modo === 'mundos') {
+      if (t.startsWith('- ')) { mundosNoTexto.push(t.slice(2).trim()); continue; }
+      modo = null;
+    }
+    // "Current World: Fairy Tail (Hundred Years' Quest) [DR 8]". O formato antigo terminava em "— worlds visited: 4"
+    // e não trazia a lista: ele só passa, como passava.
+    if ((m = t.match(/^Current World:\s*(.*)$/))) { if (!/—\s*worlds visited:/i.test(m[1])) mundoAtualNoTexto = m[1].trim(); continue; }
+    if (/^Available worlds:$/i.test(t)) { modo = 'mundos'; mundosNoTexto = []; continue; }
     if (/^Start mode:\s*Danger Rating X\b/i.test(t)) { estado.drx = true; continue; }
     if ((m = t.match(/^Contractor:\s*(.+)$/))) { nomeDoContractorNoTexto = m[1].trim(); continue; }
     if ((m = t.match(RX_INT.budget))) { budgetInteractive = Number(m[1]); continue; }
@@ -424,6 +467,20 @@ export function importarDoInteractive(texto, dados) {
   if (ordemVista[0] === 'parceiro' && ordemVista.includes('contractor')) estado.ordemContractors = ['parceiro', 'contractor'];
   // "Acabaram os 7 dias" do DR X (Caderno): marcada quando o chargen está encerrado e a sobra não aparece travada.
   if (estado.drx && estado.chargenEncerrado) estado.drxSeteDias = !sobraDrxTravada;
+  // Mundos disponíveis do Copiar build: o primeiro é o inicial (já veio de "Starting World"); o mundo atual é o da
+  // linha "Current World" (o mais recente, se o mesmo mundo aparece duas vezes).
+  if (mundosNoTexto) {
+    for (const l of mundosNoTexto) {
+      if (/\s—\s*starting world$/i.test(l)) continue;
+      const mw = mundoDoColar(dados, l);
+      if (mw.mundo) estado.mundosVisitados.push({ mundo: mw.mundo, condicao: mw.condicao, dr: mw.dr });
+    }
+    const chave = (m) => normalizarNome(m.mundo) + '|' + normalizarNome(m.condicao || '');
+    const at = mundoAtualNoTexto ? mundoDoColar(dados, mundoAtualNoTexto) : null;
+    let k = at ? estado.mundosVisitados.map(chave).lastIndexOf(chave(at)) + 1 : 0;
+    if (at && k === 0 && chave(at) !== chave({ mundo: estado.mundo, condicao: estado.condicao })) k = estado.mundosVisitados.length;
+    estado.mundoAtual = k;
+  }
   if (!estado.mundo && !estado.origem && !estado.compras.length && !estado.companions.length) return { erro: 'vazio' };
   return { estado, trazidas, fora, avisos, budgetInteractive };
 }

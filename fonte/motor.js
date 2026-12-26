@@ -1250,7 +1250,10 @@ export function estadoVazio() {
     emprestimos: [], // { descricao, valor, paga? } — empréstimo depois do chargen (valor > 0) ou pagamento da dívida (valor < 0); `paga` é o nome do empréstimo que o pagamento quita
     ajustes: [], // { descricao, valor } — créditos ganhos ou gastos fora do catálogo (Specific credit modifiers)
     recompras: [], // { id, pontos } — Intensity Buybacks, depois de 180 dias de contrato
-    mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial; o último é o mundo atual
+    mundosVisitados: [], // { mundo, condicao, dr } — mundos novos depois do inicial, na ordem em que foram abertos
+    // Onde o contractor está agora: 0 é o mundo inicial, n é mundosVisitados[n - 1]. null (saves de antes do botão
+    // "Estou aqui") segue o jeito antigo: o último mundo da lista é o atual.
+    mundoAtual: null,
     tagsPessoas: {}, // nome normalizado -> { nome, mais: [siglas], menos: [siglas] } — tags marcadas ou tiradas à mão
     pvp: null, // { contractor, fora: {chave: true}, tiers: {chave: tier}, rides } — ver pvp.js
     // Diário de PvP (só depois do chargen; nem toda história tem PvP).
@@ -1626,6 +1629,26 @@ export function mesDoEmprestimoAgora(R) {
   const devedor = Math.max(0, Math.trunc(Number(rs.saldoDevedor) || 0));
   if (!devedor) return null;
   return fecharMesDoEmprestimo({ devedor, pagoNoMes: rs.pagoNoMes || 0, taxa: rs.jurosPor30Dias || 12.5, todoMes: !!rs.jurosTodoMes, saldoCreditos: (R.conferencia && R.conferencia.saldoFinal) || 0, limite: rs.limiteEmprestimoAtual });
+}
+
+// Onde o contractor está: 0 é o mundo inicial, n é mundosVisitados[n - 1]. Sem escolha (null, ou um número fora da
+// lista), vale o jeito antigo: o último mundo da lista.
+export function indiceDoMundoAtual(estado) {
+  const n = ((estado && estado.mundosVisitados) || []).length;
+  const v = estado ? estado.mundoAtual : null;
+  return Number.isInteger(v) && v >= 0 && v <= n ? v : n;
+}
+
+// O mundo atual por extenso, com a posição dele na lista sem os mundos de nome vazio (a que vai para o resumo).
+function mundoAtualDoEstado(estado, visitadosLimpos) {
+  const inicial = { mundo: String(estado.mundo || '').trim(), condicao: String(estado.condicao || '').trim(), dr: Number.isInteger(estado.dr) ? estado.dr : null, inicial: true, indice: 0 };
+  const k = indiceDoMundoAtual(estado);
+  const escolhido = Number.isInteger(estado.mundoAtual) && k === estado.mundoAtual;
+  const m = !escolhido ? visitadosLimpos[visitadosLimpos.length - 1] : k > 0 ? estado.mundosVisitados[k - 1] : null;
+  const pos = m ? visitadosLimpos.indexOf(m) : -1;
+  // escolhido: o contractor marcou o mundo com "Estou aqui" (saves antigos não têm a marca).
+  if (pos < 0) return { ...inicial, escolhido };
+  return { mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null, inicial: false, indice: pos + 1, escolhido };
 }
 
 // Mundos novos que sobem o limite de empréstimo: cada mundo conta uma vez, e o mundo inicial não é novo.
@@ -3545,6 +3568,8 @@ export function calcular(estadoEntrada, dados) {
       passaram180PeloContrato: passaram180PeloContrato(estado),
       mesesDeContrato: estado.chargenEncerrado ? Math.max(0, Math.trunc(Number(estado.mesesDeContrato) || 0)) : 0,
       mundosVisitados: mundosVisitados.map((m) => ({ mundo: String(m.mundo).trim(), condicao: String(m.condicao || '').trim(), dr: Number.isInteger(m.dr) ? m.dr : null })),
+      // Onde o contractor está (botão "Estou aqui" do Caderno): indice 0 é o mundo inicial, n é mundosVisitados[n - 1].
+      mundoAtual: mundoAtualDoEstado(estado, mundosVisitados),
       limiteEmprestimoAtual: limiteAtual,
       saldoDevedor: devedor,
       emprestimoNome: String(estado.emprestimoNome || '').trim(),
