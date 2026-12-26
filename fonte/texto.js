@@ -1,6 +1,6 @@
 // Exportação e importação do texto da build (formato wcb/1, docs/formato-da-build.md).
 // Puro: sem DOM. Depende de motor.js e, para o texto em inglês, das traduções de idiomas.js.
-import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier, PREFIXO_MISSAO, PREFIXO_PVP } from './motor.js';
+import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier, PREFIXO_MISSAO, PREFIXO_PVP, chaveDeCompanionGanha } from './motor.js';
 import { TAGS_PERSONAGEM, siglaDaTag } from './personagens.js';
 import { tmEn, nomeDeLutaEn, definirTraducaoDeDados, semTraducaoDeDados } from './idiomas.js';
 
@@ -635,7 +635,10 @@ export function importarTexto(texto, dados) {
     }
   }
 
-  // Companions
+  // Companions. As ganhas em missão ou PvP voltam pela linha da missão ou da luta; aqui só marcam o lugar delas no
+  // séquito (ordemCompanions), para a ordem do texto voltar igual.
+  const ordemCp = [];
+  const vistasCp = {};
   for (const l of blocos.get('Companions') || []) {
     if (!l.startsWith('- ')) continue;
     const partes = partirCampos(l.slice(2));
@@ -659,10 +662,17 @@ export function importarTexto(texto, dados) {
         default: break;
       }
     }
-    if (c.gratisDe && c.gratisDe.startsWith(PREFIXO_MISSAO)) continue; // vem da linha da missão
-    if (c.gratisDe && c.gratisDe.startsWith(PREFIXO_PVP)) continue; // vem da linha da luta de PvP
+    if (c.gratisDe && (c.gratisDe.startsWith(PREFIXO_MISSAO) || c.gratisDe.startsWith(PREFIXO_PVP))) { // vem da linha da missão ou da luta de PvP
+      const k = chaveDeCompanionGanha(c.gratisDe, c.nome);
+      vistasCp[k] = (vistasCp[k] || 0) + 1;
+      ordemCp.push(vistasCp[k] > 1 ? k + '#' + vistasCp[k] : k);
+      continue;
+    }
     estado.companions.push(c);
+    ordemCp.push('c');
   }
+  // Só guarda a ordem quando alguma ganha vem antes de uma companion própria (senão é a ordem de sempre).
+  if (ordemCp.some((x, k) => x !== 'c' && ordemCp.indexOf('c', k) > k)) estado.ordemCompanions = ordemCp;
   // Waifu Perks: cada linha volta para a pessoa do campo "companion", na ordem do texto.
   const perksDeGanhas = []; // de companions ganhas em missão ou PvP: voltam para o item depois que missões e lutas forem lidas
   for (const l of [].concat(blocos.get('Origin') || [], blocos.get('Partner Origin') || [], blocos.get('Waifu Perks') || [])) {

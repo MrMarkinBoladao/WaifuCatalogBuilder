@@ -31,13 +31,16 @@ test('o texto da build e o Copiar build seguem a ordem do séquito', () => {
   }
 });
 
-test('setinhas de subir e descer em cada companion, no cabeçalho do cartão', () => {
+test('setinhas de subir e descer em cada cartão do séquito, também nas ganhas em missão ou PvP', () => {
   const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
-  assert.ok(fonte.includes(`data-a="cp-subir"`) && fonte.includes(`(i === 0 ? ' disabled' : '')`), 'subir, desligada na primeira');
-  assert.ok(fonte.includes(`data-a="cp-descer"`) && fonte.includes(`(i === E.companions.length - 1 ? ' disabled' : '')`), 'descer, desligada na última');
+  const setas = fonte.slice(fonte.indexOf('function setasDoSequito('), fonte.indexOf('function camposDePapel('));
+  assert.ok(setas.includes(`data-a="cp-subir"`) && setas.includes(`(j === 0 ? ' disabled' : '')`), 'subir, desligada na primeira');
+  assert.ok(setas.includes(`data-a="cp-descer"`) && setas.includes(`(j === total - 1 ? ' disabled' : '')`), 'descer, desligada na última');
   assert.match(fonte, /case 'cp-subir': case 'cp-descer': moverCompanion\(i,/);
-  const cartao = fonte.slice(fonte.indexOf('const setas = E.companions.length > 1'), fonte.indexOf('data-a="cp-remover"'));
+  const cartao = fonte.slice(fonte.indexOf('const setas = setasDoSequito('), fonte.indexOf('data-a="cp-remover"'));
   assert.ok(cartao.indexOf("+ setas + '</div>'") > 0 && cartao.indexOf("+ setas + '</div>'") < cartao.indexOf('<div class="controles">'), 'no cabeçalho, antes de Editar e Remover');
+  const ganha = fonte.slice(fonte.indexOf('function cartaoDeCompanionGanha('), fonte.indexOf('// Caderno: missões'));
+  assert.ok(ganha.includes("seloDeTierGanho(c, l) + setas + '</div>'"), 'a ganha também tem as setas no cabeçalho');
   const idiomas = readFileSync(new URL('../fonte/idiomas.js', import.meta.url), 'utf8');
   assert.equal((idiomas.match(/'cp\.subir'/g) || []).length, 2);
   assert.equal((idiomas.match(/'cp\.descer'/g) || []).length, 2);

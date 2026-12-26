@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato, ordemDosContractors, moverContractor, ordemSemMembro, indiceDoMundoAtual } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato, ordemDosContractors, moverContractor, ordemSemMembro, indiceDoMundoAtual, PREFIXO_MISSAO, PREFIXO_PVP, ordemDasCompanions, chavesDasGanhas, tokensDaOrdemDeCompanions } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -268,6 +268,7 @@ function normalizarEstado(e) {
   if (!out.origemParceiro || typeof out.origemParceiro !== 'object' || Array.isArray(out.origemParceiro)) out.origemParceiro = null;
   out.equipe = out.equipe.filter((m) => m && typeof m === 'object');
   out.ordemContractors = Array.isArray(out.ordemContractors) ? out.ordemContractors.filter((k) => typeof k === 'string') : [];
+  out.ordemCompanions = Array.isArray(out.ordemCompanions) ? out.ordemCompanions.filter((k) => typeof k === 'string') : [];
   // O par do DR X é contractor (a outra metade da Couple's Account): saves antigos o guardavam com papel Companion.
   for (const c of out.companions) if (c && c.entrada === 'drx') { c.papel = 'contractor'; delete c.de; }
   if (!out.tagsPessoas || typeof out.tagsPessoas !== 'object' || Array.isArray(out.tagsPessoas)) out.tagsPessoas = {};
@@ -356,16 +357,16 @@ function companionsDaBuild() {
 
 // Companions ganhas em missão concluída ou em luta de PvP vencida, na mesma ordem em que o motor as põe depois de
 // E.companions (recompensasDeMissoes e recompensasDePvp). Cada uma aponta para o item que a guarda.
-function companionsGanhas() {
+function companionsGanhas(e = E) {
   const out = [];
-  (E.missoes || []).forEach((m, i) => {
+  (e.missoes || []).forEach((m, i) => {
     const nome = m && String(m.nome || '').trim();
     if (!nome || (m.situacao || 'concluida') !== 'concluida') return;
     (m.itens || []).forEach((it, k) => {
       if (it && !it.recusado && it.tipo === 'companion' && String(it.nome || '').trim()) out.push({ c: it, de: 'missao', i, k, origem: nome });
     });
   });
-  (E.batalhasPvp || []).forEach((b, i) => {
+  (e.batalhasPvp || []).forEach((b, i) => {
     const nome = b && String(b.nome || '').trim();
     if (!nome || b.resultado !== 'vitoria' || !TIPOS_PVP_COM_ITENS.includes(b.tipo)) return;
     const como = TIPOS_PVP_COM_APOSTA.includes(b.tipo) ? 'clone' : b.tipo === 'outro' ? 'pvp' : 'captura';
@@ -374,6 +375,14 @@ function companionsGanhas() {
     });
   });
   return out;
+}
+
+// A ordem do séquito, com as ganhas no lugar escolhido (setas ↑ ↓ da aba Companions). Cada posição é { p } (índice em
+// e.companions) ou { g } (índice em ganhas); a mesma ordem das linhas do bloco Companions do motor.
+function ordemDoSequito(e = E) {
+  const ganhas = companionsGanhas(e);
+  const comoNoMotor = ganhas.map((g) => ({ gratisDe: (g.de === 'missao' ? PREFIXO_MISSAO : PREFIXO_PVP) + g.origem, nome: String(g.c.nome).trim() }));
+  return { ordem: ordemDasCompanions(e, comoNoMotor), ganhas, chaves: chavesDasGanhas(comoNoMotor) };
 }
 
 function itemDaCompanionGanha(e, de, i, k) {
@@ -2289,8 +2298,9 @@ function renderCompanions() {
   };
   const sel = (valor, atual) => (String(valor) === String(atual) ? ' selected' : '');
   const linhas = R.blocos.find((b) => b.categoria === 'companions');
-  const ganhas = companionsGanhas();
-  const total = E.companions.length + ganhas.length;
+  const sequito = ordemDoSequito();
+  const ganhas = sequito.ganhas;
+  const total = sequito.ordem.length;
   const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
   return (
     '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(gEd ? t('cp.ganhoEditarDica') : t('cp.dica')) + '</p>' +
@@ -2323,14 +2333,15 @@ function renderCompanions() {
     '<h2 class="titulo-secao">' + svgIcone('companions') + esc(t('cp.sequitoTitulo')) + (total ? '<span class="conta">' + total + '</span>' : '') + '</h2>' +
     (total
       ? '<div class="sequito-grade">' +
-        E.companions
-          .map((c, i) => {
-            const l = linhas ? linhas.linhas[i] : null;
+        sequito.ordem
+          .map((x, j) => {
+            const l = linhas ? linhas.linhas[j] : null;
+            if (x.g != null) return cartaoDeCompanionGanha(ganhas[x.g], l, iniciais, setasDoSequito(j, total, ganhas[x.g].c.nome));
+            const i = x.p;
+            const c = E.companions[i];
             const valores = l ? valorDaLinhaCompanion(l) : '';
             const fora = c.estado && c.estado !== 'no séquito';
-            const setas = E.companions.length > 1 ? '<span class="ordem-missao">' +
-              '<button class="btn seta" data-a="cp-subir" data-i="' + i + '" data-foco="cp-subir:' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + esc(t('cp.subir')) + '" aria-label="' + esc(t('cp.subir') + ': ' + c.nome) + '">↑</button>' +
-              '<button class="btn seta" data-a="cp-descer" data-i="' + i + '" data-foco="cp-descer:' + i + '"' + (i === E.companions.length - 1 ? ' disabled' : '') + ' title="' + esc(t('cp.descer')) + '" aria-label="' + esc(t('cp.descer') + ': ' + c.nome) + '">↓</button></span>' : '';
+            const setas = setasDoSequito(j, total, c.nome);
             return (
               '<article class="cartao-cp' + (fora ? ' fora' : '') + (c.entrada === 'andamento' ? ' andamento' : '') + (companionEmEdicao === i ? ' editando' : '') + '">' +
               '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
@@ -2351,13 +2362,20 @@ function renderCompanions() {
               '<button class="btn mini perigo" data-a="cp-remover" data-i="' + i + '" data-foco="cp-remover:' + i + '" aria-label="' + esc(t('op.remover') + ': ' + c.nome) + '">' + svgIcone('lixeira') + esc(t('op.remover')) + '</button></div></div></article>'
             );
           })
-          .join('') +
-        ganhas.map((g, n) => cartaoDeCompanionGanha(g, linhas ? linhas.linhas[E.companions.length + n] : null, iniciais)).join('') + '</div>'
+          .join('') + '</div>'
       : '<div class="vazio">' + svgIcone('companions', 'ico-grande') + '<p>' + esc(t('cp.vazio')) + '</p></div>') +
     '<p class="dica">' + esc(t('meus.atalho', meus.length)) + ' <button class="btn mini link" data-a="aba" data-id="meus" data-topo="1">' + esc(t('aba.meus')) + ' →</button></p>'
   );
 }
 let mensagemCompanion = '';
+
+// Setas ↑ ↓ do cartão na posição j do séquito (companions próprias e ganhas na mesma ordem).
+function setasDoSequito(j, total, nome) {
+  if (total < 2) return '';
+  return '<span class="ordem-missao">' +
+    '<button class="btn seta" data-a="cp-subir" data-i="' + j + '" data-foco="cp-subir:' + j + '"' + (j === 0 ? ' disabled' : '') + ' title="' + esc(t('cp.subir')) + '" aria-label="' + esc(t('cp.subir') + ': ' + nome) + '">↑</button>' +
+    '<button class="btn seta" data-a="cp-descer" data-i="' + j + '" data-foco="cp-descer:' + j + '"' + (j === total - 1 ? ' disabled' : '') + ' title="' + esc(t('cp.descer')) + '" aria-label="' + esc(t('cp.descer') + ': ' + nome) + '">↓</button></span>';
+}
 
 // Papel e mestre no formulário. O par do DR X é contractor: o papel fica travado e o mestre some (ele não é
 // companion, follower nem familiar de ninguém).
@@ -2365,8 +2383,53 @@ function camposDePapel(v, sel) {
   const par = v.entrada === 'drx';
   const opcoes = par ? '<option value="contractor" selected>' + esc(rotuloDoPapel({ entrada: 'drx' })) + '</option>'
     : ['companion', 'follower', 'familiar', 'figurante'].map((x) => '<option value="' + x + '"' + sel(x, v.papel) + '>' + esc(t('cp.papel.' + x)) + '</option>').join('');
+  // O mestre aparece para follower e familiar (quem tem mestre), e para quem já tinha um mestre gravado; o par do DR X
+  // não tem.
+  const temMestre = !par && (['follower', 'familiar'].includes(v.papel) || !!String(v.de || '').trim());
   return '<label class="campo" id="cp-papel-campo">' + esc(t('cp.papel')) + '<select id="cp-papel"' + (par ? ' disabled' : '') + '>' + opcoes + '</select></label>' +
-    '<label class="campo" id="cp-de-campo"' + (par ? ' hidden' : '') + '>' + esc(t('cp.de')) + '<input type="text" id="cp-de" value="' + esc(par ? '' : v.de || '') + '"></label>';
+    campoDoMestre(par ? '' : v.de || '', v.nome, !temMestre);
+}
+
+// Quem pode ser mestre na lista: as companions do séquito (próprias e ganhas em missão ou PvP, na ordem do séquito), menos ela mesma e o par
+// do DR X (que é contractor). O documento dá o desconto de 50% de minion e summon quando o mestre é seu ("If you own a
+// master"); um mestre de fora do séquito continua podendo ser digitado.
+function mestresDoSequito(nomeProprio) {
+  const vistos = new Set([normalizarNome(nomeProprio || '')]);
+  const out = [];
+  const { ordem, ganhas } = ordemDoSequito();
+  for (const c of ordem.map((x) => (x.g != null ? ganhas[x.g].c : E.companions[x.p]))) {
+    const nome = c && String(c.nome || '').trim();
+    if (!nome || c.entrada === 'drx' || vistos.has(normalizarNome(nome))) continue;
+    vistos.add(normalizarNome(nome));
+    out.push(nome);
+  }
+  return out;
+}
+
+// Mestre (follower ou familiar): escolher alguém do séquito ou digitar o nome. Sem ninguém para escolher, só o texto.
+function campoDoMestre(de, nomeProprio, escondido) {
+  const nomes = mestresDoSequito(nomeProprio);
+  const atual = String(de || '').trim();
+  const rotulo = t('cp.de');
+  if (!nomes.length) {
+    return '<label class="campo" id="cp-de-campo"' + (escondido ? ' hidden' : '') + '>' + esc(rotulo) + '<input type="text" id="cp-de" value="' + esc(atual) + '"></label>';
+  }
+  const daLista = nomes.find((n) => normalizarNome(n) === normalizarNome(atual));
+  const valor = !atual ? '' : daLista || '__outro';
+  const op = (x, rot) => '<option value="' + esc(x) + '"' + (x === valor ? ' selected' : '') + '>' + esc(rot) + '</option>';
+  return '<div class="campo campo-mestre" id="cp-de-campo" role="group" aria-labelledby="cp-de-rotulo"' + (escondido ? ' hidden' : '') + '><span id="cp-de-rotulo">' + esc(rotulo) + '</span>' +
+    '<select id="cp-de-sel" aria-labelledby="cp-de-rotulo">' + op('', t('cp.deNenhum')) +
+    '<optgroup label="' + esc(t('cp.deSequito')) + '">' + nomes.map((n) => op(n, n)).join('') + '</optgroup>' +
+    op('__outro', t('cp.deOutro')) + '</select>' +
+    '<input type="text" id="cp-de" value="' + esc(valor === '__outro' ? atual : '') + '" placeholder="' + esc(t('cp.deNome')) + '" aria-label="' + esc(t('cp.deNome')) + '"' + (valor === '__outro' ? '' : ' hidden') + '></div>';
+}
+
+// O mestre escolhido no formulário: o nome da lista, ou o digitado em "Digitar outro nome".
+function mestreDoForm() {
+  const sel = $('#cp-de-sel');
+  const txt = $('#cp-de');
+  if (sel && sel.value !== '__outro') return sel.value.trim();
+  return txt ? txt.value.trim() : '';
 }
 
 // A entrada mudou no formulário: com "Contrato do DR X" o papel vira Contractor e trava; fora dela, volta a lista.
@@ -2374,13 +2437,23 @@ function aoMudarEntradaDoForm(el) {
   const campo = $('#cp-papel-campo');
   if (!campo) return;
   const papelAtual = $('#cp-papel') ? $('#cp-papel').value : 'companion';
-  const de = $('#cp-de') ? $('#cp-de').value : '';
+  const de = $('#cp-de-campo') && !$('#cp-de-campo').hidden ? mestreDoForm() : '';
+  const nome = $('#cp-nome') ? $('#cp-nome').value : '';
   const tmp = document.createElement('div');
-  tmp.innerHTML = camposDePapel({ entrada: el.value, papel: papelAtual === 'contractor' ? 'companion' : papelAtual, de }, (a, b) => (String(a) === String(b) ? ' selected' : ''));
+  tmp.innerHTML = camposDePapel({ entrada: el.value, papel: papelAtual === 'contractor' ? 'companion' : papelAtual, de, nome }, (a, b) => (String(a) === String(b) ? ' selected' : ''));
   const [novoPapel, novoDe] = [...tmp.children];
   const deCampo = $('#cp-de-campo');
   campo.replaceWith(novoPapel);
   if (deCampo) deCampo.replaceWith(novoDe);
+}
+
+// "Digitar outro nome" mostra a caixa de texto do mestre (e põe o foco nela); escolher alguém da lista a esconde.
+function aoMudarMestreDoForm(el) {
+  const txt = $('#cp-de');
+  if (!txt) return;
+  const outro = el.value === '__outro';
+  txt.hidden = !outro;
+  if (outro) txt.focus();
 }
 
 // Situação da captura direto no cartão, sem abrir o Editar: Capturada (os créditos entram no saldo) ou Em andamento
@@ -2406,7 +2479,7 @@ function seloDeTierGanho(c, l) {
 
 // Cartão de uma companion ganha em missão ou PvP: aparece no séquito, com a situação (para vender) e o atalho para a
 // missão ou a luta, onde ela é editada ou tirada da build.
-function cartaoDeCompanionGanha(g, l, iniciais) {
+function cartaoDeCompanionGanha(g, l, iniciais, setas = '') {
   const c = g.c;
   const fora = c.estado && c.estado !== 'no séquito';
   const papel = c.papel || 'companion';
@@ -2415,7 +2488,7 @@ function cartaoDeCompanionGanha(g, l, iniciais) {
   return '<article class="cartao-cp ganha' + (fora ? ' fora' : '') + (editando ? ' editando' : '') + '">' +
     '<div class="cp-cabeca"><span class="cp-avatar tier-' + esc(String(c.tier).toLowerCase()) + '" aria-hidden="true">' + esc(iniciais(c.nome)) + '</span>' +
     '<div class="cp-nome"><h3>' + esc(c.nome) + '</h3><p class="dica">' + esc(c.obra || '-') + '</p></div>' +
-    seloDeTierGanho(c, l) + '</div>' +
+    seloDeTierGanho(c, l) + setas + '</div>' +
     '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(g)) + '</span>' +
     (c.tierOriginal != null && String(c.tierOriginal) !== String(c.tier) ? '<span class="marca">' + esc(t('cp.veioComo', c.tierOriginal)) + '</span>' : '') +
     (tierAtualValido(c, c.tier) != null ? '<span class="marca">' + esc(t('cp.tierAtual', tierAtualValido(c, c.tier))) + '</span>' : '') + '<span class="marca">' + esc(t('cp.papel.' + papel)) + '</span>' +
@@ -3273,12 +3346,20 @@ function renderCaderno() {
     for (const c of E.companions.concat(ganhasC.map((g) => g.c))) cont[c.estado || 'no séquito'] = (cont[c.estado || 'no séquito'] || 0) + 1;
     h += '<div class="numeros">' + ESTADOS_COMPANION.filter((s) => cont[s]).map((s) => '<span><b>' + cont[s] + '</b> ' + esc(t('cp.estado.' + s)) + '</span>').join('') + '</div>' +
       '<table class="sequito"><thead><tr><th>' + esc(t('cp.nome')) + '</th><th>Tier</th><th>' + esc(t('cp.entrada')) + '</th><th>' + esc(t('cp.estado')) + '</th></tr></thead><tbody>' +
-      E.companions.map((c, i) => '<tr><td><b>' + esc(c.nome) + '</b><br><span class="dica">' + esc(c.obra || '') + (c.papel && c.papel !== 'companion' ? ' · ' + rotuloDoPapel(c) : '') + '</span></td><td>T' + esc(c.tier) + '</td><td>' + esc(t('cp.entrada.' + (c.entrada || 'compra'))) + '</td><td><select data-a="cp-situacao" data-i="' + i + '" aria-label="' + esc(t('cp.estado')) + '">' +
-        ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select></td></tr>').join('') +
-      ganhasC.map((g) => '<tr><td><b>' + esc(g.c.nome) + '</b><br><span class="dica">' + esc(g.c.obra || '') + ((g.c.papel || 'companion') !== 'companion' ? ' · ' + t('cp.papel.' + g.c.papel) : '') + '</span></td><td>' + esc(rotuloTierGanho(g.c)) + '</td><td>' + esc(rotuloDeCompanionGanha(g)) + '</td><td>' + seletorDeSituacaoGanha(g) + '</td></tr>').join('') + '</tbody></table>';
+      ordemDoSequito().ordem.map((x) => (x.g != null ? linhaGanhaNoCaderno(ganhasC[x.g]) : linhaPropriaNoCaderno(E.companions[x.p], x.p))).join('') + '</tbody></table>';
   } else h += '<p class="vazio">' + esc(t('cp.vazio')) + '</p>';
   h += '<div class="linha-botoes"><button class="btn" data-a="aba" data-id="companions" data-topo="1">' + esc(t('caderno.irCompanions')) + '</button></div></div>';
   return h;
+}
+
+// Linhas da tabela do séquito no Caderno: companion própria (situação muda em E.companions) e ganha (no item).
+function linhaPropriaNoCaderno(c, i) {
+  return '<tr><td><b>' + esc(c.nome) + '</b><br><span class="dica">' + esc(c.obra || '') + (c.papel && c.papel !== 'companion' ? ' · ' + rotuloDoPapel(c) : '') + '</span></td><td>T' + esc(c.tier) + '</td><td>' + esc(t('cp.entrada.' + (c.entrada || 'compra'))) + '</td><td><select data-a="cp-situacao" data-i="' + i + '" aria-label="' + esc(t('cp.estado')) + '">' +
+        ESTADOS_COMPANION.map((s) => '<option value="' + s + '"' + ((c.estado || 'no séquito') === s ? ' selected' : '') + '>' + esc(t('cp.estado.' + s)) + '</option>').join('') + '</select></td></tr>';
+}
+
+function linhaGanhaNoCaderno(g) {
+  return '<tr><td><b>' + esc(g.c.nome) + '</b><br><span class="dica">' + esc(g.c.obra || '') + ((g.c.papel || 'companion') !== 'companion' ? ' · ' + t('cp.papel.' + g.c.papel) : '') + '</span></td><td>' + esc(rotuloTierGanho(g.c)) + '</td><td>' + esc(rotuloDeCompanionGanha(g)) + '</td><td>' + seletorDeSituacaoGanha(g) + '</td></tr>';
 }
 
 // O que o empréstimo faz ao fechar o mês agora (null sem saldo devedor): juros, isenção e para onde vão.
@@ -5277,9 +5358,11 @@ function carregarBackup(texto) {
 
 function lerCompanionDoForm() {
   const g = (id) => ($('#' + id) ? $('#' + id).value.trim() : '');
+  const papel = g('cp-entrada') === 'drx' ? 'contractor' : g('cp-papel') === 'contractor' ? 'companion' : g('cp-papel');
   return {
-    nome: g('cp-nome'), obra: g('cp-obra'), tier: g('cp-tier'), entrada: g('cp-entrada'),
-    papel: g('cp-entrada') === 'drx' ? 'contractor' : g('cp-papel') === 'contractor' ? 'companion' : g('cp-papel'), de: g('cp-entrada') === 'drx' ? '' : g('cp-de'), estado: g('cp-estado'), perk: g('cp-perk'),
+    nome: g('cp-nome'), obra: g('cp-obra'), tier: g('cp-tier'), entrada: g('cp-entrada'), papel,
+    // Com o campo do mestre escondido (papel sem mestre, ou o par do DR X), o mestre não é gravado.
+    de: g('cp-entrada') === 'drx' || !$('#cp-de-campo') || $('#cp-de-campo').hidden ? '' : mestreDoForm(), estado: g('cp-estado'), perk: g('cp-perk'),
   };
 }
 
@@ -5804,7 +5887,7 @@ function aoClicar(ev) {
     }
     case 'cp-editar': companionEmEdicao = i; companionGanhaEmEdicao = null; renderizarTudo(); break;
     case 'ganho-editar': companionEmEdicao = null; mensagemCompanion = ''; companionGanhaEmEdicao = { de: el.getAttribute('data-de'), i, k: parseInt(el.getAttribute('data-k'), 10) }; renderizarTudo(); window.scrollTo(0, 0); break;
-    case 'cp-remover': wpListaToda = -1; aplicar((e) => e.companions.splice(i, 1)); break;
+    case 'cp-remover': wpListaToda = -1; aplicar((e) => removerCompanion(e, i)); break;
     case 'cp-subir': case 'cp-descer': moverCompanion(i, a === 'cp-subir' ? -1 : 1); break;
     case 'wp-todos': wpListaToda = el.getAttribute('data-wp') || i; renderizarTudo(); break;
     case 'wp-remover': aplicar((e) => {
@@ -5907,6 +5990,8 @@ function aoMudar(ev) {
   const el = ev.target;
   if (el && missoesLote && aoDigitarNoLote(el)) return;
   if (el && el.id === 'cp-entrada') { aoMudarEntradaDoForm(el); return; }
+  if (el && el.id === 'cp-de-sel') { aoMudarMestreDoForm(el); return; }
+  if (el && el.id === 'cp-papel') { const campo = $('#cp-de-campo'); if (campo) campo.hidden = !['follower', 'familiar'].includes(el.value); return; }
   const a = el.getAttribute && el.getAttribute('data-a');
   if (!a) return;
   const id = el.getAttribute('data-id');
@@ -6193,19 +6278,39 @@ function moverMissao(i, passo) {
   if (alvo && !alvo.disabled) alvo.focus(); else if (outro) outro.focus();
 }
 
-// Troca a companion i de lugar com a vizinha (passo -1 sobe, +1 desce). A ordem do séquito é a ordem do texto da build
-// e de todo lugar que lista as companions; fica salva com a build. As ganhas em missão ou PvP seguem a ordem das missões.
-function moverCompanion(i, passo) {
-  const j = i + passo;
-  if (!(i >= 0 && j >= 0 && j < E.companions.length)) return;
-  if (companionEmEdicao === i) companionEmEdicao = j;
-  else if (companionEmEdicao === j) companionEmEdicao = i;
-  if (wpListaToda === i) wpListaToda = j;
-  else if (wpListaToda === j) wpListaToda = i;
-  aplicar((e) => { const [c] = e.companions.splice(i, 1); e.companions.splice(j, 0, c); });
-  const alvo = $('[data-foco="cp-' + (passo < 0 ? 'subir' : 'descer') + ':' + j + '"]');
-  const outro = $('[data-foco="cp-' + (passo < 0 ? 'descer' : 'subir') + ':' + j + '"]');
+// Troca a companion da posição j do séquito com a vizinha (passo -1 sobe, +1 desce). A ordem do séquito é a ordem do
+// texto da build e de todo lugar que lista as companions; fica salva com a build. As ganhas em missão ou PvP entram na
+// mesma ordem: duas próprias trocam de lugar em E.companions; com uma ganha no meio, a troca fica em ordemCompanions.
+function moverCompanion(j, passo) {
+  const k = j + passo;
+  const { ordem } = ordemDoSequito();
+  if (!(j >= 0 && k >= 0 && k < ordem.length)) return;
+  const a = ordem[j];
+  const b = ordem[k];
+  if (a.p != null && b.p != null) {
+    if (companionEmEdicao === a.p) companionEmEdicao = b.p;
+    else if (companionEmEdicao === b.p) companionEmEdicao = a.p;
+    if (wpListaToda === a.p) wpListaToda = b.p;
+    else if (wpListaToda === b.p) wpListaToda = a.p;
+  }
+  aplicar((e) => {
+    const s = ordemDoSequito(e);
+    const x = s.ordem[j];
+    const y = s.ordem[k];
+    if (x.p != null && y.p != null) [e.companions[x.p], e.companions[y.p]] = [e.companions[y.p], e.companions[x.p]];
+    else [s.ordem[j], s.ordem[k]] = [y, x];
+    e.ordemCompanions = tokensDaOrdemDeCompanions(s.ordem, s.chaves);
+  });
+  const alvo = $('[data-foco="cp-' + (passo < 0 ? 'subir' : 'descer') + ':' + k + '"]');
+  const outro = $('[data-foco="cp-' + (passo < 0 ? 'descer' : 'subir') + ':' + k + '"]');
   if (alvo && !alvo.disabled) alvo.focus(); else if (outro) outro.focus();
+}
+
+// Tira a companion i de E.companions sem mexer no lugar das ganhas que vêm depois dela no séquito.
+function removerCompanion(e, i) {
+  const s = ordemDoSequito(e);
+  e.companions.splice(i, 1);
+  e.ordemCompanions = tokensDaOrdemDeCompanions(s.ordem.filter((x) => x.p !== i), s.chaves);
 }
 
 function focarSeVisivel(seletor) {

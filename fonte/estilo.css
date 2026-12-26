@@ -248,6 +248,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .controles select, .itens-missao select, table.sequito select { min-height: 32px; padding: 4px 8px; }
 .campo input:focus, .campo select:focus, .campo textarea:focus, .busca-campo:focus-within { border-color: var(--accent); box-shadow: var(--anel); outline: none; }
 .campo input[type="number"] { width: 7.5em; }
+.campo[hidden], .campo [hidden] { display: none; }
 .campo.largo { width: 100%; }
 .campo.largo input, .campo.largo textarea { width: 100%; }
 .check { display: inline-flex; gap: 8px; align-items: flex-start; font-size: .9rem; cursor: pointer; }

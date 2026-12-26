@@ -1205,6 +1205,47 @@ export function moverContractor(estado, chave, delta) {
   return ordem;
 }
 
+// Chave de uma companion ganha em missão ou PvP, que não muda quando as missões trocam de lugar: de onde ela veio
+// ("Missão: <nome>" ou "PvP: <nome>") e o nome dela.
+export function chaveDeCompanionGanha(gratisDe, nome) {
+  return 'g:' + normalizarNome(gratisDe) + '|' + normalizarNome(nome);
+}
+
+// As chaves das companions ganhas (cada uma { gratisDe, nome }), com "#2", "#3"... para a mesma pessoa repetida.
+export function chavesDasGanhas(ganhas) {
+  const vistas = {};
+  return (ganhas || []).map((c) => {
+    const k = chaveDeCompanionGanha(c && c.gratisDe, c && c.nome);
+    vistas[k] = (vistas[k] || 0) + 1;
+    return vistas[k] > 1 ? k + '#' + vistas[k] : k;
+  });
+}
+
+// A ordem do séquito: as companions de estado.companions ({ p: índice }) e as ganhas ({ g: índice na lista de
+// ganhas }). estado.ordemCompanions guarda 'c' para a próxima companion própria e a chave de cada ganha; quem não está
+// lá entra no fim (as próprias, depois as ganhas), que é a ordem dos saves de antes.
+export function ordemDasCompanions(estado, ganhas) {
+  const n = ((estado && estado.companions) || []).length;
+  const chaves = chavesDasGanhas(ganhas);
+  const guardada = estado && Array.isArray(estado.ordemCompanions) ? estado.ordemCompanions : [];
+  const out = [];
+  const usadas = new Set();
+  let p = 0;
+  for (const x of guardada) {
+    if (x === 'c') { if (p < n) out.push({ p: p++ }); continue; }
+    const g = chaves.indexOf(x);
+    if (g >= 0 && !usadas.has(g)) { usadas.add(g); out.push({ g }); }
+  }
+  while (p < n) out.push({ p: p++ });
+  chaves.forEach((_, g) => { if (!usadas.has(g)) out.push({ g }); });
+  return out;
+}
+
+// O que se guarda em estado.ordemCompanions para uma ordem (a de ordemDasCompanions).
+export function tokensDaOrdemDeCompanions(ordem, chaves) {
+  return ordem.map((x) => (x.p != null ? 'c' : chaves[x.g]));
+}
+
 // Membro k saiu da equipe: some da ordem, e os de depois descem um número.
 export function ordemSemMembro(ordem, k) {
   return (Array.isArray(ordem) ? ordem : []).filter((x) => x !== 'eq:' + k).map((x) => {
@@ -1229,6 +1270,9 @@ export function estadoVazio() {
     // Ordem dos contractors (Contractor 1, 2, 3...): 'contractor' (você), 'parceiro' (Couple's Account, ou o par do
     // DR X) e 'eq:N' (membro N da equipe). Vazia = a ordem natural: você, o parceiro e a equipe.
     ordemContractors: [],
+    // Ordem do séquito com as companions ganhas em missão ou PvP no meio: 'c' para cada companion de `companions`, na
+    // vez dela, e a chave de cada ganha (chaveDeCompanionGanha). Vazia = as ganhas depois, na ordem das missões.
+    ordemCompanions: [],
     compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes, rebates: [nomes] }
     companions: [],
     arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
@@ -1753,7 +1797,10 @@ export function calcular(estadoEntrada, dados) {
   const deMissoes = recompensasDeMissoes(estadoBruto);
   const dePvp = recompensasDePvp(estadoBruto);
   const companionsGanhas = deMissoes.companions.concat(dePvp.companions);
-  const estado = companionsGanhas.length ? { ...estadoBruto, companions: (estadoBruto.companions || []).concat(companionsGanhas) } : estadoBruto;
+  // As ganhas entram na ordem escolhida no séquito (podem ficar entre as outras); sem ordem guardada, no fim.
+  const ordemCompanions = ordemDasCompanions(estadoBruto, companionsGanhas);
+  const proprias = estadoBruto.companions || [];
+  const estado = companionsGanhas.length ? { ...estadoBruto, companions: ordemCompanions.map((x) => (x.p != null ? proprias[x.p] : companionsGanhas[x.g])) } : estadoBruto;
   const eco = dados.economia;
   const avisos = []; // { etiqueta, texto }
   const aviso = (etiqueta, texto) => avisos.push({ etiqueta, texto });
@@ -3586,6 +3633,8 @@ export function calcular(estadoEntrada, dados) {
       descontoArquetipo: { total: poolArquetipoInicial, sobra: poolArquetipo },
       equipe,
       ordemContractors: ordemDosContractors(estado),
+      // Linha k do bloco Companions: { p } = estado.companions[p], { g } = a ganha g (missões, depois PvP).
+      ordemCompanions,
       tempest,
       tagsPessoas: limparTagsPessoas(estado.tagsPessoas),
       pvp: estado.pvp && typeof estado.pvp === 'object' ? estado.pvp : null,
