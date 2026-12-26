@@ -18,7 +18,7 @@
 //   heritages; perk de Heritage de missão não pula requisito. Templates continuam como recompensa com One Each e
 //   No Templates.
 
-import { indexarDados, normalizarNome, normalizarTier, precoDoTier, precoDaCompra, requisitoAtendido, bloqueiosDeIntensity, ID_TEMPLATE_I, ID_TEMPLATE_II } from './motor.js';
+import { indexarDados, normalizarNome, normalizarTier, precoDoTier, precoDaCompra, requisitoAtendido, bloqueiosDeIntensity, ID_TEMPLATE_I, ID_TEMPLATE_II, indiceDoMundoAtual } from './motor.js';
 
 export const LIMITES_MISSAO = { disponiveis: 9, aceitas: 3, trocasPorDia: 3, teto: { quick: 100, standard: 500, grand: null } };
 
@@ -92,7 +92,14 @@ export function contextoDasMissoes(estado, resultado, dados) {
     if (ja >= 0) acessiveis.splice(ja, 1);
     acessiveis.push({ ...m, chave: k });
   }
-  const atual = acessiveis.length ? acessiveis[acessiveis.length - 1] : null;
+  // O mundo atual é o que o contractor marcou com "Estou aqui" no Caderno; sem marca (saves antigos), o último aberto.
+  let atual = acessiveis.length ? acessiveis[acessiveis.length - 1] : null;
+  if (Number.isInteger(e.mundoAtual) && indiceDoMundoAtual(e) === e.mundoAtual) {
+    const m = e.mundoAtual === 0 ? inicial : e.mundosVisitados[e.mundoAtual - 1];
+    const k = m && String(m.mundo || '').trim() ? mgSemAcento(String(m.mundo).trim()) + '|' + mgSemAcento(String(m.condicao || '').trim()) : null;
+    const achado = k && acessiveis.find((x) => x.chave === k);
+    if (achado) atual = achado;
+  }
   const drMaximo = Math.max(inicial.dr, ...visitados.map((m) => m.dr));
   // Séquito: companions no séquito, e as ganhas em missões e lutas que ninguém recusou.
   const sequito = [];

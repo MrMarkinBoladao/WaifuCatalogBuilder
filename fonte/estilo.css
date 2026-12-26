@@ -628,6 +628,7 @@ table.sequito td.n, table.sequito th.n { text-align: right; font-variant-numeric
 .lista-verbas li { margin: 4px 0; }
 .lista-meus li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .lista-meus .btn.mini { margin-left: 6px; }
+.lista-meus li.atual { font-weight: 650; }
 .lista-meus .marca-meu { align-items: center; }
 .lista-meus .marca-meu input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
 .exportar-meus { margin: 14px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }

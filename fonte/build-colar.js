@@ -429,8 +429,16 @@ export function gerarBuildColar(r, opcoes = {}) {
   // ou mais de contrato: com ele, os meses já dizem isso (e a importação refaz a caixinha por eles).
   const mesesNoSalario = rs.salario && rs.salario.mesesFechados > 0 ? rs.salario.mesesFechados : 0;
   if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias && mesesNoSalario < 6 ? ', 180+ days have passed' : ''));
-  const atual = rs.mundosVisitados && rs.mundosVisitados[rs.mundosVisitados.length - 1];
-  if (atual) out.push('Current World: ' + atual.mundo + (atual.condicao ? ' (' + atual.condicao + ')' : '') + (atual.dr ? ' [DR ' + atual.dr + ']' : '') + ' — worlds visited: ' + (rs.mundosVisitados.length + 1));
+  // Onde o contractor está (botão "Estou aqui" do Caderno) e, embaixo, os mundos disponíveis na ordem em que foram
+  // abertos, o inicial primeiro. Só aparece depois do primeiro mundo novo.
+  if (rs.mundosVisitados && rs.mundosVisitados.length) {
+    const nomeDoMundo = (m) => (m.mundo || '?') + (m.condicao ? ' (' + m.condicao + ')' : '') + (Number.isInteger(m.dr) ? ' [DR ' + m.dr + ']' : '');
+    const atual = rs.mundoAtual || rs.mundosVisitados[rs.mundosVisitados.length - 1];
+    out.push('Current World: ' + nomeDoMundo(atual));
+    out.push('Available worlds:');
+    out.push('- ' + nomeDoMundo({ mundo: rs.mundo, condicao: rs.condicao, dr: rs.dr }) + ' — starting world');
+    for (const m of rs.mundosVisitados) out.push('- ' + nomeDoMundo(m));
+  }
   if (rs.emprestimo > 0) out.push('Loan +' + rs.emprestimo + ' [' + (c.budgetInicial + rs.emprestimo) + ']');
   // Saldo devedor, limite e a regra dos juros (Loans, Cash Still Rules, Interest Enforced), para a LLM seguir a conta.
   const temEmprestimo = (rs.saldoDevedor || 0) > 0 || r.blocos.some((b) => b.categoria === 'emprestimos');
