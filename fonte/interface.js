@@ -5,6 +5,7 @@ import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
 import { CAMPOS_DO_LOTE, linhaDeLoteVazia, linhasColadasParaLote, missoesDoLote, passaDoTetoNoLote, resumoDoLote } from './missoes-lote.js';
+import { CAMPOS_DO_LOTE_CP, ENTRADAS_DO_LOTE_CP, PAPEIS_DO_LOTE_CP, TIERS_DO_LOTE_CP, PAPEIS_COM_MESTRE, tierDoLoteCp, linhaDeCompanionVazia, linhasColadasParaCompanions, companionsDoLote, problemaDaLinhaDeCompanion, resumoDoLoteDeCompanions } from './companions-lote.js';
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
@@ -2322,7 +2323,7 @@ function renderCompanions() {
   const total = sequito.ordem.length;
   const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase() || '?';
   return (
-    '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(gEd ? t('cp.ganhoEditarDica') : t('cp.dica')) + '</p>' +
+    (companionsLote && !ed ? renderLoteDeCompanions() : '<section class="painel-bloco painel-companion' + (ed ? ' editando' : '') + '"><h2>' + esc(ed ? t('cp.editar') + ': ' + ed.nome : t('cp.adicionar')) + '</h2><p class="dica">' + esc(gEd ? t('cp.ganhoEditarDica') : t('cp.dica')) + '</p>' +
     (gEd ? '<div class="marcas"><span class="marca grat">' + esc(rotuloDeCompanionGanha(gEd)) + '</span></div>' : '') +
     (banco() && !gEd ? '<div class="busca-banco"><label class="campo largo">' + esc(t('banco.rotulo', fmt(banco().personagens.length))) +
       '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="cp-busca" class="busca-personagem" data-acao="cp-escolher" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="cp-busca-dica"></span></label>' +
@@ -2344,11 +2345,11 @@ function renderCompanions() {
     ESTADOS_COMPANION.map((x) => '<option value="' + x + '"' + sel(x, v.estado) + '>' + esc(t('cp.estado.' + x)) + '</option>').join('') + '</select></label>' +
     '</fieldset>' +
     '</div><div class="linha-botoes"><button class="btn primario" data-a="cp-salvar" data-foco="cp-salvar">' + svgIcone(ed ? 'ok' : 'mais') + esc(ed ? t('cp.salvar') : t('cp.adicionarBtn')) + '</button>' +
-    (ed ? '<button class="btn" data-a="cp-cancelar">' + esc(t('cp.cancelar')) + '</button>' : '') + '</div>' +
+    (ed ? '<button class="btn" data-a="cp-cancelar">' + esc(t('cp.cancelar')) + '</button>' : '<button class="btn" data-a="cp-lote" data-foco="cp-lote">' + esc(t('lcp.abrir')) + '</button>') + '</div>' +
     (gEd ? '' : '<p class="dica">' + esc(t('cp.perkDica')) + '</p>') +
     (soYeet && !gEd ? faixaDeBloqueio(soYeet, false, 'intensity.soYeet') : '') +
     (mensagemCompanion ? '<p class="mensagem erro" role="alert">' + esc(mensagemCompanion) + '</p>' : '') +
-    guiaDeTier() + '</section>' +
+    guiaDeTier() + '</section>') +
     '<h2 class="titulo-secao">' + svgIcone('companions') + esc(t('cp.sequitoTitulo')) + (total ? '<span class="conta">' + total + '</span>' : '') + '</h2>' +
     (total
       ? '<div class="sequito-grade">' +
@@ -3096,6 +3097,270 @@ function acaoDoLote(a, i) {
     }
     case 'lote-salvar': salvarLoteDeMissoes(); break;
     case 'lote-cancelar': missoesLote = null; renderizarTudo(); { const b = $('[data-a="missao-lote"]'); if (b) b.focus(); } break;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Várias companions de uma vez: uma linha por companion, com os mesmos campos do formulário de uma companion.
+// O que é digitado vai direto para companionsLote (eventos input e change), então redesenhar a tela não apaga nada.
+
+let companionsLote = null; // { linhas: [...], colar: '', todas: {...}, mensagem, erro } ou null
+
+function regrasDoLoteCp() {
+  return { soYeet: !!intensitySoYeet(), perkVale: perkValeComSoYeet };
+}
+
+// Quem está no banco de personagens (ou nos seus) dá a obra e o tier que a linha colada não disse.
+function completarCompanionPeloBanco(nome, obra) {
+  const p = acharNoBanco(nome, obra);
+  return p ? { obra: p.obra, tier: p.tier } : null;
+}
+
+function abrirLoteDeCompanions() {
+  const base = { entrada: entradaInicialDeCompanion(), papel: 'companion', estado: 'no séquito' };
+  companionsLote = { linhas: [linhaDeCompanionVazia(base), linhaDeCompanionVazia(base), linhaDeCompanionVazia(base)], colar: '', todas: { entrada: '', papel: '', estado: '', de: '' } };
+  companionEmEdicao = null;
+  companionGanhaEmEdicao = null;
+  mensagemCompanion = '';
+}
+
+function focarNoLoteCp(i, k) {
+  const el = $('[data-foco="lcp:' + i + ':' + (k || 'nome') + '"]');
+  if (el) { el.focus(); if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
+}
+
+function adicionarLinhaNoLoteCp(depois) {
+  const l = companionsLote.linhas;
+  const k = depois == null ? l.length - 1 : depois;
+  l.splice(k + 1, 0, linhaDeCompanionVazia(l[k] || { entrada: entradaInicialDeCompanion() }));
+  return k + 1;
+}
+
+function rotuloDoPrecoDoTier(x) {
+  const p = precoDoTier(D.economia, x);
+  return p ? (p.img ? p.img + ' IMG' : t('cp.creditos', p.creditos)) : '';
+}
+
+// Aviso de uma linha: o que impede de entrar (como no formulário de uma) e o que só merece conferir.
+function avisoDaLinhaCp(i) {
+  const L = companionsLote;
+  const l = L.linhas[i];
+  const nome = String((l && l.nome) || '').trim();
+  if (!nome) return { texto: '', erro: false };
+  const p = problemaDaLinhaDeCompanion(l, regrasDoLoteCp());
+  if (p === 'soYeet') { const s = intensitySoYeet(); return { texto: t('cp.soYeetErro', s ? s.nome : ''), erro: true }; }
+  const n = normalizarNome(nome);
+  if (L.linhas.some((x, j) => j !== i && normalizarNome(String(x.nome || '').trim()) === n)) return { texto: t('lcp.repetida'), erro: false };
+  if (mestresDoSequito('').some((x) => normalizarNome(x) === n)) return { texto: t('lcp.jaNoSequito'), erro: false };
+  return { texto: '', erro: false };
+}
+
+function linhaDoLoteCpHtml(l, i) {
+  const at = (k) => ' data-lcp="' + k + '" data-i="' + i + '" data-foco="lcp:' + i + ':' + k + '" class="lcp-campo"';
+  const opcoes = (lista, atual) => lista.map(([v, r]) => '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+  const comMestre = PAPEIS_COM_MESTRE.includes(l.papel);
+  const soYeet = intensitySoYeet();
+  const aviso = avisoDaLinhaCp(i);
+  return '<div class="lote-linha" id="lcp-linha-' + i + '"><div class="lote-numero"><b>' + (i + 1) + '</b>' +
+    '<button class="btn mini" data-a="lcp-duplicar" data-i="' + i + '" data-foco="lcp-duplicar:' + i + '" title="' + esc(t('lote.duplicar')) + '" aria-label="' + esc(t('lote.duplicar') + ' ' + (i + 1)) + '">⧉</button>' +
+    '<button class="btn mini perigo" data-a="lcp-remover" data-i="' + i + '" data-foco="lcp-remover:' + i + '" title="' + esc(t('lote.removerLinha')) + '" aria-label="' + esc(t('lote.removerLinha') + ' ' + (i + 1)) + '"' + (companionsLote.linhas.length > 1 ? '' : ' disabled') + '>×</button></div>' +
+    '<div class="lote-campos">' +
+    campoDoLote(i, 'nome', t('cp.nome'), '<input type="text" maxlength="200" enterkeyhint="next" value="' + esc(l.nome) + '"' + at('nome') + ' placeholder="' + esc(t('lcp.nomePlaceholder', i + 1)) + '">') +
+    campoDoLote(i, 'obra', t('cp.obra'), '<input type="text" maxlength="200" value="' + esc(l.obra) + '"' + at('obra') + '>') +
+    campoDoLote(i, 'tier', t('cp.tier'), '<select' + at('tier') + '>' + opcoes(TIERS_DO_LOTE_CP.map((x) => [x, x + ' · ' + rotuloDoPrecoDoTier(x)]), l.tier) + '</select>') +
+    campoDoLote(i, 'entrada', t('cp.entrada'), '<select' + at('entrada') + '>' + opcoes(ENTRADAS_DO_LOTE_CP.map((x) => [x, t('cp.entrada.' + x)]), l.entrada) + '</select>') +
+    campoDoLote(i, 'papel', t('cp.papel'), '<select' + at('papel') + '>' + opcoes(PAPEIS_DO_LOTE_CP.map((x) => [x, t('cp.papel.' + x)]), l.papel) + '</select>') +
+    '<label class="campo lote-de" id="lcp-de-campo-' + i + '"' + (comMestre ? '' : ' hidden') + '><span class="lote-rotulo">' + esc(t('cp.de')) + '</span><input type="text" maxlength="200" list="lcp-mestres" value="' + esc(l.de) + '"' + at('de') + '></label>' +
+    campoDoLote(i, 'perk', t('cp.perk'), '<select' + at('perk') + (l.entrada === 'compra' ? '' : ' disabled title="' + esc(t('lcp.perkSoCompra')) + '"') + '>' +
+      [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + (x === (l.perk || '') ? ' selected' : '') + (x && soYeet && !perkValeComSoYeet(x) && x !== (l.perk || '') ? ' disabled' : '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select>') +
+    campoDoLote(i, 'estado', t('cp.estado'), '<select' + at('estado') + '>' + opcoes(ESTADOS_COMPANION.map((x) => [x, t('cp.estado.' + x)]), l.estado) + '</select>') +
+    '</div><p class="lote-aviso dica' + (aviso.erro ? ' erro' : '') + '" id="lcp-aviso-' + i + '"' + (aviso.texto ? '' : ' hidden') + '>' + esc(aviso.texto) + '</p></div>';
+}
+
+function rotuloSalvarLoteCp(n) {
+  return n === 0 ? t('lcp.salvarNenhuma') : n === 1 ? t('lcp.salvarUma') : t('lcp.salvar', n);
+}
+
+function resumoDoLoteCpTexto() {
+  const r = resumoDoLoteDeCompanions(companionsLote.linhas);
+  const partes = ENTRADAS_DO_LOTE_CP.filter((x) => r.porEntrada[x]).map((x) => r.porEntrada[x] + ' ' + t('cp.entrada.' + x));
+  return t('lcp.resumo', r.companions) + (partes.length ? ' ' + partes.join(' · ') + '.' : '');
+}
+
+function renderLoteDeCompanions() {
+  const L = companionsLote;
+  const n = resumoDoLoteDeCompanions(L.linhas).companions;
+  const opcoes = (lista, atual) => lista.map(([v, r]) => '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+  const manter = [['', t('lote.naoMudar')]];
+  const mestres = [...new Set(mestresDoSequito('').concat(L.linhas.map((l) => String(l.nome || '').trim()).filter(Boolean)))];
+  const soYeet = intensitySoYeet();
+  return '<section class="painel-bloco painel-companion lote-companions" id="lote-companions"><h2>' + esc(t('lcp.titulo')) + '</h2>' +
+    '<p class="dica">' + esc(t('lcp.dica')) + '</p>' +
+    (banco() ? '<div class="busca-banco"><label class="campo largo">' + esc(t('lcp.buscar')) +
+      '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="lcp-busca" class="busca-personagem" data-acao="lcp-escolher" data-foco="lcp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="lcp-busca-dica"></span></label>' +
+      '<p class="dica" id="lcp-busca-dica">' + esc(t('lcp.buscaDica')) + '</p>' +
+      '<div id="lcp-resultados" class="resultados-personagem" aria-live="polite">' + (L.escolhido ? '<p class="mensagem">' + esc(L.escolhido) + '</p>' : '') + '</div></div>' : '') +
+    '<datalist id="lcp-mestres">' + mestres.map((x) => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>' +
+    '<div class="lote-lista">' + L.linhas.map(linhaDoLoteCpHtml).join('') + '</div>' +
+    '<div class="linha-botoes"><button class="btn" data-a="lcp-linha" data-foco="lcp-linha">' + esc(t('lote.maisLinha')) + '</button>' +
+    '<button class="btn" data-a="lcp-mais5" data-foco="lcp-mais5">' + esc(t('lote.mais5')) + '</button></div>' +
+    '<details class="lote-todas"' + (L.todasAberto ? ' open' : '') + '><summary>' + esc(t('lote.todasTitulo')) + '</summary><p class="dica">' + esc(t('lote.todasDica')) + '</p><div class="formulario">' +
+    '<label class="campo">' + esc(t('cp.entrada')) + '<select id="lcp-todas-entrada">' + opcoes(manter.concat(ENTRADAS_DO_LOTE_CP.map((x) => [x, t('cp.entrada.' + x)])), L.todas.entrada) + '</select></label>' +
+    '<label class="campo">' + esc(t('cp.papel')) + '<select id="lcp-todas-papel">' + opcoes(manter.concat(PAPEIS_DO_LOTE_CP.map((x) => [x, t('cp.papel.' + x)])), L.todas.papel) + '</select></label>' +
+    '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="lcp-todas-de" maxlength="200" list="lcp-mestres" value="' + esc(L.todas.de) + '" placeholder="' + esc(t('lote.naoMudar')) + '"></label>' +
+    '<label class="campo">' + esc(t('cp.estado')) + '<select id="lcp-todas-estado">' + opcoes(manter.concat(ESTADOS_COMPANION.map((x) => [x, t('cp.estado.' + x)])), L.todas.estado) + '</select></label>' +
+    '</div><div class="linha-botoes"><button class="btn" data-a="lcp-todas" data-foco="lcp-todas">' + esc(t('lote.aplicarTodas')) + '</button></div></details>' +
+    '<details class="lote-colar"' + (L.colarAberto ? ' open' : '') + '><summary>' + esc(t('lote.colarTitulo')) + '</summary><p class="dica">' + esc(t('lcp.colarDica')) + '</p>' +
+    '<label class="campo largo">' + esc(t('lcp.colarRotulo')) + '<textarea id="lcp-colar" rows="5" placeholder="' + esc(t('lcp.colarExemplo')) + '">' + esc(L.colar) + '</textarea></label>' +
+    '<div class="linha-botoes"><button class="btn" data-a="lcp-colar" data-foco="lcp-colar-botao">' + esc(t('lote.colarBotao')) + '</button></div>' +
+    (L.mensagem ? '<p class="mensagem" role="status">' + esc(L.mensagem) + '</p>' : '') + '</details>' +
+    '<p class="lote-resumo" id="lcp-resumo" role="status">' + esc(resumoDoLoteCpTexto()) + '</p>' +
+    '<p class="dica">' + esc(t('lcp.depois')) + '</p>' +
+    (soYeet ? faixaDeBloqueio(soYeet, false, 'intensity.soYeet') : '') +
+    (L.erro ? '<p class="mensagem erro" role="alert">' + esc(L.erro) + '</p>' : '') +
+    '<div class="linha-botoes"><button class="btn primario" data-a="lcp-salvar" data-foco="lcp-salvar"' + (n ? '' : ' disabled') + '>' + svgIcone('mais') + esc(rotuloSalvarLoteCp(n)) + '</button>' +
+    '<button class="btn" data-a="lcp-cancelar">' + esc(t('cp.cancelar')) + '</button></div></section>';
+}
+
+// Atualiza o resumo, o botão, o aviso e os campos que dependem da entrada e do papel sem redesenhar (para não tirar o
+// foco de quem está digitando).
+function atualizarLoteCpNaTela(i) {
+  if (!companionsLote) return;
+  const r = $('#lcp-resumo');
+  if (r) r.textContent = resumoDoLoteCpTexto();
+  const n = resumoDoLoteDeCompanions(companionsLote.linhas).companions;
+  const b = $('[data-a="lcp-salvar"]');
+  if (b) { b.disabled = !n; b.innerHTML = svgIcone('mais') + esc(rotuloSalvarLoteCp(n)); }
+  // O nome de uma linha pode mexer no aviso de nome repetido das outras.
+  companionsLote.linhas.forEach((l, j) => {
+    const a = $('#lcp-aviso-' + j);
+    if (a) { const av = avisoDaLinhaCp(j); a.hidden = !av.texto; a.textContent = av.texto; a.classList.toggle('erro', av.erro); }
+  });
+  const l = i != null ? companionsLote.linhas[i] : null;
+  if (!l) return;
+  const de = $('#lcp-de-campo-' + i);
+  if (de) de.hidden = !PAPEIS_COM_MESTRE.includes(l.papel);
+  const perk = $('[data-foco="lcp:' + i + ':perk"]');
+  if (perk) {
+    perk.disabled = l.entrada !== 'compra';
+    if (perk.disabled) perk.setAttribute('title', t('lcp.perkSoCompra')); else perk.removeAttribute('title');
+  }
+}
+
+function aoDigitarNoLoteCp(el) {
+  if (!companionsLote) return false;
+  const k = el.getAttribute && el.getAttribute('data-lcp');
+  if (k) {
+    const i = parseInt(el.getAttribute('data-i'), 10);
+    const l = companionsLote.linhas[i];
+    if (!l || !CAMPOS_DO_LOTE_CP.includes(k)) return true;
+    l[k] = el.value;
+    companionsLote.erro = '';
+    atualizarLoteCpNaTela(i);
+    return true;
+  }
+  if (el.id === 'lcp-colar') { companionsLote.colar = el.value; return true; }
+  const m = /^lcp-todas-(entrada|papel|estado|de)$/.exec(el.id || '');
+  if (m) { companionsLote.todas[m[1]] = el.value; return true; }
+  return false;
+}
+
+// Escolher alguém na busca põe a pessoa na primeira linha sem nome (ou numa nova no fim) e deixa a busca pronta para
+// a próxima.
+function escolherNoLoteCp(p) {
+  const L = companionsLote;
+  if (!L || !p) return;
+  lembrarPersonagem(p);
+  let i = L.linhas.findIndex((l) => !String(l.nome || '').trim());
+  if (i < 0) i = adicionarLinhaNoLoteCp();
+  const l = L.linhas[i];
+  l.nome = p.nome;
+  l.obra = p.obra || '';
+  if (tierDoLoteCp(p.tier)) l.tier = tierDoLoteCp(p.tier);
+  L.escolhido = t('lcp.entrou', p.nome, i + 1);
+  L.erro = '';
+  renderizarTudo();
+  const b = $('#lcp-busca');
+  if (b) b.focus();
+}
+
+function salvarLoteDeCompanions() {
+  const L = companionsLote;
+  if (!L) return;
+  const regras = regrasDoLoteCp();
+  const ruins = L.linhas.map((l, i) => (problemaDaLinhaDeCompanion(l, regras) ? i : -1)).filter((i) => i >= 0);
+  if (ruins.length) {
+    L.erro = t('lcp.corrigir', ruins.length, ruins.map((i) => i + 1).join(', '));
+    renderizarTudo();
+    focarNoLoteCp(ruins[0], 'perk');
+    return;
+  }
+  const cs = companionsDoLote(L.linhas);
+  if (!cs.length) return;
+  // Como no formulário de uma: a última entrada usada fica para a próxima vez neste aparelho.
+  const ultima = cs[cs.length - 1].entrada;
+  if (ultima && ultima !== prefs.entradaCompanion) {
+    prefs.entradaCompanion = ultima;
+    gravarLocal(CHAVE_PREFS, JSON.stringify(prefs));
+  }
+  companionsLote = null;
+  aplicar((e) => { e.companions.push(...cs); });
+  renderizarTudo();
+  avisarNoTopo(cs.length === 1 ? t('lcp.adicionouUma') : t('lcp.adicionou', cs.length));
+  const b = $('[data-a="cp-lote"]');
+  if (b) b.focus();
+}
+
+function acaoDoLoteCp(a, i) {
+  const L = companionsLote;
+  if (!L) return;
+  switch (a) {
+    case 'lcp-linha': { const k = adicionarLinhaNoLoteCp(); renderizarTudo(); focarNoLoteCp(k); break; }
+    case 'lcp-mais5': { const k = L.linhas.length; for (let x = 0; x < 5; x++) adicionarLinhaNoLoteCp(); renderizarTudo(); focarNoLoteCp(k); break; }
+    case 'lcp-duplicar': {
+      L.linhas.splice(i + 1, 0, { ...L.linhas[i] });
+      renderizarTudo();
+      focarNoLoteCp(i + 1);
+      break;
+    }
+    case 'lcp-remover': {
+      if (L.linhas.length <= 1) break;
+      L.linhas.splice(i, 1);
+      renderizarTudo();
+      focarNoLoteCp(Math.min(i, L.linhas.length - 1));
+      break;
+    }
+    case 'lcp-todas': {
+      const T = L.todas;
+      for (const l of L.linhas) {
+        if (T.entrada) l.entrada = T.entrada;
+        if (T.papel) l.papel = T.papel;
+        if (T.estado) l.estado = T.estado;
+        if (String(T.de || '').trim()) l.de = T.de.trim();
+        if (!PAPEIS_COM_MESTRE.includes(l.papel)) l.de = '';
+        if (l.entrada !== 'compra') l.perk = '';
+      }
+      L.todasAberto = true;
+      renderizarTudo();
+      avisarNoTopo(t('lote.aplicou', L.linhas.length));
+      break;
+    }
+    case 'lcp-colar': {
+      const vazias = L.linhas.filter((l) => !String(l.nome || '').trim() && !String(l.obra || '').trim());
+      const cheias = L.linhas.filter((l) => !vazias.includes(l));
+      const base = cheias.length ? cheias[cheias.length - 1] : L.linhas[0];
+      const novas = linhasColadasParaCompanions(L.colar, base, completarCompanionPeloBanco);
+      L.colarAberto = true;
+      if (!novas.length) { L.mensagem = t('lcp.colarNada'); renderizarTudo(); break; }
+      L.linhas = cheias.concat(novas);
+      L.colar = '';
+      L.mensagem = t('lcp.colou', novas.length);
+      renderizarTudo();
+      focarNoLoteCp(cheias.length);
+      break;
+    }
+    case 'lcp-salvar': salvarLoteDeCompanions(); break;
+    case 'lcp-cancelar': companionsLote = null; renderizarTudo(); { const b = $('[data-a="cp-lote"]'); if (b) b.focus(); } break;
   }
 }
 
@@ -5529,6 +5794,7 @@ function aoClicar(ev) {
       confirmarLimpar = false;
       missaoEmEdicao = null;
       missoesLote = null;
+      companionsLote = null;
       mensagemPessoas = '';
       pvpCalc = { invDef: '', invAli: '', invN: 0, defInv: '', defAli: '', defN: 0, aliDef: '', aliInv: '', oponentes: [{ forca: 5, habilidade: 'average' }] };
       aba = 'contrato';
@@ -5708,6 +5974,9 @@ function aoClicar(ev) {
       break;
     }
     case 'missao-lote': abrirLoteDeMissoes(); renderizarTudo(); focarNoLote(0); break;
+    case 'cp-lote': abrirLoteDeCompanions(); renderizarTudo(); { const b = $('#lcp-busca'); if (b) b.focus(); else focarNoLoteCp(0); } break;
+    case 'lcp-escolher': escolherNoLoteCp(personagemDoId(id)); break;
+    case 'lcp-linha': case 'lcp-mais5': case 'lcp-duplicar': case 'lcp-remover': case 'lcp-todas': case 'lcp-colar': case 'lcp-salvar': case 'lcp-cancelar': acaoDoLoteCp(a, i); break;
     case 'lote-linha': case 'lote-mais5': case 'lote-duplicar': case 'lote-remover': case 'lote-todas': case 'lote-colar': case 'lote-salvar': case 'lote-cancelar': acaoDoLote(a, i); break;
     case 'missao-nova': abrirEditorDeMissao(-1); mensagemItemMissao = ''; renderizarTudo(); { const f = $('#mi-nome'); if (f) f.focus(); } break;
     case 'missao-editar': abrirEditorDeMissao(i); mensagemItemMissao = ''; renderizarTudo(); break;
@@ -6008,6 +6277,7 @@ function salvarCompanionGanha() {
 function aoMudar(ev) {
   const el = ev.target;
   if (el && missoesLote && aoDigitarNoLote(el)) return;
+  if (el && companionsLote && aoDigitarNoLoteCp(el)) return;
   if (el && el.id === 'cp-entrada') { aoMudarEntradaDoForm(el); return; }
   if (el && el.id === 'cp-de-sel') { aoMudarMestreDoForm(el); return; }
   if (el && el.id === 'cp-papel') { const campo = $('#cp-de-campo'); if (campo) campo.hidden = !['follower', 'familiar'].includes(el.value); return; }
@@ -6349,6 +6619,18 @@ function aoTeclar(ev) {
       let k = i + 1;
       if (k >= missoesLote.linhas.length) { k = adicionarLinhaNoLote(i); renderizarTudo(); }
       focarNoLote(k);
+      return;
+    }
+  }
+  // Várias companions: o mesmo do lote de missões (a busca do banco fica com o Enter dela).
+  if (ev.key === 'Enter' && companionsLote && alvo.closest && alvo.closest('#lote-companions') && alvo.tagName !== 'TEXTAREA' && alvo.tagName !== 'BUTTON') {
+    if (mod) { ev.preventDefault(); salvarLoteDeCompanions(); return; }
+    if (alvo.classList && alvo.classList.contains('lcp-campo') && alvo.tagName === 'INPUT') {
+      ev.preventDefault();
+      const i = parseInt(alvo.getAttribute('data-i'), 10);
+      let k = i + 1;
+      if (k >= companionsLote.linhas.length) { k = adicionarLinhaNoLoteCp(i); renderizarTudo(); }
+      focarNoLoteCp(k);
       return;
     }
   }
@@ -7135,6 +7417,7 @@ export function iniciar(documento) {
   app.addEventListener('change', aoMudar);
   app.addEventListener('input', (ev) => {
     if (ev.target && aoDigitarNoLote(ev.target)) return;
+    if (ev.target && aoDigitarNoLoteCp(ev.target)) return;
     if (ev.target && ev.target.id === 'visita-busca') {
       filtroVisita.q = ev.target.value;
       const r = $('#visita-resultados');

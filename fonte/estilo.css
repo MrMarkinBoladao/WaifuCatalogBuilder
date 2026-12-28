@@ -1160,3 +1160,11 @@ button.chip-alerta:hover { text-decoration: underline; }
 .lista-contractors { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .linha-contractor { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .linha-contractor .ordem-missao { margin-left: auto; }
+
+/* Várias companions de uma vez (aba Companions): as mesmas linhas do lote de missões, com obra larga e aviso de erro. */
+.lote-companions .lote-campos .lote-obra { grid-column: span 2; }
+.lote-companions .lote-linha .lote-aviso.erro { color: var(--danger); }
+.lote-companions .lote-campos select:disabled { opacity: .6; }
+@media (max-width: 640px) {
+  .lote-companions .lote-campos .lote-obra { grid-column: 1 / -1; }
+}
