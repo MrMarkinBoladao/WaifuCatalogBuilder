@@ -48,3 +48,25 @@ test('celular: os botões da confirmação de limpar não ficam presos na largur
   assert.match(corpo, /height:\s*auto/);
   assert.match(corpo, /white-space:\s*nowrap/);
 });
+
+test('cartão da loja em grade: a cabeça some da caixa (display: contents) e o HTML continua o mesmo', () => {
+  const loja = '.opcao[class*="estado-"]:not(.alternavel)';
+  assert.ok(blocos(loja).some((b) => /display:\s*grid/.test(b)), 'o cartão é uma grade');
+  assert.ok(blocos(loja + ' > .opcao-cabeca').some((b) => /display:\s*contents/.test(b)), 'a cabeça vira display: contents');
+  assert.ok(blocos(loja + ' > .opcao-cabeca > .opcao-lado').some((b) => /display:\s*contents/.test(b)), 'o lado também');
+  // Custo e botão ficam do tamanho do conteúdo, encostados à direita (sem esticar até a largura da coluna).
+  assert.ok(blocos(loja + ' .opcao-lado > .preco').some((b) => /justify-self:\s*end/.test(b)));
+  assert.ok(blocos(loja + ' .opcao-lado > .btn').some((b) => /justify-self:\s*end/.test(b)));
+  // No celular: título e custo em cima, estado e botão embaixo; o título só divide a linha com o custo.
+  const i = css.indexOf('@media (max-width: 640px)');
+  assert.ok(i >= 0);
+  assert.match(css.slice(i), /grid-template-areas:\s*"titulo titulo preco"\s*"marcas acao acao"/);
+});
+
+test('toda lista (select) tem borda e fundo próprios, porque a aparência nativa sai para a seta ficar igual em todo lugar', () => {
+  const corpo = blocos('select').join('\n');
+  assert.match(corpo, /appearance:\s*none/);
+  assert.match(corpo, /border:\s*1px solid/);
+  assert.match(corpo, /background-color:/);
+  assert.match(corpo, /background-image:/);
+});
