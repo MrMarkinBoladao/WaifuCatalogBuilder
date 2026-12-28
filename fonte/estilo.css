@@ -473,20 +473,22 @@ select:disabled { cursor: not-allowed; }
   box-shadow: var(--sombra);
   transition: border-color var(--rapido), box-shadow var(--rapido), background var(--rapido);
 }
-/* Trilho de estado na borda esquerda: violeta comprada, verde grátis, âmbar sem saldo, tracejado bloqueada. */
-.opcao::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; border-radius: var(--raio) 0 0 var(--raio); background: transparent; }
+/* Marca de estado na borda esquerda: violeta comprada, verde grátis, âmbar sem saldo, cinza bloqueada.
+   É a borda esquerda de uma camada do tamanho do cartão, com o mesmo raio: curva junto com os cantos e
+   cobre a borda fina do cartão, então faixa e borda viram uma coisa só. */
+.opcao::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; border-left: 4px solid transparent; pointer-events: none; }
 .opcao:hover { border-color: color-mix(in srgb, var(--accent) 28%, var(--border-strong)); }
 .opcao.estado-comprada, .opcao.sel {
   border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, var(--surface)), var(--surface) 55%);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), var(--sombra);
+  box-shadow: var(--sombra), 0 6px 20px color-mix(in srgb, var(--accent) 10%, transparent);
 }
-.opcao.estado-comprada::before, .opcao.sel::before { background: var(--grad-acao); }
+.opcao.estado-comprada::before, .opcao.sel::before { border-left-color: var(--accent); }
 .opcao.estado-gratis, .opcao.gratis { border-color: color-mix(in srgb, var(--success) 40%, var(--border)); background: linear-gradient(135deg, color-mix(in srgb, var(--success) 7%, var(--surface)), var(--surface) 55%); }
-.opcao.estado-gratis::before, .opcao.gratis::before { background: var(--success); }
+.opcao.estado-gratis::before, .opcao.gratis::before { border-left-color: var(--success); }
 .opcao.estado-bloqueada { background: var(--surface-2); box-shadow: none; }
-.opcao.estado-bloqueada::before { background: repeating-linear-gradient(180deg, var(--border-strong) 0 6px, transparent 6px 10px); }
-.opcao.estado-sem-saldo::before { background: var(--warning); }
+.opcao.estado-bloqueada::before { border-left-color: var(--border-strong); }
+.opcao.estado-sem-saldo::before { border-left-color: var(--warning); }
 .opcao.estado-bloqueada h3, .opcao.estado-sem-saldo h3 { color: var(--text-2); }
 .opcao.mudou { animation: mudou .9s ease; }
 @keyframes mudou { 0% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 0 transparent, var(--sombra); } }
@@ -860,7 +862,7 @@ button.chip-alerta:hover { text-decoration: underline; }
 .estado-save.pendente { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 25%, transparent); color: var(--text); }
 .cartao-save { padding: 12px 14px; }
 .cartao-save.em-uso { border-color: color-mix(in srgb, var(--success) 50%, var(--border)); }
-.cartao-save.em-uso::before { background: var(--success); }
+.cartao-save.em-uso::before { border-left-color: var(--success); }
 .cartao-save .opcao-cabeca { align-items: center; }
 
 /* Seletor de idioma */
