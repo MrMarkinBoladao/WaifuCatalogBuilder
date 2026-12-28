@@ -2426,21 +2426,42 @@ function mestresDoSequito(nomeProprio) {
   return out;
 }
 
-// Mestre (follower ou familiar): escolher alguém do séquito ou digitar o nome. Sem ninguém para escolher, só o texto.
+// Opções do seletor de mestre: a primeira (Nenhum, ou Não mudar no "aplicar a todas"), quem está no séquito e
+// "Digitar outro nome…". Sempre de escolher, mesmo com o séquito vazio: o nome digitado fica na caixa ao lado.
+function opcoesDoMestre(nomes, atual, rotuloVazio) {
+  const a = String(atual || '').trim();
+  const contractors = mestresContractors().filter((n) => !nomes.some((x) => normalizarNome(x) === normalizarNome(n)));
+  const daLista = contractors.concat(nomes).find((n) => normalizarNome(n) === normalizarNome(a));
+  const valor = !a ? '' : daLista || '__outro';
+  const op = (x, rot) => '<option value="' + esc(x) + '"' + (x === valor ? ' selected' : '') + '>' + esc(rot) + '</option>';
+  const grupo = (rot, lista) => (lista.length ? '<optgroup label="' + esc(rot) + '">' + lista.map((n) => op(n, n)).join('') + '</optgroup>' : '');
+  return {
+    valor,
+    html: op('', rotuloVazio) + grupo(t('cp.deContractors'), contractors) + grupo(t('cp.deSequito'), nomes) + op('__outro', t('cp.deOutro')),
+  };
+}
+
+// Contractors que podem ser mestre de um follower ou familiar: você (pelo nome da origem, se tiver), o parceiro da
+// Couple's Account ou o par do DR X, e a equipe do With A Little Help From My Friends.
+function mestresContractors() {
+  const out = [];
+  const lista = (R && R.resumo ? contractorsDaBuild().map((c) => c.nome) : [E.contractor || 'Contractor'])
+    .concat(E.drx ? E.companions.filter((c) => c && c.entrada === 'drx').map((c) => c.nome) : []);
+  for (const n of lista) {
+    const nome = String(n || '').trim();
+    if (nome && !out.some((x) => normalizarNome(x) === normalizarNome(nome))) out.push(nome);
+  }
+  return out;
+}
+
+// Mestre (follower ou familiar): escolher alguém do séquito ou digitar o nome.
 function campoDoMestre(de, nomeProprio, escondido) {
   const nomes = mestresDoSequito(nomeProprio);
   const atual = String(de || '').trim();
   const rotulo = t('cp.de');
-  if (!nomes.length) {
-    return '<label class="campo" id="cp-de-campo"' + (escondido ? ' hidden' : '') + '>' + esc(rotulo) + '<input type="text" id="cp-de" value="' + esc(atual) + '"></label>';
-  }
-  const daLista = nomes.find((n) => normalizarNome(n) === normalizarNome(atual));
-  const valor = !atual ? '' : daLista || '__outro';
-  const op = (x, rot) => '<option value="' + esc(x) + '"' + (x === valor ? ' selected' : '') + '>' + esc(rot) + '</option>';
+  const { html, valor } = opcoesDoMestre(nomes, atual, t('cp.deNenhum'));
   return '<div class="campo campo-mestre" id="cp-de-campo" role="group" aria-labelledby="cp-de-rotulo"' + (escondido ? ' hidden' : '') + '><span id="cp-de-rotulo">' + esc(rotulo) + '</span>' +
-    '<select id="cp-de-sel" aria-labelledby="cp-de-rotulo">' + op('', t('cp.deNenhum')) +
-    '<optgroup label="' + esc(t('cp.deSequito')) + '">' + nomes.map((n) => op(n, n)).join('') + '</optgroup>' +
-    op('__outro', t('cp.deOutro')) + '</select>' +
+    '<select id="cp-de-sel" aria-labelledby="cp-de-rotulo">' + html + '</select>' +
     '<input type="text" id="cp-de" value="' + esc(valor === '__outro' ? atual : '') + '" placeholder="' + esc(t('cp.deNome')) + '" aria-label="' + esc(t('cp.deNome')) + '"' + (valor === '__outro' ? '' : ' hidden') + '></div>';
 }
 
@@ -3155,6 +3176,27 @@ function avisoDaLinhaCp(i) {
   return { texto: '', erro: false };
 }
 
+// Quem pode ser mestre de uma linha do "Adicionar várias": o séquito e os nomes das outras linhas.
+function mestresDoLoteCp(i) {
+  const proprio = normalizarNome(String((companionsLote.linhas[i] || {}).nome || '').trim());
+  const vistos = new Set([proprio]);
+  const out = [];
+  for (const n of mestresDoSequito('').concat(companionsLote.linhas.map((l, j) => (j === i ? '' : String(l.nome || '').trim())))) {
+    if (!n || vistos.has(normalizarNome(n))) continue;
+    vistos.add(normalizarNome(n));
+    out.push(n);
+  }
+  return out;
+}
+
+// Mestre de uma linha do lote: a mesma escolha do formulário de uma (lista ou "Digitar outro nome…").
+function campoDeMestreDoLote(l, i, comMestre, at) {
+  const { html, valor } = opcoesDoMestre(mestresDoLoteCp(i), l.de, t('cp.deNenhum'));
+  return '<div class="campo lote-de campo-mestre" id="lcp-de-campo-' + i + '" role="group" aria-labelledby="lcp-de-rot-' + i + '"' + (comMestre ? '' : ' hidden') + '><span class="lote-rotulo" id="lcp-de-rot-' + i + '">' + esc(t('cp.de')) + '</span>' +
+    '<select data-lcp-mestre="' + i + '" id="lcp-de-sel-' + i + '" aria-labelledby="lcp-de-rot-' + i + '">' + html + '</select>' +
+    '<input type="text" maxlength="200" value="' + esc(valor === '__outro' ? l.de : '') + '"' + at('de') + ' placeholder="' + esc(t('cp.deNome')) + '" aria-label="' + esc(t('cp.deNome') + ' ' + (i + 1)) + '"' + (valor === '__outro' ? '' : ' hidden') + '></div>';
+}
+
 function linhaDoLoteCpHtml(l, i) {
   const at = (k) => ' data-lcp="' + k + '" data-i="' + i + '" data-foco="lcp:' + i + ':' + k + '" class="lcp-campo"';
   const opcoes = (lista, atual) => lista.map(([v, r]) => '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
@@ -3170,7 +3212,7 @@ function linhaDoLoteCpHtml(l, i) {
     campoDoLote(i, 'tier', t('cp.tier'), '<select' + at('tier') + '>' + opcoes(TIERS_DO_LOTE_CP.map((x) => [x, x + ' · ' + rotuloDoPrecoDoTier(x)]), l.tier) + '</select>') +
     campoDoLote(i, 'entrada', t('cp.entrada'), '<select' + at('entrada') + '>' + opcoes(ENTRADAS_DO_LOTE_CP.map((x) => [x, t('cp.entrada.' + x)]), l.entrada) + '</select>') +
     campoDoLote(i, 'papel', t('cp.papel'), '<select' + at('papel') + '>' + opcoes(PAPEIS_DO_LOTE_CP.map((x) => [x, t('cp.papel.' + x)]), l.papel) + '</select>') +
-    '<label class="campo lote-de" id="lcp-de-campo-' + i + '"' + (comMestre ? '' : ' hidden') + '><span class="lote-rotulo">' + esc(t('cp.de')) + '</span><input type="text" maxlength="200" list="lcp-mestres" value="' + esc(l.de) + '"' + at('de') + '></label>' +
+    campoDeMestreDoLote(l, i, comMestre, at) +
     campoDoLote(i, 'perk', t('cp.perk'), '<select' + at('perk') + (l.entrada === 'compra' ? '' : ' disabled title="' + esc(t('lcp.perkSoCompra')) + '"') + '>' +
       [''].concat(Object.keys(PERKS_DE_COMPRA)).map((x) => '<option value="' + x + '"' + (x === (l.perk || '') ? ' selected' : '') + (x && soYeet && !perkValeComSoYeet(x) && x !== (l.perk || '') ? ' disabled' : '') + '>' + esc(t('cp.perk.' + (x || 'nenhum'))) + '</option>').join('') + '</select>') +
     campoDoLote(i, 'estado', t('cp.estado'), '<select' + at('estado') + '>' + opcoes(ESTADOS_COMPANION.map((x) => [x, t('cp.estado.' + x)]), l.estado) + '</select>') +
@@ -3193,6 +3235,7 @@ function renderLoteDeCompanions() {
   const opcoes = (lista, atual) => lista.map(([v, r]) => '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
   const manter = [['', t('lote.naoMudar')]];
   const mestres = [...new Set(mestresDoSequito('').concat(L.linhas.map((l) => String(l.nome || '').trim()).filter(Boolean)))];
+  const mestreTodas = opcoesDoMestre(mestres, L.todas.de, t('lote.naoMudar'));
   const soYeet = intensitySoYeet();
   return '<section class="painel-bloco painel-companion lote-companions" id="lote-companions"><h2>' + esc(t('lcp.titulo')) + '</h2>' +
     '<p class="dica">' + esc(t('lcp.dica')) + '</p>' +
@@ -3200,14 +3243,14 @@ function renderLoteDeCompanions() {
       '<span class="campo-busca">' + svgIcone('busca') + '<input type="search" id="lcp-busca" class="busca-personagem" data-acao="lcp-escolher" data-foco="lcp-busca" autocomplete="off" placeholder="' + esc(t('banco.placeholder')) + '" aria-describedby="lcp-busca-dica"></span></label>' +
       '<p class="dica" id="lcp-busca-dica">' + esc(t('lcp.buscaDica')) + '</p>' +
       '<div id="lcp-resultados" class="resultados-personagem" aria-live="polite">' + (L.escolhido ? '<p class="mensagem">' + esc(L.escolhido) + '</p>' : '') + '</div></div>' : '') +
-    '<datalist id="lcp-mestres">' + mestres.map((x) => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>' +
     '<div class="lote-lista">' + L.linhas.map(linhaDoLoteCpHtml).join('') + '</div>' +
     '<div class="linha-botoes"><button class="btn" data-a="lcp-linha" data-foco="lcp-linha">' + esc(t('lote.maisLinha')) + '</button>' +
     '<button class="btn" data-a="lcp-mais5" data-foco="lcp-mais5">' + esc(t('lote.mais5')) + '</button></div>' +
     '<details class="lote-todas"' + (L.todasAberto ? ' open' : '') + '><summary>' + esc(t('lote.todasTitulo')) + '</summary><p class="dica">' + esc(t('lote.todasDica')) + '</p><div class="formulario">' +
     '<label class="campo">' + esc(t('cp.entrada')) + '<select id="lcp-todas-entrada">' + opcoes(manter.concat(ENTRADAS_DO_LOTE_CP.map((x) => [x, t('cp.entrada.' + x)])), L.todas.entrada) + '</select></label>' +
     '<label class="campo">' + esc(t('cp.papel')) + '<select id="lcp-todas-papel">' + opcoes(manter.concat(PAPEIS_DO_LOTE_CP.map((x) => [x, t('cp.papel.' + x)])), L.todas.papel) + '</select></label>' +
-    '<label class="campo">' + esc(t('cp.de')) + '<input type="text" id="lcp-todas-de" maxlength="200" list="lcp-mestres" value="' + esc(L.todas.de) + '" placeholder="' + esc(t('lote.naoMudar')) + '"></label>' +
+    '<div class="campo campo-mestre" role="group" aria-labelledby="lcp-todas-de-rot"><span id="lcp-todas-de-rot">' + esc(t('cp.de')) + '</span><select id="lcp-todas-de-sel" aria-labelledby="lcp-todas-de-rot">' + mestreTodas.html + '</select>' +
+    '<input type="text" id="lcp-todas-de" maxlength="200" value="' + esc(mestreTodas.valor === '__outro' ? L.todas.de : '') + '" placeholder="' + esc(t('cp.deNome')) + '" aria-label="' + esc(t('cp.deNome')) + '"' + (mestreTodas.valor === '__outro' ? '' : ' hidden') + '></div>' +
     '<label class="campo">' + esc(t('cp.estado')) + '<select id="lcp-todas-estado">' + opcoes(manter.concat(ESTADOS_COMPANION.map((x) => [x, t('cp.estado.' + x)])), L.todas.estado) + '</select></label>' +
     '</div><div class="linha-botoes"><button class="btn" data-a="lcp-todas" data-foco="lcp-todas">' + esc(t('lote.aplicarTodas')) + '</button></div></details>' +
     '<details class="lote-colar"' + (L.colarAberto ? ' open' : '') + '><summary>' + esc(t('lote.colarTitulo')) + '</summary><p class="dica">' + esc(t('lcp.colarDica')) + '</p>' +
@@ -3236,6 +3279,14 @@ function atualizarLoteCpNaTela(i) {
     const a = $('#lcp-aviso-' + j);
     if (a) { const av = avisoDaLinhaCp(j); a.hidden = !av.texto; a.textContent = av.texto; a.classList.toggle('erro', av.erro); }
   });
+  // A lista de mestres de cada linha acompanha os nomes digitados nas outras (a Lala da linha 1 já aparece na 2).
+  companionsLote.linhas.forEach((x, j) => {
+    const sel = $('#lcp-de-sel-' + j);
+    if (!sel || sel === document.activeElement) return;
+    const outro = sel.value === '__outro';
+    sel.innerHTML = opcoesDoMestre(mestresDoLoteCp(j), x.de, t('cp.deNenhum')).html;
+    if (outro) sel.value = '__outro';
+  });
   const l = i != null ? companionsLote.linhas[i] : null;
   if (!l) return;
   const de = $('#lcp-de-campo-' + i);
@@ -3257,6 +3308,18 @@ function aoDigitarNoLoteCp(el) {
     l[k] = el.value;
     companionsLote.erro = '';
     atualizarLoteCpNaTela(i);
+    return true;
+  }
+  // Seletor de mestre (de uma linha ou do "aplicar a todas"): um nome da lista vale direto; "Digitar outro nome…" mostra
+  // a caixa ao lado, e o que for digitado nela é o mestre.
+  const mestreLinha = el.getAttribute && el.getAttribute('data-lcp-mestre');
+  if (mestreLinha != null || el.id === 'lcp-todas-de-sel') {
+    const i = mestreLinha != null ? parseInt(mestreLinha, 10) : null;
+    const txt = i != null ? $('[data-foco="lcp:' + i + ':de"]') : $('#lcp-todas-de');
+    const outro = el.value === '__outro';
+    const valor = outro ? (txt ? txt.value.trim() : '') : el.value;
+    if (i != null) { const l = companionsLote.linhas[i]; if (l) l.de = valor; atualizarLoteCpNaTela(i); } else companionsLote.todas.de = valor;
+    if (txt) { txt.hidden = !outro; if (outro) txt.focus(); }
     return true;
   }
   if (el.id === 'lcp-colar') { companionsLote.colar = el.value; return true; }
