@@ -339,13 +339,13 @@
         "rotulo": "Item",
         "tipo": "lista",
         "opcoes": [
-          {"valor": "Retinue Pattern", "custo": 3},
-          {"valor": "Grade 1 vehicle", "custo": 1},
-          {"valor": "Grade 2 vehicle", "custo": 9},
-          {"valor": "Grade 3 vehicle", "custo": 25},
-          {"valor": "Grade 4 vehicle", "custo": 49},
-          {"valor": "Grade 5 vehicle", "custo": 81},
-          {"valor": "Grade X vehicle", "custo": 361}
+          {"valor": "Retinue Pattern", "resumo": "Todos os moldes dos veículos icônicos de um membro do séquito.", "custo": 3},
+          {"valor": "Grade 1 vehicle", "resumo": "Molde avulso de veículo pessoal sem armas, preso à atmosfera (carro esportivo, iate, biplano).", "custo": 1},
+          {"valor": "Grade 2 vehicle", "resumo": "Molde avulso de veículo pessoal armado ou de transporte grande sem armas; pode sair da atmosfera.", "custo": 9},
+          {"valor": "Grade 3 vehicle", "resumo": "Molde avulso de transporte grande armado, que leva centenas de pessoas.", "custo": 25},
+          {"valor": "Grade 4 vehicle", "resumo": "Molde avulso de veículo de escala enorme, capaz de abrigar uma população.", "custo": 49},
+          {"valor": "Grade 5 vehicle", "resumo": "Molde avulso de veículo especial e decisivo: tamanho gigante, poder de destruir planetas ou viagem livre no tempo ou entre dimensões.", "custo": 81},
+          {"valor": "Grade X vehicle", "resumo": "Molde avulso de supertecnologia: veículos únicos, muitos capazes de distorcer a realidade ou destruir dimensões.", "custo": 361}
         ]
       },
       "resumo": "Dá os moldes (Patterns) dos veículos icônicos de um membro do séquito (3) ou um molde avulso conforme o grade: G1 1, G2 9, G3 25, G4 49, G5 81 e GX 361. Os moldes ainda precisam de um Shipwright autorizado.",

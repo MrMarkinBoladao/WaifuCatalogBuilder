@@ -272,6 +272,7 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
             if (valores.has(a.valor)) erro(op, 'alternativa de escolha repetida: ' + a.valor);
             valores.add(a.valor);
             if (a.custo !== undefined && !inteiro(a.custo)) erro(op, 'escolha ' + a.valor + ': custo inteiro');
+            if (a.resumo !== undefined && (typeof a.resumo !== 'string' || !a.resumo.trim())) erro(op, 'escolha ' + a.valor + ': resumo precisa de texto');
             if (a.gratis !== undefined) {
               if (!Array.isArray(a.gratis) || !a.gratis.every((g) => objeto(g) && ids.has(g.id))) erro(op, 'escolha ' + a.valor + ': gratis aponta para id inexistente');
             }

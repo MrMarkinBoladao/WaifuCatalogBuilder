@@ -595,6 +595,32 @@ select:disabled { cursor: not-allowed; }
 .lista-compra { margin: 10px 0 4px; }
 .lista-compra .dica { margin: 0 0 6px; }
 .lista-compra-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Com resumo, cada botão é um cartãozinho: o nome em cima e, embaixo, o que o valor é (no celular não há hover).
+   Uma coluna no celular, duas ou mais quando cabe. */
+.lista-compra-botoes.com-resumo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px; }
+.btn.escolha-btn { justify-content: flex-start; align-items: flex-start; text-align: left; padding: 9px 12px; min-height: 44px; box-shadow: none; }
+.btn.escolha-btn > .ico { margin-top: 2px; color: var(--text-3); }
+.btn.escolha-livre { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong)); }
+.btn.escolha-livre > .ico, .btn.escolha-livre .escolha-nome { color: var(--accent); }
+.btn.escolha-livre:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); border-color: var(--accent); }
+.escolha-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.escolha-nome { font-weight: 700; }
+.escolha-resumo { font-size: .8rem; font-weight: 400; line-height: 1.4; color: var(--text-2); }
+.check-com-resumo { align-items: flex-start; }
+.check-com-resumo .escolha-nome { font-weight: 600; }
+/* A frase da alternativa escolhida, embaixo da lista de escolha da compra. */
+.resumo-escolha { flex: 1 1 100%; margin: 0; font-size: .85rem; line-height: 1.45; color: var(--text-2); max-width: 72ch; }
+/* Quadro "O que é cada opção": abre com um toque e lista a frase de cada alternativa. */
+.guia-escolha { margin: 12px 0 4px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
+.guia-escolha > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: .88rem; font-weight: 650; color: var(--text); }
+.guia-escolha > summary::-webkit-details-marker { display: none; }
+.guia-escolha > summary .ico { color: var(--accent); }
+.guia-escolha > summary::after { content: ""; flex: none; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid var(--text-3); border-bottom: 2px solid var(--text-3); transform: translateY(-2px) rotate(45deg); transition: transform var(--rapido); }
+.guia-escolha[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.guia-escolha ul { margin: 0; padding: 2px 14px 12px 30px; font-size: .86rem; line-height: 1.45; color: var(--text-2); }
+.guia-escolha li { margin-bottom: 6px; }
+.guia-escolha li::marker { color: color-mix(in srgb, var(--accent) 70%, var(--text-3)); }
+.guia-escolha b { color: var(--text); font-weight: 700; }
 .rebates { border: 1px solid var(--border-strong); border-radius: 11px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; width: 100%; background: var(--surface); }
 .rebates legend { font-size: .82rem; color: var(--text-2); padding: 0 4px; }
 .rebates .check { align-items: center; }

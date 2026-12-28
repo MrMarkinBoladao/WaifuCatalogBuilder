@@ -761,6 +761,61 @@ function escolhasTomadas(op, idx) {
   return r;
 }
 
+// ---------------------------------------------------------------------------
+// Resumo de cada alternativa de escolha (`escolha.opcoes[].resumo`): uma frase do documento que diz o que ela é ou
+// faz, mostrada junto do botão, embaixo da lista de escolha e no quadro "O que é cada opção". No celular não há
+// hover, então o texto fica à vista (ou num <details>, que abre com um toque).
+
+function alternativaDaEscolha(op, valor) {
+  if (!op.escolha || !valor) return null;
+  const n = normalizarNome(valor);
+  return (op.escolha.opcoes || []).find((o) => normalizarNome(o.valor) === n) || null;
+}
+
+// A frase da alternativa no idioma da interface, com os brindes dela (Elemental Shroud, Stronghold Themes) no fim.
+function textoDaAlternativa(o) {
+  if (!o) return '';
+  const partes = [];
+  if (o.resumo) partes.push(tmExato(o.resumo));
+  if (Array.isArray(o.gratis) && o.gratis.length) {
+    const nomes = o.gratis.map((g) => {
+      const x = IX.porId.get(g.id);
+      return (x ? x.nome : g.id) + ((g.quantidade || 1) > 1 ? ' ×' + g.quantidade : '');
+    });
+    partes.push(t('op.escolhaGratis', nomes.join(', ')));
+  }
+  return partes.join(' ');
+}
+
+const escolhaComResumo = (op) => !!(op.escolha && op.escolha.tipo === 'lista' && (op.escolha.opcoes || []).some((o) => o.resumo));
+
+// Id do texto de uma alternativa, para o aria-describedby do botão que a compra.
+const idDoResumo = (op, valor) => 'res-' + String(op.id + '-' + valor).replace(/[^A-Za-z0-9_-]+/g, '-');
+
+// O que o jogador abriu ou fechou nos quadros "O que é cada opção" (o cartão é redesenhado a cada mudança).
+const guiasAbertas = new Map();
+
+// Quadro "O que é cada opção": a lista inteira, com a frase de cada uma. Abre sozinho quando há uma compra esperando a
+// escolha, até o jogador fechar.
+function guiaDaEscolha(op, chave, abertoPadrao) {
+  if (!escolhaComResumo(op)) return '';
+  const ops = op.escolha.opcoes || [];
+  const aberto = guiasAbertas.has(chave) ? guiasAbertas.get(chave) : abertoPadrao;
+  return (
+    '<details class="guia-escolha" data-guia="' + esc(chave) + '"' + (aberto ? ' open' : '') + '><summary>' + svgIcone('info') + '<span>' + esc(t('op.guiaEscolha', ops.length)) + '</span></summary>' +
+    '<ul>' + ops.map((o) => {
+      const txt = textoDaAlternativa(o);
+      return '<li><b>' + esc(tm(o.valor)) + (typeof o.custo === 'number' ? ' (' + esc(fmt(o.custo)) + ')' : '') + '</b>' + (txt ? ': ' + esc(txt) : '') + '</li>';
+    }).join('') + '</ul></details>'
+  );
+}
+
+// A frase da alternativa escolhida numa compra, embaixo da lista de escolha.
+function resumoDaEscolhida(op, valor) {
+  const txt = textoDaAlternativa(alternativaDaEscolha(op, valor));
+  return txt ? '<p class="resumo-escolha">' + esc(txt) + '</p>' : '';
+}
+
 // `escolha.comprarPelaLista` (Elemental Inkarnation): o cartão mostra os valores que ainda dá para comprar, cada um
 // um botão que compra já com o valor escolhido. O que outra compra já tem some da lista; com tudo comprado, nada.
 function listaDeCompra(op, compras, fraco) {
@@ -774,9 +829,20 @@ function listaDeCompra(op, compras, fraco) {
   const p = precoDaCompra(op, feitas + 1, []);
   const preco = p && p.ok ? fmt(p.creditos) : precoTexto(op);
   const titulo = t(compras.length ? 'op.listaOutro' : 'op.listaPrimeiro', preco);
+  // Com resumo, cada botão leva o nome e, embaixo, a frase do que o valor é (no celular não há hover para dizer isso).
+  const comResumo = escolhaComResumo(op);
+  const botao = (o) => {
+    const txt = comResumo ? textoDaAlternativa(o) : '';
+    const id = idDoResumo(op, o.valor);
+    // O botão com frase é um cartãozinho claro (tingido de roxo quando dá para comprar): doze blocos roxos cheios
+    // pesariam demais no cartão.
+    const classe = txt ? ' escolha-btn' + (fraco ? '' : ' escolha-livre') : fraco ? '' : ' primario';
+    return '<button class="btn mini' + classe + '" data-a="adicionar-escolha" data-id="' + esc(op.id) + '" data-v="' + esc(o.valor) + '" data-foco="adicionar-escolha:' + esc(op.id) + ':' + esc(o.valor) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome + ' (' + tm(o.valor) + ')') + '"' + (txt ? ' aria-describedby="' + esc(id) + '"' : '') + '>' + svgIcone('mais') +
+      (txt ? '<span class="escolha-texto"><span class="escolha-nome">' + esc(tm(o.valor)) + '</span><span class="escolha-resumo" id="' + esc(id) + '">' + esc(txt) + '</span></span>' : '<span>' + esc(tm(o.valor)) + '</span>') + '</button>';
+  };
   return (
-    '<div class="lista-compra" role="group" aria-label="' + esc(titulo) + '"><p class="dica">' + esc(titulo) + '</p><div class="lista-compra-botoes">' +
-    livres.map((o) => '<button class="btn mini' + (fraco ? '' : ' primario') + '" data-a="adicionar-escolha" data-id="' + esc(op.id) + '" data-v="' + esc(o.valor) + '" data-foco="adicionar-escolha:' + esc(op.id) + ':' + esc(o.valor) + '" aria-label="' + esc(t('op.adicionar') + ': ' + op.nome + ' (' + tm(o.valor) + ')') + '">' + svgIcone('mais') + '<span>' + esc(tm(o.valor)) + '</span></button>').join('') +
+    '<div class="lista-compra" role="group" aria-label="' + esc(titulo) + '"><p class="dica">' + esc(titulo) + '</p><div class="lista-compra-botoes' + (comResumo ? ' com-resumo' : '') + '">' +
+    livres.map(botao).join('') +
     '</div></div>'
   );
 }
@@ -819,7 +885,11 @@ function controlesDaCompra(op, c, idx) {
           (e.opcoes || [])
             .map((o) => {
               const marcado = atual.some((x) => normalizarNome(x) === normalizarNome(o.valor));
-              return '<label class="check"><input type="checkbox" data-a="escolha-multi" data-i="' + idx + '" data-v="' + esc(o.valor) + '"' + (marcado ? ' checked' : '') + '> ' + esc(tm(o.valor)) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '') + '</label>';
+              const rotulo = esc(tm(o.valor)) + (typeof o.custo === 'number' ? ' (' + o.custo + ')' : '');
+              const txt = textoDaAlternativa(o);
+              // Com resumo (Personal Shipwright), a frase fica embaixo do nome, dentro da mesma caixa.
+              return '<label class="check' + (txt ? ' check-com-resumo' : '') + '"><input type="checkbox" data-a="escolha-multi" data-i="' + idx + '" data-v="' + esc(o.valor) + '"' + (marcado ? ' checked' : '') + '> ' +
+                (txt ? '<span class="escolha-texto"><span class="escolha-nome">' + rotulo + '</span><span class="escolha-resumo">' + esc(txt) + '</span></span>' : rotulo) + '</label>';
             })
             .join('') + '</fieldset>'
         );
@@ -839,6 +909,8 @@ function controlesDaCompra(op, c, idx) {
           '</select></label>'
         );
         if (repetida) h.push('<span class="ficha ruim">' + esc(t('op.repetidaDica')) + '</span>');
+        // O que a alternativa escolhida é, logo embaixo da lista (a lista do celular só mostra os nomes).
+        h.push(resumoDaEscolhida(op, atual[0]));
       }
     } else {
       h.push('<label class="campo largo">' + esc(tm(e.rotulo) || t('op.escolha')) + '<input type="text" data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '" value="' + esc(atual[0] || '') + '"></label>');
@@ -1180,6 +1252,12 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     else if (brinde && op.id !== ID_TALENT_SHARING) corpo = '<p class="dica">' + esc(t('op.gratisEMais', tm(brinde), nGratis, maxCompras(op))) + '</p>';
   }
   if (op.id === ID_TEMPEST && R && R.resumo && R.resumo.tempest) corpo += painelTempest(R.resumo.tempest);
+  // O que é cada alternativa da escolha, antes de comprar e enquanto a lista de escolha da compra só mostra nomes.
+  // Na compra pela lista (Elemental Inkarnation) cada botão já traz a frase; na escolha múltipla, cada caixa também.
+  if (escolhaComResumo(op) && !op.escolha.comprarPelaLista && !(op.escolha.multipla && compras.length)) {
+    const esperando = compras.some(({ c }) => !(Array.isArray(c.escolha) ? c.escolha.length : c.escolha));
+    corpo += guiaDaEscolha(op, op.id, esperando);
+  }
   let faixa = '';
   if (bloq) {
     faixa = faixaDeBloqueio(bloq, compras.length > 0, 'intensity.bloqueia');
@@ -1933,7 +2011,8 @@ function renderOrigem() {
             (op.escolha.opcoes || [])
               .map((a) => '<option value="' + esc(a.valor) + '"' + (valorAtual === a.valor ? ' selected' : '') + '>' + esc(tm(a.valor)) + ' (' + esc(String(a.custo)) + ')</option>')
               .join('') +
-            '</select></label></div>';
+            '</select></label>' + resumoDaEscolhida(op, valorAtual) + '</div>' +
+            guiaDaEscolha(op, 'origem:' + op.id, !valorAtual);
         } else if (sel && op.custo && ['formula', 'diferencaDeTier'].includes(op.custo.tipo)) {
           extra = '<div class="controles"><label class="campo">' + esc(t('op.custoManual')) + '<input type="number" inputmode="numeric" data-a="origem-custo" value="' + esc((E.origem && E.origem.custoManual) || 0) + '"></label></div>';
         }
@@ -1998,7 +2077,8 @@ function editorDeOrigemExtra(alvo, o, rotuloNome) {
     html += '<div class="controles"><label class="campo largo">' + esc(tm(op.escolha.rotulo) || t('op.escolher')) +
       '<select data-a="ox-escolha"' + da + '><option value="">' + esc(t('op.escolher')) + '</option>' +
       (op.escolha.opcoes || []).map((a) => '<option value="' + esc(a.valor) + '"' + ((o && o.escolha) === a.valor ? ' selected' : '') + '>' + esc(tm(a.valor)) + ' (' + esc(String(a.custo)) + ')</option>').join('') +
-      '</select></label></div>';
+      '</select></label>' + resumoDaEscolhida(op, o && o.escolha) + '</div>' +
+      guiaDaEscolha(op, 'origem:' + alvo + ':' + op.id, !(o && o.escolha));
   }
   return html;
 }
@@ -7477,6 +7557,13 @@ export function iniciar(documento) {
   montarEstrutura();
   const app = $('#app');
   app.addEventListener('click', aoClicar);
+  // Quadro "O que é cada opção": guarda o que o jogador abriu ou fechou, para o cartão redesenhado manter igual.
+  // (O clique, não o evento toggle: o toggle também dispara quando o quadro já nasce aberto.)
+  app.addEventListener('click', (ev) => {
+    const s = ev.target && ev.target.closest ? ev.target.closest('summary') : null;
+    const d = s && s.parentElement;
+    if (d && d.classList.contains('guia-escolha') && d.dataset.guia) guiasAbertas.set(d.dataset.guia, !d.open);
+  }, true);
   app.addEventListener('change', aoMudar);
   app.addEventListener('input', (ev) => {
     if (ev.target && aoDigitarNoLote(ev.target)) return;

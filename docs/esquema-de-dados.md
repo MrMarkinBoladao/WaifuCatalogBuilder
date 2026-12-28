@@ -231,6 +231,7 @@ Opção que pede uma decisão (um elemento, um tema, uma instalação, um alvo):
 
 - `tipo` é `lista` (o usuário escolhe de uma lista fixa), `texto` (texto livre, como o nome de um alvo) ou `opcao` (escolhe outra opção da build: "uma cópia de Mind Defense").
 - Em `lista`, cada alternativa pode trazer `custo` (com `custo: { "tipo": "porEscolha" }` na opção), `gratis` e `requisitos`.
+- `resumo` numa alternativa é uma frase curta, tirada do documento, que diz o que ela é ou faz (o que cada elemento controla, para que serve cada instalação). O cartão mostra a frase junto de cada botão, embaixo da lista de escolha e no quadro "O que é cada opção", com os brindes da alternativa (`gratis`) ao lado. A versão em inglês fica em `documento/traducao-en.json`. Escolha só de preço ("15 créditos" ou "1 IMG") não precisa de resumo.
 - `multipla: true` permite várias escolhas na mesma compra (cada uma é cobrada). No texto exportado: `[Garage, Hangar]`.
 - `semRepetir: [ids]` (só em `lista` de uma escolha) diz que cada valor vale uma vez só entre as compras desta opção e das opções listadas (lista vazia: só entre as compras desta opção). A lista de cada compra esconde o que outra já escolheu, e um valor repetido num save antigo vira erro no livro-caixa.
 - `comprarPelaLista: true` (precisa de `semRepetir`) mostra no cartão os valores ainda disponíveis como botões: cada clique compra um, já com o valor escolhido (Elemental Inkarnation: um elemento por compra).
@@ -412,40 +413,52 @@ Três opções reais, em JSON. Os valores são os da referência na data deste d
         "comprarPelaLista": true,
         "opcoes": [
           {
-            "valor": "Luminal"
+            "valor": "Luminal",
+            "resumo": "Luz e plasma: construtos de luz sólida que brilham, lasers e variações de brilho."
           },
           {
-            "valor": "Umbral"
+            "valor": "Umbral",
+            "resumo": "Sombra e silêncio: vazios negros, nuvens de escuridão e luz ou som abafados."
           },
           {
-            "valor": "Volcanic"
+            "valor": "Volcanic",
+            "resumo": "Fogo e magma; com prática, também acende paixões e emoções."
           },
           {
-            "valor": "Boreal"
+            "valor": "Boreal",
+            "resumo": "Gelo e neve; com prática, também esfria paixões e emoções."
           },
           {
-            "valor": "Xeric"
+            "valor": "Xeric",
+            "resumo": "Terra, pedra e gemas, além de solo, lama e poeira."
           },
           {
-            "valor": "Pelagic"
+            "valor": "Pelagic",
+            "resumo": "Água e líquidos naturais: torrentes, coral, névoa e umidade."
           },
           {
-            "valor": "Storm"
+            "valor": "Storm",
+            "resumo": "Vento, raios e nuvens; no uso sutil, muda o clima e as correntes de ar."
           },
           {
-            "valor": "Bestial"
+            "valor": "Bestial",
+            "resumo": "Biomassa animal: carne, músculos, espinhos, tentáculos e criaturas vivas."
           },
           {
-            "valor": "Jungle"
+            "valor": "Jungle",
+            "resumo": "Plantas: raízes, casca, cipós, flores, folhas e árvores."
           },
           {
-            "valor": "Burial"
+            "valor": "Burial",
+            "resumo": "Morte: ectoplasma, almas e entropia."
           },
           {
-            "valor": "Cyber"
+            "valor": "Cyber",
+            "resumo": "Tecnologia: nanitas, máquinas e o mundo digital, inclusive acessar aparelhos à distância."
           },
           {
-            "valor": "Astral"
+            "valor": "Astral",
+            "resumo": "Espaço e tempo: distorção do espaço, gravidade e aceleração do tempo."
           }
         ]
       },

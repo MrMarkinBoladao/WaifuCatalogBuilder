@@ -37,9 +37,9 @@
         "rotulo": "Poder do personagem comum do local de partida",
         "tipo": "lista",
         "opcoes": [
-          {"valor": "Padrão (tier 2)", "custo": 2},
-          {"valor": "Copper-star (tier 4)", "custo": 10},
-          {"valor": "Silver-star (tier 7)", "custo": 100}
+          {"valor": "Padrão (tier 2)", "resumo": "A pessoa comum do lugar de partida não tem poder especial: ele começa no tier 2.", "custo": 2},
+          {"valor": "Copper-star (tier 4)", "resumo": "A pessoa comum do lugar já nasce com poder de nível copper-star: ele ganha um poder sobre-humano leve (tier 4).", "custo": 10},
+          {"valor": "Silver-star (tier 7)", "resumo": "A pessoa comum do lugar equivale a uma companion silver-star: ele começa no tier 7.", "custo": 100}
         ]
       },
       "resumo": "Ele reencarna como personagem não canônico do mundo de partida (facção e espécie à escolha, habilidades na média, sem posição de poder), com tier efetivo 2 no passo 1 e custo 2. Se até o personagem comum dali tem poder de copper-star, vira tier 4 e custa 10; se de silver-star, vira tier 7 e custa 100.",
