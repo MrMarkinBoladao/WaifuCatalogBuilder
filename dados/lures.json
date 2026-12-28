@@ -190,8 +190,8 @@
         "rotulo": "Controle da ativação",
         "tipo": "lista",
         "opcoes": [
-          {"valor": "Sem controle da ativação", "custo": 20},
-          {"valor": "Com controle da ativação", "custo": 30}
+          {"valor": "Sem controle da ativação", "resumo": "O efeito pode acontecer sozinho quando ele fala pessoalmente com alguém que acha atraente; ele não escolhe quando.", "custo": 20},
+          {"valor": "Com controle da ativação", "resumo": "Por mais 10 créditos, ele dispara o efeito quando quiser, contra quantos alvos válidos houver na cena.", "custo": 30}
         ]
       },
       "resumo": "Ao falar pessoalmente com alguém que acha atraente, a pessoa ouve sugestões safadas no lugar das palavras e concorda. Nunca vai contra o que alguém jamais faria nem o trabalho de ninguém; psíquicos e quem tem social density resistem. Custa 20, ou 30 com controle total da ativação.",

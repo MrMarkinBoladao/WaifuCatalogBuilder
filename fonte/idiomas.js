@@ -211,6 +211,8 @@ export const TEXTOS = {
     'op.adicionarOutra': 'Comprar mais uma',
     'op.listaPrimeiro': 'Escolha um para comprar ({0} créditos):',
     'op.listaOutro': 'Comprar outro ({0} créditos):',
+    'op.escolhaGratis': 'Grátis: {0}.',
+    'op.guiaEscolha': 'O que é cada opção ({0})',
     'op.adicionar': 'Adicionar à build',
 
     'intensity.titulo': 'Intensity',
@@ -1562,6 +1564,8 @@ export const TEXTOS = {
     'op.adicionarOutra': 'Buy another',
     'op.listaPrimeiro': 'Pick one to buy ({0} credits):',
     'op.listaOutro': 'Buy another ({0} credits):',
+    'op.escolhaGratis': 'Freebies: {0}.',
+    'op.guiaEscolha': 'What each option is ({0})',
     'op.adicionar': 'Add to build',
 
     'intensity.titulo': 'Intensity',

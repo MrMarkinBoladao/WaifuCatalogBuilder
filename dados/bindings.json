@@ -83,18 +83,18 @@
         "semRepetir": [],
         "comprarPelaLista": true,
         "opcoes": [
-          {"valor": "Luminal"},
-          {"valor": "Umbral"},
-          {"valor": "Volcanic"},
-          {"valor": "Boreal"},
-          {"valor": "Xeric"},
-          {"valor": "Pelagic"},
-          {"valor": "Storm"},
-          {"valor": "Bestial"},
-          {"valor": "Jungle"},
-          {"valor": "Burial"},
-          {"valor": "Cyber"},
-          {"valor": "Astral"}
+          {"valor": "Luminal", "resumo": "Luz e plasma: construtos de luz sólida que brilham, lasers e variações de brilho."},
+          {"valor": "Umbral", "resumo": "Sombra e silêncio: vazios negros, nuvens de escuridão e luz ou som abafados."},
+          {"valor": "Volcanic", "resumo": "Fogo e magma; com prática, também acende paixões e emoções."},
+          {"valor": "Boreal", "resumo": "Gelo e neve; com prática, também esfria paixões e emoções."},
+          {"valor": "Xeric", "resumo": "Terra, pedra e gemas, além de solo, lama e poeira."},
+          {"valor": "Pelagic", "resumo": "Água e líquidos naturais: torrentes, coral, névoa e umidade."},
+          {"valor": "Storm", "resumo": "Vento, raios e nuvens; no uso sutil, muda o clima e as correntes de ar."},
+          {"valor": "Bestial", "resumo": "Biomassa animal: carne, músculos, espinhos, tentáculos e criaturas vivas."},
+          {"valor": "Jungle", "resumo": "Plantas: raízes, casca, cipós, flores, folhas e árvores."},
+          {"valor": "Burial", "resumo": "Morte: ectoplasma, almas e entropia."},
+          {"valor": "Cyber", "resumo": "Tecnologia: nanitas, máquinas e o mundo digital, inclusive acessar aparelhos à distância."},
+          {"valor": "Astral", "resumo": "Espaço e tempo: distorção do espaço, gravidade e aceleração do tempo."}
         ]
       },
       "resumo": "Cada compra liga um elemento do catálogo à tinta: encantamentos até tier 6, capacidade-base 18 e complexidade livre se ligados a um elemento comprado. A primeira compra custa 60; as recompras, 30, 40, 50 e assim por diante.",
@@ -235,6 +235,7 @@
         "opcoes": [
           {
             "valor": "Luminal",
+            "resumo": "Luz e plasma: construtos de luz sólida que brilham, lasers e variações de brilho.",
             "gratis": [
               {"id": "talents/communication-talent", "quantidade": 1},
               {"id": "talents/performance-talent", "quantidade": 1},
@@ -243,6 +244,7 @@
           },
           {
             "valor": "Umbral",
+            "resumo": "Sombra e silêncio: vazios negros, nuvens de escuridão e luz ou som abafados.",
             "gratis": [
               {"id": "talents/covert-talent", "quantidade": 1},
               {"id": "talents/performance-talent", "quantidade": 1},
@@ -251,6 +253,7 @@
           },
           {
             "valor": "Volcanic",
+            "resumo": "Fogo e magma; com prática, também acende paixões e emoções.",
             "gratis": [
               {"id": "talents/athletic-talent", "quantidade": 1},
               {"id": "talents/exploration-talent", "quantidade": 1},
@@ -259,6 +262,7 @@
           },
           {
             "valor": "Boreal",
+            "resumo": "Gelo e neve; com prática, também esfria paixões e emoções.",
             "gratis": [
               {"id": "talents/performance-talent", "quantidade": 1},
               {"id": "defenses/environmental-defense", "quantidade": 2}
@@ -266,6 +270,7 @@
           },
           {
             "valor": "Xeric",
+            "resumo": "Terra, pedra e gemas, além de solo, lama e poeira.",
             "gratis": [
               {"id": "talents/martial-talent", "quantidade": 1},
               {"id": "talents/exploration-talent", "quantidade": 1},
@@ -276,6 +281,7 @@
           },
           {
             "valor": "Pelagic",
+            "resumo": "Água e líquidos naturais: torrentes, coral, névoa e umidade.",
             "gratis": [
               {"id": "talents/martial-talent", "quantidade": 1},
               {"id": "talents/exploration-talent", "quantidade": 1},
@@ -286,6 +292,7 @@
           },
           {
             "valor": "Storm",
+            "resumo": "Vento, raios e nuvens; no uso sutil, muda o clima e as correntes de ar.",
             "gratis": [
               {"id": "talents/athletic-talent", "quantidade": 1},
               {"id": "talents/communication-talent", "quantidade": 1},
@@ -296,6 +303,7 @@
           },
           {
             "valor": "Bestial",
+            "resumo": "Biomassa animal: carne, músculos, espinhos, tentáculos e criaturas vivas.",
             "gratis": [
               {"id": "talents/martial-talent", "quantidade": 1},
               {"id": "talents/exploration-talent", "quantidade": 1},
@@ -306,6 +314,7 @@
           },
           {
             "valor": "Jungle",
+            "resumo": "Plantas: raízes, casca, cipós, flores, folhas e árvores.",
             "gratis": [
               {"id": "talents/athletic-talent", "quantidade": 1},
               {"id": "talents/exploration-talent", "quantidade": 1},
@@ -317,6 +326,7 @@
           },
           {
             "valor": "Burial",
+            "resumo": "Morte: ectoplasma, almas e entropia.",
             "gratis": [
               {"id": "outros-perks/everlasting-tune-up", "quantidade": 1},
               {"id": "defenses/body-defense", "quantidade": 1},
@@ -326,6 +336,7 @@
           },
           {
             "valor": "Cyber",
+            "resumo": "Tecnologia: nanitas, máquinas e o mundo digital, inclusive acessar aparelhos à distância.",
             "gratis": [
               {"id": "talents/algorithm-talent", "quantidade": 1},
               {"id": "talents/engineering-talent", "quantidade": 1},
@@ -334,6 +345,7 @@
           },
           {
             "valor": "Astral",
+            "resumo": "Espaço e tempo: distorção do espaço, gravidade e aceleração do tempo. É o Shroud mais difícil de dominar.",
             "gratis": [
               {"id": "talents/covert-talent", "quantidade": 1},
               {"id": "defenses/paradox-defense", "quantidade": 1}
@@ -357,18 +369,18 @@
         "rotulo": "Elemento",
         "tipo": "lista",
         "opcoes": [
-          {"valor": "Luminal"},
-          {"valor": "Umbral"},
-          {"valor": "Volcanic"},
-          {"valor": "Boreal"},
-          {"valor": "Xeric"},
-          {"valor": "Pelagic"},
-          {"valor": "Storm"},
-          {"valor": "Bestial"},
-          {"valor": "Jungle"},
-          {"valor": "Burial"},
-          {"valor": "Cyber"},
-          {"valor": "Astral"}
+          {"valor": "Luminal", "resumo": "Luz e plasma: construtos de luz sólida que brilham, lasers e variações de brilho."},
+          {"valor": "Umbral", "resumo": "Sombra e silêncio: vazios negros, nuvens de escuridão e luz ou som abafados."},
+          {"valor": "Volcanic", "resumo": "Fogo e magma; com prática, também acende paixões e emoções."},
+          {"valor": "Boreal", "resumo": "Gelo e neve; com prática, também esfria paixões e emoções."},
+          {"valor": "Xeric", "resumo": "Terra, pedra e gemas, além de solo, lama e poeira."},
+          {"valor": "Pelagic", "resumo": "Água e líquidos naturais: torrentes, coral, névoa e umidade."},
+          {"valor": "Storm", "resumo": "Vento, raios e nuvens; no uso sutil, muda o clima e as correntes de ar."},
+          {"valor": "Bestial", "resumo": "Biomassa animal: carne, músculos, espinhos, tentáculos e criaturas vivas."},
+          {"valor": "Jungle", "resumo": "Plantas: raízes, casca, cipós, flores, folhas e árvores."},
+          {"valor": "Burial", "resumo": "Morte: ectoplasma, almas e entropia."},
+          {"valor": "Cyber", "resumo": "Tecnologia: nanitas, máquinas e o mundo digital, inclusive acessar aparelhos à distância."},
+          {"valor": "Astral", "resumo": "Espaço e tempo: distorção do espaço, gravidade e aceleração do tempo. É o Shroud mais difícil de dominar."}
         ]
       },
       "resumo": "Acrescenta mais um elemento do catálogo ao Shroud, que alterna entre eles, um de cada vez, sem fundi-los. Compra-se até ter todos os elementos: a primeira custa 75 e cada nova, 10 a mais.",
@@ -589,12 +601,12 @@
         "tipo": "lista",
         "semRepetir": ["bindings/luxury-goods"],
         "opcoes": [
-          {"valor": "Choker"},
-          {"valor": "Ring"},
-          {"valor": "Bracelet and Anklet"},
-          {"valor": "Armlet and Thighlet"},
-          {"valor": "Headpiece"},
-          {"valor": "Facepiece"}
+          {"valor": "Choker", "resumo": "Gargantilha no pescoço, com uma pedra central."},
+          {"valor": "Ring", "resumo": "Anel com pedra central, feito para usar só no dedo."},
+          {"valor": "Bracelet and Anklet", "resumo": "Pulseira e tornozeleira, com pedra central."},
+          {"valor": "Armlet and Thighlet", "resumo": "Bracelete no braço e na coxa, com pedra central."},
+          {"valor": "Headpiece", "resumo": "Peça de cabeça, como coroa, tiara ou capuz, com pedra central."},
+          {"valor": "Facepiece", "resumo": "Peça de rosto, como máscara, véu ou viseira; em geral leva o emblema dele na frente, sem pedra."}
         ]
       },
       "resumo": "Binding por joias que recompensam a obediência com prazer: ele ganha uma joia por dia (estoque de 5 sem uso, que cresce com quem veste joia) e escolhe o tipo inicial. A captura se completa após uma semana de uso.",
@@ -614,12 +626,12 @@
         "tipo": "lista",
         "semRepetir": ["bindings/tempest-jewelry"],
         "opcoes": [
-          {"valor": "Choker"},
-          {"valor": "Ring"},
-          {"valor": "Bracelet and Anklet"},
-          {"valor": "Armlet and Thighlet"},
-          {"valor": "Headpiece"},
-          {"valor": "Facepiece"}
+          {"valor": "Choker", "resumo": "Gargantilha no pescoço, com uma pedra central."},
+          {"valor": "Ring", "resumo": "Anel com pedra central, feito para usar só no dedo."},
+          {"valor": "Bracelet and Anklet", "resumo": "Pulseira e tornozeleira, com pedra central."},
+          {"valor": "Armlet and Thighlet", "resumo": "Bracelete no braço e na coxa, com pedra central."},
+          {"valor": "Headpiece", "resumo": "Peça de cabeça, como coroa, tiara ou capuz, com pedra central."},
+          {"valor": "Facepiece", "resumo": "Peça de rosto, como máscara, véu ou viseira; em geral leva o emblema dele na frente, sem pedra."}
         ]
       },
       "resumo": "Libera mais um tipo de joia por compra (são seis tipos, e cinco compras extras custam 25 no total) e dá mais uma joia por dia, com estoque máximo 5 maior.",
