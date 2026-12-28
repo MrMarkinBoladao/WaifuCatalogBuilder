@@ -1246,6 +1246,16 @@ export function tokensDaOrdemDeCompanions(ordem, chaves) {
   return ordem.map((x) => (x.p != null ? 'c' : chaves[x.g]));
 }
 
+// Nomes (normalizados) dos contractors da build: o seu, a pessoa da origem (Possess, Substitute), o parceiro da Couple's
+// Account, o par do DR X e a equipe. Servem para reconhecer um contractor escolhido como mestre.
+export function nomesDosContractors(estado) {
+  const e = estado || {};
+  const nomes = [e.contractor, 'Contractor', ((/^(.*?),\s*tier/.exec((e.origem && e.origem.escolha) || '') || [])[1]), e.origemParceiro && e.origemParceiro.nome]
+    .concat((Array.isArray(e.equipe) ? e.equipe : []).map((m) => m && m.nome))
+    .concat((Array.isArray(e.companions) ? e.companions : []).filter((c) => c && c.entrada === 'drx').map((c) => c.nome));
+  return [...new Set(nomes.map((n) => normalizarNome(n)).filter(Boolean))];
+}
+
 // Membro k saiu da equipe: some da ordem, e os de depois descem um número.
 export function ordemSemMembro(ordem, k) {
   return (Array.isArray(ordem) ? ordem : []).filter((x) => x !== 'eq:' + k).map((x) => {
@@ -2822,7 +2832,10 @@ export function calcular(estadoEntrada, dados) {
             linha.desconto = desc;
             linha.descontos = [{ valor: desc, motivo: '50% do mestre ' + linha.de }];
           } else {
-            aviso('AVISO', 'Companion ' + cp.nome + ': mestre ' + linha.de + ' não está na build; sem desconto de 50%.');
+            // O documento dá os 50% de minion e summon quando o mestre é seu ("If you own a master"): um contractor
+            // (você, o parceiro, a equipe) não é do seu séquito, então a compra paga o preço cheio.
+            const doContractor = nomesDosContractors(estado).includes(normalizarNome(linha.de));
+            aviso('AVISO', 'Companion ' + cp.nome + ': mestre ' + linha.de + (doContractor ? ' é contractor, não companion do séquito; o desconto de 50% só vale com o mestre no séquito.' : ' não está na build; sem desconto de 50%.'));
           }
         }
         const perk = PERKS_DE_COMPRA[linha.perk];

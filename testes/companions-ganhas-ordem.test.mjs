@@ -81,3 +81,25 @@ test('o mestre pode ser escolhido no séquito (companions e ganhas) ou digitado;
   const idiomas = readFileSync(new URL('../fonte/idiomas.js', import.meta.url), 'utf8');
   for (const k of ['cp.deNenhum', 'cp.deSequito', 'cp.deOutro', 'cp.deNome']) assert.equal((idiomas.match(new RegExp("'" + k.replace('.', '\\.') + "'", 'g')) || []).length, 2, k);
 });
+
+test('o mestre é sempre de escolher, mesmo com o séquito vazio, e o Contractor está na lista', async () => {
+  const { readFileSync } = await import('node:fs');
+  const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
+  const campo = fonte.slice(fonte.indexOf('function campoDoMestre('), fonte.indexOf('function mestreDoForm('));
+  assert.ok(!campo.includes('if (!nomes.length)'), 'sem a caixa de texto sozinha quando o séquito está vazio');
+  assert.ok(campo.includes('id="cp-de-sel"'));
+  const opcoes = fonte.slice(fonte.indexOf('function opcoesDoMestre('), fonte.indexOf('function mestresContractors('));
+  assert.ok(opcoes.includes('mestresContractors()') && opcoes.includes(`'__outro'`), 'contractors e Digitar outro nome');
+  const lote = fonte.slice(fonte.indexOf('function campoDeMestreDoLote('), fonte.indexOf('function linhaDoLoteCpHtml('));
+  assert.ok(lote.includes('opcoesDoMestre(') && lote.includes('data-lcp-mestre'), 'o Adicionar várias usa o mesmo seletor');
+});
+
+test('familiar comprado com o Contractor como mestre paga o preço cheio, com aviso de que o mestre é contractor', () => {
+  const e = estadoMedio();
+  e.contractor = 'Marcos';
+  e.companions = [{ nome: 'Pet', obra: '-', tier: 3, entrada: 'compra', papel: 'familiar', de: 'Marcos', estado: 'no séquito' }];
+  const R = calcular(e, D);
+  const l = R.blocos.find((b) => b.categoria === 'companions').linhas[0];
+  assert.equal(l.desconto, 0);
+  assert.ok(R.avisos.some((a) => /mestre Marcos é contractor/.test(a.texto)), 'aviso explica');
+});
