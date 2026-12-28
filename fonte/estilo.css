@@ -159,7 +159,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
   margin: 0 auto;
   padding: 0 24px 64px;
   display: grid;
-  grid-template-columns: 244px minmax(0, 1fr) 376px;
+  grid-template-columns: 252px minmax(0, 1fr) 376px;
   grid-template-areas: "topo topo topo" "trilha principal livro";
   column-gap: 24px;
   align-items: start;
@@ -183,7 +183,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
   border-bottom: 1px solid var(--border);
   pointer-events: none;
 }
-.coluna-trilha { grid-area: trilha; position: sticky; top: calc(var(--faixa-h) + var(--topo-h) + 20px); margin-top: 20px; max-height: calc(100vh - var(--faixa-h) - var(--topo-h) - 40px); overflow: auto; scrollbar-width: thin; }
+.coluna-trilha { grid-area: trilha; position: sticky; top: calc(var(--faixa-h) + var(--topo-h) + 20px); margin-top: 20px; max-height: calc(100vh - var(--faixa-h) - var(--topo-h) - 40px); overflow: auto; scrollbar-width: thin; background: var(--surface); border: 1px solid var(--border); border-radius: var(--raio-g); padding: 10px 6px 6px; box-shadow: var(--sombra); }
 .principal { grid-area: principal; min-width: 0; padding-top: 20px; }
 .entrando { animation: entrar var(--medio); }
 .livro {
@@ -321,7 +321,7 @@ select:disabled { cursor: not-allowed; }
    Trilha de etapas */
 
 .trilha { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
-.trilha-progresso { background: var(--surface); border: 1px solid var(--border); border-radius: var(--raio); padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--sombra); }
+.trilha-progresso { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--raio); padding: 12px 14px; margin-bottom: 8px; }
 .trilha-progresso-texto { display: flex; justify-content: space-between; align-items: baseline; font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
 .trilha-progresso-texto b { color: var(--text); font-size: .95rem; letter-spacing: 0; }
 .barra-progresso { height: 7px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
@@ -386,6 +386,15 @@ select:disabled { cursor: not-allowed; }
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ouro-vivo) 60%, transparent), transparent);
   pointer-events: none;
 }
+/* Treliça em losangos no canto direito, apagando para o centro: o toque de "grimório" do cabeçalho. */
+.cabeca-etapa::before {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 46%; pointer-events: none;
+  background:
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 9%, transparent) 0 1px, transparent 1px 15px),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 9%, transparent) 0 1px, transparent 1px 15px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%);
+}
+.cabeca-etapa > * { position: relative; }
 .cabeca-icone {
   flex: 0 0 auto; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px;
   background: var(--grad-acao); color: var(--accent-text);
@@ -588,7 +597,9 @@ select:disabled { cursor: not-allowed; }
 .rebates legend { font-size: .82rem; color: var(--text-2); padding: 0 4px; }
 .rebates .check { align-items: center; }
 
-/* Descrição: texto secundário, um tom abaixo do título e do custo */
+/* Descrição: texto secundário, um tom abaixo do título e do custo, separado por um fio */
+.opcao[class*="estado-"] > .fichas,
+.opcao[class*="estado-"] > :is(.texto-doc, .resumo):not(.fichas + *) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .resumo { margin: 10px 0 6px; color: var(--text-2); max-width: 75ch; font-size: .93rem; }
 .fichas { display: flex; flex-wrap: wrap; gap: 5px 6px; margin: 10px 0 6px; }
 .ficha { display: inline-block; font-size: .8rem; background: var(--accent-soft); color: var(--text); border-radius: 11px; padding: 2px 10px; border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -896,7 +907,7 @@ button.chip-alerta:hover { text-decoration: underline; }
 
 @media (max-width: 1279px) {
   .app { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "topo topo" "trilha trilha" "principal livro"; padding: 0 18px 64px; column-gap: 20px; }
-  .coluna-trilha { position: static; max-height: none; overflow: visible; margin-top: 14px; }
+  .coluna-trilha { position: static; max-height: none; overflow: visible; margin-top: 14px; background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
   .trilha { flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 4px; -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); }
   .trilha::-webkit-scrollbar { display: none; }
   .trilha-progresso, .trilha-titulo { display: none; }
@@ -922,7 +933,7 @@ button.chip-alerta:hover { text-decoration: underline; }
   html { scroll-padding-top: 70px; }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "topo" "trilha" "principal"; padding: 0 14px calc(86px + env(safe-area-inset-bottom)); }
   .topo { position: relative; }
-  .coluna-trilha { position: sticky; top: var(--faixa-h); z-index: 20; margin: 0 -14px; padding: 8px 14px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .coluna-trilha { position: sticky; top: var(--faixa-h); z-index: 20; margin: 0 -14px; padding: 8px 14px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
   .so-movel { display: inline-flex; }
   .acoes-topo .btn .rot { display: none; }
   .acoes-topo .btn:not(.icone) { width: 38px; min-width: 38px; padding: 0; }
@@ -1328,7 +1339,8 @@ button.chip-alerta:hover { text-decoration: underline; }
   .lote-companions .lote-campos .lote-obra { grid-column: 1 / -1; }
 }
 
-/* Seta das listas no tema escuro (a cor vai dentro da imagem). */
+/* Tema escuro: seta das listas (a cor vai dentro da imagem) e o saldo em dourado, como moedas. */
 @media (prefers-color-scheme: dark) {
+  .cartao-saldo:not(.negativo) .saldo-valor { color: var(--ouro); text-shadow: 0 0 24px color-mix(in srgb, var(--ouro-vivo) 25%, transparent); }
   select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6a2c2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
