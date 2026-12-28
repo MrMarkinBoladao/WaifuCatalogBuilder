@@ -70,3 +70,15 @@ test('toda lista (select) tem borda e fundo próprios, porque a aparência nativ
   assert.match(corpo, /background-color:/);
   assert.match(corpo, /background-image:/);
 });
+
+test('a marca de estado do cartão acompanha os cantos arredondados (é borda de uma camada com o raio do cartão, não uma barra reta)', () => {
+  const corpo = blocos('.opcao::before').join('\n');
+  assert.match(corpo, /inset:\s*-1px/);
+  assert.match(corpo, /border-radius:\s*inherit/);
+  assert.match(corpo, /border-left:\s*4px solid/);
+  assert.ok(!/width:\s*[0-9]+px/.test(corpo), 'sem barra de largura fixa, que ficava reta fora da curva');
+  for (const sel of ['.opcao.estado-comprada::before', '.opcao.estado-gratis::before', '.opcao.estado-bloqueada::before', '.opcao.estado-sem-saldo::before']) {
+    assert.ok(blocos(sel).some((b) => /border-left-color:/.test(b)), sel + ' pinta a borda, não um fundo');
+    assert.ok(!blocos(sel).some((b) => /background/.test(b)), sel + ' sem fundo');
+  }
+});
