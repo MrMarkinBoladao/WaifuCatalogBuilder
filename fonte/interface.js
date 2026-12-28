@@ -672,6 +672,18 @@ function etapaTemEscolha(id) {
 // ---------------------------------------------------------------------------
 // Renderização: opções
 
+// Quem da build pode dar o Defense Rebate desta opção: quem está no séquito (ou a Origin) e tem a tag dela,
+// mais quem já está marcado numa compra dela. Walk-In não conta ("having paid nothing to be themselves"), a não ser
+// com Power Swap (como no motor), e com Defense Rebates Disabled ninguém dá desconto.
+function quemDaRebate(op) {
+  if (rebatesDesligados()) return [];
+  const walkIn = !!(E.origem && E.origem.id === 'origens/walk-in');
+  const pessoas = pessoasDaBuild().filter((p) => p.ativo && !(walkIn && p.rebate === 'contractor' && !swapDaPessoa(p)));
+  const marcados = new Set();
+  for (const c of E.compras || []) if (c && c.id === op.id) for (const n of c.rebates || []) marcados.add(normalizarNome(n));
+  return pessoas.filter((p) => marcados.has(normalizarNome(p.rebate)) || sugereRebatePessoa(p, op.id)).map((p) => p.nome);
+}
+
 function marcasDe(op, brinde, falta) {
   const m = [];
   for (const tp of op.tipo || []) m.push('<span class="marca">' + esc(tp) + '</span>');
@@ -681,7 +693,14 @@ function marcasDe(op, brinde, falta) {
     if (max === null) m.push('<span class="marca rep">' + svgIcone('repetir') + esc(t('marca.repetivel')) + '</span>');
     else if (max > 1) m.push('<span class="marca rep">' + svgIcone('repetir') + esc(t('marca.ateVezes', max)) + '</span>');
   }
-  const descontos = (op.descontos || []).map((d) => (d.tipo === 'porArquetipo' ? t('marca.descontoArquetipo') : d.percentual ? d.percentual + '%' + (d.condicao ? ': ' + tm(d.condicao) : '') : tm(d.condicao || d.motivo || ''))).filter(Boolean);
+  const descontos = (op.descontos || []).map((d) => {
+    // Defense Rebate: a marca só aparece quando alguém da build tem a tag da Defense ou já está marcado nela.
+    if (d.tipo === 'porMembro') {
+      const quem = quemDaRebate(op);
+      return quem.length ? d.percentual + '%' + (d.condicao ? ': ' + tm(d.condicao) : '') + ' (' + quem.join(', ') + ')' : '';
+    }
+    return d.tipo === 'porArquetipo' ? t('marca.descontoArquetipo') : d.percentual ? d.percentual + '%' + (d.condicao ? ': ' + tm(d.condicao) : '') : tm(d.condicao || d.motivo || '');
+  }).filter(Boolean);
   if (descontos.length) m.push('<span class="marca desc" title="' + esc(t('marca.descontoDica', descontos.join('; '))) + '">' + svgIcone('desconto') + esc(t('marca.desconto')) + '</span>');
   if (op.verificado === false) m.push('<span class="marca nc" title="' + esc(t('marca.ncDica')) + '">' + esc(t('marca.naoConfirmado')) + '</span>');
   if (op.regraEspecial && !regraImpl(op.regraEspecial)) m.push('<span class="marca ni">' + esc(t('marca.naoImplementada')) + '</span>');
