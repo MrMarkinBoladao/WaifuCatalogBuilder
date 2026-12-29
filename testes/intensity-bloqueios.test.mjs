@@ -108,3 +108,12 @@ test('textos da nota existem em português e inglês', () => {
     assert.ok(!PT.test(TEXTOS.en[k]), TEXTOS.en[k]);
   }
 });
+
+test('avisos de bloqueio em tom neutro: "Indisponível com/no", nunca "Não vale"', () => {
+  for (const k of ['intensity.bloqueia', 'intensity.bloqueiaComprada', 'intensity.bloqueiaOrigem', 'intensity.bloqueiaOrigemComprada', 'intensity.bloqueiaRebate', 'intensity.bloqueiaRebateComprada']) {
+    assert.match(TEXTOS.pt[k], /^Indisponível com a Intensity \{0\}/, k);
+  }
+  for (const k of ['intensity.proibidaDrx', 'intensity.proibidaDrxMarcada']) assert.match(TEXTOS.pt[k], /^Indisponível no Danger Rating X/, k);
+  const comNaoVale = Object.entries(TEXTOS.pt).filter(([, v]) => typeof v === 'string' && /\bnão vale(m)?\b/i.test(v)).map(([k]) => k);
+  assert.deepEqual(comNaoVale, []);
+});

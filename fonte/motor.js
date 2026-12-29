@@ -2967,7 +2967,7 @@ export function calcular(estadoEntrada, dados) {
       const daTroca = swapsDaParceiraDrx.find((sw) => sw.de != null && String(sw.de) === String(l.tier));
       const tierP = daTroca ? daTroca.para : l.tierFinal != null ? l.tierFinal : l.tier;
       if (daTroca) l.tierDrx = daTroca.para;
-      if (!tiersP.includes(String(tierP))) aviso('ERRO', 'Contractor ' + l.nome + ': no Danger Rating X o par do contrato é de tier ' + tiersP.join(' ou ') + ' (tier ' + tierP + ' não vale). Um personagem de outro tier pode chegar a ' + tiersP.join(' ou ') + ' por Power Swap.');
+      if (!tiersP.includes(String(tierP))) aviso('ERRO', 'Contractor ' + l.nome + ': no Danger Rating X o par do contrato é de tier ' + tiersP.join(' ou ') + ' (tier ' + tierP + ' não é permitido). Um personagem de outro tier pode chegar a ' + tiersP.join(' ou ') + ' por Power Swap.');
     }
     if (swapsDaParceiraDrx.length > 1) aviso('ERRO', 'Danger Rating X: só o par do contrato recebe Power Swap para tier ' + tiersP.join(' ou ') + ', e ele é um só.');
     else if (swapsDaParceiraDrx.length === 1 && parceiras.length === 1 && !parceiras[0].tierDrx) {
@@ -3388,7 +3388,7 @@ export function calcular(estadoEntrada, dados) {
   }
   if (devedor < 0) aviso('AVISO', 'Os pagamentos passam do que foi emprestado (saldo devedor ' + devedor + ').');
   if (limiteAtual != null && devedor > limiteAtual) aviso('AVISO', 'Saldo devedor (' + devedor + ') acima do limite de empréstimo (' + limiteAtual + '): sem empréstimo novo até ficar abaixo do limite, e os juros que não couberem viram dívida.');
-  if (acimaDoLimite.length) aviso('ERRO', 'Com o saldo devedor acima do limite de empréstimo, não dá para pegar empréstimo novo (' + acimaDoLimite.map((x) => x.nome).join(', ') + ').');
+  if (acimaDoLimite.length) aviso('ERRO', 'Com o saldo devedor acima do limite de empréstimo, não é possível pegar empréstimo novo (' + acimaDoLimite.map((x) => x.nome).join(', ') + ').');
   for (const x of passaDoLimite) aviso('ERRO', 'Empréstimo "' + x.nome + '" passa do limite de empréstimo (' + limiteAtual + '): só cabiam ' + x.cabia + ' créditos.');
   if (bonusEmprestado > 0) {
     aviso('AVISO', nomeDe(ix, cfgRI.bonusViraEmprestimo) + ': os ' + bonusEmprestado + ' créditos gastos do budget inicial viram empréstimo, com juros de ' + regraJ.taxa + '% a cada 30 dias' + (regraJ.cashStillRulesRecomprada ? ' (Cash Still Rules recomprada: a taxa volta ao normal, e o empréstimo continua)' : '') + '.');
