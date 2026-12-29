@@ -142,7 +142,7 @@ test('Cash Still Rules: 20%, sem empréstimo novo acima do limite; recomprada, v
   const reg = passar30(e);
   assert.equal(reg.juros, Math.ceil(bonus * 0.2));
   e.emprestimos.push({ descricao: 'Novo', valor: 10 });
-  assert.ok(erros(calcular(e, D)).some((x) => /^Com o saldo devedor acima do limite de empréstimo, não dá para pegar empréstimo novo \(Novo\)\.$/.test(x)));
+  assert.ok(erros(calcular(e, D)).some((x) => /^Com o saldo devedor acima do limite de empréstimo, não é possível pegar empréstimo novo \(Novo\)\.$/.test(x)));
   e.emprestimos.pop();
   // Recompra (2 pontos) depois dos 180 dias: a taxa volta ao normal, o empréstimo continua.
   e.passaram180Dias = true;

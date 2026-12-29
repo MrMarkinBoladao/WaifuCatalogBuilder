@@ -266,7 +266,7 @@ Outras regras de efeito mexem em requisitos e exclusões, e o motor as lê nas o
 | `dispensa-requisito` | `requisito`, `em` | Para cada opção listada em `em`, o requisito pelo id `requisito` vale como atendido. Nomad e Lawless dispensam Pocket Apartment em All Roads Lead to Home e Sweet Home (Pocket Apartment, nesses modos, não pode ser comprado). |
 | `so-uma-do-grupo` | `grupo` | Depois que uma opção do `grupoExclusivo` citado foi comprada, as outras saem da loja. Only One Heritage usa `heritages-raiz`: com uma raiz de Heritage na build, as outras ficam desativadas. |
 
-Na interface, o que a Intensity marcada proíbe fica desativado (sem botão de adicionar), com a nota "Não vale com a Intensity ...": as `exclusoes` de cada Intensity que apontam para fora da Intensity, as categorias de `bloqueia-categoria` (menos `exceto`) e o `so-uma-do-grupo`. Quem já tinha a opção num save antigo continua com o botão de remover. A lista sai de `bloqueiosDeIntensity` no motor.
+Na interface, o que a Intensity marcada proíbe fica desativado (sem botão de adicionar), com a nota "Indisponível com a Intensity ...": as `exclusoes` de cada Intensity que apontam para fora da Intensity, as categorias de `bloqueia-categoria` (menos `exceto`) e o `so-uma-do-grupo`. Quem já tinha a opção num save antigo continua com o botão de remover. A lista sai de `bloqueiosDeIntensity` no motor.
 
 ---
 

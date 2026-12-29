@@ -343,10 +343,10 @@ test('DR X: Power Swap de outra companion para X ou Y é o da companion do contr
   assert.match(txt, /Parceira as Contractor 2 \(Walk-In of TX, Power Swapped from T9\)/);
   // sem o Power Swap, tier 9 não vale
   e.compras = [];
-  assert.ok(erros(calcular(e, D)).some((x) => /tier 9 não vale/.test(x)));
+  assert.ok(erros(calcular(e, D)).some((x) => /tier 9 não é permitido/.test(x)));
   // Z não vale nem por Power Swap
   e.compras = [{ id: 'outros-perks/power-swap', swap: { de: 9, para: 'Z', situacao: 'nova' } }];
-  assert.ok(erros(calcular(e, D)).some((x) => /tier 9 não vale|até Tier 8/.test(x)));
+  assert.ok(erros(calcular(e, D)).some((x) => /tier 9 não é permitido|até Tier 8/.test(x)));
   // tier antigo que não é o da companion: aviso
   e.compras = [{ id: 'outros-perks/power-swap', swap: { de: 7, para: 'Y', situacao: 'nova' } }];
   assert.ok(calcular(e, D).avisos.some((a) => /o tier antigo dele \(7\) não é o de Parceira/.test(a.texto)));

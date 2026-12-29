@@ -139,7 +139,7 @@ test('Cash Still Rules: acima do limite não há empréstimo novo até pagar', (
   e.emprestimos = [{ descricao: 'Novo', valor: 50 }];
   let R = calcular(e, D);
   assert.ok(R.resumo.bonusEmprestado > R.resumo.limiteEmprestimoAtual, 'precisa passar do limite: ' + R.resumo.bonusEmprestado);
-  assert.ok(erros(R).some((x) => /não dá para pegar empréstimo novo \(Novo\)/.test(x)));
+  assert.ok(erros(R).some((x) => /não é possível pegar empréstimo novo \(Novo\)/.test(x)));
   e.emprestimos = [{ descricao: 'Pagamento', valor: -R.resumo.bonusEmprestado }, { descricao: 'Novo', valor: 50 }];
   R = calcular(e, D);
   assert.ok(!erros(R).some((x) => /empréstimo novo/.test(x)));
