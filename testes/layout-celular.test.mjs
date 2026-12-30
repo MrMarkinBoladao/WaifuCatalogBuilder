@@ -52,6 +52,18 @@ test('no celular a folha do livro-caixa rola inteira, com cabeçalho e abas pres
   assert.match(regras(m, '.livro-abas'), /position:\s*sticky/);
 });
 
+test('em tela baixa com o painel ao lado (tablet na horizontal), o painel rola inteiro e o livro ganha a altura toda', () => {
+  // O saldo ocupava quase toda a altura do painel e o livro passava numa faixa de uma linha.
+  const m = media('@media (min-width: 961px) and (max-height: 900px)');
+  assert.match(regras(m, '.livro'), /overflow-y:\s*auto/);
+  assert.match(regras(m, '.livro-abas'), /position:\s*sticky/);
+  assert.match(regras(m, '.livro-abas'), /top:\s*0/);
+  assert.match(regras(m, '.livro-corpo'), /overflow:\s*visible/);
+  assert.match(regras(m, '.livro-corpo'), /min-height:\s*calc\(100vh/);
+  // Na largura do tablet (painel de 340 px) a conta da altura acompanha o painel dessa largura.
+  assert.match(regras(media('@media (min-width: 961px) and (max-width: 1279px) and (max-height: 900px)'), '.livro-corpo'), /min-height:\s*calc\(100vh/);
+});
+
 test('legenda de grupo com borda fica dentro da caixa, não em cima da borda', () => {
   // A pergunta do desconto (ex.: Creature Defense) quebra em várias linhas no celular;
   // como legenda normal, a borda do fieldset passava pelo meio do texto.
