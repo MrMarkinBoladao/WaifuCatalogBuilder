@@ -1,6 +1,8 @@
 // Meus personagens: personagens que você cria ou importa, guardados no navegador.
 // Puro: sem DOM. A busca de companions procura aqui antes do banco.
-// Registro: { id: 'm:…', nome, obra, sub, tier (1-10 ou 'X'/'Y'/'Z'), tags: ['cl', 'ps', 'dg'], nota }
+// Registro: { id: 'm:…', nome, obra, sub, tier (1-10 ou 'X'/'Y'/'Z'), tags: ['cl', 'ps', 'dg'], nota, editadoEm }
+// editadoEm: quando o personagem foi criado ou mudou por último neste ou em outro aparelho (a sincronização
+// pela conta Google, em fonte/nuvem.js, usa para saber qual versão é a mais nova). Registros antigos não têm.
 // As tags são as siglas do Interactive, as mesmas do banco de personagens.
 
 export const FORMATO_MEUS = 'wcb-personagens/1';
@@ -56,7 +58,7 @@ export function registroMeu(o) {
   if (Array.isArray(o.defesas)) o.defesas.forEach(por);
   if (Array.isArray(o.arquetipos)) o.arquetipos.forEach(por);
   const uid = o.uidInteractive ?? o.uid ?? o.u ?? null;
-  return {
+  const r = {
     id: typeof o.id === 'string' && /^m:[\w-]+$/.test(o.id) ? o.id : novoIdMeu(),
     nome,
     obra: textoMeu(o.obra ?? o.mundo ?? o.world ?? o.w),
@@ -66,6 +68,16 @@ export function registroMeu(o) {
     uid: uid == null ? null : String(uid),
     nota: textoMeu(o.nota, 500),
   };
+  if (typeof o.editadoEm === 'string' && !Number.isNaN(Date.parse(o.editadoEm))) r.editadoEm = o.editadoEm;
+  return r;
+}
+
+// O conteúdo de um personagem (sem o id e sem a data), para saber se duas versões são iguais.
+export function conteudoMeu(r) {
+  return JSON.stringify([
+    String(r.nome || ''), String(r.obra || ''), String(r.sub || ''), String(r.tier), (r.tags || []).slice().sort(),
+    r.uid == null ? null : String(r.uid), String(r.nota || ''),
+  ]);
 }
 
 // Lê o que foi colado ou carregado: Export do Interactive, backup deste Builder ou do WaifuCatalogBuildFix.
@@ -125,7 +137,7 @@ const assinaturaMeu = (r) => JSON.stringify([
 ]);
 
 // O id só conta quando o nome ou a obra também batem: um id igual com nome e obra diferentes é outro personagem.
-const mesmoMeu = (r, n) => {
+export const mesmoMeu = (r, n) => {
   const nome = chaveMeu(r.nome) === chaveMeu(n.nome);
   const obra = chaveMeu(r.obra) === chaveMeu(n.obra);
   return (nome && obra) || (r.id === n.id && (nome || obra)) || (n.uid != null && r.uid != null && String(r.uid) === String(n.uid));

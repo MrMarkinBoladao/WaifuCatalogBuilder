@@ -1,14 +1,14 @@
-# Sincronização das builds entre aparelhos (conta Google)
+# Sincronização das builds e de Meus personagens entre aparelhos (conta Google)
 
 A aba **Salvamentos** tem, de cima para baixo: a conta Google, a **build aberta** (nome, se está salva, última mudança), **Minhas builds** (com busca, Abrir, Renomear, Duplicar, Baixar e Apagar) e, recolhido, **Sem conta: código e backup**.
 
-Com a conta Google, as builds salvas ficam iguais no celular, no tablet e no computador.
+Com a conta Google, as builds salvas e *Meus personagens* ficam iguais no celular, no tablet e no computador.
 
 ## Como funciona
 
 - Na aba **Salvamentos** do painel (ou no ícone da nuvem no topo), toque em **Entrar com Google**.
 - O site pede ao Google só o escopo `drive.appdata`: uma pasta escondida do Drive que só este site enxerga. O resto do Drive fica fora do alcance, e o arquivo não aparece na lista de arquivos do Drive.
-- As builds ficam num arquivo só, `wcb-builds.json`, nessa pasta.
+- As builds e *Meus personagens* ficam num arquivo só, `wcb-builds.json`, nessa pasta (campos `salvamentos` e `personagens`, cada um com a sua lista de apagados).
 - **Primeiro login em cada aparelho:** as builds salvas no navegador daquele aparelho sobem para a conta e se juntam com as que já estão lá. Nada é apagado e as iguais (mesmo id e mesmo conteúdo) não se repetem.
 - **Quase em tempo real:** com a conta conectada, a build aberta (que já tem nome) é salva sozinha menos de um segundo depois de cada mudança e vai para a conta. Os outros aparelhos com o site aberto conferem a conta a cada 5 segundos (só uma listagem leve; baixam o arquivo só quando ele mudou), e também ao voltar para a aba. Se estão com a mesma build aberta, acompanham as compras sozinhos. Se a pessoa está digitando num campo, a mudança entra quando ela sai do campo.
 - **Onde foi a última mudança:** cada build guarda o nome do aparelho que mudou por último ("Celular", "Tablet" ou "Computador", tirado do navegador; dá para trocar o nome do aparelho na caixa da conta).
@@ -17,8 +17,9 @@ Com a conta Google, as builds salvas ficam iguais no celular, no tablet e no com
 - **Apagou num aparelho:** some dos outros na próxima sincronização, a não ser que outro aparelho tenha mexido nela depois.
 - **Sem internet:** tudo continua salvo no aparelho e sobe quando a conexão voltar.
 - **Acesso de uma hora:** o Google dá a sites só de navegador um acesso que vale uma hora, e só deixa pedir outro dentro de um toque. Com o servidor de renovação (abaixo), o site renova sozinho e o login fica ligado por meses. Sem ele, o próximo toque na página pede outro acesso, numa janela do Google que abre e fecha sozinha.
-- **Sair da conta** esquece a conta só naquele aparelho. As builds continuam no aparelho e na conta.
-- Sincroniza as builds salvas. *Meus personagens* e o rascunho aberto (sem salvar) continuam só no aparelho.
+- **Meus personagens** seguem as mesmas regras: criar, editar ou apagar um personagem vai para a conta logo em seguida e chega nos outros aparelhos em poucos segundos. Na primeira vez que os personagens de um aparelho se juntam aos da conta, o mesmo personagem (mesmo nome e obra, ou mesmo uid do Interactive) com ids diferentes vira um só, com o id da conta; se os dados forem diferentes, fica a versão mais nova e a outra vira cópia com "(cópia de outro aparelho)" no nome. As builds acham os personagens pelo nome e pela obra, então continuam iguais.
+- **Sair da conta** esquece a conta só naquele aparelho. As builds e os personagens continuam no aparelho e na conta.
+- Sincroniza as builds salvas e *Meus personagens*. O rascunho aberto (sem salvar) continua só no aparelho.
 - Quem não entra com o Google usa o site igual a antes.
 
 ## Configuração (uma vez, pelo dono do site)
