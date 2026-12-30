@@ -1,6 +1,7 @@
-// Sincronização das builds salvas entre aparelhos, pela conta Google da pessoa.
-// As builds ficam num arquivo só (wcb-builds.json) na pasta escondida do app no Google Drive (appDataFolder):
+// Sincronização das builds salvas e de Meus personagens entre aparelhos, pela conta Google da pessoa.
+// Os dois ficam num arquivo só (wcb-builds.json) na pasta escondida do app no Google Drive (appDataFolder):
 // só este site enxerga a pasta, e o resto do Drive fica fora do alcance (escopo drive.appdata).
+// Meus personagens seguem as mesmas regras das builds (abaixo), com a própria base e a própria lista de apagados.
 //
 // Cada aparelho guarda, por build, a versão que viu na conta da última vez ("base": id -> editadoEm).
 // Com isso a junção sabe o que mudou de cada lado:
@@ -11,6 +12,7 @@
 // Funções puras, exceto o cliente do Drive, que recebe o fetch de fora.
 
 import { limparListaDeSalvamentos, novoId } from './saves.js';
+import { registroMeu, conteudoMeu, mesmoMeu, novoIdMeu } from './personagens.js';
 
 export const FORMATO_NUVEM = 'wcb-nuvem/1';
 export const ARQUIVO_NUVEM = 'wcb-builds.json';
@@ -112,27 +114,148 @@ export function juntarComNuvem({ local, nuvem, base = {}, apagadosLocal = {}, em
   return { lista, apagados, base: novaBase, mudouLocal, mudouNuvem, copias, removidos, recebidos: [...new Set(recebidos)], emUso: emUsoNovo, emUsoMudou };
 }
 
-// Conteúdo do arquivo na conta.
-export function arquivoDaNuvem({ salvamentos, apagados }, versaoBuilder, agora = new Date()) {
-  return JSON.stringify({ formato: FORMATO_NUVEM, builder: versaoBuilder || '', atualizadoEm: isoDe(agora), salvamentos: limparListaDeSalvamentos(salvamentos), apagados: ehObj(apagados) ? apagados : {} });
+// ---------------------------------------------------------------------------
+// Meus personagens (fonte/personagens.js). Mesmas regras das builds, com estas diferenças:
+// - a versão de cada personagem é o editadoEm (registros antigos, de antes do campo, contam como vazio);
+// - o mesmo personagem criado ou importado em dois aparelhos com ids diferentes (mesmo nome e obra, ou mesmo uid
+//   do Interactive) vira um só na primeira vez que os dois se encontram, com o id da conta. As builds acham os
+//   personagens pelo nome e pela obra, então trocar o id não muda nada nelas;
+// - se só um lado mudou desde a última sincronização, fica esse lado, mesmo que o relógio do outro aparelho adiante.
+
+export function revDoMeu(p) {
+  return (p && p.editadoEm) || '';
+}
+
+// Lista limpa: registros válidos, sem id repetido (fica o primeiro).
+export function limparListaDeMeus(lista) {
+  const vistos = new Set();
+  const out = [];
+  for (const o of Array.isArray(lista) ? lista : []) {
+    const r = registroMeu(o);
+    if (!r || vistos.has(r.id)) continue;
+    vistos.add(r.id);
+    out.push(r);
+  }
+  return out;
+}
+
+const maisNovoMeu = (a, b) => (ms(revDoMeu(a)) >= ms(revDoMeu(b)) ? a : b);
+const assinaturaDosMeus = (arr) => JSON.stringify(limparListaDeMeus(arr).map((p) => [p.id, revDoMeu(p), conteudoMeu(p)]).sort());
+
+// Junta Meus personagens deste aparelho com os da conta.
+// local: personagens daqui. nuvem: { personagens, personagensApagados } da conta, ou null.
+// base: { id: editadoEm visto na conta }. apagadosLocal: { id: quando } apagados aqui.
+// nomeDaCopia(nome, p): nome da cópia que sobra quando o mesmo personagem mudou nos dois aparelhos.
+// Devolve { lista, apagados, base, mudouLocal, mudouNuvem, copias, removidos, recebidos, trocados }.
+// trocados: [{ de, para }] ids daqui que viraram o id da conta (o mesmo personagem nos dois aparelhos).
+export function juntarPersonagens({ local, nuvem, base = {}, apagadosLocal = {}, agora = new Date(), nomeDaCopia }) {
+  const nomeCopia = typeof nomeDaCopia === 'function' ? nomeDaCopia : (nome) => nome + ' (outro aparelho)';
+  const listaLocal = limparListaDeMeus(local);
+  const listaNuvem = limparListaDeMeus(nuvem && nuvem.personagens);
+  const C = new Map(listaNuvem.map((p) => [p.id, p]));
+  const apagadosNuvem = juntarApagados(nuvem && nuvem.personagensApagados, {}, agora);
+  const apagadosAqui = juntarApagados(apagadosLocal, {}, agora);
+  const b = ehObj(base) ? base : {};
+  // Personagem que só este aparelho tem e nunca foi para a conta, igual a um que só a conta tem e este aparelho
+  // nunca viu: é o mesmo personagem, e fica com o id da conta. De preferência o de conteúdo igual.
+  const idsLocais = new Set(listaLocal.map((p) => p.id));
+  const usados = new Set();
+  const trocados = [];
+  const L = new Map();
+  for (const p of listaLocal) {
+    let q = p;
+    if (!C.has(p.id) && b[p.id] === undefined) {
+      const candidatos = listaNuvem.filter((c) => !idsLocais.has(c.id) && !usados.has(c.id) && b[c.id] === undefined && !L.has(c.id) && mesmoMeu(c, p));
+      const par = candidatos.find((c) => conteudoMeu(c) === conteudoMeu(p)) || candidatos[0];
+      if (par) {
+        usados.add(par.id);
+        trocados.push({ de: p.id, para: par.id });
+        q = { ...p, id: par.id };
+      }
+    }
+    L.set(q.id, q);
+  }
+  const resultado = new Map();
+  const copias = [];
+  const removidos = [];
+  const recebidos = [];
+  const pendentesDeCopia = [];
+  for (const id of new Set([...L.keys(), ...C.keys()])) {
+    const l = L.get(id);
+    const c = C.get(id);
+    const vista = b[id];
+    if (l && c) {
+      if (conteudoMeu(l) === conteudoMeu(c)) { resultado.set(id, maisNovoMeu(l, c)); continue; }
+      const mudouAqui = vista === undefined || revDoMeu(l) !== vista;
+      const mudouLa = vista === undefined || revDoMeu(c) !== vista;
+      const vence = mudouAqui && !mudouLa ? l : mudouLa && !mudouAqui ? c : maisNovoMeu(l, c);
+      resultado.set(id, vence);
+      if (vence === c) recebidos.push(id);
+      if (mudouAqui && mudouLa) pendentesDeCopia.push({ perde: vence === l ? c : l, deAqui: vence !== l });
+      continue;
+    }
+    if (l) {
+      // Só aqui. Some se foi apagado na conta e ninguém mexeu nele aqui depois de sincronizar.
+      if (apagadosNuvem[id] && vista !== undefined && revDoMeu(l) === vista) { removidos.push(id); continue; }
+      resultado.set(id, l);
+      continue;
+    }
+    // Só na conta. Fica apagado se foi apagado aqui e ninguém mexeu nele em outro aparelho depois.
+    if (apagadosAqui[id] && (vista === undefined ? ms(revDoMeu(c)) <= ms(apagadosAqui[id]) : revDoMeu(c) === vista)) continue;
+    resultado.set(id, c);
+    recebidos.push(id);
+  }
+  // Cópias: id novo e o nome com a marca, para não confundir com o personagem que ficou (as builds acham pelo nome).
+  for (const { perde, deAqui } of pendentesDeCopia) {
+    let id = novoIdMeu();
+    while (resultado.has(id)) id = novoIdMeu();
+    const copia = { ...perde, id, nome: String(nomeCopia(perde.nome, perde)).slice(0, 120) };
+    resultado.set(id, copia);
+    copias.push({ id, deAqui });
+    if (!deAqui) recebidos.push(id);
+  }
+  const lista = [...resultado.values()];
+  const apagados = juntarApagados(apagadosNuvem, apagadosAqui, agora);
+  for (const p of lista) delete apagados[p.id];
+  const novaBase = {};
+  for (const p of lista) novaBase[p.id] = revDoMeu(p);
+  const mudouLocal = assinaturaDosMeus(listaLocal) !== assinaturaDosMeus(lista);
+  const mudouNuvem = assinaturaDosMeus(listaNuvem) !== assinaturaDosMeus(lista) || JSON.stringify(Object.keys(apagadosNuvem).sort()) !== JSON.stringify(Object.keys(apagados).sort());
+  return { lista, apagados, base: novaBase, mudouLocal, mudouNuvem, copias, removidos, recebidos: [...new Set(recebidos)], trocados };
+}
+
+// ---------------------------------------------------------------------------
+
+// Conteúdo do arquivo na conta. personagens e personagensApagados vão junto (Meus personagens).
+export function arquivoDaNuvem({ salvamentos, apagados, personagens = [], personagensApagados = {} }, versaoBuilder, agora = new Date()) {
+  return JSON.stringify({
+    formato: FORMATO_NUVEM, builder: versaoBuilder || '', atualizadoEm: isoDe(agora),
+    salvamentos: limparListaDeSalvamentos(salvamentos), apagados: ehObj(apagados) ? apagados : {},
+    personagens: limparListaDeMeus(personagens), personagensApagados: ehObj(personagensApagados) ? personagensApagados : {},
+  });
 }
 
 // Lê o arquivo da conta. Arquivo estragado ou de outro formato vira null (a junção trata como conta vazia
 // e o próximo envio grava um arquivo bom; as builds deste aparelho não se perdem).
+// Arquivo de antes de Meus personagens irem para a conta (sem o campo): lista vazia. Como só a marca de apagado
+// apaga, os personagens dos aparelhos voltam para a conta na sincronização seguinte.
 export function lerArquivoDaNuvem(txt) {
   try {
-    const j = JSON.parse(String(txt || '').replace(/^﻿/, ''));
+    const j = JSON.parse(String(txt || '').replace(/^\uFEFF/, ''));
     if (!ehObj(j) || j.formato !== FORMATO_NUVEM) return null;
-    return { salvamentos: limparListaDeSalvamentos(j.salvamentos), apagados: ehObj(j.apagados) ? j.apagados : {} };
+    return {
+      salvamentos: limparListaDeSalvamentos(j.salvamentos), apagados: ehObj(j.apagados) ? j.apagados : {},
+      personagens: limparListaDeMeus(j.personagens), personagensApagados: ehObj(j.personagensApagados) ? j.personagensApagados : {},
+    };
   } catch (e) {
     return null;
   }
 }
 
-// Há algo deste aparelho que a conta ainda não tem?
-export function temPendenciaParaNuvem(lista, base, apagadosLocal) {
+// Há algo deste aparelho que a conta ainda não tem? rev: versão de cada item (revDoSave ou revDoMeu).
+export function temPendenciaParaNuvem(lista, base, apagadosLocal, rev = revDoSave) {
   const b = ehObj(base) ? base : {};
-  if ((lista || []).some((s) => b[s.id] !== revDoSave(s))) return true;
+  if ((lista || []).some((s) => b[s.id] !== rev(s))) return true;
   return Object.keys(ehObj(apagadosLocal) ? apagadosLocal : {}).some((id) => b[id] !== undefined);
 }
 
@@ -257,7 +380,9 @@ export function clienteDoServidor(url, buscar) {
 
 // Uma sincronização: lê a conta, junta com este aparelho e grava de volta o que mudou.
 // Se outro aparelho gravou no meio do caminho (versão do arquivo mudou), lê e junta de novo (até 3 vezes).
-export async function sincronizarComNuvem({ drive, local, base, apagadosLocal, emUso, versaoBuilder, nomeDaCopia, agora = () => new Date() }) {
+// meus, baseMeus, apagadosMeus, nomeDaCopiaMeu: o mesmo para Meus personagens. Sem meus, os personagens da conta
+// ficam como estão. O resultado dos personagens vem em .meus (o de juntarPersonagens).
+export async function sincronizarComNuvem({ drive, local, base, apagadosLocal, emUso, versaoBuilder, nomeDaCopia, meus, baseMeus, apagadosMeus, nomeDaCopiaMeu, agora = () => new Date() }) {
   for (let tentativa = 0; tentativa < 3; tentativa++) {
     const arquivos = await drive.listar();
     let nuvem = null;
@@ -267,15 +392,24 @@ export async function sincronizarComNuvem({ drive, local, base, apagadosLocal, e
       const lido = lerArquivoDaNuvem(await drive.baixar(a.id));
       if (!lido) continue;
       nuvem = nuvem
-        ? { salvamentos: juntarComNuvem({ local: nuvem.salvamentos, nuvem: lido, base: {}, agora: agora() }).lista, apagados: juntarApagados(nuvem.apagados, lido.apagados, agora()) }
+        ? {
+          salvamentos: juntarComNuvem({ local: nuvem.salvamentos, nuvem: lido, base: {}, agora: agora() }).lista,
+          apagados: juntarApagados(nuvem.apagados, lido.apagados, agora()),
+          personagens: juntarPersonagens({ local: nuvem.personagens, nuvem: lido, base: {}, agora: agora() }).lista,
+          personagensApagados: juntarApagados(nuvem.personagensApagados, lido.personagensApagados, agora()),
+        }
         : lido;
     }
     const r = juntarComNuvem({ local, nuvem, base, apagadosLocal, emUso, agora: agora(), nomeDaCopia });
+    const rm = Array.isArray(meus)
+      ? juntarPersonagens({ local: meus, nuvem, base: baseMeus, apagadosLocal: apagadosMeus, agora: agora(), nomeDaCopia: nomeDaCopiaMeu })
+      : { lista: (nuvem && nuvem.personagens) || [], apagados: (nuvem && nuvem.personagensApagados) || {}, mudouNuvem: false };
     // versao: assinatura do arquivo na conta depois desta sincronização. A interface compara com a de uma
     // listagem leve para saber, sem baixar nada, se outro aparelho gravou depois.
     let versao = assinaturaDosArquivos(arquivos);
-    if (r.mudouNuvem || arquivos.length > 1) {
-      const conteudo = arquivoDaNuvem({ salvamentos: r.lista, apagados: r.apagados }, versaoBuilder, agora());
+    const mudouNuvem = r.mudouNuvem || rm.mudouNuvem;
+    if (mudouNuvem || arquivos.length > 1) {
+      const conteudo = arquivoDaNuvem({ salvamentos: r.lista, apagados: r.apagados, personagens: rm.lista, personagensApagados: rm.apagados }, versaoBuilder, agora());
       let gravado;
       if (principal) {
         if (String(await drive.versao(principal.id)) !== String(principal.version) && tentativa < 2) continue;
@@ -286,7 +420,7 @@ export async function sincronizarComNuvem({ drive, local, base, apagadosLocal, e
       for (const a of arquivos.slice(1)) { try { await drive.apagar(a.id); } catch (e) { /* fica para a próxima */ } }
       versao = gravado && gravado.id ? assinaturaDosArquivos([gravado]) : '';
     }
-    return { ...r, enviou: r.mudouNuvem, versao };
+    return { ...r, meus: Array.isArray(meus) ? rm : null, enviou: mudouNuvem, versao };
   }
   throw new ErroDeNuvem('drive', 'conflito');
 }

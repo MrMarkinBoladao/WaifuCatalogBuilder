@@ -9,7 +9,7 @@ import { CAMPOS_DO_LOTE_CP, ENTRADAS_DO_LOTE_CP, PAPEIS_DO_LOTE_CP, TIERS_DO_LOT
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
-import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados } from './personagens.js';
+import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados, conteudoMeu } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
 import { t, tm, tmExato, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
 import {
@@ -18,7 +18,7 @@ import {
   codigoDosMeus, lerCodigoDosMeus, pareceCodigoDosMeus,
 } from './saves.js';
 import { GOOGLE_CLIENT_ID, SERVIDOR_NUVEM } from './nuvem-config.js';
-import { ESCOPO_DRIVE, ErroDeNuvem, clienteDoDrive, sincronizarComNuvem, revDoSave, temPendenciaParaNuvem, assinaturaDosArquivos, clienteDoServidor, lerRenovacaoDaConta, gravarRenovacaoNaConta } from './nuvem.js';
+import { ESCOPO_DRIVE, ErroDeNuvem, clienteDoDrive, sincronizarComNuvem, revDoSave, revDoMeu, temPendenciaParaNuvem, assinaturaDosArquivos, clienteDoServidor, lerRenovacaoDaConta, gravarRenovacaoNaConta } from './nuvem.js';
 
 const CHAVE_RASCUNHO = 'wcb:rascunho';
 const CHAVE_IDIOMA = 'wcb:idioma';
@@ -31,6 +31,8 @@ const CHAVE_NUVEM = 'wcb:nuvem'; // login com Google: { ligado, email, ultimo }
 const CHAVE_NUVEM_TOKEN = 'wcb:nuvemToken'; // acesso ao Drive (vale uma hora): { token, expira }
 const CHAVE_NUVEM_BASE = 'wcb:nuvemBase'; // id -> versão de cada build vista na conta da última vez
 const CHAVE_NUVEM_APAGADOS = 'wcb:nuvemApagados'; // id -> quando foi apagada aqui
+const CHAVE_NUVEM_BASE_MEUS = 'wcb:nuvemBaseMeus'; // o mesmo para Meus personagens: id -> versão vista na conta
+const CHAVE_NUVEM_APAGADOS_MEUS = 'wcb:nuvemApagadosMeus'; // id -> quando o personagem foi apagado aqui
 const CHAVE_APARELHO = 'wcb:aparelho'; // nome deste aparelho, que vai nas builds que ele muda
 const CHAVE_ROLAGEM = 'wcb:rolagem'; // sessionStorage: posição da rolagem de cada aba, para o F5 voltar ao mesmo ponto
 const CHAVE_VERSAO_DISPENSADA = 'wcb:versaoDispensada'; // sessionStorage: versão nova cujo aviso a pessoa fechou nesta aba
@@ -60,6 +62,8 @@ let confirmandoApagar = null; // id do salvamento à espera de confirmação
 let companionEmEdicao = null; // índice ou null
 let companionGanhaEmEdicao = null; // { de, i, k } da companion ganha em missão ou PvP sendo editada, ou null
 let meus = []; // Meus personagens (fonte/personagens.js)
+let meusGravados = new Map(); // id -> conteúdo de cada personagem na última gravação (para saber o que mudou)
+let versaoMeus = 0; // conta as gravações de Meus personagens feitas aqui
 let meuEmEdicao = null; // registro em edição (cópia) ou null
 let mensagemMeus = null; // { erro, texto }
 let meusMarcados = new Set(); // ids marcados para exportar
@@ -4516,8 +4520,39 @@ function moverBatalha(i, passo) {
 // ---------------------------------------------------------------------------
 // Meus personagens
 
+// Grava Meus personagens neste navegador e manda para a conta. Quem é novo ou mudou desde a última gravação
+// ganha a data de edição (a sincronização usa para saber qual versão é a mais nova); quem sumiu fica marcado
+// como apagado na conta, para sumir também dos outros aparelhos.
 function gravarMeus() {
-  return gravarLocal(CHAVE_MEUS, JSON.stringify(meus));
+  const agora = new Date().toISOString();
+  const ids = new Set();
+  meus = meus.map((r) => {
+    ids.add(r.id);
+    return meusGravados.get(r.id) === conteudoMeu(r) ? r : { ...r, editadoEm: agora };
+  });
+  for (const id of meusGravados.keys()) if (!ids.has(id)) marcarMeuApagadoNaNuvem(id);
+  lembrarMeusGravados();
+  versaoMeus++;
+  const ok = gravarLocal(CHAVE_MEUS, JSON.stringify(meus));
+  nuvemMudou();
+  return ok;
+}
+
+function lembrarMeusGravados() {
+  meusGravados = new Map(meus.map((r) => [r.id, conteudoMeu(r)]));
+}
+
+// O formulário de personagem aberto: guarda o que já foi digitado antes de desenhar a página de novo
+// (quando a sincronização traz mudanças), para nada do que a pessoa digitou se perder.
+function lembrarFormularioDoMeu() {
+  if (!meuEmEdicao || !$('#meu-nome')) return;
+  const v = (sel, atual) => { const x = $(sel); return x ? x.value : atual; };
+  meuEmEdicao = {
+    ...meuEmEdicao,
+    nome: v('#meu-nome', meuEmEdicao.nome), obra: v('#meu-obra', meuEmEdicao.obra), sub: v('#meu-sub', meuEmEdicao.sub),
+    tier: v('#meu-tier', meuEmEdicao.tier), nota: v('#meu-nota', meuEmEdicao.nota),
+    tags: [...doc.querySelectorAll('input[data-meu-tag]')].filter((x) => x.checked).map((x) => x.getAttribute('data-meu-tag')),
+  };
 }
 
 function salvarMeu() {
@@ -6852,7 +6887,7 @@ function aoTeclar(ev) {
 // O login usa o Google Identity Services só com o escopo drive.appdata. O acesso vale uma hora; depois disso,
 // a próxima ação com toque (Salvar, Sincronizar agora) pede outro ao Google, numa janela que abre e fecha sozinha.
 
-let nuvem = { ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: '', rodando: false, deNovo: false, base: {}, apagados: {}, emUsoMudouFora: null };
+let nuvem = { ligado: false, email: '', ultimo: null, token: '', expira: 0, estado: 'parado', erro: '', aviso: '', rodando: false, deNovo: false, base: {}, apagados: {}, baseMeus: {}, apagadosMeus: {}, emUsoMudouFora: null };
 let clienteGoogle = null; // cliente de token do Google Identity Services
 let clienteCodigo = null; // cliente de código (login pelo servidor de renovação, SERVIDOR_NUVEM)
 let timerNuvem = null;
@@ -6912,7 +6947,7 @@ async function conferirNuvem() {
   if (nuvem.esperarAte && Date.now() < nuvem.esperarAte) return;
   if (!(await garantirAcesso())) return;
   if (nuvem.esperarAte && Date.now() < nuvem.esperarAte) return;
-  if (temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados) && !timerNuvem) { sincronizarNuvem(); return; }
+  if (temPendencia() && !timerNuvem) { sincronizarNuvem(); return; }
   nuvem.conferindo = true;
   try {
     const arqs = await clienteDoDrive(nuvem.token).listar();
@@ -6959,6 +6994,8 @@ function lerNuvemGuardada() {
   nuvem.renovacao = typeof tk.renovacao === 'string' ? tk.renovacao : '';
   nuvem.base = lerJsonLocal(CHAVE_NUVEM_BASE, {});
   nuvem.apagados = lerJsonLocal(CHAVE_NUVEM_APAGADOS, {});
+  nuvem.baseMeus = lerJsonLocal(CHAVE_NUVEM_BASE_MEUS, {});
+  nuvem.apagadosMeus = lerJsonLocal(CHAVE_NUVEM_APAGADOS_MEUS, {});
 }
 
 function guardarNuvem() {
@@ -6966,6 +7003,8 @@ function guardarNuvem() {
   gravarLocal(CHAVE_NUVEM_TOKEN, JSON.stringify({ token: nuvem.token, expira: nuvem.expira, renovacao: nuvem.renovacao || '' }));
   gravarLocal(CHAVE_NUVEM_BASE, JSON.stringify(nuvem.base));
   gravarLocal(CHAVE_NUVEM_APAGADOS, JSON.stringify(nuvem.apagados));
+  gravarLocal(CHAVE_NUVEM_BASE_MEUS, JSON.stringify(nuvem.baseMeus));
+  gravarLocal(CHAVE_NUVEM_APAGADOS_MEUS, JSON.stringify(nuvem.apagadosMeus));
 }
 
 // Carrega o script do Google uma vez. Sem internet, falha quieto: o resto do site segue igual.
@@ -7141,6 +7180,18 @@ function nuvemMudou() {
   }
 }
 
+// Há build ou personagem daqui que a conta ainda não tem?
+function temPendencia() {
+  return temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados) || temPendenciaParaNuvem(meus, nuvem.baseMeus, nuvem.apagadosMeus, revDoMeu);
+}
+
+function marcarMeuApagadoNaNuvem(id) {
+  if (nuvem.ligado && nuvem.baseMeus[id] !== undefined) {
+    nuvem.apagadosMeus = { ...nuvem.apagadosMeus, [id]: new Date().toISOString() };
+    guardarNuvem();
+  }
+}
+
 function marcarApagadaNaNuvem(id) {
   if (nuvem.ligado && nuvem.base[id] !== undefined) {
     nuvem.apagados = { ...nuvem.apagados, [id]: new Date().toISOString() };
@@ -7169,6 +7220,7 @@ async function sincronizarNuvem() {
   nuvem.estado = 'sincronizando';
   atualizarNuvemNaTela();
   const antes = salvamentos;
+  const meusAntes = versaoMeus;
   const mudouAntes = temMudancaNaoSalva();
   let desenhar = false;
   try {
@@ -7180,9 +7232,13 @@ async function sincronizarNuvem() {
       emUso: saveEmUso,
       versaoBuilder: VERSAO_BUILDER,
       nomeDaCopia: (nome, s) => t('nuvem.copiaNome', nome, dataLegivel(revDoSave(s))),
+      meus,
+      baseMeus: nuvem.baseMeus,
+      apagadosMeus: nuvem.apagadosMeus,
+      nomeDaCopiaMeu: (nome) => t('nuvem.copiaNomeMeu', nome),
     });
     if (!nuvem.ligado) return; // saiu da conta no meio
-    if (salvamentos !== antes) nuvem.deNovo = true; // a pessoa salvou no meio: junta de novo com a lista nova
+    if (salvamentos !== antes || versaoMeus !== meusAntes) nuvem.deNovo = true; // a pessoa salvou no meio: junta de novo com a lista nova
     else desenhar = aplicarResultadoDaNuvem(r, mudouAntes);
     nuvem.versaoVista = r.versao;
     nuvem.tentouRenovar = false;
@@ -7210,9 +7266,14 @@ async function sincronizarNuvem() {
 
 // Grava o que a conta trouxe. Devolve true se a tela precisa ser desenhada de novo.
 function aplicarResultadoDaNuvem(r, mudouAntes) {
+  const avisosMeus = aplicarMeusDaNuvem(r.meus);
   nuvem.base = r.base;
   nuvem.apagados = r.apagados;
-  if (!r.mudouLocal) return false;
+  if (!r.mudouLocal) {
+    if (!avisosMeus) return false;
+    if (avisosMeus.length) nuvem.aviso = avisosMeus.join(' ');
+    return true;
+  }
   const emUsoAntes = saveEmUso;
   salvamentos = r.lista;
   guardarSalvamentos(true);
@@ -7240,8 +7301,32 @@ function aplicarResultadoDaNuvem(r, mudouAntes) {
   const novas = r.recebidos.filter((id) => id !== saveEmUso).length;
   if (novas) avisos.push(t('nuvem.recebidas', novas));
   if (r.copias.length) avisos.push(t('nuvem.copias', r.copias.length));
+  if (avisosMeus) avisos.push(...avisosMeus);
   nuvem.aviso = avisos.join(' ');
   return true;
+}
+
+// Grava os personagens que a conta trouxe. Devolve null se nada mudou aqui, ou os avisos para mostrar.
+function aplicarMeusDaNuvem(rm) {
+  if (!rm) return null;
+  nuvem.baseMeus = rm.base;
+  nuvem.apagadosMeus = rm.apagados;
+  if (!rm.mudouLocal) return null;
+  const troca = new Map((rm.trocados || []).map((x) => [x.de, x.para]));
+  meus = rm.lista;
+  lembrarMeusGravados();
+  gravarLocal(CHAVE_MEUS, JSON.stringify(meus));
+  const ids = new Set(meus.map((x) => x.id));
+  if (meuEmEdicao && troca.has(meuEmEdicao.id)) meuEmEdicao = { ...meuEmEdicao, id: troca.get(meuEmEdicao.id) };
+  meusMarcados = new Set([...meusMarcados].map((id) => troca.get(id) || id).filter((id) => ids.has(id)));
+  recalcular(); // as tags dos personagens valem para Defense Rebates e o arquétipo Dragon
+  const avisos = [];
+  const copiasDeLa = rm.copias.filter((c) => !c.deAqui).length;
+  const chegaram = rm.recebidos.length - copiasDeLa;
+  if (chegaram) avisos.push(t('nuvem.meusRecebidos', chegaram));
+  if (rm.removidos.length) avisos.push(t('nuvem.meusApagados', rm.removidos.length));
+  if (rm.copias.length) avisos.push(t('nuvem.meusCopias', rm.copias.length));
+  return avisos;
 }
 
 const editando = () => {
@@ -7251,13 +7336,14 @@ const editando = () => {
 
 function desenharDepoisDaNuvem() {
   if (editando()) { desenhoAdiado = true; atualizarNuvemNaTela(); return; }
+  lembrarFormularioDoMeu();
   renderizarTudo();
 }
 
 function sairDaNuvem() {
   // Não revoga o acesso no Google: isso desligaria também os outros aparelhos. Só esquece a conta aqui.
   clearTimeout(timerNuvem);
-  nuvem = { ...nuvem, ligado: false, email: '', ultimo: null, token: '', expira: 0, renovacao: '', servidorFalhou: false, estado: 'parado', erro: '', aviso: t('nuvem.saiu'), base: {}, apagados: {}, emUsoMudouFora: null, versaoVista: '' };
+  nuvem = { ...nuvem, ligado: false, email: '', ultimo: null, token: '', expira: 0, renovacao: '', servidorFalhou: false, estado: 'parado', erro: '', aviso: t('nuvem.saiu'), base: {}, apagados: {}, baseMeus: {}, apagadosMeus: {}, emUsoMudouFora: null, versaoVista: '' };
   recarregarAdiado = null;
   guardarNuvem();
   renderizarTudo();
@@ -7269,7 +7355,7 @@ function textoDoEstadoDaNuvem() {
   if (!acessoValido() && nuvem.renovacao) return t('nuvem.renovando');
   if (nuvem.estado === 'precisaToque' || !acessoValido()) return t('nuvem.precisaToque');
   if (nuvem.estado === 'erro' && nuvem.erro) return nuvem.erro;
-  if (temPendenciaParaNuvem(salvamentos, nuvem.base, nuvem.apagados)) return t('nuvem.pendente');
+  if (temPendencia()) return t('nuvem.pendente');
   return nuvem.ultimo ? t('nuvem.ultimo', dataLegivel(nuvem.ultimo)) : t('nuvem.conectadoSemEmail');
 }
 
@@ -7310,7 +7396,7 @@ function renderNuvem() {
     '<div class="formulario"><label class="campo">' + esc(t('nuvem.aparelho')) + '<input type="text" maxlength="40" data-a="aparelho-nome" value="' + esc(nomeDoAparelho()) + '"></label></div>' +
     '<div class="linha-botoes"><button class="btn primario" data-a="nuvem-sincronizar" data-foco="nuvem-sincronizar">' + esc(t('nuvem.sincronizar')) + '</button>' +
     '<button class="btn" data-a="nuvem-sair" data-foco="nuvem-sair">' + esc(t('nuvem.sair')) + '</button></div>' +
-    '<p class="dica">' + esc(t('nuvem.soBuilds')) + '</p>' +
+    '<p class="dica">' + esc(t('nuvem.oQueSincroniza')) + '</p>' +
     erro + aviso + '</section>'
   );
 }
@@ -7370,7 +7456,7 @@ function ligarNuvem() {
           return;
         }
       }
-      if (desenhoAdiado) { desenhoAdiado = false; renderizarTudo(); }
+      if (desenhoAdiado) { desenhoAdiado = false; lembrarFormularioDoMeu(); renderizarTudo(); }
     }, 0);
   });
   doc.addEventListener('click', renovarNoToque, true);
@@ -7537,6 +7623,7 @@ export function iniciar(documento) {
   saveEmUso = lerLocal(CHAVE_SAVE_EM_USO) || null;
   if (saveEmUso && !acharSalvamento(salvamentos, saveEmUso)) saveEmUso = null;
   meus = lerMeusGuardados(lerLocal(CHAVE_MEUS));
+  lembrarMeusGravados();
   recentesPersonagem = lerRecentes();
   if (nuvemDisponivel()) lerNuvemGuardada();
   const rasc = lerLocal(CHAVE_RASCUNHO);

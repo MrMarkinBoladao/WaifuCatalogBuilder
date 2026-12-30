@@ -1,8 +1,9 @@
 // Sincronização das builds pela conta Google (fonte/nuvem.js): junção entre aparelhos e o cliente do Drive com um Drive falso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { juntarComNuvem, sincronizarComNuvem, assinaturaDosArquivos, lerRenovacaoDaConta, gravarRenovacaoNaConta, clienteDoServidor, clienteDoDrive, arquivoDaNuvem, lerArquivoDaNuvem, temPendenciaParaNuvem, revDoSave, juntarApagados, FORMATO_NUVEM, ESCOPO_DRIVE, ErroDeNuvem } from '../fonte/nuvem.js';
+import { juntarComNuvem, juntarPersonagens, revDoMeu, sincronizarComNuvem, assinaturaDosArquivos, lerRenovacaoDaConta, gravarRenovacaoNaConta, clienteDoServidor, clienteDoDrive, arquivoDaNuvem, lerArquivoDaNuvem, temPendenciaParaNuvem, revDoSave, juntarApagados, FORMATO_NUVEM, ESCOPO_DRIVE, ErroDeNuvem } from '../fonte/nuvem.js';
 import { criarSalvamento, atualizarSalvamento, renomearSalvamento, apagarSalvamento } from '../fonte/saves.js';
+import { registroMeu } from '../fonte/personagens.js';
 
 const txt = (n) => 'WAIFU CATALOG BUILD\nFormato: wcb/1\n# ' + n + '\n';
 const dia = (d, h = 0) => new Date(Date.UTC(2026, 11, d, h));
@@ -277,4 +278,135 @@ test('cliente do servidor: trocar manda o cabeçalho do Google; 401 vira erro de
   assert.equal(pedidos[0].url, 'https://srv.exemplo/trocar');
   assert.equal(pedidos[0].op.headers['X-Requested-With'], 'XmlHttpRequest');
   await assert.rejects(srv.renovar('r1.x'), (e) => e instanceof ErroDeNuvem && e.codigo === 'login');
+});
+
+// ---------------------------------------------------------------------------
+// Meus personagens na conta
+
+const meu = (id, nome, obra, extra = {}) => registroMeu({ id, nome, obra, tier: 5, tags: ['cl'], ...extra });
+
+test('Meus personagens: primeiro login sobe os personagens deste aparelho para a conta', () => {
+  const r = juntarPersonagens({ local: [meu('m:a', 'Amelia Watson', 'Hololive')], nuvem: null, agora: dia(3) });
+  assert.equal(r.lista.length, 1);
+  assert.ok(r.mudouNuvem);
+  assert.ok(!r.mudouLocal);
+  assert.deepEqual(r.base, { 'm:a': '' });
+});
+
+test('Meus personagens: o mesmo personagem nos dois aparelhos com ids diferentes vira um só, com o id da conta', () => {
+  const nuvem = { personagens: [meu('m:pc', 'Amelia Watson', 'Hololive'), meu('m:gura', 'Gawr Gura', 'Hololive')], personagensApagados: {} };
+  const celular = [meu('m:cel', 'Amelia Watson', 'Hololive'), meu('m:ina', 'Ninomae Ina\'nis', 'Hololive')];
+  const r = juntarPersonagens({ local: celular, nuvem, base: {}, agora: dia(10) });
+  assert.deepEqual(r.lista.map((p) => p.id), ['m:pc', 'm:ina', 'm:gura']);
+  assert.deepEqual(r.trocados, [{ de: 'm:cel', para: 'm:pc' }]);
+  assert.equal(r.copias.length, 0);
+  assert.ok(r.mudouLocal && r.mudouNuvem);
+  assert.deepEqual(r.recebidos, ['m:gura']);
+});
+
+test('Meus personagens: mesmo personagem com dados diferentes no primeiro encontro fica o mais novo e o outro vira cópia', () => {
+  const nuvem = { personagens: [meu('m:pc', 'Amelia Watson', 'Hololive', { tier: 6, editadoEm: '2026-12-01T00:00:00.000Z' })], personagensApagados: {} };
+  const celular = [meu('m:cel', 'Amelia Watson', 'Hololive', { tier: 8, editadoEm: '2026-12-05T00:00:00.000Z' })];
+  const r = juntarPersonagens({ local: celular, nuvem, base: {}, agora: dia(10), nomeDaCopia: (n) => n + ' (cópia)' });
+  assert.equal(r.lista.length, 2);
+  const principal = r.lista.find((p) => p.id === 'm:pc');
+  assert.equal(principal.nome, 'Amelia Watson');
+  assert.equal(principal.tier, 8);
+  const copia = r.lista.find((p) => p.id !== 'm:pc');
+  assert.equal(copia.nome, 'Amelia Watson (cópia)');
+  assert.equal(copia.tier, 6);
+});
+
+test('Meus personagens: dois personagens iguais de propósito no mesmo aparelho continuam dois', () => {
+  const pc = [meu('m:a1', 'Amelia Watson', 'Hololive'), meu('m:a2', 'Amelia Watson', 'Hololive', { tier: 9 })];
+  const r1 = juntarPersonagens({ local: pc, nuvem: null, agora: dia(3) });
+  const r2 = juntarPersonagens({ local: r1.lista, nuvem: { personagens: r1.lista, personagensApagados: {} }, base: r1.base, agora: dia(4) });
+  assert.equal(r2.lista.length, 2);
+  assert.ok(!r2.mudouLocal && !r2.mudouNuvem);
+});
+
+test('Meus personagens: editar num aparelho chega no outro, mesmo com o relógio do outro adiantado', () => {
+  const v1 = meu('m:a', 'Amelia Watson', 'Hololive', { editadoEm: '2026-12-10T00:00:00.000Z' });
+  const base = { 'm:a': revDoMeu(v1) };
+  // O PC editou (relógio atrasado: a data nova é menor que a antiga).
+  const v2 = { ...v1, tags: ['cl', 'dg'], editadoEm: '2026-12-09T00:00:00.000Z' };
+  const r = juntarPersonagens({ local: [v1], nuvem: { personagens: [v2], personagensApagados: {} }, base, agora: dia(11) });
+  assert.deepEqual(r.lista[0].tags, ['cl', 'dg']);
+  assert.ok(r.mudouLocal);
+  assert.ok(!r.mudouNuvem);
+  assert.equal(r.copias.length, 0);
+});
+
+test('Meus personagens: editado nos dois aparelhos, a versão mais nova fica e a outra vira cópia', () => {
+  const v1 = meu('m:a', 'Amelia Watson', 'Hololive', { editadoEm: '2026-12-01T00:00:00.000Z' });
+  const aqui = { ...v1, tier: 7, editadoEm: '2026-12-03T00:00:00.000Z' };
+  const la = { ...v1, tier: 9, editadoEm: '2026-12-02T00:00:00.000Z' };
+  const r = juntarPersonagens({ local: [aqui], nuvem: { personagens: [la], personagensApagados: {} }, base: { 'm:a': revDoMeu(v1) }, agora: dia(10) });
+  assert.equal(r.lista.length, 2);
+  assert.equal(r.lista.find((p) => p.id === 'm:a').tier, 7);
+  assert.equal(r.copias.length, 1);
+  assert.ok(!r.copias[0].deAqui);
+});
+
+test('Meus personagens: apagado num aparelho some do outro; editado depois de apagado, volta', () => {
+  const v1 = meu('m:a', 'Amelia Watson', 'Hololive', { editadoEm: '2026-12-01T00:00:00.000Z' });
+  const base = { 'm:a': revDoMeu(v1) };
+  // O PC apagou: a conta fica sem ele e com a marca de apagado.
+  const pc = juntarPersonagens({ local: [], nuvem: { personagens: [v1], personagensApagados: {} }, base, apagadosLocal: { 'm:a': dia(2).toISOString() }, agora: dia(2) });
+  assert.equal(pc.lista.length, 0);
+  assert.ok(pc.apagados['m:a']);
+  // O celular, que não mexeu, perde também.
+  const cel = juntarPersonagens({ local: [v1], nuvem: { personagens: pc.lista, personagensApagados: pc.apagados }, base, agora: dia(3) });
+  assert.equal(cel.lista.length, 0);
+  assert.deepEqual(cel.removidos, ['m:a']);
+  // Se o celular tivesse editado depois, o personagem volta para a conta.
+  const editado = { ...v1, tier: 10, editadoEm: '2026-12-03T00:00:00.000Z' };
+  const cel2 = juntarPersonagens({ local: [editado], nuvem: { personagens: pc.lista, personagensApagados: pc.apagados }, base, agora: dia(4) });
+  assert.equal(cel2.lista.length, 1);
+  assert.ok(!cel2.apagados['m:a']);
+  assert.ok(cel2.mudouNuvem);
+});
+
+test('Meus personagens: arquivo antigo da conta, sem o campo, não apaga ninguém', () => {
+  const v1 = meu('m:a', 'Amelia Watson', 'Hololive');
+  const antigo = lerArquivoDaNuvem(JSON.stringify({ formato: FORMATO_NUVEM, salvamentos: [], apagados: {} }));
+  assert.deepEqual(antigo.personagens, []);
+  const r = juntarPersonagens({ local: [v1], nuvem: antigo, base: { 'm:a': '' }, agora: dia(2) });
+  assert.equal(r.lista.length, 1);
+  assert.ok(r.mudouNuvem, 'sobe de novo');
+});
+
+test('Meus personagens: ida e volta pelo arquivo da conta guarda a data de edição', () => {
+  const v1 = meu('m:a', 'Amelia Watson', 'Hololive', { editadoEm: '2026-12-01T00:00:00.000Z', uid: '123', nota: 'HoloMyth' });
+  const lido = lerArquivoDaNuvem(arquivoDaNuvem({ salvamentos: [], apagados: {}, personagens: [v1], personagensApagados: { 'm:b': '2026-12-02T00:00:00.000Z' } }, 't', dia(3)));
+  assert.deepEqual(lido.personagens, [v1]);
+  assert.deepEqual(lido.personagensApagados, { 'm:b': '2026-12-02T00:00:00.000Z' });
+});
+
+test('Meus personagens: pendência quando há personagem novo, mudado ou apagado já sincronizado', () => {
+  const v1 = meu('m:a', 'Amelia Watson', 'Hololive', { editadoEm: '2026-12-01T00:00:00.000Z' });
+  assert.ok(temPendenciaParaNuvem([v1], {}, {}, revDoMeu));
+  assert.ok(!temPendenciaParaNuvem([v1], { 'm:a': revDoMeu(v1) }, {}, revDoMeu));
+  assert.ok(temPendenciaParaNuvem([], { 'm:a': revDoMeu(v1) }, { 'm:a': dia(2).toISOString() }, revDoMeu));
+});
+
+test('Meus personagens vão junto com as builds: dois aparelhos acabam com os mesmos, sem repetir', async () => {
+  const falso = driveFalso();
+  const drive = clienteDoDrive('tok', falso.buscar);
+  const buildsPc = criarSalvamento([], { nome: 'Do PC', texto: txt('pc') }, dia(1));
+  const meusPc = [meu('m:pc1', 'Amelia Watson', 'Hololive'), meu('m:pc2', 'Gawr Gura', 'Hololive')];
+  const meusCel = [meu('m:cel1', 'Amelia Watson', 'Hololive'), meu('m:cel2', 'Mori Calliope', 'Hololive')];
+  const pc = await sincronizarComNuvem({ drive, local: buildsPc, base: {}, apagadosLocal: {}, meus: meusPc, baseMeus: {}, apagadosMeus: {}, versaoBuilder: 't' });
+  assert.ok(pc.enviou);
+  const cel = await sincronizarComNuvem({ drive, local: [], base: {}, apagadosLocal: {}, meus: meusCel, baseMeus: {}, apagadosMeus: {}, versaoBuilder: 't' });
+  assert.equal(cel.lista.length, 1, 'a build do PC chegou');
+  assert.deepEqual(cel.meus.lista.map((p) => p.nome).sort(), ['Amelia Watson', 'Gawr Gura', 'Mori Calliope']);
+  const pc2 = await sincronizarComNuvem({ drive, local: pc.lista, base: pc.base, apagadosLocal: {}, meus: pc.meus.lista, baseMeus: pc.meus.base, apagadosMeus: {}, versaoBuilder: 't' });
+  assert.deepEqual(pc2.meus.lista.map((p) => p.id).sort(), cel.meus.lista.map((p) => p.id).sort());
+  assert.ok(!pc2.enviou, 'nada novo para enviar');
+  // Uma sincronização que não manda os personagens (site antigo) deixa os da conta como estão.
+  await sincronizarComNuvem({ drive, local: [...pc2.lista, ...criarSalvamento([], { nome: 'Nova', texto: txt('nova') }, dia(5))], base: pc2.base, apagadosLocal: {}, versaoBuilder: 't' });
+  const conta = lerArquivoDaNuvem([...falso.arquivos.values()][0].conteudo);
+  assert.equal(conta.personagens.length, 3);
+  assert.equal(conta.salvamentos.length, 2);
 });
