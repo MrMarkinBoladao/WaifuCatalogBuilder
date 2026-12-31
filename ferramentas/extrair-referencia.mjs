@@ -10,9 +10,11 @@
 //
 // O que não for achado na referência fica com o texto que o arquivo de saída já tem: o script nunca apaga o texto de um cartão.
 // Só sai o texto de opção que não existe mais nos dados, ou de grupo que não tem mais título em grupos.json.
+// Se faltar a entrada de mais de 10% das opções, o script para sem gravar nada e explica: o formato da referência deve ter mudado.
 //
-// Uso: node ferramentas/extrair-referencia.mjs "<pasta referencia>" [--saida dados/documento/textos-pt.json] [--sem-gravar]
+// Uso: node ferramentas/extrair-referencia.mjs "<pasta referencia>" [--saida dados/documento/textos-pt.json] [--dados dados] [--sem-gravar]
 //   --sem-gravar: só diz o que mudaria, sem gravar nada.
+//   --dados: outra pasta de dados (a de teste); a saída padrão passa a ser o documento/textos-pt.json dela.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, posix } from 'node:path';
@@ -49,8 +51,8 @@ export function secao(linhas, nome, { soAteSubtitulo = false } = {}) {
 
 // Linhas de navegação do topo de um arquivo da referência ("Menu: …", "Expansões: …", "Expansão de …").
 // Na página elas não levam a lugar nenhum.
-const NAVEGACAO = /^(?:Menu:|Expansões:|Expansão de\b)/;
-export const semNavegacao = (texto) => texto.split('\n').filter((l) => !NAVEGACAO.test(l)).join('\n');
+export const LINHA_DE_NAVEGACAO = /^(?:Menu:|Expansões:|Expansão de\b)/;
+export const semNavegacao = (texto) => texto.split('\n').filter((l) => !LINHA_DE_NAVEGACAO.test(l)).join('\n');
 
 // Caminho de um link, a partir do arquivo onde ele está, e se ele leva para dentro da pasta de mesmo nome do arquivo
 // (lures-e-outros-controles.md -> lures-e-outros-controles/…): é onde moram as opções da seção.
@@ -208,6 +210,16 @@ export function extrairReferencia(pasta, categorias, titulosDosGrupos) {
   return { opcoes, grupos, faltando };
 }
 
+// Proteção contra uma mudança no formato da referência. Quando o script não sabe mais ler a pasta, ele deixa de achar quase
+// todas as opções de uma vez (foi o que aconteceu quando a referência virou um menu: 3 de 330). Uma opção nova ou renomeada
+// sem entrada é normal; mais de 10% das opções sem entrada não é. Devolve a explicação, ou null quando está tudo bem.
+export const LIMITE_SEM_ENTRADA = 0.1;
+export function conferirFormatoDaReferencia(semEntrada, total) {
+  if (!total || semEntrada / total <= LIMITE_SEM_ENTRADA) return null;
+  return 'só ' + (total - semEntrada) + ' de ' + total + ' opções foram achadas. Quando faltam mais de ' + Math.round(LIMITE_SEM_ENTRADA * 100) +
+    '%, o mais provável é que o formato da pasta da referência tenha mudado e as ferramentas não saibam mais lê-la. Confira como a referência guarda as opções agora e ajuste ferramentas/extrair-referencia.mjs e ferramentas/validar-dados.mjs; se forem opções novas ou renomeadas, confira o "nome" e a "referencia" delas em dados/.';
+}
+
 // Junta o que a referência deu com o que o arquivo de saída já tem. Texto que a referência não deu fica como está.
 // Só sai o texto de opção que não existe mais nos dados, ou de grupo que não tem mais título em grupos.json.
 export function juntarComOAtual(novo, atual, idsDasOpcoes, gruposComTitulo) {
@@ -235,12 +247,13 @@ export function juntarComOAtual(novo, atual, idsDasOpcoes, gruposComTitulo) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const iSaida = args.indexOf('--saida');
-  const saida = iSaida >= 0 ? resolve(args[iSaida + 1]) : join(raiz, 'dados', 'documento', 'textos-pt.json');
+  const valor = (nome) => (args.indexOf(nome) >= 0 ? args[args.indexOf(nome) + 1] : null);
+  const pastaDados = resolve(valor('--dados') || join(raiz, 'dados'));
+  const saida = resolve(valor('--saida') || join(pastaDados, 'documento', 'textos-pt.json'));
   const semGravar = args.includes('--sem-gravar');
-  const pasta = args.find((a, k) => !a.startsWith('--') && (iSaida < 0 || k !== iSaida + 1));
+  const pasta = args.find((a, k) => !a.startsWith('--') && !['--saida', '--dados'].includes(args[k - 1]));
   if (!pasta) {
-    console.error('Uso: node ferramentas/extrair-referencia.mjs "<pasta referencia>" [--saida arquivo.json] [--sem-gravar]');
+    console.error('Uso: node ferramentas/extrair-referencia.mjs "<pasta referencia>" [--saida arquivo.json] [--dados pasta] [--sem-gravar]');
     process.exit(2);
   }
   if (!existsSync(resolve(pasta))) {
@@ -248,11 +261,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(2);
   }
   // A página não leva o campo "referencia"; aqui ele é preciso, então os dados são lidos crus.
-  const dados = carregarDados(join(raiz, 'dados'), { manterReferencia: true });
-  const titulos = JSON.parse(readFileSync(join(raiz, 'dados', 'documento', 'grupos.json'), 'utf8')).grupos;
+  const dados = carregarDados(pastaDados, { manterReferencia: true });
+  const titulos = JSON.parse(readFileSync(join(pastaDados, 'documento', 'grupos.json'), 'utf8')).grupos;
   const r = extrairReferencia(resolve(pasta), dados.categorias, titulos);
-  const atual = existsSync(saida) ? JSON.parse(readFileSync(saida, 'utf8')) : null;
   const ids = new Set(Object.values(dados.categorias).flatMap((c) => c.opcoes.map((o) => o.id)));
+  const formato = conferirFormatoDaReferencia(r.faltando.length, ids.size);
+  if (formato) {
+    console.error('Nada foi gravado: ' + formato);
+    process.exit(1);
+  }
+  const atual = existsSync(saida) ? JSON.parse(readFileSync(saida, 'utf8')) : null;
   const { opcoes, grupos, resumo } = juntarComOAtual(r, atual, ids, new Set(Object.keys(titulos)));
   const lista = (xs) => xs.join(', ');
   console.log('Achados na referência: ' + Object.keys(r.opcoes).length + ' opções e ' + Object.keys(r.grupos).length + ' aberturas de grupo.');

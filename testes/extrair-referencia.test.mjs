@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { extrairReferencia, juntarComOAtual, textoDoArquivoDaOpcao, linksDoMenu } from '../ferramentas/extrair-referencia.mjs';
+import { extrairReferencia, juntarComOAtual, textoDoArquivoDaOpcao, linksDoMenu, conferirFormatoDaReferencia } from '../ferramentas/extrair-referencia.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(raiz, 'ferramentas', 'extrair-referencia.mjs');
@@ -72,6 +72,9 @@ const ARQUIVOS = {
   'santuario/lei-inventada.md': ['# Lei Inventada', '', 'Menu: [Santuário — teste](../santuario.md).', '', '- **Custo:** 20.'],
   // A referência antiga: todas as opções dentro do arquivo da seção.
   'antigo.md': ['# Antigo — teste', '', '## Velha', '', '- **Custo:** 1.', '- Texto velho.', '', '## Outra', '', '- **Custo:** 2.'],
+  // Mais dez opções simples, para os testes de ponta a ponta terem opções bastantes para a proteção dos 10%.
+  'extras.md': ['# Extras — teste', '', '## Opções', '', ...Array.from({ length: 10 }, (_, k) => '- [Extra ' + (k + 1) + '](extras/extra-' + (k + 1) + '.md)')],
+  ...Object.fromEntries(Array.from({ length: 10 }, (_, k) => ['extras/extra-' + (k + 1) + '.md', ['# Extra ' + (k + 1), '', 'Menu: [Extras — teste](../extras.md).', '', '- **Custo:** ' + (k + 1) + '.']])),
 };
 
 const OPCOES = [
@@ -168,35 +171,84 @@ test('o que a referência não deu fica com o texto que o site já tem; só sai 
   assert.deepEqual(resumo.removidos, ['opção orfa', 'grupo g3']);
 });
 
-test('rodado contra uma referência que não tem nenhuma opção dos dados, o script não apaga nenhum texto do site', () => {
+test('rodado contra uma referência que ele não sabe ler, o script para com erro, explica e não grava nada', () => {
   const pasta = referenciaTemp();
   const saida = join(mkdtempSync(join(tmpdir(), 'wcb-saida-')), 'textos-pt.json');
   try {
     const antes = readFileSync(join(raiz, 'dados', 'documento', 'textos-pt.json'), 'utf8');
     writeFileSync(saida, antes);
     const r = spawnSync(process.execPath, [script, pasta, '--saida', saida], { encoding: 'utf8' });
-    assert.equal(r.status, 1, 'opção sem entrada na referência sai com código 1: ' + r.stderr);
-    assert.match(r.stdout, /ficam com o texto que já tinham/);
-    const depois = JSON.parse(readFileSync(saida, 'utf8'));
-    const j = JSON.parse(antes);
-    assert.deepEqual(depois.opcoes, j.opcoes);
-    assert.deepEqual(depois.grupos, j.grupos);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Nada foi gravado: só 0 de \d+ opções foram achadas/);
+    assert.match(r.stderr, /formato da pasta da referência/);
+    assert.equal(readFileSync(saida, 'utf8'), antes);
   } finally {
     rmSync(pasta, { recursive: true, force: true });
     rmSync(dirname(saida), { recursive: true, force: true });
   }
 });
 
-test('--sem-gravar não grava nada', () => {
-  const pasta = referenciaTemp();
-  const saida = join(mkdtempSync(join(tmpdir(), 'wcb-saida-')), 'textos-pt.json');
+test('a proteção só para o script quando falta a entrada de mais de 10% das opções', () => {
+  assert.equal(conferirFormatoDaReferencia(0, 330), null);
+  assert.equal(conferirFormatoDaReferencia(33, 330), null);
+  assert.match(conferirFormatoDaReferencia(34, 330), /^só 296 de 330 opções foram achadas/);
+  // O defeito que esta proteção pega: a referência virou um menu e o script antigo achava 3 de 330.
+  assert.match(conferirFormatoDaReferencia(327, 330), /^só 3 de 330 opções foram achadas/);
+  assert.equal(conferirFormatoDaReferencia(0, 0), null);
+});
+
+// Uma pasta de dados inventada, com as opções acima e as dez extras, e o textos-pt.json que o site teria antes de rodar.
+const EXTRAS = Array.from({ length: 10 }, (_, k) => ({ id: 'extras/extra-' + (k + 1), nome: 'Extra ' + (k + 1), referencia: 'extras.md' }));
+const TEXTOS_DO_SITE = {
+  versaoDocumento: 'teste',
+  fonte: 'teste',
+  grupos: { 'lures-sensory': '- Abertura velha.', 'grupo-sem-titulo': '- Grupo que saiu de grupos.json.' },
+  opcoes: { 'lures/dedo-leve': '- Texto velho.', 'lures/sumiu': '- Texto que só o site tem.', 'orfa/sumida': '- Opção que saiu dos dados.' },
+};
+function dadosTemp() {
+  const pasta = mkdtempSync(join(tmpdir(), 'wcb-dados-'));
+  mkdirSync(join(pasta, 'documento'));
+  writeFileSync(join(pasta, 'economia.json'), readFileSync(join(raiz, 'dados', 'economia.json')));
+  const opcoes = [...OPCOES.filter((o) => o.id !== 'lures/sem-arquivo'), ...EXTRAS];
+  writeFileSync(join(pasta, 'teste.json'), JSON.stringify({ categoria: 'teste', titulo: 'Teste', opcoes }));
+  writeFileSync(join(pasta, 'documento', 'grupos.json'), JSON.stringify({ grupos: TITULOS }));
+  writeFileSync(join(pasta, 'documento', 'textos-pt.json'), JSON.stringify(TEXTOS_DO_SITE));
+  return pasta;
+}
+
+test('de ponta a ponta: grava o que achou, mantém o que não achou e só tira o que saiu dos dados', () => {
+  const ref = referenciaTemp();
+  const dados = dadosTemp();
   try {
-    writeFileSync(saida, '{"grupos":{},"opcoes":{}}\n');
-    const r = spawnSync(process.execPath, [script, pasta, '--saida', saida, '--sem-gravar'], { encoding: 'utf8' });
-    assert.match(r.stdout, /Nada foi gravado/);
-    assert.equal(readFileSync(saida, 'utf8'), '{"grupos":{},"opcoes":{}}\n');
+    const r = spawnSync(process.execPath, [script, ref, '--dados', dados], { encoding: 'utf8' });
+    assert.equal(r.status, 1, 'opção sem entrada na referência sai com código 1: ' + r.stderr);
+    assert.match(r.stdout, /ficam com o texto que já tinham: opção lures\/sumiu/);
+    assert.match(r.stdout, /Saem, porque não existem mais nos dados: opção orfa\/sumida, grupo grupo-sem-titulo/);
+    const j = JSON.parse(readFileSync(join(dados, 'documento', 'textos-pt.json'), 'utf8'));
+    assert.equal(Object.keys(j.opcoes).length, 18);
+    assert.equal(j.opcoes['lures/sumiu'], '- Texto que só o site tem.');
+    assert.equal(j.opcoes['lures/dedo-leve'], '- **Custo:** 5.\n- Faz uma coisa inventada; ver Captura.\n\n### Detalhe\n\n- Um item do detalhe.');
+    assert.equal(j.opcoes['extras/extra-3'], '- **Custo:** 3.');
+    assert.equal(j.opcoes['orfa/sumida'], undefined);
+    assert.equal(j.grupos['lures-sensory'], '- Abertura inventada do grupo.');
+    assert.equal(j.grupos['grupo-sem-titulo'], undefined);
   } finally {
-    rmSync(pasta, { recursive: true, force: true });
-    rmSync(dirname(saida), { recursive: true, force: true });
+    rmSync(ref, { recursive: true, force: true });
+    rmSync(dados, { recursive: true, force: true });
+  }
+});
+
+test('--sem-gravar só diz o que mudaria e não grava nada', () => {
+  const ref = referenciaTemp();
+  const dados = dadosTemp();
+  try {
+    const antes = readFileSync(join(dados, 'documento', 'textos-pt.json'), 'utf8');
+    const r = spawnSync(process.execPath, [script, ref, '--dados', dados, '--sem-gravar'], { encoding: 'utf8' });
+    assert.match(r.stdout, /Mudam: 2\. Iguais: 0\. Novos: 19\./);
+    assert.match(r.stdout, /Nada foi gravado \(--sem-gravar\)/);
+    assert.equal(readFileSync(join(dados, 'documento', 'textos-pt.json'), 'utf8'), antes);
+  } finally {
+    rmSync(ref, { recursive: true, force: true });
+    rmSync(dados, { recursive: true, force: true });
   }
 });
