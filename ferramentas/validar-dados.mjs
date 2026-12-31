@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { BLOCOS, REGRAS_ESPECIAIS, normalizarNome } from '../fonte/motor.js';
+import { linksDoMenu, LINHA_DE_NAVEGACAO, LIMITE_SEM_ENTRADA, conferirFormatoDaReferencia } from './extrair-referencia.mjs';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -364,22 +365,36 @@ function sortear(v) {
   return v;
 }
 
-function titulosDaReferencia(pastaReferencia, arquivo) {
-  const txt = lerTexto(join(pastaReferencia, arquivo));
-  if (txt === null) return null;
-  const linhas = txt.split('\n');
+// Títulos de um texto da referência, e se cada um é o de uma opção (a primeira linha diz Custo ou Intensity).
+// As linhas de navegação do topo de um arquivo ("Menu: …", "Expansões: …") não contam como primeira linha.
+function titulosDoTexto(linhas, padrao) {
   const titulos = [];
   for (let i = 0; i < linhas.length; i++) {
-    const m = linhas[i].match(/^#{2,3}\s+(.+?)\s*$/);
+    const m = linhas[i].match(padrao);
     if (!m) continue;
     let primeira = '';
     for (let j = i + 1; j < linhas.length; j++) {
-      if (linhas[j].trim()) {
-        primeira = linhas[j].trim();
+      const t = linhas[j].trim();
+      if (t && !LINHA_DE_NAVEGACAO.test(t)) {
+        primeira = t;
         break;
       }
     }
     titulos.push({ titulo: m[1], ehOpcao: /^-\s+\*\*(Custo|Intensity):\*\*/.test(primeira) });
+  }
+  return titulos;
+}
+
+// Os títulos "##" e "###" do arquivo e, na referência em menu, os dos arquivos que o menu lista na pasta de mesmo nome:
+// o "# Nome" de cada arquivo de opção e as seções do arquivo de cada categoria (Negotiations).
+function titulosDaReferencia(pastaReferencia, arquivo) {
+  const txt = lerTexto(join(pastaReferencia, arquivo));
+  if (txt === null) return null;
+  const linhas = txt.replace(/\r/g, '').split('\n');
+  const titulos = titulosDoTexto(linhas, /^#{2,3}\s+(.+?)\s*$/);
+  for (const alvo of new Set(linksDoMenu(linhas, arquivo).map((l) => l.arquivo))) {
+    const t = lerTexto(join(pastaReferencia, alvo));
+    if (t !== null) titulos.push(...titulosDoTexto(t.replace(/\r/g, '').split('\n'), /^#{1,3}\s+(.+?)\s*$/));
   }
   return titulos;
 }
@@ -391,25 +406,41 @@ function conferirReferencia(pastaReferencia, todas, erros, avisos, pendenciasTxt
     return cache.get(a);
   };
   const cobertos = new Map(); // arquivo -> Set(título normalizado)
+  const errosDeNome = [];
+  let comReferencia = 0;
+  let achadas = 0;
+  let achadasComoOpcao = 0;
   for (const o of todas) {
     if (!o.referencia) {
       erros.push(o.id + ': falta o campo "referencia" (necessário para conferir com a pasta de referência)');
       continue;
     }
+    comReferencia++;
     const arquivo = o.referencia.split('#')[0];
     const titulos = doArquivo(arquivo);
     if (titulos === null) {
-      erros.push(o.id + ': o arquivo de referência ' + arquivo + ' não existe em ' + pastaReferencia);
+      errosDeNome.push(o.id + ': o arquivo de referência ' + arquivo + ' não existe em ' + pastaReferencia);
       continue;
     }
     const alvo = normalizarNome(o.nome);
-    const achou = titulos.find((t) => normalizarNome(t.titulo) === alvo || normalizarNome(t.titulo).startsWith(alvo + ' ('));
-    if (!achou) erros.push(o.id + ': o nome "' + o.nome + '" não bate com nenhum título ## ou ### de ' + arquivo);
+    const bate = (t) => normalizarNome(t.titulo) === alvo || normalizarNome(t.titulo).startsWith(alvo + ' (');
+    const achou = titulos.find(bate);
+    if (!achou) errosDeNome.push(o.id + ': o nome "' + o.nome + '" não bate com nenhum título de ' + arquivo + ' nem dos arquivos que ele lista');
     else {
+      achadas++;
+      if (titulos.some((t) => t.ehOpcao && bate(t))) achadasComoOpcao++;
       if (!cobertos.has(arquivo)) cobertos.set(arquivo, new Set());
       cobertos.get(arquivo).add(normalizarNome(achou.titulo));
     }
   }
+  // Proteção contra uma mudança no formato da referência: se o conferidor não acha mais as opções, ou não as reconhece mais
+  // como opções (e a conferência de cobertura passaria sem conferir nada), isso vem num erro só, antes da lista.
+  const formato = conferirFormatoDaReferencia(comReferencia - achadas, comReferencia);
+  if (formato) erros.push('a referência em ' + pastaReferencia + ' não foi lida: ' + formato);
+  else if (achadas && (achadas - achadasComoOpcao) / achadas > LIMITE_SEM_ENTRADA) {
+    erros.push('a referência em ' + pastaReferencia + ' não foi lida: só ' + achadasComoOpcao + ' de ' + achadas + ' opções achadas têm a primeira linha com "- **Custo:**" ou "- **Intensity:**", então a conferência de cobertura não confere quase nada. O formato das entradas deve ter mudado: ajuste titulosDoTexto em ferramentas/validar-dados.mjs.');
+  }
+  erros.push(...errosDeNome);
   // Todo título de opção da referência precisa ter uma opção nos dados, ou estar justificado nas pendências.
   for (const arquivo of cobertos.keys()) {
     for (const t of doArquivo(arquivo)) {

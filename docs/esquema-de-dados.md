@@ -27,7 +27,7 @@ dados/
 Os textos que a interface mostra em cada cartão ficam em `dados/documento/`:
 
 - `grupos.json`: o título de cada `grupo`, como no cabeçalho da seção do documento (Team Play, Mystic Tattoo…). Todo grupo usado nos dados precisa de título (os testes conferem).
-- `textos-pt.json`: a explicação completa de cada opção e a abertura de cada grupo, em português, tiradas da referência do autor (`waifu-catalog-oficial/referencia/`) por `node ferramentas/extrair-referencia.mjs "<pasta referencia>"`. Toda opção precisa de texto. Refaça o arquivo sempre que a referência mudar.
+- `textos-pt.json`: a explicação completa de cada opção e a abertura de cada grupo, em português, tiradas da referência do autor (`waifu-catalog-oficial/referencia/`) por `node ferramentas/extrair-referencia.mjs "<pasta referencia>"` (`--sem-gravar` só mostra o que mudaria). O que o script não achar na referência fica com o texto que já tinha, e, se faltar a entrada de mais de 10% das opções, ele para sem gravar nada. Toda opção precisa de texto. Refaça o arquivo sempre que a referência mudar.
 - `textos.json`: o texto original em inglês, tirado do export em texto do documento por `node ferramentas/extrair-textos.mjs "<Sourcebook .txt>"`. A interface em inglês mostra esse texto, e o resumo curto em inglês é o começo dele.
 - `traducao-en.json`: as frases em português dos dados que aparecem na interface (rótulos e valores de escolha, condições de desconto, requisitos declarados), com a versão em inglês. Os avisos do motor são traduzidos por padrão em `fonte/idiomas.js` (`tm`). O texto exportado (`wcb/1`) continua em português.
 
@@ -482,4 +482,4 @@ Três opções reais, em JSON. Os valores são os da referência na data deste d
 - um `custo` não é numérico (ou a `sequencia` não tem lista de inteiros);
 - `verificado` não é booleano, ou há `verificado: false` sem ter linha em `pendencias-de-dados.md`;
 - `regraEspecial` cita um id que não está em `regras-especiais.md`;
-- o `nome` de uma opção não bate com um título `##` ou `###` da referência em português (`--referencia <pasta>`; roda quando a pasta está disponível, que é o caso local, e é pulado no CI do repositório público com a mensagem "referência não disponível").
+- o `nome` de uma opção não bate com um título da referência em português: um `##` ou `###` do arquivo em `referencia`, ou o título de um arquivo que esse menu lista na pasta de mesmo nome (`--referencia <pasta>`; roda quando a pasta está disponível, que é o caso local, e é pulado no CI do repositório público com a mensagem "referência não disponível"). Se mais de 10% das opções não forem achadas, um erro diz antes da lista que o formato da referência deve ter mudado.

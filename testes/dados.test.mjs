@@ -39,7 +39,10 @@ function montar(mexer = () => {}, { pendencias = '', regras = '', referencia = n
   if (referencia) {
     pastaRef = join(base, 'referencia');
     mkdirSync(pastaRef);
-    for (const [arq, txt] of Object.entries(referencia)) writeFileSync(join(pastaRef, arq), txt);
+    for (const [arq, txt] of Object.entries(referencia)) {
+      mkdirSync(dirname(join(pastaRef, arq)), { recursive: true });
+      writeFileSync(join(pastaRef, arq), txt);
+    }
   }
   return { dados, docs, referencia: pastaRef, limpar: () => rmSync(base, { recursive: true, force: true }) };
 }
@@ -168,6 +171,39 @@ test('referência: nome precisa bater com um título, e título de opção sem o
   assert.deepEqual(justificado.erros, []);
   const errado = rodar((c) => { c.talents[0].nome = 'Nome Que Não Existe'; }, { referencia: ref });
   assert.ok(temErro(errado, 'não bate com nenhum título'));
+});
+
+// A referência em menu: o arquivo da seção só lista as opções, e cada uma mora num arquivo próprio, na pasta de mesmo nome.
+function referenciaEmMenu(primeiraLinha = '- **Custo:** 5.') {
+  const ref = {};
+  for (const b of BLOCOS) {
+    ref[b.categoria + '.md'] = '# ' + b.titulo + '\n\n- Regras da seção.\n\n## Opções\n\n- [Exemplo ' + b.titulo + '](' + b.categoria + '/exemplo.md)\n';
+    ref[b.categoria + '/exemplo.md'] = '# Exemplo ' + b.titulo + '\n\nMenu: [' + b.titulo + '](../' + b.categoria + '.md).\n\n' + primeiraLinha + '\n';
+  }
+  return ref;
+}
+
+test('referência em menu: o nome bate com o título do arquivo da opção, e arquivo de opção sem opção em dados/ é erro', () => {
+  const ref = referenciaEmMenu();
+  ref['talents.md'] += '- [Talento Esquecido](talents/talento-esquecido.md)\n';
+  ref['talents/talento-esquecido.md'] = '# Talento Esquecido\n\nMenu: [Talents](../talents.md).\n\n- **Custo:** 10.\n';
+  const mexer = () => {};
+  const r = rodar(mexer, { referencia: ref });
+  assert.ok(temErro(r, 'o título "Talento Esquecido" descreve uma opção e não tem opção'));
+  const justificado = rodar(mexer, { referencia: ref, pendencias: '`economia/precoPorTier`\n`sem-opcao: talents.md#Talento Esquecido`\n' });
+  assert.deepEqual(justificado.erros, []);
+  const errado = rodar((c) => { c.talents[0].nome = 'Nome Que Não Existe'; }, { referencia: ref });
+  assert.ok(temErro(errado, 'não bate com nenhum título'));
+});
+
+test('referência num formato que o conferidor não lê: um erro diz isso antes da lista, em vez de passar sem conferir', () => {
+  // Nenhuma opção achada (os arquivos das opções sumiram): o erro do formato vem primeiro.
+  const semArquivos = Object.fromEntries(Object.entries(referenciaEmMenu()).filter(([arq]) => !arq.includes('/')));
+  const r = rodar(() => {}, { referencia: semArquivos });
+  assert.match(r.erros[0], /não foi lida: só 0 de \d+ opções foram achadas/);
+  // As opções são achadas, mas a primeira linha não diz mais "- **Custo:**": a conferência de cobertura não conferiria nada.
+  const outraLinha = rodar(() => {}, { referencia: referenciaEmMenu('Custo: 5.') });
+  assert.match(outraLinha.erros[0], /não foi lida: só 0 de \d+ opções achadas têm a primeira linha/);
 });
 
 test('o exemplo de docs/esquema-de-dados.md precisa ser igual à opção de dados/', () => {
