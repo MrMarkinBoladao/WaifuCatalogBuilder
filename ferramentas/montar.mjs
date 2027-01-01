@@ -11,7 +11,7 @@ import { juntarBancos } from './juntar-bancos.mjs';
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Ordem dos módulos: cada um só usa o que vem antes.
-export const MODULOS = ['motor.js', 'texto.js', 'build-colar.js', 'personagens.js', 'pvp.js', 'missoes-gerador.js', 'missoes-lote.js', 'companions-lote.js', 'interactive.js', 'idiomas.js', 'saves.js', 'nuvem-config.js', 'nuvem.js', 'endereco.js', 'versao-site.js', 'interface.js'];
+export const MODULOS = ['motor.js', 'casa.js', 'texto.js', 'build-colar.js', 'personagens.js', 'pvp.js', 'missoes-gerador.js', 'missoes-lote.js', 'companions-lote.js', 'interactive.js', 'idiomas.js', 'saves.js', 'nuvem-config.js', 'nuvem.js', 'endereco.js', 'versao-site.js', 'interface.js'];
 
 // Campos dos dados que não vão para a página (só o conferidor de dados usa).
 const CAMPOS_FORA_DA_PAGINA = ['referencia'];
@@ -125,13 +125,21 @@ export function montarScript() {
   );
 }
 
-export function montarPagina(dados = carregarDados()) {
+// Regras da casa (fora do livro): o catálogo fica em casa/, fora de dados/, e só a página o lê, num <script id="casa">
+// à parte. carregarDados(), o conferidor de dados e o extrator da referência não o veem (casa/LEIA-ME.md).
+export function lerCatalogoDaCasa(arquivo = join(raiz, 'casa', 'regras-prontas.json')) {
+  if (!existsSync(arquivo)) return null;
+  try { return JSON.parse(readFileSync(arquivo, 'utf8')); } catch (e) { return null; }
+}
+
+export function montarPagina(dados = carregarDados(), casa = lerCatalogoDaCasa()) {
   const modelo = readFileSync(join(raiz, 'fonte', 'pagina.html'), 'utf8');
   const css = readFileSync(join(raiz, 'fonte', 'estilo.css'), 'utf8');
   const versao = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')).version || '0.1.0';
   const html = modelo
     .replace('/*ESTILO*/', () => css)
     .replace('/*DADOS*/', () => jsonParaScript(dados))
+    .replace('/*CASA*/', () => jsonParaScript(casa))
     .replace('/*SCRIPT*/', () => montarScript().replace(/<\/script/gi, '<\\/script'))
     .replace('{{VERSAO}}', versao);
   // Marca da montagem: muda sempre que muda alguma coisa da página (código, estilo ou dados). A página aberta

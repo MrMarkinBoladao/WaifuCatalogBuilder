@@ -3146,8 +3146,54 @@ export function calcular(estadoEntrada, dados) {
     }
   }
 
+  // --- Regras da casa (fora do livro). Só quando a página entrega o catálogo e o avaliador (dados.casa, fonte/casa.js):
+  // as ferramentas do livro e os testes de dados não têm casa, e aí nada muda. As linhas ficam em `casa`, fora dos blocos.
+  let casa = null;
+  if (dados.casa && typeof dados.casa.avaliar === 'function' && (estado.regrasDaCasa || (estado.chargenEncerrado && estado.foto && estado.foto.regrasDaCasa))) {
+    let fotoCasa = null;
+    if (estado.chargenEncerrado && estado.foto && typeof estado.foto === 'object' && estado.foto.regrasDaCasa) {
+      try {
+        fotoCasa = calcular({ ...estado.foto, foto: null, missoes: [], batalhasPvp: [], emprestimos: [], chargenEncerrado: false }, dados).casa || null;
+      } catch (e) { fotoCasa = null; }
+    }
+    const comprados = new Set();
+    const categoriasCompradas = new Set();
+    for (const [id, n] of contagem) {
+      if (!(n > 0)) continue;
+      comprados.add(id);
+      const op = ix.porId.get(id);
+      if (op) categoriasCompradas.add(op.categoria);
+    }
+    const depoisDoChargen = [];
+    for (const [cat, ls] of linhasPorCat) if (cat !== 'companions') for (const l of ls) if (l.depoisDoChargen && l.custo > 0) depoisDoChargen.push(l.nome);
+    const tierC = normalizarTier(estado.tierContractor);
+    casa = dados.casa.avaliar(estado, {
+      budget: modoDrx ? null : budget,
+      intensity,
+      dr,
+      drx: modoDrx,
+      idsIntensity: idsIntensity.slice(),
+      comprados,
+      categoriasCompradas,
+      depoisDoChargen,
+      emprestimoNaCriacao: emprestimo,
+      chargenEncerrado: !!estado.chargenEncerrado,
+      tierContractor: typeof tierC === 'number' ? tierC : null,
+      budgetDaTabela: (i, d) => budgetInicial(eco, i, d),
+      mundos: dados.mundos && Array.isArray(dados.mundos.mundos) ? dados.mundos.mundos : [],
+      nomeDe: (id) => nomeDe(ix, id),
+      fotoCasa,
+    }, dados.casa.catalogo);
+  }
+
   // --- Saldo corrente
   let saldo = (budget == null ? 0 : budget) + emprestimo;
+  if (casa) {
+    for (const l of casa.linhas) {
+      saldo += l.ganho || 0;
+      l.saldo = saldo;
+    }
+  }
   let gastos = 0;
   let ganhos = 0;
   let imgGastos = 0;
@@ -3698,8 +3744,10 @@ export function calcular(estadoEntrada, dados) {
     },
     intensity: { linhas: intensityLinhas, soma, conta: it.conta, base: it.base, valida: it.valida },
     blocos,
+    ...(casa ? { casa } : {}),
     conferencia: {
       budgetInicial: budget == null ? 0 : budget,
+      ...(casa && casa.mostrar ? { regrasDaCasa: casa.total } : {}),
       emprestimo: devedor,
       ganhos,
       gastos,
