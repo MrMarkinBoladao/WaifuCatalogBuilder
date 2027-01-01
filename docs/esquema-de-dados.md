@@ -75,6 +75,7 @@ Cada arquivo de categoria tem a forma:
 | `paraPessoa` | objeto | não | Cada cópia vale para uma pessoa da build (Paper Trail). A compra com `pessoa` (`contractor`, `parceiro` ou o nome da companion) é uma cópia dessa pessoa; a compra sem `pessoa` guarda em `quantidade` as cópias ainda sem dono (saves antigos). `todosCom`: com esse número de cópias, o perk vale para todo o séquito. |
 | `compartilhaTalents` | booleano | não | `true` quando a opção dá de graça um Talent Sharing de cada Talent que o contractor tem (Grand Tapestry: "a free copy of Talent Sharing for all Talents you own"). O motor conta os Talents depois de todos os brindes. |
 | `escolha` | objeto | não | Decisão feita dentro da opção. Ver [Escolha dentro da opção](#escolha-dentro-da-opção). |
+| `campos` | lista | não | Escolhas livres que o documento pede na compra e não fecha numa lista (o Primal Element do Dragon Heart, o Domain da Ascension). Ver [Escolhas livres](#escolhas-livres). |
 | `efeitos` | lista | não | Mudanças em Intensity, budget, empréstimo ou regras gerais. Ver [Efeitos](#efeitos). |
 | `resumo` | texto | sim | Uma ou duas frases em português, escritas pelo autor, que dizem o que a opção faz. Sem copiar o documento. |
 | `verificado` | booleano | sim | `true` se nome, custo e requisitos foram conferidos contra o texto do documento. `false` se vieram da referência sem conferência no documento. Todo `false` aparece em [`pendencias-de-dados.md`](pendencias-de-dados.md), no app e no texto exportado. |
@@ -236,6 +237,33 @@ Opção que pede uma decisão (um elemento, um tema, uma instalação, um alvo):
 - `semRepetir: [ids]` (só em `lista` de uma escolha) diz que cada valor vale uma vez só entre as compras desta opção e das opções listadas (lista vazia: só entre as compras desta opção). A lista de cada compra esconde o que outra já escolheu, e um valor repetido num save antigo vira erro no livro-caixa.
 - `comprarPelaLista: true` (precisa de `semRepetir`) mostra no cartão os valores ainda disponíveis como botões: cada clique compra um, já com o valor escolhido (Elemental Inkarnation: um elemento por compra).
 - A escolha aparece entre colchetes na linha do texto exportado.
+
+---
+
+## Escolhas livres
+
+Opção que pede uma ou mais escolhas que o documento deixa em aberto, só com exemplos (Dragon Heart: "Choose a Primal Element" e "a fully sized draconic body of your choosing"; IT’S ALIVE: um Material e uma Specialty). Cada escolha é uma caixa de texto no cartão, depois da compra:
+
+```json
+"campos": [
+  {"chave": "primal-element", "texto": "Primal Element", "rotulo": "Primal Element (afinidade de dragão)", "dica": "Elemento que aparece em todo o multiverso: …", "sugestoes": ["Fire", "Water", "Earth"]},
+  {"chave": "forma-de-dragao", "texto": "Dragon form", "rotulo": "Forma de dragão", "dica": "Corpo de dragão em tamanho real, …", "longo": true, "opcional": true}
+]
+```
+
+| Campo | O que é |
+|---|---|
+| `chave` | Identificador estável da escolha dentro da opção (minúsculas e hífens). É o que a build salva guarda: `campos: { "primal-element": "Fire" }` na compra (ou na origem, no parceiro e no membro da equipe). **Nunca muda.** |
+| `texto` | O nome da escolha no texto da build, em inglês, como o documento chama (`Primal Element`, `Sacred Beast`). Sem `|`, `:`, `;` nem colchetes. |
+| `rotulo` | O rótulo da caixa no cartão, em português. A versão em inglês fica em `documento/traducao-en.json`. |
+| `dica` | Opcional. Uma frase curta, tirada do documento, com a regra da escolha (de que tier pode ser a Sacred Beast, o que não vale como Primal Element). Aparece embaixo da caixa; inglês em `traducao-en.json`. |
+| `sugestoes` | Opcional. Os exemplos que o documento dá, oferecidos como sugestão enquanto a pessoa digita. Ela pode escrever qualquer outro. |
+| `longo` | `true` para uma descrição (caixa de várias linhas), como a aparência da forma de dragão. |
+| `opcional` | `true` quando a escolha é descrição e não precisa de aviso em branco (a forma de dragão, a facção ou espécie do Extra). Sem ele, a compra sem a escolha leva um `[AVISO]` ("Dragon Heart: falta a escolha de Primal Element."). |
+
+- As escolhas livres não mudam preço, brinde nem requisito: quando o documento dá uma lista fechada que muda alguma coisa, a opção usa `escolha` (acima).
+- Não valem em opção comprada por pessoa (`compraPorPessoa`, `paraPessoa`).
+- No texto da build, cada escolha preenchida é um campo `escolha Nome: valor` da linha (ver `formato-da-build.md`).
 
 ---
 

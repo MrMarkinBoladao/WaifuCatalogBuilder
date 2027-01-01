@@ -621,6 +621,26 @@ select:disabled { cursor: not-allowed; }
 .guia-escolha li { margin-bottom: 6px; }
 .guia-escolha li::marker { color: color-mix(in srgb, var(--accent) 70%, var(--text-3)); }
 .guia-escolha b { color: var(--text); font-weight: 700; }
+/* Escolhas livres da opção (Primal Element, Domain, Material...): uma caixa de texto por escolha, com a frase do
+   documento embaixo. Uma coluna, do tamanho do cartão, no celular e no computador. */
+.campos-livres { flex: 1 1 100%; width: 100%; min-width: 0; margin: 4px 0 0; padding: 10px 12px 12px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.campos-livres > legend { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-size: .82rem; font-weight: 700; color: var(--text-2); line-height: 1.35; }
+.campos-livres > legend + * { clear: both; }
+.campo-livre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
+.campo-livre-rotulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.campo-livre .opcional { font-weight: 500; color: var(--text-3); }
+.campo-livre input, .campo-livre textarea {
+  width: 100%; min-width: 0; min-height: 40px; padding: 7px 11px;
+  border: 1px solid var(--border-strong); border-radius: var(--raio-p);
+  background-color: var(--surface-2); color: var(--text); font-size: .95rem; font-weight: 400;
+  transition: border-color var(--rapido), box-shadow var(--rapido);
+}
+.campo-livre textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+.campo-livre input:hover, .campo-livre textarea:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border-strong)); }
+.campo-livre input:focus, .campo-livre textarea:focus { border-color: var(--accent); box-shadow: var(--anel); outline: none; }
+.campo-livre input::placeholder, .campo-livre textarea::placeholder { color: var(--text-3); opacity: 1; }
+.campo-livre input[aria-invalid="true"], .campo-livre textarea[aria-invalid="true"] { border-color: color-mix(in srgb, var(--warning) 55%, var(--border-strong)); }
+.campo-livre .dica { margin: 0; font-size: .8rem; font-weight: 400; line-height: 1.45; color: var(--text-2); max-width: 72ch; }
 .rebates { border: 1px solid var(--border-strong); border-radius: 11px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; width: 100%; background: var(--surface); }
 .rebates legend { font-size: .82rem; color: var(--text-2); padding: 0 4px; }
 .rebates .check { align-items: center; }
