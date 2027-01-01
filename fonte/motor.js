@@ -1274,16 +1274,16 @@ export function estadoVazio() {
     emprestimo: 0,
     emprestimoNome: '', // nome que o usuário dá ao empréstimo na criação (opcional)
     intensity: [],
-    origem: null, // { id, escolha, obra? }
-    origemParceiro: null, // Couple's Account: { nome, id, escolha, obra?, custoManual? } — só a mais cara das duas origens é paga
-    equipe: [], // With A Little Help From My Friends: [{ nome, id, escolha, obra }] — outros contractors, fora do saldo
+    origem: null, // { id, escolha, obra?, campos? }
+    origemParceiro: null, // Couple's Account: { nome, id, escolha, obra?, campos?, custoManual? } — só a mais cara das duas origens é paga
+    equipe: [], // With A Little Help From My Friends: [{ nome, id, escolha, obra, campos? }] — outros contractors, fora do saldo
     // Ordem dos contractors (Contractor 1, 2, 3...): 'contractor' (você), 'parceiro' (Couple's Account, ou o par do
     // DR X) e 'eq:N' (membro N da equipe). Vazia = a ordem natural: você, o parceiro e a equipe.
     ordemContractors: [],
     // Ordem do séquito com as companions ganhas em missão ou PvP no meio: 'c' para cada companion de `companions`, na
     // vez dela, e a chave de cada ganha (chaveDeCompanionGanha). Vazia = as ganhas depois, na ordem das missões.
     ordemCompanions: [],
-    compras: [], // { id, escolha, quantidade, descontoManual, custoManual, declaracoes, rebates: [nomes] }
+    compras: [], // { id, escolha, campos: { chave: texto }, quantidade, descontoManual, custoManual, declaracoes, rebates: [nomes] }
     companions: [],
     arquetipos: [], // arquétipos de heritage com que a origem combina: Dragon, Lunarian, Machina, Theos
     tierContractor: '', // tier do contractor no passo 1a, para o desconto por arquétipo (Possess e Substitute usam o da origem)
@@ -1755,6 +1755,31 @@ function lista(x) {
   return Array.isArray(x) ? x.map(String) : [String(x)];
 }
 
+// Escolhas livres de uma opção (`campos` nos dados: o Primal Element do Dragon Heart, o Domain da Ascension): o que
+// a compra (ou a origem) guarda em `campos: { chave: valor }`. Devolve, na ordem dos dados, só as preenchidas, com o
+// nome que sai no texto da build.
+export function camposPreenchidos(op, valores) {
+  const v = valores && typeof valores === 'object' && !Array.isArray(valores) ? valores : {};
+  const out = [];
+  for (const c of (op && op.campos) || []) {
+    const txt = typeof v[c.chave] === 'string' ? v[c.chave].replace(/\s+/g, ' ').trim() : '';
+    if (txt) out.push({ chave: c.chave, texto: c.texto, valor: txt });
+  }
+  return out;
+}
+
+// As escolhas que o documento pede e que ainda estão em branco (as marcadas `opcional`, como a aparência da forma
+// de dragão, não contam).
+export function camposQueFaltam(op, valores) {
+  const feitos = new Set(camposPreenchidos(op, valores).map((c) => c.chave));
+  return ((op && op.campos) || []).filter((c) => !c.opcional && !feitos.has(c.chave));
+}
+
+// "a", "a e b", "a, b e c".
+function juntarComE(nomes) {
+  return nomes.length <= 1 ? nomes.join('') : nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+}
+
 // ---------------------------------------------------------------------------
 // Cálculo principal
 
@@ -1816,7 +1841,9 @@ export function calcular(estadoEntrada, dados) {
   const aviso = (etiqueta, texto) => avisos.push({ etiqueta, texto });
 
   for (const d of estado.desconhecidas || []) {
-    aviso('ERRO', 'Opção desconhecida em ' + d.bloco + ': ' + d.texto + '. O Builder não adivinha o nome mais parecido.');
+    // Escolha livre com um nome que a opção não tem ("escolha Elemento: Fire" no Dragon Heart): fica de fora.
+    if (d.escolha) aviso('AVISO', 'Escolha desconhecida em ' + d.bloco + ', ' + d.opcao + ': ' + d.texto + '. O Builder não adivinha qual é; escreva de novo no cartão.');
+    else aviso('ERRO', 'Opção desconhecida em ' + d.bloco + ': ' + d.texto + '. O Builder não adivinha o nome mais parecido.');
   }
 
   // --- Intensity
@@ -2399,6 +2426,13 @@ export function calcular(estadoEntrada, dados) {
     linha.lista = custoCred;
     linha.custo = custoCred;
     linha.custoImg = custoImg;
+    // Escolhas livres da origem (Extra: a facção ou espécie). Todas opcionais hoje; a que faltar vira aviso.
+    if (op.campos) {
+      const cs = camposPreenchidos(op, origem.campos);
+      if (cs.length) linha.campos = cs;
+      const faltam = camposQueFaltam(op, origem.campos);
+      if (faltam.length) aviso('AVISO', op.nome + (cat === 'origens' ? '' : ' (' + rotuloOrigem(cat, origem) + ')') + ': falta a escolha de ' + juntarComE(faltam.map((x) => x.texto)) + '.');
+    }
     if (op.regraEspecial && !regraImplementada(op.regraEspecial)) usaRegra(op.regraEspecial, op.nome);
     if (op.verificado === false) naoConfirmadas.set(op.nome, true);
     return linha;
@@ -2459,6 +2493,7 @@ export function calcular(estadoEntrada, dados) {
       const obra = String(mb.obra || '').trim();
       if (!nome && !opM) return;
       const item = { nome, id: opM ? opM.id : '', origem: opM ? opM.nome : '', escolha, obra, indice: k };
+      if (opM && opM.campos) { const cs = camposPreenchidos(opM, mb.campos); if (cs.length) item.campos = cs; }
       if (opM && opM.custo && opM.custo.tipo === 'precoDoTier') {
         const m = /^(.*?),\s*tier\s+([0-9]+|[xyzXYZ])\s*$/.exec(escolha);
         if (m) item.companion = { nome: m[1].trim(), tier: normalizarTier(m[2]) };
@@ -2587,6 +2622,13 @@ export function calcular(estadoEntrada, dados) {
     if (op.paraPessoa && pessoaDaCopia(c)) linha.pessoa = pessoaDaCopia(c);
     // Pessoas que o usuário desmarcou de propósito no Defense Rebate (a interface marca as outras pelas tags).
     if (Array.isArray(c.rebatesTirados) && c.rebatesTirados.length) linha.semRebate = c.rebatesTirados.slice();
+    // Escolhas livres (Primal Element, Domain...): saem na linha, e a que falta vira aviso.
+    if (op.campos) {
+      const cs = camposPreenchidos(op, c.campos);
+      if (cs.length) linha.campos = cs;
+      const faltam = camposQueFaltam(op, c.campos);
+      if (faltam.length) aviso('AVISO', op.nome + ': falta a escolha de ' + juntarComE(faltam.map((x) => x.texto)) + '.');
+    }
     if (r.fatal) aviso('ERRO', op.nome + ': ' + r.fatal + '.');
     // regras especiais
     const itens = []; // { real, motivo }

@@ -17,6 +17,10 @@
       ],
       "grupoExclusivo": "heritages-raiz",
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "primal-element", "texto": "Primal Element", "rotulo": "Primal Element (afinidade de dragão)", "dica": "Elemento que aparece em todo o multiverso: clássicos gregos e japoneses, químicos ou da fantasia moderna. Em geral não valem Magic nem Psychic; Mind, Soul, Atoms, Physical, Sword e Curse não são Primal Elements.", "sugestoes": ["Fire", "Water", "Earth", "Air", "Wind", "Void", "Light", "Darkness", "Ice", "Wood", "Lightning", "Poison", "Blood", "Carbon", "Mercury", "Plutonium"]},
+        {"chave": "forma-de-dragao", "texto": "Dragon form", "rotulo": "Forma de dragão", "dica": "Corpo de dragão em tamanho real, do jeito que você escolher (até uns 25 m no começo). A afinidade, os temas e o seu gosto definem a aparência e o sopro.", "longo": true, "opcional": true}
+      ],
       "resumo": "Raiz da Dragon: ganha uma segunda forma, de dragão em tamanho real (cerca de 25 m no começo), com afinidade a um Primal Element e um sopro. Cada ataque deixa uma Dragon Mark, que age como lure. Eleva o tier a 6 no passo 1b. Origem do arquétipo Dragon abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -88,6 +92,9 @@
         {"id": "defenses/polymorph-defense", "quantidade": 1}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "aspect", "texto": "Aspect", "rotulo": "Aspect", "dica": "Elemento conceitual: qualquer coisa com tema coerente, dita em uma ou duas palavras. Ele se combina com o seu Primal Element.", "sugestoes": ["Love", "Time", "Imagination", "Summer", "Float", "Surprise", "Heavy Metal", "Infinity"]}
+      ],
       "resumo": "A natureza de dragão fica maleável: um Aspect junto ao Primal Element, dragão de gato doméstico a avião de carga, aparência humanoide livre e uma terceira forma híbrida. Ao soltar o poder, causa reflexo de medo. Eleva o tier a 7. Origem do arquétipo Dragon abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -176,6 +183,10 @@
         {"id": "defenses/destiny-defense", "quantidade": 2}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "primal-element-2", "texto": "Second Primal Element", "rotulo": "Segundo Primal Element", "dica": "Um par separado das primeiras escolhas: este elemento forma par com o segundo Aspect.", "sugestoes": ["Fire", "Water", "Earth", "Air", "Wind", "Void", "Light", "Darkness", "Ice", "Wood", "Lightning", "Poison", "Blood", "Carbon", "Mercury", "Plutonium"]},
+        {"chave": "aspect-2", "texto": "Second Aspect", "rotulo": "Segundo Aspect", "dica": "Forma par com o segundo Primal Element.", "sugestoes": ["Love", "Time", "Imagination", "Summer", "Float", "Surprise", "Heavy Metal", "Infinity"]}
+      ],
       "resumo": "Segundo Primal Element e segundo Aspect, e Dragon Thrall deixa de ter teto de tier. Ele transforma subjects mutados em dragões (ovo, renascem após tantos dias quanto o tier) e pode travar elementos deles. Exige os três perks citados. Eleva o tier a 8. Origem do arquétipo Dragon abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -189,6 +200,10 @@
       "grupo": "heritages-dragon",
       "custo": {"tipo": "fixo", "valor": 1, "moeda": "IMG"},
       "requisitos": {"id": "heritages/scaleborn-majesty"},
+      "campos": [
+        {"chave": "primal-element-outro", "texto": "Another Primal Element", "rotulo": "Mais um Primal Element", "dica": "Mais um par de Primal Element e Aspect. Agora você combina à vontade qualquer Primal Element seu com qualquer Aspect seu.", "sugestoes": ["Fire", "Water", "Earth", "Air", "Wind", "Void", "Light", "Darkness", "Ice", "Wood", "Lightning", "Poison", "Blood", "Carbon", "Mercury", "Plutonium"]},
+        {"chave": "aspect-outro", "texto": "Another Aspect", "rotulo": "Mais um Aspect", "dica": "O Aspect desse novo par.", "sugestoes": ["Love", "Time", "Imagination", "Summer", "Float", "Surprise", "Heavy Metal", "Infinity"]}
+      ],
       "resumo": "Capstone de 1 IMG: mais um par de Primal Element e Aspect, combináveis à vontade, e domínio dos elementos mil vezes mais rápido. Põe Dragon Mark em instituições que ferir em público, cobiça 3 coisas ao mesmo tempo e trava os elementos sem prazo com Power Overwhelming.",
       "verificado": true,
       "tipo": ["Capstone"],
@@ -453,6 +468,10 @@
       ],
       "grupoExclusivo": "heritages-raiz",
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "material", "texto": "Material", "rotulo": "Material", "dica": "A substância da maior parte do seu corpo artificial: elementos químicos como ferro ou ouro, ou materiais como pedra, madeira ou carne. Material sobrenatural fica mais fraco se o normal dele passasse do tier 5.", "sugestoes": ["Iron", "Gold", "Stone", "Wood", "Flesh"]},
+        {"chave": "specialty", "texto": "Specialty", "rotulo": "Specialty", "dica": "O campo limitado em que você foi feito para ser o melhor. Ela e o Material definem a tecnologia, as armas e os traços do seu corpo.", "sugestoes": ["Medicine", "Hand to Hand Combat", "Surveillance", "Sex", "Demolition"]}
+      ],
       "resumo": "Raiz da Machina: vira uma construção artificial avançada, com um Spark no centro, sem sono nem exaustão, autorreparo e controle total dos dados sensoriais. Escolhe um Material e uma Specialty, que definem a tecnologia do corpo. Eleva o tier a 5. Origem do arquétipo Machina abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -536,6 +555,9 @@
         {"id": "talents/covert-talent", "quantidade": 1}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "mechashift", "texto": "Mechashift", "rotulo": "Mechashift (máquina)", "dica": "Uma máquina que combine com a sua Specialty; você reproduz a função dela com perfeição.", "sugestoes": ["High-power drill", "Radar dish", "Sybian", "Fighter jet"]}
+      ],
       "resumo": "O corpo mecânico se reformata devagar (dias para trocar o corpo inteiro). Ganha Mechashift: transformação instantânea numa forma humanoide que engana os locais e numa máquina da Specialty, mais uma máquina secundária registrada. Vale também aos subjects de Bimbot Virus. Origem do arquétipo Machina abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -684,6 +706,10 @@
       ],
       "grupoExclusivo": "heritages-raiz",
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "domain", "texto": "Domain", "rotulo": "Domain", "dica": "Um conceito à sua escolha. A força e o controle que você tem sobre ele dependem da fé dos seus fiéis.", "sugestoes": ["Fire", "Love", "Memory"]},
+        {"chave": "sacred-beast", "texto": "Sacred Beast", "rotulo": "Sacred Beast", "dica": "Espécie de tier 5 para baixo, do seu mundo natal, do mundo de partida ou de um mundo que o séquito já visitou.", "sugestoes": ["Panther", "Wolf", "Tyrannosaurus rex"]}
+      ],
       "resumo": "Raiz da Theos: vira um Demigod, com um Domain (conceito à escolha) e uma Sacred Beast de espécie de tier 5 ou menos. Muda de forma para a besta, infunde ou captura bestas da espécie, e a força dele cresce com a crença dos fiéis. Eleva o tier a 5. Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -703,6 +729,9 @@
         {"id": "defenses/polymorph-defense", "quantidade": 1}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "divine-beast", "texto": "Divine Beast", "rotulo": "Divine Beast", "dica": "Monstro ou criatura mitológica que é a evolução da sua Sacred Beast: raposa em kitsune, cobra em naga, pássaro em harpia.", "sugestoes": ["Kitsune", "Naga", "Harpy", "Dragon"]}
+      ],
       "resumo": "Além da Sacred Beast, ele tem uma Divine Beast (evolução mitológica dela) em que pode se transformar, e infunde exemplares nativos. Pode abençoar fiéis para que assumam as duas bestas. A forma da Divine Beast conta como Ride para Space Truckin’. Eleva o tier a 6. Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -718,6 +747,9 @@
       "requisitos": {"id": "heritages/ascension"},
       "gratis": [{"id": "talents/soul-talent", "quantidade": 1}],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "holy-symbol", "texto": "Holy Symbol", "rotulo": "Holy Symbol (símbolo sagrado)", "dica": "O objeto por onde a sua divindade é canalizada. Ele muda o jeito de o poder agir: um martelo deixa o raio mais forte no ataque; uma lâmpada dá inspiração.", "sugestoes": ["Thunderbolt", "Skull", "Sun", "Hammer", "Light bulb"]}
+      ],
       "resumo": "Ele escolhe um Holy Symbol, objeto por onde o poder divino é canalizado; quem segura ou usa um vaso do símbolo controla melhor o Domain. Para cada Domain, uma representação pode virar Divine Artifact, que multiplica o controle (um por Domain de cada vez). Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -737,6 +769,9 @@
         {"id": "defenses/polymorph-defense", "quantidade": 1}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "sacred-plant", "texto": "Sacred Plant", "rotulo": "Sacred Plant", "dica": "Planta que você pode imbuir com um dos seus Domains; quanto mais infusão, maior ela fica e mais rápido cresce."}
+      ],
       "resumo": "Pelo sexo com essência divina empoderada, ele faz de mortais Demigods e família dele: pelo menos 5 sessões ou tantas quanto o tier (dobra em tier imaginário), e então são capturados como no Seal of Approval. Também passa traços hereditários e escolhe uma Sacred Plant. Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -758,6 +793,10 @@
         {"id": "defenses/drain-defense", "quantidade": 1}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "domain-2", "texto": "Second Domain", "rotulo": "Segundo Domain", "dica": "Mais um conceito à sua escolha, além do primeiro.", "sugestoes": ["Fire", "Love", "Memory"]},
+        {"chave": "sacred-beast-2", "texto": "Second Sacred Beast", "rotulo": "Segunda Sacred Beast", "dica": "Mais uma Sacred Beast (aqui o documento a chama de Sacred Animal)."}
+      ],
       "resumo": "Ele vira deus completo: segundo Domain e mais um Sacred Animal, refletidos no corpo, e conta como divindade para os perks do catálogo que pedem uma. Quem ingere os fluidos dele pode ser chamado ao Dominion por até 24 h por ingestão anterior. Eleva o tier a 7. Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -811,6 +850,9 @@
         {"id": "lures/faerie-feast", "quantidade": 1}
       ],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "sacred-plant-2", "texto": "Second Sacred Plant", "rotulo": "Segunda Sacred Plant", "dica": "Mais uma Sacred Plant, além da de Family Bonds."}
+      ],
       "resumo": "Os Demigods viram deuses matando alguém dois tiers acima ou tendo sexo com ele três vezes o tier (dobra em tier imaginário). Filhos ainda não nascidos de alvos de captura podem nascer adultos como Demigods. Sexo com outra divindade dá acesso ao Domain dela. Mais uma Sacred Plant. Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",
@@ -846,6 +888,10 @@
       "requisitos": {"todos": [{"id": "heritages/need-faith-will-travel"}, {"id": "heritages/not-blood-related"}]},
       "gratis": [{"id": "defenses/fatality-defense", "quantidade": 2}],
       "descontos": [{"id": "arquetipo", "tipo": "porArquetipo"}],
+      "campos": [
+        {"chave": "domain-3", "texto": "Third Domain", "rotulo": "Terceiro Domain", "dica": "Mais um Domain, além dos dois que você já tem.", "sugestoes": ["Fire", "Love", "Memory"]},
+        {"chave": "divine-beast-2", "texto": "Second Divine Beast", "rotulo": "Segunda Divine Beast", "dica": "Mais uma Divine Beast."}
+      ],
       "resumo": "Mais um Domain e mais uma Divine Beast. A presença dele e dos avatares reforça os Domains na área, e ele aprende e transmite habilidades pelo sexo (sessões iguais ao tier da habilidade). Estruturas com o Symbol of Power ampliam o raio dos benefícios e do Dominion. Eleva o tier a 8. Origem do arquétipo Theos abate o preço do tier (passo 1a); a sobra passa aos perks seguintes.",
       "verificado": true,
       "regraEspecial": "desconto-por-arquetipo",

@@ -37,6 +37,8 @@ export function linhaDeOpcao(l) {
   if (l.parceiro) campos.push('parceiro ' + limparTexto(l.parceiro));
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) campos.push('obra ' + limparTexto(l.obra));
   if (l.swap) campos.push('swap ' + l.swap.de + '>' + l.swap.para + ' ' + l.swap.situacao);
+  // Escolhas livres (Primal Element, Domain, Material...): "escolha Primal Element: Fire", uma por campo.
+  for (const cp of l.campos || []) campos.push('escolha ' + limparTexto(cp.texto) + ': ' + limparTexto(cp.valor));
   const soImg = (l.custoImg || 0) > 0 && !l.custo && !l.gratisDe && !(l.lista > 0);
   if (!soImg) campos.push('custo ' + l.custo);
   if ((l.custoImg || 0) !== 0) campos.push('custo-img ' + l.custoImg);
@@ -322,6 +324,7 @@ function renderizarEmPortugues(r, dados) {
     for (const m of rs.equipe) {
       const campos = ['- ' + (limparTexto(m.nome) || '-')];
       if (m.origem) campos.push('origem ' + limparTexto(m.origem) + (m.escolha ? ' [' + limparEscolha(m.escolha) + ']' : ''));
+      for (const cp of m.campos || []) campos.push('escolha ' + limparTexto(cp.texto) + ': ' + limparTexto(cp.valor));
       if (m.obra) campos.push('obra ' + limparTexto(m.obra));
       if (m.tierAtual != null) campos.push('tier-atual ' + m.tierAtual);
       out.push(campos.join(' | '));
@@ -416,6 +419,20 @@ export function lerCabecaDaLinha(txt) {
     nome = nome.slice(0, me.index).trim();
   }
   return { nome, escolha, q };
+}
+
+// Escolhas livres de uma linha ("escolha Primal Element: Fire") para `campos: { chave: valor }`, pelo nome do
+// campo nos dados (`campos[].texto`, ou a chave). Devolve também as que não são campo da opção.
+export function lerCamposLivres(op, partes) {
+  const campos = {};
+  const estranhas = [];
+  for (const p of partes || []) {
+    const m = /^([^:]+):\s*(.*)$/.exec(p);
+    const alvo = m && ((op && op.campos) || []).find((c) => normalizarNome(c.texto) === normalizarNome(m[1]) || c.chave === m[1].trim());
+    if (!alvo) { estranhas.push(p); continue; }
+    if (m[2].trim()) campos[alvo.chave] = m[2].trim();
+  }
+  return { campos, estranhas };
 }
 
 export function importarTexto(texto, dados) {
@@ -519,10 +536,11 @@ export function importarTexto(texto, dados) {
     const campos = {};
     for (const p of partes) {
       const mc = /^(\S+)\s*(.*)$/.exec(p);
-      if (mc && mc[1] !== 'desconto') campos[mc[1]] = mc[2];
+      if (mc && mc[1] !== 'desconto' && mc[1] !== 'escolha') campos[mc[1]] = mc[2];
     }
     return campos;
   };
+  const livresDaLinha = (partes) => partes.map((p) => /^escolha\s+(.*)$/.exec(p)).filter(Boolean).map((m) => m[1]);
   for (const l of blocos.get('Partner Origin') || []) {
     if (!l.startsWith('- ')) continue;
     const partes = partirCampos(l.slice(2));
@@ -535,6 +553,9 @@ export function importarTexto(texto, dados) {
       continue;
     }
     estado.origemParceiro = { nome: (campos.parceiro || '').trim(), id: op.id, escolha: cab.escolha.join(', ') };
+    const lidosP = lerCamposLivres(op, livresDaLinha(partes.slice(1)));
+    for (const x of lidosP.estranhas) estado.desconhecidas.push({ bloco: 'Partner Origin', opcao: op.nome, texto: x, escolha: true });
+    if (Object.keys(lidosP.campos).length) estado.origemParceiro.campos = lidosP.campos;
     if (campos.obra && campos.obra.trim() && ((op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semPreco')) estado.origemParceiro.obra = campos.obra.trim();
     if (campos.custo !== undefined && op.custo && op.custo.tipo === 'formula') estado.origemParceiro.custoManual = numero(campos.custo) || 0;
     if (normalizarTier(campos['tier-atual']) != null) estado.origemParceiro.tierAtual = normalizarTier(campos['tier-atual']);
@@ -551,6 +572,9 @@ export function importarTexto(texto, dados) {
       else {
         membro.id = op.id;
         membro.escolha = cab.escolha.join(', ');
+        const lidosM = lerCamposLivres(op, livresDaLinha(partes.slice(1)));
+        for (const x of lidosM.estranhas) estado.desconhecidas.push({ bloco: 'Team', opcao: op.nome, texto: x, escolha: true });
+        if (Object.keys(lidosM.campos).length) membro.campos = lidosM.campos;
       }
     }
     if (campos.obra && campos.obra.trim()) membro.obra = campos.obra.trim();
@@ -569,10 +593,12 @@ export function importarTexto(texto, dados) {
       const cab = lerCabecaDaLinha(partes[0]);
       const campos = {};
       const descontos = [];
+      const livres = [];
       for (const p of partes.slice(1)) {
         const mc = /^(\S+)\s*(.*)$/.exec(p);
         if (!mc) continue;
         if (mc[1] === 'desconto') descontos.push(mc[2]);
+        else if (mc[1] === 'escolha') livres.push(mc[2]);
         else campos[mc[1]] = mc[2];
       }
       if (campos['gratis-de'] !== undefined) continue; // brinde: recalculado
@@ -582,14 +608,19 @@ export function importarTexto(texto, dados) {
         estado.desconhecidas.push({ bloco: b.titulo, texto: cab.nome });
         continue;
       }
+      const lidos = lerCamposLivres(op, livres);
+      for (const x of lidos.estranhas) estado.desconhecidas.push({ bloco: b.titulo, opcao: op.nome, texto: x, escolha: true });
+      const temCampos = Object.keys(lidos.campos).length > 0;
       if (b.categoria === 'origens') {
         estado.origem = { id: op.id, escolha: cab.escolha.join(', ') };
+        if (temCampos) estado.origem.campos = lidos.campos;
         if (campos.obra && campos.obra.trim() && ((op.custo && op.custo.tipo === 'precoDoTier') || op.personagem === 'semPreco')) estado.origem.obra = campos.obra.trim();
         if (campos.custo !== undefined && op.custo && op.custo.tipo === 'formula') estado.origem.custoManual = numero(campos.custo) || 0;
         continue;
       }
       const compra = { id: op.id, escolha: cab.escolha.length ? cab.escolha : undefined, quantidade: cab.q };
       if (!compra.escolha) delete compra.escolha;
+      if (temCampos) compra.campos = lidos.campos;
       if (compra.quantidade === 1) delete compra.quantidade;
       const custoFormula = op.custo && ['formula', 'diferencaDeTier', 'percentualDoTier'].includes(op.custo.tipo);
       const ms = campos.swap !== undefined ? /^(\S+)\s*>\s*(\S+)(?:\s+(\S+))?/.exec(campos.swap) : null;
@@ -624,7 +655,7 @@ export function importarTexto(texto, dados) {
         for (let i = 0; i < (compra.quantidade || 1); i++) estado.compras.push({ id: op.id, pessoa: campos.pessoa.trim() });
         continue;
       }
-      const chave = JSON.stringify([compra.id, compra.escolha || null, compra.custoManual || 0, compra.swap || null]);
+      const chave = JSON.stringify([compra.id, compra.escolha || null, compra.custoManual || 0, compra.swap || null, compra.campos || null]);
       if (comprasPorChave.has(chave)) {
         const ex = comprasPorChave.get(chave);
         ex.quantidade = (ex.quantidade || 1) + (compra.quantidade || 1);
@@ -930,7 +961,7 @@ const TXEN_VALOR_DA_CHAVE = {
 };
 const TXEN_VERBAS = { origem: 'origin', 'bindings e lures': 'bindings and lures', 'sanctuaries e strongholds': 'sanctuaries and strongholds', livre: 'discretionary' };
 const TXEN_CAMPOS = {
-  pessoa: 'person', parceiro: 'partner', obra: 'from', custo: 'cost', 'custo-img': 'cost-img', lista: 'list', desconto: 'discount', 'gratis-de': 'free-from',
+  pessoa: 'person', parceiro: 'partner', obra: 'from', escolha: 'choice', custo: 'cost', 'custo-img': 'cost-img', lista: 'list', desconto: 'discount', 'gratis-de': 'free-from',
   'sem-rebate': 'no-rebate', saldo: 'balance', 'tier-final': 'final-tier', 'tier-atual': 'current-tier', entrada: 'entry', papel: 'role', de: 'of', estado: 'status', acrescimo: 'surcharge',
   ganho: 'gain', 'ganho-img': 'gain-img', previsto: 'expected', 'previsto-img': 'expected-img', venda: 'sale', 'venda-img': 'sale-img', 'preco-de': 'price-of', devolucao: 'refund', 'sem-devolucao': 'no-refund',
   local: 'location', escopo: 'scope', categoria: 'category', situacao: 'state', recompensa: 'reward', obrigatoria: 'mandatory', objetivo: 'objective',

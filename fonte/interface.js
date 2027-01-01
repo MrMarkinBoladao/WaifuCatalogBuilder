@@ -814,6 +814,46 @@ function guiaDaEscolha(op, chave, abertoPadrao) {
   );
 }
 
+// Escolhas livres de uma opção (`campos` nos dados: o Primal Element e a forma de dragão do Dragon Heart, o Domain e a
+// Sacred Beast da Ascension). Uma caixa de texto por escolha, com as sugestões do documento (datalist) e a frase do
+// documento embaixo. `attrs` leva o data-a e o que identifica quem guarda o valor (a compra, a origem ou o parceiro);
+// `chave` faz os ids únicos na página. Escolha obrigatória em branco leva a marca "falta escolher".
+function camposLivresHtml(op, valores, attrs, chave) {
+  if (!op || !Array.isArray(op.campos) || !op.campos.length) return '';
+  const v = valores && typeof valores === 'object' && !Array.isArray(valores) ? valores : {};
+  const base = 'cl-' + String(chave).replace(/[^a-z0-9]+/gi, '-');
+  const itens = op.campos.map((c) => {
+    const valor = typeof v[c.chave] === 'string' ? v[c.chave] : '';
+    const id = base + '-' + c.chave;
+    const sug = Array.isArray(c.sugestoes) ? c.sugestoes : [];
+    const falta = !c.opcional && !valor.trim();
+    const marca = falta ? ' <span class="marca falta">' + esc(t('campo.falta')) + '</span>' : c.opcional ? ' <span class="opcional">' + esc(t('campo.opcional')) + '</span>' : '';
+    const dica = c.dica ? '<p class="dica" id="' + esc(id) + '-dica">' + esc(tm(c.dica)) + '</p>' : '';
+    // Exemplos que cabem na caixa do celular: até três, sem passar de uns 24 caracteres (pelo menos um).
+    const ex = sug.reduce((acc, x) => (acc.length < 3 && (!acc.length || (acc.join(', ') + ', ' + x).length <= 24) ? acc.concat([x]) : acc), []);
+    const ph = ex.length ? t('campo.exemplos', ex.join(', ')) : t('campo.escreva');
+    const comum = ' id="' + esc(id) + '" ' + attrs + ' data-k="' + esc(c.chave) + '" data-foco="' + esc(id) + '" placeholder="' + esc(ph) + '" maxlength="' + (c.longo ? 600 : 160) + '"' +
+      (c.dica ? ' aria-describedby="' + esc(id) + '-dica"' : '') + (falta ? ' aria-invalid="true"' : '');
+    const caixa = c.longo
+      ? '<textarea rows="3"' + comum + '>' + esc(valor) + '</textarea>'
+      : '<input type="text" autocomplete="off"' + (sug.length ? ' list="' + esc(id) + '-sug"' : '') + comum + ' value="' + esc(valor) + '">' +
+        (sug.length ? '<datalist id="' + esc(id) + '-sug">' + sug.map((x) => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>' : '');
+    return '<div class="campo-livre"><label class="campo largo" for="' + esc(id) + '"><span class="campo-livre-rotulo">' + esc(tm(c.rotulo)) + marca + '</span></label>' + caixa + dica + '</div>';
+  });
+  return '<fieldset class="campos-livres"><legend>' + esc(t('campo.titulo', op.campos.length)) + '</legend>' + itens.join('') + '</fieldset>';
+}
+
+// Guarda uma escolha livre em `campos` (compra ou origem): texto em branco apaga a chave, e sem nenhuma o campo sai.
+function mudarCampoLivre(alvo, chave, valor) {
+  if (!alvo || !chave) return;
+  const txt = String(valor || '').trim();
+  const cs = alvo.campos && typeof alvo.campos === 'object' && !Array.isArray(alvo.campos) ? { ...alvo.campos } : {};
+  if (txt) cs[chave] = txt;
+  else delete cs[chave];
+  if (Object.keys(cs).length) alvo.campos = cs;
+  else delete alvo.campos;
+}
+
 // A frase da alternativa escolhida numa compra, embaixo da lista de escolha.
 function resumoDaEscolhida(op, valor) {
   const txt = textoDaAlternativa(alternativaDaEscolha(op, valor));
@@ -920,6 +960,7 @@ function controlesDaCompra(op, c, idx) {
       h.push('<label class="campo largo">' + esc(tm(e.rotulo) || t('op.escolha')) + '<input type="text" data-a="escolha" data-i="' + idx + '" data-foco="escolha:' + idx + '" value="' + esc(atual[0] || '') + '"></label>');
     }
   }
+  if (op.campos) h.push(camposLivresHtml(op, c.campos, 'data-a="campo-livre" data-i="' + idx + '"', 'compra-' + idx));
   const rebate = (op.descontos || []).find((d) => d.tipo === 'porMembro');
   if (rebate) {
     const marcados = new Set((Array.isArray(c.rebates) ? c.rebates : []).map((x) => normalizarNome(x)));
@@ -2016,7 +2057,8 @@ function renderOrigem() {
               .map((a) => '<option value="' + esc(a.valor) + '"' + (valorAtual === a.valor ? ' selected' : '') + '>' + esc(tm(a.valor)) + ' (' + esc(String(a.custo)) + ')</option>')
               .join('') +
             '</select></label>' + resumoDaEscolhida(op, valorAtual) + '</div>' +
-            guiaDaEscolha(op, 'origem:' + op.id, !valorAtual);
+            guiaDaEscolha(op, 'origem:' + op.id, !valorAtual) +
+            camposLivresHtml(op, E.origem && E.origem.campos, 'data-a="origem-campo-livre"', 'origem');
         } else if (sel && op.custo && ['formula', 'diferencaDeTier'].includes(op.custo.tipo)) {
           extra = '<div class="controles"><label class="campo">' + esc(t('op.custoManual')) + '<input type="number" inputmode="numeric" data-a="origem-custo" value="' + esc((E.origem && E.origem.custoManual) || 0) + '"></label></div>';
         }
@@ -2084,6 +2126,7 @@ function editorDeOrigemExtra(alvo, o, rotuloNome) {
       '</select></label>' + resumoDaEscolhida(op, o && o.escolha) + '</div>' +
       guiaDaEscolha(op, 'origem:' + alvo + ':' + op.id, !(o && o.escolha));
   }
+  if (op && op.campos) html += camposLivresHtml(op, o && o.campos, 'data-a="ox-campo-livre"' + da, 'origem-' + alvo);
   return html;
 }
 
@@ -5160,6 +5203,8 @@ function celulaLinha(l) {
   const nomeEm = l.tipo !== 'emprestimo' ? l.nome : l.contrato && l.nome === 'Contract month ' + l.contrato ? t('caderno.mesContratoCurto', l.contrato) : l.mes && l.nome === 'Loan month ' + l.mes ? t('caderno.mesDesc', l.mes) : l.nome === 'Loan payment' ? t('caderno.pagamento') : l.nome;
   let nome = esc(nomeEm);
   if (l.escolha && l.escolha.length) nome += ' <span class="nota">[' + esc(l.escolha.join(', ')) + ']' + ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra ? ' · ' + esc(l.obra) : '') + (l.parceiro ? ' · ' + esc(l.parceiro) : '') + '</span>';
+  // Escolhas livres no livro: "Primal Element: Fire · Dragon form: …".
+  if (l.campos && l.campos.length) nome += ' <span class="nota">' + esc(l.campos.map((c) => c.texto + ': ' + c.valor).join(' · ')) + '</span>';
   if (l.quantidade > 1) nome += ' ×' + l.quantidade;
   if (l.tipo === 'recompra') nome += ' <span class="nota">(' + esc(t('caderno.recompraPontos', l.pontos)) + ')</span>';
   if (l.gratisDe) nome += '<span class="nota">' + esc(t('marca.gratisDe', l.gratisDe)) + '</span>';
@@ -6560,6 +6605,7 @@ function aoMudar(ev) {
         else if (a === 'ox-origem') {
           o.id = v;
           o.escolha = '';
+          delete o.campos;
           delete o.obra;
           delete o.waifuPerks;
           delete o.custoManual;
@@ -6575,6 +6621,9 @@ function aoMudar(ev) {
       });
       break;
     }
+    case 'campo-livre': aplicar((e) => mudarCampoLivre(e.compras[i], el.getAttribute('data-k'), v)); break;
+    case 'origem-campo-livre': aplicar((e) => mudarCampoLivre(e.origem, el.getAttribute('data-k'), v)); break;
+    case 'ox-campo-livre': aplicar((e) => mudarCampoLivre(origemDoAlvo(e, el.getAttribute('data-alvo')), el.getAttribute('data-k'), v)); break;
     case 'origem-escolha': aplicar((e) => { if (e.origem) e.origem.escolha = v; }); break;
     case 'origem-custo': aplicar((e) => { if (e.origem) e.origem.custoManual = parseInt(v, 10) || 0; }); break;
     case 'escolha': aplicar((e) => { e.compras[i].escolha = v; if (!v) delete e.compras[i].escolha; }); break;

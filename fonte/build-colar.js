@@ -36,6 +36,10 @@ const ETIQUETA_EN = { ERRO: 'ERROR', AVISO: 'WARNING', 'NÃO CONFIRMADO': 'UNCON
 const PAPEL_EN = { figurante: 'extra' };
 const papelColar = (p) => (TR.en && PAPEL_EN[p]) || p;
 const escolhaColar = (x) => String(x).split(', ').map((v) => TR.exato(v)).join(', ');
+// Escolhas livres (Primal Element, Domain, Material...): "(Primal Element: Fire; Dragon form: serpente prateada)" na
+// linha da opção, e uma linha recuada para cada uma embaixo da origem ("  Faction or species: Elf").
+const camposColar = (l) => (l.campos && l.campos.length ? ' (' + l.campos.map((c) => c.texto + ': ' + c.valor).join('; ') + ')' : '');
+const camposRecuadosColar = (cs) => (cs || []).map((c) => '\n  ' + c.texto + ': ' + c.valor).join('');
 
 const comSinalColar = (n) => (n > 0 ? '+' + n : String(n));
 
@@ -164,9 +168,9 @@ function linhaOrigemColar(l, rs) {
   const nome = parceiro ? l.parceiro : rs.contractor;
   const s = origemNoFormatoInteractive(l.op && l.op.id, nome || (parceiro ? 'Your SO' : 'You'), (l.escolha || []).join(', '), l.obra);
   if (!s) return null;
-  if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']';
+  if (l.custo < 0) return s + ' +' + -l.custo + ' refund [' + l.saldo + ']' + camposRecuadosColar(l.campos);
   const custo = l.op && l.op.id === 'origens/walk-in' && !(l.custo > 0) && !(l.custoImg > 0) ? '-0' : custoColar(l);
-  return s + ' ' + custo + descontosColar(l) + ' [' + l.saldo + ']';
+  return s + ' ' + custo + descontosColar(l) + ' [' + l.saldo + ']' + camposRecuadosColar(l.campos);
 }
 
 // Compra e cópias grátis da mesma opção numa linha só: "Body Defense x2 -15 (1 free from IT’S ALIVE) [213]". As
@@ -189,6 +193,7 @@ function linhaOpcaoColar(l, rs) {
   }
   let s = l.nome;
   if (l.escolha && l.escolha.length) s += ': ' + l.escolha.map((x) => TR.exato(x)).join(', ');
+  s += camposColar(l);
   // Template Stacking: para quem é o template ("Template Stacking I: Saiyan (for Ana)").
   if (l.pessoa) s += ' (for ' + (l.pessoa === 'contractor' ? (rs && (rs.contractorQuem || rs.contractor)) || 'you' : l.pessoa === 'parceiro' ? 'your SO' : l.pessoa) + ')';
   if ((l.categoria === 'origens' || l.categoria === 'origens-parceiro') && l.obra) s += ' from ' + l.obra;
@@ -448,9 +453,9 @@ export function gerarBuildColar(r, opcoes = {}) {
       const quem = m.nome || 'Contractor ' + (n < 0 ? k + 2 : n + 1);
       const formato = origemNoFormatoInteractive(m.id, quem, m.escolha, m.obra);
       const atual = m.tierAtual != null ? '  Current tier: ' + rotuloDeTiers(...(m.companion && m.companion.tier != null ? [m.companion.tier] : []), m.tierAtual) : '';
-      if (formato) { out.push(formato); if (atual) out.push(atual); return; }
+      if (formato) { out.push(formato + camposRecuadosColar(m.campos)); if (atual) out.push(atual); return; }
       const origem = m.origem ? m.origem + (m.escolha ? ': ' + m.escolha : '') + (m.obra ? ' from ' + m.obra : '') : 'origin not set';
-      out.push(quem + ': ' + origem);
+      out.push(quem + ': ' + origem + camposRecuadosColar(m.campos));
       if (atual) out.push(atual);
     });
     out.push('');

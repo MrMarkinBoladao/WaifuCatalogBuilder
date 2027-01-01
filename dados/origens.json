@@ -42,6 +42,9 @@
           {"valor": "Silver-star (tier 7)", "resumo": "A pessoa comum do lugar equivale a uma companion silver-star: ele começa no tier 7.", "custo": 100}
         ]
       },
+      "campos": [
+        {"chave": "faccao-ou-especie", "texto": "Faction or species", "rotulo": "Facção ou espécie", "dica": "Qualquer uma que exista no lugar onde você começa. O novo você tem as habilidades médias dela.", "opcional": true}
+      ],
       "resumo": "Ele reencarna como personagem não canônico do mundo de partida (facção e espécie à escolha, habilidades na média, sem posição de poder), com tier efetivo 2 no passo 1 e custo 2. Se até o personagem comum dali tem poder de copper-star, vira tier 4 e custa 10; se de silver-star, vira tier 7 e custa 100.",
       "verificado": true,
       "referencia": "origens.md"

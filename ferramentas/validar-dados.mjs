@@ -11,7 +11,7 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const CAMPOS_OPCAO = new Set([
   'id', 'nome', 'categoria', 'grupo', 'custo', 'repeticao', 'requisitos', 'gratis', 'exclusoes', 'grupoExclusivo',
-  'descontos', 'escolha', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem', 'compraPorPessoa', 'paraPessoa', 'compartilhaTalents',
+  'descontos', 'escolha', 'campos', 'efeitos', 'resumo', 'verificado', 'regraEspecial', 'soNaCriacao', 'tipo', 'referencia', 'personagem', 'compraPorPessoa', 'paraPessoa', 'compartilhaTalents',
 ]);
 const OBRIGATORIOS = ['id', 'nome', 'categoria', 'custo', 'resumo', 'verificado'];
 const TIPOS_CUSTO = new Set(['fixo', 'gratis', 'sequencia', 'porCompra', 'percentualDoTier', 'diferencaDeTier', 'precoDoTier', 'porEscolha', 'formula', 'dobraPorPessoa']);
@@ -280,6 +280,31 @@ function conferirOpcao(op, arquivoCategoria, ctx) {
             if (a.requisitos !== undefined) conferirRequisito(op, a.requisitos, ctx, 'escolha.' + a.valor + '.requisitos');
           }
         }
+      }
+    }
+  }
+
+  // Escolhas livres da opção (docs/esquema-de-dados.md, "Campos de escolha livre"): cada uma é uma caixa de texto.
+  if (op.campos !== undefined) {
+    if (!Array.isArray(op.campos) || !op.campos.length) erro(op, 'campos precisa de lista');
+    else {
+      if (op.paraPessoa || op.compraPorPessoa) erro(op, 'campos não vale em opção comprada por pessoa');
+      const chaves = new Set();
+      const textos = new Set();
+      for (const c of op.campos) {
+        if (!objeto(c)) { erro(op, 'campo de escolha precisa ser objeto'); continue; }
+        for (const k of Object.keys(c)) if (!['chave', 'texto', 'rotulo', 'dica', 'sugestoes', 'longo', 'opcional'].includes(k)) erro(op, 'campos.' + k + ' desconhecido');
+        if (typeof c.chave !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.chave)) erro(op, 'campo de escolha: chave em minúsculas com hífens');
+        else if (chaves.has(c.chave)) erro(op, 'campo de escolha repetido: ' + c.chave);
+        else chaves.add(c.chave);
+        // O texto é o nome no texto da build ("escolha Primal Element: Fire"): sem os separadores do formato.
+        if (typeof c.texto !== 'string' || !c.texto.trim() || /[|:;\[\]\n]/.test(c.texto)) erro(op, 'campo de escolha ' + c.chave + ': texto sem | : ; [ ]');
+        else if (textos.has(normalizarNome(c.texto))) erro(op, 'campo de escolha com texto repetido: ' + c.texto);
+        else textos.add(normalizarNome(c.texto));
+        if (typeof c.rotulo !== 'string' || !c.rotulo.trim()) erro(op, 'campo de escolha ' + c.chave + ': falta o rótulo');
+        if (c.dica !== undefined && (typeof c.dica !== 'string' || !c.dica.trim())) erro(op, 'campo de escolha ' + c.chave + ': dica precisa de texto');
+        if (c.sugestoes !== undefined && (!Array.isArray(c.sugestoes) || !c.sugestoes.length || !c.sugestoes.every((x) => typeof x === 'string' && x.trim()) || new Set(c.sugestoes).size !== c.sugestoes.length)) erro(op, 'campo de escolha ' + c.chave + ': sugestoes precisa de lista de textos sem repetir');
+        for (const k of ['longo', 'opcional']) if (c[k] !== undefined && c[k] !== true) erro(op, 'campo de escolha ' + c.chave + ': ' + k + ' precisa ser true');
       }
     }
   }
