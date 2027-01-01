@@ -1,20 +1,4 @@
 {
-  "limites": {
-    "versao": 1,
-    "tetoPorIntensity": [
-      0,
-      40,
-      40,
-      28,
-      22,
-      18,
-      18,
-      18,
-      18,
-      18,
-      18
-    ]
-  },
   "regras": [
     {
       "id": "casa/mundo-sorteado",

@@ -19,7 +19,7 @@ O documento de referência é o Waifu Catalog, Main Sourcebook (Current/unstable
 - **Totais explícitos**, para a LLM conferir sem refazer a conta: subtotal por bloco, e um bloco `Conferência` com a equação do saldo.
 - **Avisos dentro do texto.** Dado não confirmado, regra não implementada e erro de regra aparecem no bloco `Avisos`, nunca só na tela.
 - **Texto sem formatação.** Sem tabela, sem negrito, sem HTML. Codificação UTF-8, quebra de linha `\n`, uma linha por fato.
-- **Regras da casa (fora do livro).** O bloco `Regras da casa` é opcional e só aparece quando o autor liga regras da casa. É o único lugar do formato com regra que não vem do Main Sourcebook, e é a única exceção ao princípio de não trazer resultado de rolagem: as linhas `Sorteio N` guardam os mundos que o Builder sorteou, como entrada da build, porque não há como recalculá-las. O resto do bloco (teto, pesos das regras prontas, ganhos, saldos e subtotal) é recalculado na importação, como os totais do livro.
+- **Regras da casa (fora do livro).** O bloco `Regras da casa` é opcional e só aparece quando o autor liga regras da casa. É o único lugar do formato com regra que não vem do Main Sourcebook, e é a única exceção ao princípio de não trazer resultado de rolagem: as linhas `Sorteio N` guardam os mundos que o Builder sorteou, como entrada da build, porque não há como recalculá-las. O resto do bloco (pesos das regras prontas, ganhos, saldos e subtotal) é recalculado na importação, como os totais do livro.
 
 ---
 
@@ -31,7 +31,7 @@ As quatro primeiras linhas, nesta ordem:
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.2.0
+Builder: 1.2.1
 ```
 
 - `Formato` diz a versão deste documento. Mudança que quebra a leitura sobe o número (`wcb/2`); acréscimo de campo opcional não sobe. O Builder abre `wcb/1` e recusa outra versão, dizendo qual.
@@ -47,7 +47,7 @@ Cada bloco começa por uma linha `## Nome do bloco`. A ordem é esta:
 | # | Bloco | O que traz |
 |---|---|---|
 | 1 | `Resumo` | Mundo, DR, Intensity, budget inicial e empréstimo, em linhas `Rótulo: valor`. |
-| 1a | `Regras da casa` | Só com regras da casa ligadas: as regras fora do livro, o teto da casa e os sorteios do mundo inicial (ver [Regras da casa](#regras-da-casa)). |
+| 1a | `Regras da casa` | Só com regras da casa ligadas: as regras fora do livro e os sorteios do mundo inicial (ver [Regras da casa](#regras-da-casa)). |
 | 2 | `Intensity` | As opções de Negotiations escolhidas, cada uma com o valor. |
 | 3 | `Origin` | A origem (Drop-In, Walk-In, Extra, Substitute, Possess) e seus ajustes. |
 | 3a | `Partner Origin` | Com Couple’s Account: a origem do parceiro. Só a mais cara das duas origens é paga; a outra sai com `custo 0` e `desconto N (Couple’s Account)`. |
@@ -85,18 +85,16 @@ Opcional e fora do Main Sourcebook (catálogo em `casa/regras-prontas.json`). Ve
 ```text
 ## Regras da casa
 Fora do livro: regras da casa escolhidas pelo autor da build. Não são regras do Main Sourcebook.
-Teto da casa: 40% × 420 = 168
 Sorteio 1: Zenless Zone Zero [New Eridu] | DR 7 | filtro 3-8 | intensity 2
-- Mundo sorteado | pronta casa/mundo-sorteado v1 | peso 1/2 | ganho 84
-- Frog in a Well | pronta casa/frog-in-a-well v1 | peso 1/4 | ganho 42
+- Mundo sorteado | pronta casa/mundo-sorteado v1 | peso 1/2 | ganho 210
+- Frog in a Well | pronta casa/frog-in-a-well v1 | peso 1/4 | ganho 105
 - Só de dia | propria | vale campanha | peso 0 | texto O contractor só usa poderes de combate entre o nascer e o pôr do sol.
-Subtotal: 126
+Subtotal: 315
 ```
 
-- `Teto da casa`: a fração do budget inicial pela Intensity (40% na Intensity 1 e 2, 28% na 3, 22% na 4, 18% da 5 em diante) vezes o budget. Recalculado.
 - `Sorteios antes destes: N` (quando a lista guardada passou de 20) e `Sorteio N`: o mundo e a condição sorteados, o DR, o filtro de DR e a Intensity do momento. São entrada: voltam na importação e nunca são recalculados.
-- Uma linha por regra. Regra pronta: nome, `pronta <id> v<versão>`, `peso` (fração do teto; `editado` quando o autor mudou o peso do catálogo), `ganho` e `suspenso sim` quando não rende. Regra do autor: `propria`, `vale criacao|campanha`, `peso` e `texto`. Só o id, a versão, o peso editado e as regras do autor voltam na importação; nome, ganho e subtotal são recalculados pelo catálogo, então mexer neles à mão não muda nada.
-- O bônus entra no saldo antes da primeira compra, e a `Conferência` ganha a linha `Regras da casa`.
+- Uma linha por regra. Regra pronta: nome, `pronta <id> v<versão>`, `peso` (fração do budget inicial: 1/8 é 12,5%, 1/4 é 25%, 1/2 é 50% e 1 é 100%; `editado` quando o autor mudou o peso do catálogo), `ganho` e `suspenso sim` quando não rende. Regra do autor: `propria`, `vale criacao|campanha`, `peso` e `texto`. Só o id, a versão, o peso editado e as regras do autor voltam na importação; nome, ganho e subtotal são recalculados pelo catálogo, então mexer neles à mão não muda nada.
+- Não há teto: as regras somam. O bônus entra no saldo antes da primeira compra, e a `Conferência` ganha a linha `Regras da casa`. Textos antigos com a linha `Teto da casa` continuam entrando; ela é ignorada.
 
 ## Resumo
 
@@ -452,7 +450,7 @@ Intensity 2, mundo DR 3, Drop-In, dois Talents, um perk e duas companions compra
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.2.0
+Builder: 1.2.1
 
 ## Resumo
 Contractor: Aiko Exemplo
@@ -506,7 +504,7 @@ Intensity 4, mundo DR 7, Possess, binding Mystic Tattoo com uma expansão, brind
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.2.0
+Builder: 1.2.1
 
 ## Resumo
 Contractor: Kenji Exemplo

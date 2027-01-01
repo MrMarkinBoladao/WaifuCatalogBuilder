@@ -2,12 +2,10 @@
 // Puro: sem DOM. O motor não importa este módulo: a página entrega o catálogo e o avaliador pelo objeto dos dados
 // (comCasa), e sem isso (ferramentas do livro, testes de dados) o motor ignora a casa. Nada daqui muda uma opção oficial.
 //
-// Números (proposta das regras da casa, juiz da economia):
-// - teto da casa = piso(p(I) × budget da tabela), com p(I) de limites.tetoPorIntensity (0% na I0, 40% na I1 e I2,
-//   28% na I3, 22% na I4, 18% da I5 em diante): a build nunca passa do budget de 1 ponto de Intensity a menos;
-// - cada regra vale uma fração do teto, em oitavos (0, 1, 2, 4 ou 8); a soma para em 1 teto, e as regras que o
-//   Builder não confere por inteiro (com o peso do catálogo) e as regras próprias somam no máximo ½ teto; o corte é
-//   proporcional. O bônus de uma regra é piso(oitavos × p × budget ÷ 800), só com inteiros.
+// Números:
+// - cada regra vale uma fração do budget inicial, em oitavos (0, 1, 2, 4 ou 8: nada, 12,5%, 25%, 50% ou 100%). O
+//   bônus de uma regra é piso(oitavos × budget ÷ 8), só com inteiros. Não há teto nem corte: as regras somam (o
+//   Marcos tirou o teto da casa em 01/01/2027, porque o peso de cada regra já é escolhido por ele no seletor).
 // - Danger Rating X e Cash Still Rules suspendem o bônus; Two Dime é penalidade (o budget vira 20) e tira o bônus das
 //   outras. Depois do chargen, o bônus é o da foto do chargen.
 import { normalizarNome } from './motor.js';
@@ -20,12 +18,9 @@ export const TITULO_CASA_COLAR = 'House rules (not from the Main Sourcebook)';
 const MAX_SORTEIOS_GUARDADOS = 20;
 
 const LIMITES_PADRAO = {
-  versao: 1,
-  tetoPorIntensity: [0, 40, 40, 28, 22, 18, 18, 18, 18, 18, 18],
+  versao: 2,
   pesosPermitidos: [0, 1, 2, 4, 8],
-  oitavosPorBuild: 8,
-  oitavosNaoConferidas: 4,
-  pesosRegraPropria: [0, 1, 2, 4],
+  pesosRegraPropria: [0, 1, 2, 4, 8],
   regrasProprias: 10,
   nomeMax: 80,
   textoMax: 600,
@@ -167,6 +162,12 @@ export function fracaoDoPeso(o) {
   return FRAC[o] || o + '/8';
 }
 
+// O peso como porcentagem do budget inicial, no idioma (12,5% em português, 12.5% em inglês).
+export function porcentagemDoPeso(o, en) {
+  const v = (o * 100) / 8;
+  return (en ? String(v) : String(v).replace('.', ',')) + '%';
+}
+
 const M = {
   drx: ['Danger Rating X: o bônus da casa fica suspenso (o DR X não usa a tabela de budget)', 'Danger Rating X: the house bonus is suspended (DR X does not use the budget table)'],
   csr: ['Cash Still Rules: o bônus da casa fica suspenso (o signing bonus vira empréstimo)', 'Cash Still Rules: the house bonus is suspended (the signing bonus becomes a loan)'],
@@ -182,7 +183,6 @@ const M = {
   depoisErro: ['ligada depois do chargen: esta regra só se liga na criação', 'turned on after chargen: this rule can only be turned on during creation'],
   desligada: ['desligada depois do chargen: o bônus da criação continua na conta até a regra ser encerrada', 'turned off after chargen: the creation bonus stays in the balance until the rule is ended'],
   recuperacao: ['a foto do chargen tem regras da casa, e a build não: um site antigo pode ter apagado o bloco. Refaça-as nesta aba ou desfaça.', 'the chargen snapshot has house rules and the build does not: an old version of the site may have removed the block. Set them again in this tab or undo.'],
-  cortado: ['a soma das regras passou do teto da casa (ou do limite de ½ das regras que o Builder não confere): os bônus foram cortados na mesma proporção', 'the rules added up to more than the house cap (or the ½ limit for rules the Builder does not check): the bonuses were cut in the same proportion'],
 };
 const msg = (k, extra) => ({ pt: M[k][0] + (extra ? extra.pt : ''), en: M[k][1] + (extra ? extra.en : '') });
 
@@ -238,14 +238,11 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
   const avisos = [];
   const av = (etiqueta, m, nome) => avisos.push({ etiqueta, pt: (nome ? nome.pt + ': ' : '') + m.pt, en: (nome ? nome.en + ': ' : '') + m.en });
   if (!cr) {
-    if (foto && foto.mostrar) { av('AVISO', msg('recuperacao')); return { ligado: false, mostrar: false, linhas: [], total: 0, avisos, sorteios: [], filtro: { drMin: 1, drMax: 10 }, teto: 0, p: 0 }; }
+    if (foto && foto.mostrar) { av('AVISO', msg('recuperacao')); return { ligado: false, mostrar: false, linhas: [], total: 0, avisos, sorteios: [], filtro: { drMin: 1, drMax: 10 }, budget: ctx.budget }; }
     return null;
   }
   const I = Math.max(0, Math.min(10, Math.trunc(Number(ctx.intensity) || 0)));
-  const pDe = (i) => lim.tetoPorIntensity[Math.max(0, Math.min(10, i))] || 0;
-  const p = pDe(I);
-  const B = ctx.budget;
-  const teto = ctx.drx || B == null ? 0 : Math.floor((p * B) / 100);
+  const B = ctx.drx ? null : ctx.budget;
   const csr = ctx.idsIntensity.includes(ID_CASH_STILL_RULES);
   const suspensao = ctx.drx ? 'drx' : csr ? 'csr' : cat.vazio ? 'catalogo' : null;
   const entradas = cr.ligado ? cr.regras : [];
@@ -333,36 +330,20 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
   }
   if (suspensao === 'catalogo' && linhas.length) av('AVISO', msg('catalogo'));
 
-  // Pesos efetivos, com o corte proporcional (frações num/den para ficar só em inteiros).
+  // Cada regra dá a fração do budget do seu peso (o 2º sorteio, metade), sem teto e sem corte. Frações num/den para
+  // ficar só em inteiros.
   const ativas = linhas.filter((l) => !l.suspenso && !l.semBonus && !l.penalidade && l.oitavos > 0);
   for (const l of ativas) { l.num = l.oitavos * (l.metade ? 1 : 2); l.den = 2; }
-  const naoConf = ativas.filter((l) => !l.conferida && !l.editado);
-  const somaNc = naoConf.reduce((s, l) => s + l.num / l.den, 0);
-  let cortou = false;
-  if (somaNc > lim.oitavosNaoConferidas) {
-    cortou = true;
-    const sn = naoConf.reduce((s, l) => s + l.num, 0); // mesmo den = 2
-    for (const l of naoConf) { l.num *= lim.oitavosNaoConferidas * 2; l.den *= sn; }
-  }
-  const soma = ativas.reduce((s, l) => s + l.num / l.den, 0);
-  if (soma > lim.oitavosPorBuild + 1e-9) {
-    cortou = true;
-    // Fator 8 / soma, com a soma como fração de denominador comum.
-    const dc = ativas.reduce((d, l) => (d % l.den === 0 ? d : d * l.den), 1);
-    const sNum = ativas.reduce((s, l) => s + (l.num * dc) / l.den, 0);
-    for (const l of ativas) { l.num *= lim.oitavosPorBuild * dc; l.den *= sNum; }
-  }
-  if (cortou) av('AVISO', msg('cortado'));
-  const ganhoCom = (l, i, b) => (b == null ? 0 : Math.floor((l.num * pDe(i) * b) / (l.den * 800)));
+  const ganhoCom = (l, b) => (b == null ? 0 : Math.floor((l.num * b) / (l.den * 8)));
   for (const l of linhas) {
     l.ganho = 0;
     if (l.penalidade && !l.suspenso && !l.falhas.length && B != null) l.ganho = Math.min(0, (l.id === ID_TWO_DIME ? 20 : B) - B);
     if (!ativas.includes(l)) continue;
-    l.cortado = cortou && (l.num / l.den) < (l.metade ? l.oitavos / 2 : l.oitavos) - 1e-9;
-    l.ganho = ganhoCom(l, I, B);
+    l.ganho = ganhoCom(l, B);
     if (l.sorteio && l.drSorteio != null) {
-      // O bônus do sorteio é o menor entre o do momento do sorteio e o do fim (Intensity e DR de cada um).
-      const noSorteio = ganhoCom(l, l.intensitySorteio, ctx.budgetDaTabela(l.intensitySorteio, l.drSorteio));
+      // O bônus do sorteio é o menor entre o do momento do sorteio e o do fim (o budget da Intensity e do DR de cada
+      // um): baixar a Intensity depois de ver o mundo não aumenta o bônus.
+      const noSorteio = ganhoCom(l, ctx.budgetDaTabela(l.intensitySorteio, l.drSorteio));
       if (noSorteio < l.ganho) l.ganho = noSorteio;
       if (l.drSorteio !== ctx.dr) av('AVISO', msg('drMudou'), l.nome);
     }
@@ -403,14 +384,14 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
   const total = linhas.reduce((s, l) => s + (l.ganho || 0), 0);
   const emUso = linhas.reduce((s, l) => s + Math.max(0, l.ganho || 0), 0);
   return {
-    ligado: cr.ligado, mostrar: linhas.length > 0, teto, p, intensity: I, budget: B, total, emUso,
+    ligado: cr.ligado, mostrar: linhas.length > 0, intensity: I, budget: B, total, emUso,
     linhas, avisos, sorteios: cr.sorteios, antes: cr.antes, totalSorteios: n, filtro: cr.filtro, suspensao: suspensao ? msg(suspensao) : null,
   };
 }
 
 // ---------------------------------------------------------------------------
 // Texto completo (wcb/1): bloco "## Regras da casa", logo depois do Resumo. Só a entrada volta na importação
-// (chave, regras prontas com versão e peso editado, regras próprias e sorteios); teto, ganhos e subtotal são
+// (chave, regras prontas com versão e peso editado, regras próprias e sorteios); ganhos e subtotal são
 // recalculados.
 
 const limpa = (s) => String(s == null ? '' : s).replace(/\|/g, '/').replace(/\r\n?|\n/g, ' ¶ ').trim();
@@ -420,7 +401,6 @@ export const PRIMEIRA_LINHA_CASA = 'Fora do livro: regras da casa escolhidas pel
 export function linhasDaCasaNoTexto(casa) {
   if (!casa || !casa.mostrar) return [];
   const out = ['## Regras da casa', PRIMEIRA_LINHA_CASA];
-  out.push('Teto da casa: ' + casa.p + '% × ' + (casa.budget == null ? 0 : casa.budget) + ' = ' + casa.teto);
   if (casa.antes) out.push('Sorteios antes destes: ' + casa.antes);
   (casa.sorteios || []).forEach((s, k) => out.push('Sorteio ' + (casa.antes + k + 1) + ': ' + limpaMundo(s.mundo) + (s.condicao ? ' [' + limpaMundo(s.condicao) + ']' : '') + ' | DR ' + s.dr + ' | filtro ' + s.drMin + '-' + s.drMax + ' | intensity ' + s.intensity));
   for (const l of casa.linhas) {
@@ -523,14 +503,14 @@ export function linhasDaCasaColar(casa, en, saldoInicial) {
   const out = [TITULO_CASA_COLAR];
   out.push(en ? 'Optional rules chosen by the author of the build for this campaign. Everything else follows the Sourcebook.' : 'Regras opcionais escolhidas pelo autor da build para esta campanha. Todo o resto segue o Sourcebook.');
   out.push(en ? 'The contractor only leaves one of these rules after 180 days as an active contractor, paying the price stated in it, and never to escape a consequence already under way.' : 'O contractor só sai de uma destas regras depois de 180 dias como contractor ativo, pagando o preço dito em cada uma, e nunca para escapar de uma consequência que já está em curso.');
-  out.push((en ? 'House cap: ' + casa.p + '% of the starting budget = ' : 'Teto da casa: ' + casa.p + '% do budget inicial = ') + casa.teto);
+  if (casa.budget != null) out.push(en ? 'Each house rule gives a share of the starting budget (' + casa.budget + ').' : 'Cada regra da casa dá uma parte do budget inicial (' + casa.budget + ').');
   let saldo = saldoInicial;
   for (const l of casa.linhas) {
     const nome = l.nome[L];
     const detalhes = [];
     if (l.penalidade) detalhes.push(en ? 'penalty: the starting budget is 20' : 'penalidade: o budget inicial é 20');
     else if (l.propria) detalhes.push(en ? "the author's own rule" : 'regra do próprio autor');
-    if (!l.penalidade && l.oitavos) detalhes.push((l.oitavos === 8 ? (en ? 'the whole cap' : 'o teto inteiro') : fracaoDoPeso(l.oitavos) + (en ? ' of the cap' : ' do teto')) + (l.editado ? (en ? ', edited by the author' : ', editado pelo autor') : ''));
+    if (!l.penalidade && l.oitavos) detalhes.push(porcentagemDoPeso(l.metade ? l.oitavos / 2 : l.oitavos, en) + (en ? ' of the starting budget' : ' do budget inicial') + (l.editado ? (en ? ', edited by the author' : ', editado pelo autor') : ''));
     detalhes.push(l.vale === 'criacao' ? (en ? 'at creation' : 'na criação') : (en ? 'whole campaign' : 'a campanha toda'));
     if (l.sorteio && l.filtroUsado) detalhes.push(en ? 'drawn by the Builder among DR ' + l.filtroUsado.drMin + ' to ' + l.filtroUsado.drMax + ' worlds, every world with the same chance; draw ' + casa.totalSorteios : 'sorteado pelo Builder entre os mundos de DR ' + l.filtroUsado.drMin + ' a ' + l.filtroUsado.drMax + ', cada mundo com a mesma chance; sorteio ' + casa.totalSorteios);
     if (l.motivo && (l.suspenso || l.semBonus || l.depois || l.desligada)) detalhes.push((en ? 'no bonus: ' : 'sem bônus: ') + l.motivo[L]);

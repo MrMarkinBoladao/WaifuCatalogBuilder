@@ -5101,18 +5101,16 @@ function abasForaDoLivro() {
   return [{ id: 'casa', rotulo: t('aba.casa'), n: regrasDaCasaLigadas().length }];
 }
 
-// Teto da casa agora. Com a casa ligada vem do motor; sem ela (só para mostrar quanto cada regra daria), a mesma conta.
-function tetoDaCasaAgora() {
-  if (R.casa) return { teto: R.casa.teto || 0, p: R.casa.p || 0, budget: R.casa.budget };
-  const I = Math.max(0, Math.min(10, Math.trunc(Number(R.resumo.intensity) || 0)));
-  const p = (limitesCasa().tetoPorIntensity || [])[I] || 0;
-  const B = E.drx ? null : R.conferencia.budgetInicial;
-  return { teto: B == null ? 0 : Math.floor((p * B) / 100), p, budget: B };
+// O budget sobre o qual as regras da casa rendem (cada regra dá uma parte dele). Com a casa ligada vem do motor; sem
+// ela (só para mostrar quanto cada regra daria), o budget inicial da build. No DR X não há budget.
+function budgetDaCasaAgora() {
+  if (R.casa) return R.casa.budget;
+  return E.drx ? null : R.conferencia.budgetInicial;
 }
 
 function ganhoDoPeso(oitavos) {
-  const x = tetoDaCasaAgora();
-  return x.budget == null ? 0 : Math.floor((oitavos * x.p * x.budget) / 800);
+  const B = budgetDaCasaAgora();
+  return B == null ? 0 : Math.floor((oitavos * B) / 8);
 }
 
 function rotuloDoPeso(o) {
@@ -5158,8 +5156,8 @@ function condicoesDaRegraCasa(r) {
 // O valor do cartão: o bônus nesta build (do motor, quando a regra está ligada; a conta de agora, quando não está).
 function precoDaRegraCasa(r, linha, oitavos) {
   if (r.penalidade) {
-    const x = tetoDaCasaAgora();
-    const v = x.budget == null ? 0 : Math.min(0, 20 - x.budget);
+    const B = budgetDaCasaAgora();
+    const v = B == null ? 0 : Math.min(0, 20 - B);
     return '<span class="preco casa-preco menos">' + esc(linha ? comSinal(linha.ganho || 0) : comSinal(v)) + '</span>';
   }
   const ganho = linha ? linha.ganho || 0 : ganhoDoPeso(oitavos);
@@ -5174,7 +5172,6 @@ function marcasDaRegraCasa(r, linha) {
   if (r.ligarDepois) m.push('<span class="marca">' + esc(t('casa.ligarDepois')) + '</span>');
   if (linha) {
     if (linha.editado) m.push('<span class="marca nc">' + esc(t('casa.editado', rotuloDoPeso(linha.oitavosPadrao))) + '</span>');
-    if (linha.cortado) m.push('<span class="marca nc">' + esc(t('casa.cortado')) + '</span>');
     if (linha.metade) m.push('<span class="marca nc">' + esc(t('casa.metade')) + '</span>');
     if (linha.suspenso || linha.semBonus || linha.depois || linha.desligada) m.push('<span class="marca ' + (linha.suspenso ? 'ni' : 'nc') + '">' + esc(noIdiomaCasa(linha.motivo) || t('casa.semBonus')) + '</span>');
   }
@@ -5269,12 +5266,12 @@ function painelDasRegrasProprias() {
   let h = '<div class="painel-bloco casa-proprias"><h3>' + esc(t('casa.proprias.titulo')) + '</h3>' +
     '<p class="dica">' + esc(t('casa.proprias.dica')) + '</p>' +
     '<details class="regras"><summary>' + esc(t('casa.proprias.comoPesar')) + '</summary><ul>' +
-    [0, 1, 2, 4].map((o) => '<li><b>' + esc(rotuloDoPeso(o)) + ':</b> ' + esc(t('casa.proprias.guia.' + o)) + '</li>').join('') +
+    [0, 1, 2, 4, 8].map((o) => '<li><b>' + esc(rotuloDoPeso(o)) + ':</b> ' + esc(t('casa.proprias.guia.' + o)) + '</li>').join('') +
     '<li>' + esc(t('casa.proprias.guiaLivro')) + '</li></ul></details>';
   proprias.forEach((r, k) => {
     const l = linhas[k];
     const status = !l ? '' : l.suspenso || l.semBonus || l.depois ? noIdiomaCasa(l.motivo) : l.ganho ? t('casa.proprias.rende', fmt(l.ganho)) : t('casa.semBonus');
-    const pesos = (lim.pesosRegraPropria || [0, 1, 2, 4]).map((o) => '<option value="' + o + '"' + (o === (r.oitavos || 0) ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(ganhoDoPeso(o)) + ')' : '')) + '</option>').join('');
+    const pesos = (lim.pesosRegraPropria || [0, 1, 2, 4, 8]).map((o) => '<option value="' + o + '"' + (o === (r.oitavos || 0) ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(ganhoDoPeso(o)) + ')' : '')) + '</option>').join('');
     h += '<article class="opcao casa-propria"><div class="formulario">' +
       '<label class="campo">' + esc(t('casa.proprias.nome')) + '<input type="text" maxlength="' + (lim.nomeMax || 80) + '" data-a="casa-propria" data-k="nome" data-i="' + k + '" data-foco="casa-propria:nome:' + k + '" value="' + esc(r.nome || '') + '"' + (travado ? ' disabled' : '') + '></label>' +
       '<label class="campo">' + esc(t('casa.proprias.texto')) + '<textarea maxlength="' + (lim.textoMax || 600) + '" data-a="casa-propria" data-k="texto" data-i="' + k + '" data-foco="casa-propria:texto:' + k + '"' + (travado ? ' disabled' : '') + '>' + esc(r.texto || '') + '</textarea></label>' +
@@ -5294,15 +5291,13 @@ function painelDasRegrasProprias() {
 
 function renderCasa() {
   const cs = R.casa;
-  const x = tetoDaCasaAgora();
   let h = '<div class="painel-bloco casa-topo"><h2>' + svgIcone('casa') + esc(t('casa.titulo')) + '</h2>' +
     '<p class="faixa bloqueio casa-faixa">' + svgIcone('info') + '<span><b>' + esc(t('casa.faixaTitulo')) + '</b> ' + esc(t('casa.faixa')) + '</span></p>' +
     '<label class="check grande"><input type="checkbox" data-a="casa-ligar" data-foco="casa-ligar"' + (casaLigada() ? ' checked' : '') + '> <b>' + esc(t('casa.chave')) + '</b></label>' +
     '<p class="dica">' + esc(t(casaLigada() ? 'casa.chaveLigada' : 'casa.chaveDesligada')) + '</p>';
   if (casaLigada()) {
-    const emUso = cs ? cs.emUso || 0 : 0;
-    h += '<p class="casa-numeros numero">' + esc(x.budget == null ? t('casa.tetoDrx') : t('casa.teto', fmt(x.teto), x.p, fmt(x.budget))) +
-      (x.teto ? ' · ' + esc(t('casa.emUso', fmt(emUso), fmt(Math.max(0, x.teto - emUso)))) : '') + '</p>';
+    // Só o total que as regras da casa somam nesta build (o Marcos tirou o teto da casa).
+    h += '<p class="casa-numeros numero">' + esc(t('casa.total', comSinal(cs ? cs.total || 0 : 0))) + '</p>';
     if (cs && cs.suspensao) h += '<p class="dica">' + esc(noIdiomaCasa(cs.suspensao)) + '</p>';
     if (cs && cs.avisos.length) {
       const cls = { ERRO: 'ERRO', AVISO: '' };
