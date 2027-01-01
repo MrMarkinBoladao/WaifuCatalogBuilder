@@ -124,6 +124,7 @@ test('os IMG Tickets aparecem na barra do celular, com ícone, só quando a buil
 test('o medidor do saldo conta os ganhos no total, em vez de descontá-los dos gastos', () => {
   const fonte = readFileSync(new URL('../fonte/interface.js', import.meta.url), 'utf8');
   const f = fonte.slice(fonte.indexOf('function numerosDoSaldo()'), fonte.indexOf('function botaoDeEtapa('));
-  assert.match(f, /const total = c\.budgetInicial \+ c\.emprestimo \+ c\.ganhos;/);
+  // O bônus das regras da casa (fora do livro) entra junto do budget; sem casa, c.regrasDaCasa não existe e conta 0.
+  assert.match(f, /const total = c\.budgetInicial \+ \(c\.regrasDaCasa \|\| 0\) \+ c\.emprestimo \+ c\.ganhos;/);
   assert.match(f, /const gastoLiquido = c\.gastos;/);
 });

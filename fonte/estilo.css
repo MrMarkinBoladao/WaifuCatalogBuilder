@@ -1441,3 +1441,31 @@ button.chip-alerta:hover { text-decoration: underline; }
   .cartao-saldo:not(.negativo) .saldo-valor { color: var(--ouro); text-shadow: 0 0 24px color-mix(in srgb, var(--ouro-vivo) 25%, transparent); }
   select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6a2c2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
+
+/* Regras da casa (fora do livro): a aba da trilha com borda tracejada, a faixa, o sorteio e os cartões. */
+.trilha .aba.fora-do-livro { border: 1px dashed var(--border-strong); }
+.trilha .aba.fora-do-livro[aria-selected="true"] { border-color: var(--accent); }
+.casa-topo h2, .casa-sorteio h3 { display: flex; align-items: center; gap: 8px; }
+.casa-topo h2 .ico, .casa-sorteio h3 .ico { color: var(--accent); }
+.casa-faixa { margin: 6px 0 14px; }
+.casa-numeros { margin: 10px 0 4px; font-weight: 650; }
+.casa-previa { margin: 10px 0; font-weight: 600; }
+.casa-mundo-atual { margin: 10px 0 0; color: var(--text-2); font-size: .88rem; }
+.casa-lista-titulo { margin: 12px 0 4px; font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
+.casa-historico { margin: 0; padding: 0; list-style: none; font-size: .88rem; color: var(--text-2); }
+.casa-historico li + li { margin-top: 2px; }
+.casa-historico li.ultimo { color: var(--text); font-weight: 650; }
+.casa-resumo-regra { margin: 8px 0 6px; }
+.casa-condicoes { margin: 6px 0; font-size: .85rem; color: var(--text-2); }
+.casa-peso { margin: 8px 0 4px; }
+.casa-texto { margin: 8px 0 0; font-size: .88rem; }
+.casa-texto summary { cursor: pointer; font-weight: 650; color: var(--text-2); }
+.casa-texto p { margin: 6px 0 0; white-space: pre-line; }
+.casa-origem { margin: 8px 0 0; font-size: .78rem; color: var(--text-3); }
+.opcao .preco.casa-preco.zero { background: var(--surface-3); color: var(--text-2); border-color: var(--border); }
+.opcao .preco.casa-preco.menos { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+.casa-propria .formulario { display: flex; flex-direction: column; gap: 10px; }
+.casa-propria .campo { width: 100%; }
+.casa-propria textarea { min-height: 5.5rem; }
+.avisos-casa-titulo { margin: 16px 0 6px; font-size: .95rem; }
+.bs-casa { font-size: .7rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px dashed var(--border-strong); color: var(--text-2); }
