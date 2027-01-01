@@ -87,7 +87,6 @@ test('catálogo: 17 regras, ids casa/, textos em pt e en, referências que exist
 
 test('catálogo: versões publicadas não mudam (testes/fixtures/casa-publicadas.json)', () => {
   const pub = JSON.parse(le('testes/fixtures/casa-publicadas.json'));
-  assert.deepEqual(CAT.limites.tetoPorIntensity, pub.limites.tetoPorIntensity);
   for (const p of pub.regras) {
     const r = CAT.regras.find((x) => x.id === p.id);
     assert.ok(r, 'regra publicada sumiu: ' + p.id);
@@ -98,46 +97,44 @@ test('catálogo: versões publicadas não mudam (testes/fixtures/casa-publicadas
 });
 
 // ---------------------------------------------------------------------------
-// Teto, pesos, cortes, suspensões
+// Pesos (fração do budget inicial, sem teto) e suspensões
 
-test('teto: 40% do budget na Intensity 2; o sorteio de faixa larga vale ½ e entra no saldo', () => {
+test('cada regra dá uma parte do budget inicial: o sorteio de faixa larga vale 50% e entra no saldo', () => {
   const R = calcular(build({}, { ligado: true, regras: [{ id: 'casa/mundo-sorteado', versao: 1 }], sorteios: [sorteio()] }), D);
   assert.equal(R.conferencia.budgetInicial, 420);
-  assert.equal(R.casa.teto, 168);
-  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 84);
-  assert.equal(R.conferencia.regrasDaCasa, 84);
-  assert.equal(R.conferencia.saldoFinal, 504);
+  assert.equal(R.casa.budget, 420);
+  assert.equal(R.casa.teto, undefined, 'não há mais teto da casa');
+  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 210);
+  assert.equal(R.conferencia.regrasDaCasa, 210);
+  assert.equal(R.conferencia.saldoFinal, 630);
 });
 
-test('teto por Intensity: 0 na Intensity 0 e 18% da 5 em diante', () => {
+test('Intensity alta: o bônus segue o budget da build (Power Trip dá 100% dele)', () => {
   const ids5 = ['intensity/interesting-times', 'intensity/no-defenses', 'intensity/snail-mail'];
-  const e = build({ intensity: ids5, dr: 10 }, { ligado: true, regras: [{ id: 'casa/power-trip', versao: 1 }] });
-  const R = calcular(e, D);
+  const R = calcular(build({ intensity: ids5, dr: 10 }, { ligado: true, regras: [{ id: 'casa/power-trip', versao: 1 }] }), D);
   assert.equal(R.resumo.intensity, 7);
-  assert.equal(R.casa.p, 18);
-  assert.equal(R.casa.teto, Math.floor((18 * R.conferencia.budgetInicial) / 100));
+  assert.equal(linha(R, 'casa/power-trip').ganho, R.conferencia.budgetInicial);
 });
 
-test('corte proporcional: a soma para no teto, e a ordem das regras não muda nada', () => {
-  const a = [{ id: 'casa/power-trip', versao: 1 }, { id: 'casa/small-team', versao: 1 }];
+test('sem teto nem corte: as regras somam, e a ordem não muda nada', () => {
+  const a = [{ id: 'casa/power-trip', versao: 1 }, { id: 'casa/small-team', versao: 1 }, { id: 'casa/worthy-opponent', versao: 1 }, { id: 'casa/eternal-rivalry', versao: 1 }];
   const R1 = calcular(build({ intensity: [] }, { ligado: true, regras: a }), D);
   const R2 = calcular(build({ intensity: [] }, { ligado: true, regras: a.slice().reverse() }), D);
+  const B = R1.conferencia.budgetInicial;
   assert.equal(R1.casa.total, R2.casa.total);
-  assert.ok(R1.casa.total <= R1.casa.teto);
-  assert.ok(R1.casa.total >= R1.casa.teto - 2);
-  assert.ok(R1.casa.avisos.some((x) => /cortados/.test(x.pt)));
+  // 100% + 50% + 50% + 25%
+  assert.equal(R1.casa.total, B + Math.floor(B / 2) + Math.floor(B / 2) + Math.floor(B / 4));
+  assert.ok(!R1.casa.avisos.some((x) => /cortados/.test(x.pt)));
 });
 
-test('regras não conferidas (e as próprias) somam no máximo ½ teto; peso editado sai desse limite', () => {
-  const nc = [{ id: 'casa/worthy-opponent', versao: 1 }, { id: 'casa/eternal-rivalry', versao: 1 }, { id: 'casa/natural-progression', versao: 1 }];
-  const R = calcular(build({ intensity: [] }, { ligado: true, regras: nc }), D);
-  assert.ok(R.casa.total <= Math.floor(R.casa.teto / 2) + 1, 'meio teto');
-  const ed = [{ id: 'casa/worthy-opponent', versao: 1, oitavos: 8 }];
-  const Re = calcular(build({ intensity: [] }, { ligado: true, regras: ed }), D);
+test('peso editado: vale o escolhido, com o original guardado', () => {
+  const Re = calcular(build({ intensity: [] }, { ligado: true, regras: [{ id: 'casa/worthy-opponent', versao: 1, oitavos: 8 }] }), D);
   const l = linha(Re, 'casa/worthy-opponent');
   assert.equal(l.editado, true);
   assert.equal(l.oitavosPadrao, 4);
-  assert.equal(l.ganho, Re.casa.teto);
+  assert.equal(l.ganho, Re.conferencia.budgetInicial);
+  const Rp = calcular(build({ intensity: [] }, { ligado: true, regras: [{ propria: true, nome: 'Só de dia', texto: 'x', vale: 'campanha', oitavos: 8 }] }), D);
+  assert.equal(Rp.casa.linhas[0].ganho, Rp.conferencia.budgetInicial, 'regra do autor também vai até 100%');
 });
 
 test('Danger Rating X e Cash Still Rules suspendem o bônus; as regras continuam como texto', () => {
@@ -195,7 +192,7 @@ test('sorteio: filtro estreito não dá bônus; 2º sorteio pela metade; 3º sem
   assert.equal(pesoDoFiltro(m, { drMin: 3, drMax: 8 }).oitavos, 4);
   const regras = [{ id: 'casa/mundo-sorteado', versao: 1 }];
   const dois = calcular(build({}, { ligado: true, regras, sorteios: [sorteio({ mundo: 'Outro' }), sorteio()] }), D);
-  assert.equal(linha(dois, 'casa/mundo-sorteado').ganho, 42);
+  assert.equal(linha(dois, 'casa/mundo-sorteado').ganho, 105);
   const tres = calcular(build({}, { ligado: true, regras, sorteios: [sorteio(), sorteio(), sorteio()] }), D);
   assert.equal(linha(tres, 'casa/mundo-sorteado').ganho, 0);
   const outro = calcular(build({ mundo: 'Dog Days' }, { ligado: true, regras, sorteios: [sorteio()] }), D);
@@ -205,10 +202,10 @@ test('sorteio: filtro estreito não dá bônus; 2º sorteio pela metade; 3º sem
 test('sorteio: baixar a Intensity ou mudar o DR depois não aumenta o bônus', () => {
   const regras = [{ id: 'casa/mundo-sorteado', versao: 1 }];
   const R = calcular(build({ intensity: [] }, { ligado: true, regras, sorteios: [sorteio({ intensity: 2 })] }), D);
-  // I1 no DR 7: ½ de 40% de 590 = 118; no sorteio (I2): 84. Fica o menor.
-  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 84);
+  // I1 no DR 7: 50% de 590 = 295; no sorteio (I2): 50% de 420 = 210. Fica o menor.
+  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 210);
   const dr = calcular(build({ dr: 8 }, { ligado: true, regras, sorteios: [sorteio()] }), D);
-  assert.equal(linha(dr, 'casa/mundo-sorteado').ganho, 84);
+  assert.equal(linha(dr, 'casa/mundo-sorteado').ganho, 210);
   assert.ok(dr.casa.avisos.some((a) => /DR mudou/.test(a.pt)));
 });
 
@@ -285,7 +282,8 @@ test('build de colar: seção à parte; a importação do Builder deixa a seçã
   assert.equal(imp.estado.emprestimo, 0);
   assert.ok(imp.fora.some((f) => f.motivo === 'casa'));
   const en = gerarBuildColar(calcular(e, D), { idioma: 'en' });
-  assert.ok(en.includes('House cap:'));
+  assert.ok(en.includes('50% of the starting budget'));
+  assert.ok(!en.includes('House cap'));
 });
 
 test('normalizar: limites valem para tudo o que entra', () => {
@@ -295,6 +293,6 @@ test('normalizar: limites valem para tudo o que entra', () => {
   const proprias = cr.regras.filter((r) => r.propria);
   assert.equal(proprias.length, 10);
   assert.equal(proprias[0].oitavos, 0, 'na criação, sem bônus');
-  assert.equal(proprias[1].oitavos, 4, 'própria no máximo ½');
+  assert.equal(proprias[1].oitavos, 8, 'própria vai até 100% do budget');
   assert.equal(normalizarRegrasDaCasa({ ligado: false }, CAT), null);
 });

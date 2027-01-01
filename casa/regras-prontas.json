@@ -2,20 +2,7 @@
   "formato": "wcb-casa/1",
   "aviso": "Regras da casa: fora do Main Sourcebook. Ver casa/LEIA-ME.md.",
   "limites": {
-    "versao": 1,
-    "tetoPorIntensity": [
-      0,
-      40,
-      40,
-      28,
-      22,
-      18,
-      18,
-      18,
-      18,
-      18,
-      18
-    ],
+    "versao": 2,
     "pesosPermitidos": [
       0,
       1,
@@ -23,13 +10,12 @@
       4,
       8
     ],
-    "oitavosPorBuild": 8,
-    "oitavosNaoConferidas": 4,
     "pesosRegraPropria": [
       0,
       1,
       2,
-      4
+      4,
+      8
     ],
     "regrasProprias": 10,
     "nomeMax": 80,
@@ -56,12 +42,12 @@
       "origem": "Good Luck Smiles on the Daring (desafio do Waifu Catalog Interactive, de Kingcarlos)",
       "pt": {
         "nome": "Mundo sorteado",
-        "resumo": "O Builder sorteia o mundo inicial. Bônus de ¼ do teto com 3 DRs ou mais no filtro, ou ½ com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
+        "resumo": "O Builder sorteia o mundo inicial. Bônus de 25% do budget inicial com 3 DRs ou mais no filtro, ou 50% com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
         "texto": "O mundo inicial deste contractor não foi escolhido: o Builder o sorteou entre os mundos de DR {drMin} a {drMax} da lista oficial de World Ratings ({n}: {lista}). O contractor começa nele, na condição sorteada; na campanha, esta regra não muda mais nada."
       },
       "en": {
         "nome": "Random starting world",
-        "resumo": "The Builder draws the starting world. Bonus of ¼ of the cap with 3 or more DRs in the filter, or ½ with one DR of 3 or less and one of 8 or more; the 2nd draw is worth half and the 3rd nothing.",
+        "resumo": "The Builder draws the starting world. Bonus of 25% of the starting budget with 3 or more DRs in the filter, or 50% with one DR of 3 or less and one of 8 or more; the 2nd draw is worth half and the 3rd nothing.",
         "texto": "This contractor's starting world was not chosen: the Builder drew it among the DR {drMin} to {drMax} worlds of the official World Ratings list ({n}: {lista}). The contractor starts there, in the drawn condition; during the campaign this rule changes nothing else."
       },
       "versoes": [
@@ -121,12 +107,12 @@
       "origem": "Power Trip (desafio do Waifu Catalog Interactive, de KatzSmile)",
       "pt": {
         "nome": "Power Trip",
-        "resumo": "Só cliente da Company: nenhuma venda e, depois do chargen, só compra de subjects. Vale o teto inteiro.",
+        "resumo": "Só cliente da Company: nenhuma venda e, depois do chargen, só compra de subjects. Vale 100% do budget inicial.",
         "texto": "Regra da casa Power Trip: este contractor é só cliente da Company. Não vende nenhum subject (a captura continua pagando como o livro diz) e, depois do chargen, só compra subjects (companions e followers), sem Waifu Perks nem outras opções, e só devolve subjects, pelas regras de devolução do livro; recompensa de missão ou de PvP que seja opção do catálogo também só pode ser subject, e o resto vem em créditos. Missões, Arranged PvP e Intensity Buybacks seguem o livro."
       },
       "en": {
         "nome": "Power Trip",
-        "resumo": "Only a customer of the Company: no sales and, after chargen, only subjects are bought. Worth the whole cap.",
+        "resumo": "Only a customer of the Company: no sales and, after chargen, only subjects are bought. Worth 100% of the starting budget.",
         "texto": "House rule Power Trip: this contractor is only a customer of the Company. The contractor sells no subject (captures still pay as the book says) and, after chargen, buys only subjects (companions and followers), no Waifu Perks or other options, and returns only subjects, under the book's return rules; a mission or PvP reward that is a catalog option can only be a subject too, and the rest comes in credits. Missions, Arranged PvP and Intensity Buybacks follow the book."
       },
       "naoCombina": [
