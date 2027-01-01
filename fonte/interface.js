@@ -1173,12 +1173,16 @@ function contagemDoGrupo(ops) {
   return { total: ops.length, compradas };
 }
 
+// Abre o bloco do grupo (<section class="bloco-grupo">) com o título e o texto de abertura; quem chama fecha com
+// FIM_DE_GRUPO depois dos cartões. Aberto, o bloco tem fundo próprio, para o texto e os cartões do grupo não se
+// misturarem com o fundo da página.
+const FIM_DE_GRUPO = '</section>';
 function cabecalhoDeGrupo(grupo, ops) {
   const tx = textosDoIdioma();
   const intro = (tx.intros || {})[grupo] || '';
   const fechado = grupoRecolhido(grupo);
   const n = contagemDoGrupo(ops || []);
-  return '<h2 class="grupo"><button class="grupo-botao" data-a="grupo-alternar" data-id="' + esc(grupo) + '" data-foco="grupo:' + esc(grupo) + '" aria-expanded="' + (fechado ? 'false' : 'true') + '">' +
+  return '<section class="bloco-grupo ' + (fechado ? 'fechado' : 'aberto') + '"><h2 class="grupo"><button class="grupo-botao" data-a="grupo-alternar" data-id="' + esc(grupo) + '" data-foco="grupo:' + esc(grupo) + '" aria-expanded="' + (fechado ? 'false' : 'true') + '">' +
     '<span class="seta" aria-hidden="true">' + (fechado ? '▸' : '▾') + '</span>' + esc(tituloGrupo(grupo)) +
     '<span class="grupo-conta">' + esc(t('grupo.conta', n.total)) + (n.compradas ? ' · ' + esc(t('grupo.compradas', n.compradas)) : '') + '</span></button></h2>' +
     (!fechado && intro && prefs.texto === 'completo' ? textoRecortavel('grupo:' + grupo, intro, 'texto-doc intro-grupo', tx.formato, tx.lang) : '');
@@ -1974,7 +1978,7 @@ function renderIntensity() {
   lista += botoesDeGrupos(gruposIt);
   for (const op of filtradas) {
     if ((op.grupo || '') !== grupoAtual) {
-      if (grupoAtual !== null) lista += '</div>';
+      if (grupoAtual !== null) lista += '</div>' + FIM_DE_GRUPO;
       grupoAtual = op.grupo || '';
       const exclusivo = ops.some((o) => o.grupo === grupoAtual && o.grupoExclusivo);
       lista += cabecalhoDeGrupo(grupoAtual, filtradas.filter((o) => (o.grupo || '') === grupoAtual)) + (exclusivo && !grupoRecolhido(grupoAtual) ? '<p class="dica">' + esc(t('intensity.escolhaUma')) + '</p>' : '') + '<div class="opcoes">';
@@ -1982,7 +1986,7 @@ function renderIntensity() {
     if (grupoRecolhido(grupoAtual)) continue;
     lista += cartaoIntensity(op, false);
   }
-  if (grupoAtual !== null) lista += '</div>';
+  if (grupoAtual !== null) lista += '</div>' + FIM_DE_GRUPO;
   return (
     '<div class="painel-bloco painel-resumo"><p class="dica">' + esc(t('intensity.dica')) + '</p>' +
     '<p class="conta-intensity numero">' + esc(t('intensity.conta', it.base, it.soma >= 0 ? '+' : '−', Math.abs(it.soma), it.conta)) +
@@ -2270,17 +2274,21 @@ function renderCategoria(cat) {
     return html + '<div class="vazio"><p>' + esc(txt) + '</p>' + (filtro !== 'todas' ? '<button class="btn" data-a="filtro" data-id="todas">' + esc(t('filtro.verTodas')) + '</button>' : '') + '</div>';
   }
   let grupoAtual = null;
+  let blocoAberto = false;
   html += botoesDeGrupos([...new Set(visiveis.map((o) => o.grupo || '').filter(Boolean))]);
   html += '<div class="opcoes">';
   for (const op of visiveis) {
     if ((op.grupo || '') !== grupoAtual) {
       grupoAtual = op.grupo || '';
-      if (grupoAtual) html += '</div>' + cabecalhoDeGrupo(grupoAtual, visiveis.filter((o) => (o.grupo || '') === grupoAtual)) + '<div class="opcoes">';
+      if (grupoAtual) {
+        html += '</div>' + (blocoAberto ? FIM_DE_GRUPO : '') + cabecalhoDeGrupo(grupoAtual, visiveis.filter((o) => (o.grupo || '') === grupoAtual)) + '<div class="opcoes">';
+        blocoAberto = true;
+      }
     }
     if (grupoAtual && grupoRecolhido(grupoAtual)) continue;
     html += renderOpcao(op, brindes, false);
   }
-  html += '</div>';
+  html += '</div>' + (blocoAberto ? FIM_DE_GRUPO : '');
   return html;
 }
 
