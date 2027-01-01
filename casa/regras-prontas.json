@@ -2,20 +2,38 @@
   "formato": "wcb-casa/1",
   "aviso": "Regras da casa: fora do Main Sourcebook. Ver casa/LEIA-ME.md.",
   "limites": {
-    "versao": 2,
+    "versao": 3,
     "pesosPermitidos": [
       0,
-      1,
-      2,
-      4,
-      8
+      10,
+      12.5,
+      20,
+      25,
+      30,
+      40,
+      50,
+      60,
+      70,
+      75,
+      80,
+      90,
+      100
     ],
     "pesosRegraPropria": [
       0,
-      1,
-      2,
-      4,
-      8
+      10,
+      12.5,
+      20,
+      25,
+      30,
+      40,
+      50,
+      60,
+      70,
+      75,
+      80,
+      90,
+      100
     ],
     "regrasProprias": 10,
     "nomeMax": 80,
@@ -25,8 +43,8 @@
       "mundosMin": 10,
       "largaAte": 3,
       "largaDesde": 8,
-      "oitavosFaixa": 2,
-      "oitavosLarga": 4
+      "pctFaixa": 25,
+      "pctLarga": 50
     },
     "saida": {
       "vezesOBonus": 2,
@@ -42,12 +60,12 @@
       "origem": "Good Luck Smiles on the Daring (desafio do Waifu Catalog Interactive, de Kingcarlos)",
       "pt": {
         "nome": "Mundo sorteado",
-        "resumo": "O Builder sorteia o mundo inicial. Bônus de 25% do budget inicial com 3 DRs ou mais no filtro, ou 50% com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
+        "resumo": "O Builder sorteia o mundo inicial. Bônus de 25% da base do bônus com 3 DRs ou mais no filtro, ou 50% com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
         "texto": "O mundo inicial deste contractor não foi escolhido: o Builder o sorteou entre os mundos de DR {drMin} a {drMax} da lista oficial de World Ratings ({n}: {lista}). O contractor começa nele, na condição sorteada; na campanha, esta regra não muda mais nada."
       },
       "en": {
         "nome": "Random starting world",
-        "resumo": "The Builder draws the starting world. Bonus of 25% of the starting budget with 3 or more DRs in the filter, or 50% with one DR of 3 or less and one of 8 or more; the 2nd draw is worth half and the 3rd nothing.",
+        "resumo": "The Builder draws the starting world. Bonus of 25% of the bonus base with 3 or more DRs in the filter, or 50% with one DR of 3 or less and one of 8 or more; the 2nd draw is worth half and the 3rd nothing.",
         "texto": "This contractor's starting world was not chosen: the Builder drew it among the DR {drMin} to {drMax} worlds of the official World Ratings list ({n}: {lista}). The contractor starts there, in the drawn condition; during the campaign this rule changes nothing else."
       },
       "versoes": [
@@ -96,6 +114,13 @@
           "checagens": [
             "soOMundoInicial"
           ]
+        },
+        {
+          "versao": 2,
+          "pct": 20,
+          "checagens": [
+            "soOMundoInicial"
+          ]
         }
       ]
     },
@@ -107,12 +132,12 @@
       "origem": "Power Trip (desafio do Waifu Catalog Interactive, de KatzSmile)",
       "pt": {
         "nome": "Power Trip",
-        "resumo": "Só cliente da Company: nenhuma venda e, depois do chargen, só compra de subjects. Vale 100% do budget inicial.",
+        "resumo": "Só cliente da Company: nenhuma venda e, depois do chargen, só compra de subjects. Vale 100% da base do bônus.",
         "texto": "Regra da casa Power Trip: este contractor é só cliente da Company. Não vende nenhum subject (a captura continua pagando como o livro diz) e, depois do chargen, só compra subjects (companions e followers), sem Waifu Perks nem outras opções, e só devolve subjects, pelas regras de devolução do livro; recompensa de missão ou de PvP que seja opção do catálogo também só pode ser subject, e o resto vem em créditos. Missões, Arranged PvP e Intensity Buybacks seguem o livro."
       },
       "en": {
         "nome": "Power Trip",
-        "resumo": "Only a customer of the Company: no sales and, after chargen, only subjects are bought. Worth 100% of the starting budget.",
+        "resumo": "Only a customer of the Company: no sales and, after chargen, only subjects are bought. Worth 100% of the bonus base.",
         "texto": "House rule Power Trip: this contractor is only a customer of the Company. The contractor sells no subject (captures still pay as the book says) and, after chargen, buys only subjects (companions and followers), no Waifu Perks or other options, and returns only subjects, under the book's return rules; a mission or PvP reward that is a catalog option can only be a subject too, and the rest comes in credits. Missions, Arranged PvP and Intensity Buybacks follow the book."
       },
       "naoCombina": [
@@ -320,12 +345,12 @@
       "origem": "Rebellious Brats (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "pt": {
         "nome": "Rebellious Brats",
-        "resumo": "Os descendentes não recebem a demi-tatuagem e um dia vão tentar matar o contractor. Sem bônus.",
+        "resumo": "Os descendentes não recebem a demi-tatuagem e um dia vão tentar matar o contractor.",
         "texto": "Os seus descendentes são do séquito desde o nascimento, mas não recebem a demi-tatuagem nem são afetados por nenhuma das suas Bindings. Um dia, cada um deles vai tentar matar você para tomar o seu lugar e virar contractor; a narradora escolhe quando e como, e deixa sinais na história antes. (Nesta campanha, esta regra troca a regra de Offspring do livro sobre a demi-tatuagem.)"
       },
       "en": {
         "nome": "Rebellious Brats",
-        "resumo": "Descendants get no demi-tattoo and one day will try to kill the contractor. No bonus.",
+        "resumo": "Descendants get no demi-tattoo and one day will try to kill the contractor.",
         "texto": "Your descendants are part of the retinue from birth, but they get no demi-tattoo and are not affected by any of your Bindings. One day, each of them will try to kill you to take your place and become a contractor; the narrator chooses when and how, and leaves signs in the story first. (In this campaign, this rule replaces the book's Offspring rule about the demi-tattoo.)"
       },
       "ligarDepois": true,
@@ -333,6 +358,10 @@
         {
           "versao": 1,
           "oitavos": 0
+        },
+        {
+          "versao": 2,
+          "pct": 10
         }
       ]
     },
@@ -490,6 +519,10 @@
         {
           "versao": 1,
           "oitavos": 1
+        },
+        {
+          "versao": 2,
+          "pct": 40
         }
       ]
     },
@@ -516,6 +549,10 @@
         {
           "versao": 1,
           "oitavos": 1
+        },
+        {
+          "versao": 2,
+          "pct": 60
         }
       ]
     }
