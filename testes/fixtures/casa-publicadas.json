@@ -131,6 +131,36 @@
       "oitavos": 1,
       "oitavosCom": {},
       "checagens": []
+    },
+    {
+      "id": "casa/frog-in-a-well",
+      "versao": 2,
+      "pct": 20,
+      "oitavosCom": {},
+      "checagens": [
+        "soOMundoInicial"
+      ]
+    },
+    {
+      "id": "casa/rebellious-brats",
+      "versao": 2,
+      "pct": 10,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/lost-goods",
+      "versao": 2,
+      "pct": 40,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/forgetful-hopper",
+      "versao": 2,
+      "pct": 60,
+      "oitavosCom": {},
+      "checagens": []
     }
   ]
 }

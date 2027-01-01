@@ -30,7 +30,6 @@ test('os avisos da casa ficam num grupo à parte, depois dos do livro', () => {
 test('todo texto da casa usado na tela existe nos dois idiomas', () => {
   const usadas = new Set([...fonte.matchAll(/t\('((?:casa|aba|trilha|topo|barra|livro|avisos|interactive)\.[\w.]*)'/g)].map((m) => m[1]).filter((k) => /casa|foraDoLivro|foraCasa/i.test(k)));
   // Chaves montadas na hora: pesos, grupos, quem confere, quando vale e o guia das regras do autor.
-  for (const o of [0, 1, 2, 4, 8]) usadas.add('casa.peso.' + o);
   for (const g of ['mundo', 'economia', 'sequito', 'inimigos', 'memoria']) usadas.add('casa.grupo.' + g);
   for (const c of ['sim', 'parte', 'nao']) usadas.add('casa.confere.' + c);
   for (const v of ['criacao', 'campanha']) { usadas.add('casa.vale.' + v); usadas.add('casa.proprias.vale.' + v); }
@@ -44,7 +43,7 @@ test('todo texto da casa usado na tela existe nos dois idiomas', () => {
 
 test('o seletor de bônus guarda só o peso editado: voltar ao padrão apaga o campo', () => {
   const m = corpo('aoMudarCasa');
-  assert.match(m, /if \(n === padrao\) delete x\.oitavos;\s*else x\.oitavos = n;/);
+  assert.match(m, /if \(n === padrao\) delete x\.pct;\s*else x\.pct = n;/);
 });
 
 test('o sorteio só anota na lista quando a regra Mundo sorteado está ligada, e nunca depois do chargen', () => {

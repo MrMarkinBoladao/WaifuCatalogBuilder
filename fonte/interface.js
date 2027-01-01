@@ -9,7 +9,7 @@ import { CAMPOS_DO_LOTE_CP, ENTRADAS_DO_LOTE_CP, PAPEIS_DO_LOTE_CP, TIERS_DO_LOT
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
-import { comCasa, normalizarRegrasDaCasa, sorteiosAposDesfazer, regraDoCatalogo, pesoDoFiltro, sortearMundo, totalDeSorteios, ID_SORTEIO } from './casa.js';
+import { comCasa, normalizarRegrasDaCasa, sorteiosAposDesfazer, regraDoCatalogo, pesoDoFiltro, sortearMundo, totalDeSorteios, porcentagemDoPeso, ID_SORTEIO, BASE_PADRAO } from './casa.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados, conteudoMeu } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
 import { t, tm, tmExato, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
@@ -5078,6 +5078,7 @@ function casaDoEstado(e) {
   const cr = e.regrasDaCasa || {};
   return {
     ligado: cr.ligado === true,
+    base: cr.base === 'build' ? 'build' : BASE_PADRAO,
     filtro: { ...(cr.filtro || { drMin: 1, drMax: 10 }) },
     regras: (cr.regras || []).map((r) => ({ ...r })),
     sorteios: (cr.sorteios || []).slice(),
@@ -5101,25 +5102,34 @@ function abasForaDoLivro() {
   return [{ id: 'casa', rotulo: t('aba.casa'), n: regrasDaCasaLigadas().length }];
 }
 
-// O budget sobre o qual as regras da casa rendem (cada regra dá uma parte dele). Com a casa ligada vem do motor; sem
-// ela (só para mostrar quanto cada regra daria), o budget inicial da build. No DR X não há budget.
+// A base sobre a qual as regras da casa rendem: o budget do DR na Intensity 1 (padrão) ou o budget da build. Com a
+// casa ligada vem do motor; sem ela (só para mostrar quanto cada regra daria), a mesma conta. No DR X não há base.
+const baseEscolhidaCasa = () => (E.regrasDaCasa && E.regrasDaCasa.base === 'build' ? 'build' : BASE_PADRAO);
+function baseDaCasaAgora(tipo = baseEscolhidaCasa()) {
+  if (R.casa && tipo === R.casa.base) return R.casa.baseValor;
+  if (E.drx) return null;
+  return tipo === 'build' ? R.conferencia.budgetInicial : budgetInicial(D.economia, 1, R.resumo.dr);
+}
+
 function budgetDaCasaAgora() {
   if (R.casa) return R.casa.budget;
   return E.drx ? null : R.conferencia.budgetInicial;
 }
 
-function ganhoDoPeso(oitavos) {
-  const B = budgetDaCasaAgora();
-  return B == null ? 0 : Math.floor((oitavos * B) / 8);
+// Bônus de um peso (porcentagem da base), só com inteiros, como no motor.
+function ganhoDoPeso(pct) {
+  const B = baseDaCasaAgora();
+  return B == null ? 0 : Math.floor((Math.round(pct * 1000) * B) / 100000);
 }
 
-function rotuloDoPeso(o) {
-  return t('casa.peso.' + o);
+function rotuloDoPeso(pct) {
+  return pct ? t('casa.peso', porcentagemDoPeso(pct, idiomaCasa() === 'en')) : t('casa.semBonus');
 }
 
 function padraoDoCatalogo(r) {
   const vs = (r && r.versoes) || [];
-  return vs.length ? vs[vs.length - 1].oitavos || 0 : 0;
+  const v = vs.length ? vs[vs.length - 1] : null;
+  return !v ? 0 : v.pct != null ? v.pct : (v.oitavos || 0) * 12.5;
 }
 
 function versaoAtualDaRegra(r) {
@@ -5154,13 +5164,13 @@ function condicoesDaRegraCasa(r) {
 }
 
 // O valor do cartão: o bônus nesta build (do motor, quando a regra está ligada; a conta de agora, quando não está).
-function precoDaRegraCasa(r, linha, oitavos) {
+function precoDaRegraCasa(r, linha, pct) {
   if (r.penalidade) {
     const B = budgetDaCasaAgora();
     const v = B == null ? 0 : Math.min(0, 20 - B);
     return '<span class="preco casa-preco menos">' + esc(linha ? comSinal(linha.ganho || 0) : comSinal(v)) + '</span>';
   }
-  const ganho = linha ? linha.ganho || 0 : ganhoDoPeso(oitavos);
+  const ganho = linha ? linha.ganho || 0 : ganhoDoPeso(pct);
   const sem = !ganho;
   return '<span class="preco casa-preco' + (sem ? ' zero' : ' mais') + '">' + esc(sem ? t('casa.semBonus') : '+' + fmt(ganho)) + '</span>';
 }
@@ -5171,19 +5181,19 @@ function marcasDaRegraCasa(r, linha) {
   m.push('<span class="marca">' + esc(t('casa.vale.' + (r.vale === 'criacao' ? 'criacao' : 'campanha'))) + '</span>');
   if (r.ligarDepois) m.push('<span class="marca">' + esc(t('casa.ligarDepois')) + '</span>');
   if (linha) {
-    if (linha.editado) m.push('<span class="marca nc">' + esc(t('casa.editado', rotuloDoPeso(linha.oitavosPadrao))) + '</span>');
+    if (linha.editado) m.push('<span class="marca nc">' + esc(t('casa.editado', rotuloDoPeso(linha.pctPadrao))) + '</span>');
     if (linha.metade) m.push('<span class="marca nc">' + esc(t('casa.metade')) + '</span>');
     if (linha.suspenso || linha.semBonus || linha.depois || linha.desligada) m.push('<span class="marca ' + (linha.suspenso ? 'ni' : 'nc') + '">' + esc(noIdiomaCasa(linha.motivo) || t('casa.semBonus')) + '</span>');
   }
   return '<div class="marcas">' + m.join('') + '</div>';
 }
 
-function seletorDePesoCasa(r, linha, oitavos, travado) {
+function seletorDePesoCasa(r, linha, pct, travado) {
   if (r.penalidade) return '';
-  const padrao = linha ? linha.oitavosPadrao : r.sorteio ? null : padraoDoCatalogo(r);
-  const ops = (limitesCasa().pesosPermitidos || [0, 1, 2, 4, 8]).map((o) => {
+  const padrao = linha ? linha.pctPadrao : r.sorteio ? null : padraoDoCatalogo(r);
+  const ops = (limitesCasa().pesosPermitidos || [0, 12.5, 25, 50, 100]).map((o) => {
     const g = ganhoDoPeso(r.sorteio && linha && linha.metade ? o / 2 : o);
-    return '<option value="' + o + '"' + (o === oitavos ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(Math.floor(g)) + ')' : '') + (o === padrao ? ' · ' + t('casa.padrao') : '')) + '</option>';
+    return '<option value="' + o + '"' + (o === pct ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(g) + ')' : '') + (o === padrao ? ' · ' + t('casa.padrao') : '')) + '</option>';
   }).join('');
   return '<label class="campo casa-peso">' + esc(t('casa.bonus')) + '<select data-a="casa-peso" data-id="' + esc(r.id) + '" data-foco="casa-peso:' + esc(r.id) + '"' + (travado ? ' disabled' : '') + '>' + ops + '</select></label>';
 }
@@ -5194,8 +5204,8 @@ function cartaoDaRegraCasa(r) {
   const ligada = !!entrada;
   const linha = ligada && R.casa ? R.casa.linhas.find((l) => l.id === r.id && !l.desligada) : null;
   const filtro = (E.regrasDaCasa && E.regrasDaCasa.filtro) || { drMin: 1, drMax: 10 };
-  const doCatalogo = r.sorteio ? pesoDoFiltro(listaDeMundos(), filtro, limitesCasa().sorteio ? limitesCasa() : undefined).oitavos : padraoDoCatalogo(r);
-  const oitavos = linha ? linha.oitavos : entrada && entrada.oitavos != null ? entrada.oitavos : doCatalogo;
+  const doCatalogo = r.sorteio ? pesoDoFiltro(listaDeMundos(), filtro, limitesCasa().sorteio ? limitesCasa() : undefined).pct : padraoDoCatalogo(r);
+  const pct = linha ? linha.pct : entrada && entrada.pct != null ? entrada.pct : doCatalogo;
   const encerrado = !!E.chargenEncerrado;
   // Com a chave desligada tudo fica travado. Depois do chargen só se ligam as regras que não dão bônus na hora
   // (ligarDepois); desligar continua livre.
@@ -5203,11 +5213,11 @@ function cartaoDaRegraCasa(r) {
   return (
     '<article class="opcao alternavel casa-regra' + (ligada ? ' sel estado-comprada' : ' estado-disponivel') + '" id="casa-' + esc(r.id.replace(/^casa\//, '')) + '">' +
     '<div class="opcao-cabeca"><label class="check grande"><input type="checkbox" data-a="casa-regra" data-id="' + esc(r.id) + '" data-foco="casa-regra:' + esc(r.id) + '"' + (ligada ? ' checked' : '') + (travada ? ' disabled' : '') + '> <h3>' + esc(tx.nome || r.id) + '</h3></label>' +
-    precoDaRegraCasa(r, linha, oitavos) + '</div>' +
+    precoDaRegraCasa(r, linha, pct) + '</div>' +
     '<p class="casa-resumo-regra">' + esc(tx.resumo || '') + '</p>' +
     marcasDaRegraCasa(r, linha) +
     condicoesDaRegraCasa(r) +
-    (ligada ? seletorDePesoCasa(r, linha, oitavos, encerrado || !casaLigada()) : '') +
+    (ligada ? seletorDePesoCasa(r, linha, pct, encerrado || !casaLigada()) : '') +
     (tx.texto ? '<details class="casa-texto"><summary>' + esc(t('casa.textoNarradora')) + '</summary><p>' + esc(linha ? noIdiomaCasa(linha.texto) : tx.texto) + '</p></details>' : '') +
     (r.origem ? '<p class="casa-origem">' + esc(t('casa.origem', origemDaRegraCasa(r))) + '</p>' : '') +
     '</article>'
@@ -5236,9 +5246,9 @@ function painelDoSorteioCasa() {
   let previa;
   if (!pf.mundos) previa = t('casa.sorteio.nenhum');
   else if (!contaNoBonus) previa = t('casa.sorteio.semRegra', pf.mundos);
-  else if (!pf.oitavos) previa = t('casa.sorteio.semBonus', pf.mundos);
+  else if (!pf.pct) previa = t('casa.sorteio.semBonus', pf.mundos);
   else {
-    const o = n >= 2 ? 0 : n === 1 ? pf.oitavos / 2 : pf.oitavos;
+    const o = n >= 2 ? 0 : n === 1 ? pf.pct / 2 : pf.pct;
     previa = o ? t('casa.sorteio.comBonus', pf.mundos, rotuloDoPeso(o), fmt(ganhoDoPeso(o))) : t('casa.sorteio.terceiro', pf.mundos);
   }
   const lista = (cr.sorteios || []).map((s, k) => '<li' + (k === cr.sorteios.length - 1 ? ' class="ultimo"' : '') + '>' +
@@ -5266,18 +5276,18 @@ function painelDasRegrasProprias() {
   let h = '<div class="painel-bloco casa-proprias"><h3>' + esc(t('casa.proprias.titulo')) + '</h3>' +
     '<p class="dica">' + esc(t('casa.proprias.dica')) + '</p>' +
     '<details class="regras"><summary>' + esc(t('casa.proprias.comoPesar')) + '</summary><ul>' +
-    [0, 1, 2, 4, 8].map((o) => '<li><b>' + esc(rotuloDoPeso(o)) + ':</b> ' + esc(t('casa.proprias.guia.' + o)) + '</li>').join('') +
+    [0, 1, 2, 4, 8].map((o) => '<li><b>' + esc(rotuloDoPeso(o * 12.5)) + ':</b> ' + esc(t('casa.proprias.guia.' + o)) + '</li>').join('') +
     '<li>' + esc(t('casa.proprias.guiaLivro')) + '</li></ul></details>';
   proprias.forEach((r, k) => {
     const l = linhas[k];
     const status = !l ? '' : l.suspenso || l.semBonus || l.depois ? noIdiomaCasa(l.motivo) : l.ganho ? t('casa.proprias.rende', fmt(l.ganho)) : t('casa.semBonus');
-    const pesos = (lim.pesosRegraPropria || [0, 1, 2, 4, 8]).map((o) => '<option value="' + o + '"' + (o === (r.oitavos || 0) ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(ganhoDoPeso(o)) + ')' : '')) + '</option>').join('');
+    const pesos = (lim.pesosRegraPropria || [0, 12.5, 25, 50, 100]).map((o) => '<option value="' + o + '"' + (o === (r.pct || 0) ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(ganhoDoPeso(o)) + ')' : '')) + '</option>').join('');
     h += '<article class="opcao casa-propria"><div class="formulario">' +
       '<label class="campo">' + esc(t('casa.proprias.nome')) + '<input type="text" maxlength="' + (lim.nomeMax || 80) + '" data-a="casa-propria" data-k="nome" data-i="' + k + '" data-foco="casa-propria:nome:' + k + '" value="' + esc(r.nome || '') + '"' + (travado ? ' disabled' : '') + '></label>' +
       '<label class="campo">' + esc(t('casa.proprias.texto')) + '<textarea maxlength="' + (lim.textoMax || 600) + '" data-a="casa-propria" data-k="texto" data-i="' + k + '" data-foco="casa-propria:texto:' + k + '"' + (travado ? ' disabled' : '') + '>' + esc(r.texto || '') + '</textarea></label>' +
       '<div class="controles"><label class="campo">' + esc(t('casa.proprias.vale')) + '<select data-a="casa-propria" data-k="vale" data-i="' + k + '" data-foco="casa-propria:vale:' + k + '"' + (travado || encerrado ? ' disabled' : '') + '>' +
       ['campanha', 'criacao'].map((v) => '<option value="' + v + '"' + (r.vale === v ? ' selected' : '') + '>' + esc(t('casa.proprias.vale.' + v)) + '</option>').join('') + '</select></label>' +
-      '<label class="campo">' + esc(t('casa.bonus')) + '<select data-a="casa-propria" data-k="oitavos" data-i="' + k + '" data-foco="casa-propria:oitavos:' + k + '"' + (travado || encerrado || r.vale === 'criacao' ? ' disabled' : '') + '>' + pesos + '</select></label></div>' +
+      '<label class="campo">' + esc(t('casa.bonus')) + '<select data-a="casa-propria" data-k="pct" data-i="' + k + '" data-foco="casa-propria:pct:' + k + '"' + (travado || encerrado || r.vale === 'criacao' ? ' disabled' : '') + '>' + pesos + '</select></label></div>' +
       (r.vale === 'criacao' ? '<p class="dica">' + esc(t('casa.proprias.criacaoSemBonus')) + '</p>' : '') +
       '<div class="marcas"><span class="marca">' + esc(t('casa.proprias.naoConfere')) + '</span>' + (status ? '<span class="marca' + (l && l.ganho ? '' : ' nc') + '">' + esc(status) + '</span>' : '') + '</div>' +
       '<div class="linha-botoes"><button class="btn perigo-suave mini" data-a="casa-propria-remover" data-i="' + k + '" data-foco="casa-propria-remover:' + k + '"' + (travado ? ' disabled' : '') + '>' + svgIcone('lixeira') + esc(t('casa.proprias.remover')) + '</button></div>' +
@@ -5296,7 +5306,13 @@ function renderCasa() {
     '<label class="check grande"><input type="checkbox" data-a="casa-ligar" data-foco="casa-ligar"' + (casaLigada() ? ' checked' : '') + '> <b>' + esc(t('casa.chave')) + '</b></label>' +
     '<p class="dica">' + esc(t(casaLigada() ? 'casa.chaveLigada' : 'casa.chaveDesligada')) + '</p>';
   if (casaLigada()) {
-    // Só o total que as regras da casa somam nesta build (o Marcos tirou o teto da casa).
+    // A base do bônus (budget do DR na Intensity 1 ou o da build) e o total que as regras da casa somam nesta build.
+    const bDr1 = baseDaCasaAgora('dr1');
+    const bBuild = baseDaCasaAgora('build');
+    h += '<label class="campo casa-base">' + esc(t('casa.base')) + '<select data-a="casa-base" data-foco="casa-base"' + (E.chargenEncerrado || E.drx ? ' disabled' : '') + '>' +
+      '<option value="dr1"' + (baseEscolhidaCasa() === 'dr1' ? ' selected' : '') + '>' + esc(t('casa.base.dr1', R.resumo.dr, bDr1 == null ? '—' : fmt(bDr1))) + '</option>' +
+      '<option value="build"' + (baseEscolhidaCasa() === 'build' ? ' selected' : '') + '>' + esc(t('casa.base.build', bBuild == null ? '—' : fmt(bBuild))) + '</option></select></label>' +
+      '<p class="dica">' + esc(t('casa.baseDica')) + '</p>';
     h += '<p class="casa-numeros numero">' + esc(t('casa.total', comSinal(cs ? cs.total || 0 : 0))) + '</p>';
     if (cs && cs.suspensao) h += '<p class="dica">' + esc(noIdiomaCasa(cs.suspensao)) + '</p>';
     if (cs && cs.avisos.length) {
@@ -5360,17 +5376,20 @@ function aoMudarCasa(a, el) {
       else if (!el.checked && k >= 0) c.regras.splice(k, 1);
       gravarCasa(e, c);
     });
+  } else if (a === 'casa-base') {
+    aplicar((e) => { const c = casaDoEstado(e); c.base = v === 'build' ? 'build' : BASE_PADRAO; gravarCasa(e, c); });
   } else if (a === 'casa-peso') {
     const id = el.getAttribute('data-id');
-    const n = parseInt(v, 10);
+    const n = parseFloat(v);
     const linha = R.casa ? R.casa.linhas.find((l) => l.id === id && !l.desligada) : null;
-    const padrao = linha ? linha.oitavosPadrao : padraoDoCatalogo(regraDoCatalogo(catalogoCasa(), id));
+    const padrao = linha ? linha.pctPadrao : padraoDoCatalogo(regraDoCatalogo(catalogoCasa(), id));
     aplicar((e) => {
       const c = casaDoEstado(e);
       const x = c.regras.find((y) => y.id === id);
       if (!x) return;
-      if (n === padrao) delete x.oitavos;
-      else x.oitavos = n;
+      delete x.oitavos;
+      if (n === padrao) delete x.pct;
+      else x.pct = n;
       gravarCasa(e, c);
     });
   } else if (a === 'casa-filtro') {
@@ -5391,8 +5410,8 @@ function aoMudarCasa(a, el) {
       const j = indiceDaPropria(c, k);
       if (j < 0) return;
       const r = c.regras[j];
-      if (campo === 'oitavos') r.oitavos = parseInt(v, 10) || 0;
-      else if (campo === 'vale') { r.vale = v === 'criacao' ? 'criacao' : 'campanha'; if (r.vale === 'criacao') r.oitavos = 0; }
+      if (campo === 'pct') { delete r.oitavos; r.pct = parseFloat(v) || 0; }
+      else if (campo === 'vale') { r.vale = v === 'criacao' ? 'criacao' : 'campanha'; if (r.vale === 'criacao') { delete r.oitavos; r.pct = 0; } }
       else if (campo === 'nome' || campo === 'texto') r[campo] = v;
       gravarCasa(e, c);
     });
@@ -5403,7 +5422,7 @@ function aoMudarCasa(a, el) {
 function aoClicarCasa(a, el) {
   if (a === 'casa-sortear') sortearMundoDaCasa();
   else if (a === 'casa-propria-nova') {
-    aplicar((e) => { const c = casaDoEstado(e); c.regras.push({ propria: true, nome: '', texto: '', vale: 'campanha', oitavos: 0 }); gravarCasa(e, c); });
+    aplicar((e) => { const c = casaDoEstado(e); c.regras.push({ propria: true, nome: '', texto: '', vale: 'campanha', pct: 0 }); gravarCasa(e, c); });
   } else if (a === 'casa-propria-remover') {
     const k = parseInt(el.getAttribute('data-i'), 10);
     aplicar((e) => { const c = casaDoEstado(e); const j = indiceDaPropria(c, k); if (j >= 0) c.regras.splice(j, 1); gravarCasa(e, c); });
@@ -5417,7 +5436,7 @@ function tabelaDaCasa() {
   let h = '<table class="tabela-casa"><caption>' + esc(t('livro.casa')) + '</caption><thead><tr><th>' + esc(t('livro.opcao')) + '</th><th class="n">' + esc(t('livro.valor')) + '</th><th class="n">' + esc(t('livro.saldo')) + '</th></tr></thead><tbody>';
   for (const l of cs.linhas) {
     const g = l.ganho || 0;
-    const nota = l.motivo ? noIdiomaCasa(l.motivo) : l.editado ? t('casa.editado', rotuloDoPeso(l.oitavosPadrao)) : '';
+    const nota = l.motivo ? noIdiomaCasa(l.motivo) : l.editado ? t('casa.editado', rotuloDoPeso(l.pctPadrao)) : '';
     h += '<tr><td>' + esc(noIdiomaCasa(l.nome)) + (l.propria ? ' <span class="nota">(' + esc(t('casa.proprias.curto')) + ')</span>' : '') + (nota ? '<span class="nota">' + esc(nota) + '</span>' : '') + '</td>' +
       '<td class="n' + (g > 0 ? ' positivo' : '') + '">' + esc(g ? comSinal(g) : '0') + '</td><td class="n">' + esc(l.saldo != null ? fmt(l.saldo) : '') + '</td></tr>';
   }
