@@ -29,7 +29,6 @@ for (const escuro of [false, true]) {
       ['--text-3', '--bg'], ['--text-3', '--surface'], ['--text-3', '--surface-2'],
       ['--text-2', '--bg'], ['--text-2', '--surface-3'],
       ['--accent', '--surface-2'], // link do pré-requisito na faixa "Para liberar"
-      ['--text-2', '--grupo-fundo'], ['--text-3', '--grupo-fundo'], ['--accent', '--grupo-fundo'], // texto, regra e "Ler tudo" na gaveta do grupo aberto
       ['--success', '--success-soft'], ['--info', '--info-soft'], ['--warning', '--warning-soft'], ['--danger', '--danger-soft'],
     ];
     for (const [frente, fundo] of pares) {

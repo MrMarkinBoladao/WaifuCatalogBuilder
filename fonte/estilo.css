@@ -33,8 +33,7 @@
   --ouro: #875800;
   --ouro-soft: #fbf0d6;
   --ouro-vivo: #d9a21b;
-  --grupo-fundo: #ede8fb; /* gaveta do grupo aberto: um lilás mais fundo que a página, atrás dos cartões brancos */
-  --grupo-borda: #d8d0f0;
+  --grupo-borda: #b7a8df; /* moldura do grupo aberto */
 
   /* Apelidos da paleta anterior */
   --papel: var(--bg);
@@ -105,8 +104,7 @@
     --ouro: #f0c869;
     --ouro-soft: #2c2310;
     --ouro-vivo: #e9b949;
-    --grupo-fundo: #1c1835;
-    --grupo-borda: #342e58;
+    --grupo-borda: #4f4d7b;
     --sombra-1: none;
     --sombra: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 4px 18px rgb(0 0 0 / 28%);
     --sombra-2: 0 10px 34px rgb(0 0 0 / 50%);
@@ -449,22 +447,26 @@ select:disabled { cursor: not-allowed; }
 /* --------------------------------------------------------------------------
    Grupos e cartões de opção */
 
-/* Cada grupo é um bloco. Fechado, é só a barra do título, em cartão. Aberto, a mesma barra fica no alto de uma
-   gaveta com fundo próprio (--grupo-fundo), que guarda o texto do grupo, a regra de escolha e os cartões: assim o
-   texto não se mistura com o fundo da página e dá para ver onde o grupo começa e termina. */
+/* Cada grupo é um bloco. Fechado, é só a barra do título, em cartão. Aberto, a barra vira o cartão do topo, com o
+   texto do grupo e a regra de escolha dentro, e uma moldura fina (--grupo-borda) contorna o grupo inteiro até o
+   último cartão: dá para ver onde o grupo começa e termina, sem fundo colorido atrás das opções. */
 .bloco-grupo { margin: 22px 0 10px; }
 .grupo { margin: 0; }
-/* A gaveta sai um pouco para os lados (margem negativa do tamanho da borda + respiro), para os cartões de dentro
+/* A moldura sai um pouco para os lados (margem negativa do tamanho da borda + respiro), para os cartões de dentro
    manterem a mesma largura de antes e continuarem alinhados com o resto da coluna. */
 .bloco-grupo.aberto {
-  --gaveta: 11px;
-  margin-inline: calc(-1 * var(--gaveta)); padding: 0 calc(var(--gaveta) - 1px) calc(var(--gaveta) - 1px);
-  background: var(--grupo-fundo); border: 1px solid var(--grupo-borda); border-radius: var(--raio-g); box-shadow: var(--sombra-1);
+  --moldura: 9px;
+  margin-inline: calc(-1 * var(--moldura)); padding: calc(var(--moldura) - 1px);
+  border: 1px solid var(--grupo-borda); border-radius: var(--raio-g);
 }
-.bloco-grupo.aberto > .grupo { margin: 0 calc(1px - var(--gaveta)) 12px; }
-.bloco-grupo.aberto > .grupo .grupo-botao { background: var(--surface); border-width: 0 0 1px; border-color: var(--grupo-borda); border-radius: calc(var(--raio-g) - 1px) calc(var(--raio-g) - 1px) 0 0; padding: 11px calc(var(--gaveta) + 12px); } /* a seta e a contagem ficam na mesma linha das do grupo fechado */
-.bloco-grupo.aberto > .grupo .grupo-botao:hover { background: var(--surface-2); }
-.bloco-grupo.aberto > .dica { padding: 0 4px; }
+.bloco-grupo.aberto > .grupo-topo { margin-bottom: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--sombra-1); }
+.bloco-grupo.aberto > .grupo-topo .grupo-botao { border: 0; border-radius: 11px; } /* sem a borda do botão, a seta fica na linha da do grupo fechado */
+.bloco-grupo.aberto > .grupo-topo > .grupo:not(:last-child) .grupo-botao { border-radius: 11px 11px 0 0; }
+.bloco-grupo.aberto > .grupo-topo > .intro-grupo { margin: 0; padding: 10px 16px 2px; border-top: 1px solid var(--border); }
+.bloco-grupo.aberto > .grupo-topo > .intro-grupo:last-child { padding-bottom: 10px; }
+.bloco-grupo.aberto > .grupo-topo > .btn.link { margin: 0 10px 6px; }
+.bloco-grupo.aberto > .grupo-topo > .regra-grupo { margin: 0; padding: 4px 16px 12px; max-width: none; }
+.bloco-grupo.aberto > .grupo-topo > .grupo + .regra-grupo { border-top: 1px solid var(--border); padding-top: 10px; }
 .grupo .grupo-botao {
   all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%;
   cursor: pointer; padding: 8px 12px; border-radius: 12px; border: 1px solid transparent;
@@ -1021,7 +1023,7 @@ button.chip-alerta:hover { text-decoration: underline; }
   :root { --topo-h: 56px; }
   html { scroll-padding-top: 70px; }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "topo" "trilha" "principal"; padding: 0 14px calc(86px + env(safe-area-inset-bottom)); }
-  .bloco-grupo.aberto { --gaveta: 8px; } /* menor que o respiro lateral da página (14px), para a gaveta não encostar na borda da tela */
+  .bloco-grupo.aberto { --moldura: 7px; } /* menor que o respiro lateral da página (14px), para a moldura não encostar na borda da tela */
   .topo { position: relative; }
   .coluna-trilha { position: sticky; top: var(--faixa-h); z-index: 20; margin: 0 -14px; padding: 8px 14px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
   .so-movel { display: inline-flex; }
@@ -1189,9 +1191,12 @@ button.chip-alerta:hover { text-decoration: underline; }
   .campo input, .campo select, .campo textarea { min-height: 44px; font-size: 16px; }
   .busca-campo input, .campo-busca input { font-size: 16px; }
   .bloco-grupo { margin-top: 18px; }
-  .bloco-grupo.aberto { --gaveta: 7px; } /* respiro da página no celular: 12px */
+  .bloco-grupo.aberto { --moldura: 6px; } /* respiro da página no celular: 12px */
   .grupo .grupo-botao { padding: 8px 10px; font-size: 1rem; gap: 8px; }
-  .bloco-grupo.aberto > .grupo .grupo-botao { padding: 10px calc(var(--gaveta) + 10px); }
+  .bloco-grupo.aberto > .grupo-topo > .intro-grupo { padding: 8px 12px 2px; }
+  .bloco-grupo.aberto > .grupo-topo > .intro-grupo:last-child { padding-bottom: 8px; }
+  .bloco-grupo.aberto > .grupo-topo > .regra-grupo { padding: 4px 12px 10px; }
+  .bloco-grupo.aberto > .grupo-topo > .grupo + .regra-grupo { padding-top: 8px; }
   .sequito-grade { grid-template-columns: minmax(0, 1fr); }
   .passos { flex-direction: column-reverse; margin-top: 22px; }
   .passos .btn { width: 100%; min-height: 46px; }

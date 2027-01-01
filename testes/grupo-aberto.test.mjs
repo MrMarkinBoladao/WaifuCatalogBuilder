@@ -1,5 +1,6 @@
-// Grupo aberto com fundo próprio: o título, o texto do grupo, a regra de escolha e os cartões ficam num bloco
-// (<section class="bloco-grupo">) que, aberto, tem fundo e borda, para não se misturarem com o fundo da página.
+// Grupo aberto: o título, o texto do grupo e a regra de escolha ficam num cartão só (.grupo-topo), e uma moldura fina
+// contorna o grupo inteiro (<section class="bloco-grupo aberto">) até o último cartão, sem fundo colorido atrás das
+// opções. Assim o texto não se mistura com o fundo da página e dá para ver onde o grupo começa e termina.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,9 +19,15 @@ const regra = (seletor) => {
   return css.slice(i, css.indexOf('}', i));
 };
 
-test('o cabeçalho do grupo abre um bloco marcado como aberto ou fechado', () => {
-  assert.match(corpo('cabecalhoDeGrupo'), /'<section class="bloco-grupo ' \+ \(fechado \? 'fechado' : 'aberto'\) \+ '"><h2 class="grupo">/);
+test('o cabeçalho abre o bloco do grupo com o topo (título, texto e regra) num elemento só', () => {
+  const c = corpo('cabecalhoDeGrupo');
+  assert.match(c, /'<section class="bloco-grupo ' \+ \(fechado \? 'fechado' : 'aberto'\) \+ '"><div class="grupo-topo"><h2 class="grupo">/);
+  assert.match(c, /\(fechado \? '' : extra\) \+ '<\/div>';/, 'a regra (extra) entra no topo, e só com o grupo aberto');
   assert.match(fonte, /const FIM_DE_GRUPO = '<\/section>';/);
+});
+
+test('a regra de escolha da Intensity vai dentro do topo do grupo', () => {
+  assert.match(corpo('renderIntensity'), /cabecalhoDeGrupo\(grupoAtual, [^\n]*, exclusivo \? '<p class="dica regra-grupo">' \+ esc\(t\('intensity\.escolhaUma'\)\) \+ '<\/p>' : ''\) \+ '<div class="opcoes">'/);
 });
 
 test('as duas listas com grupos fecham o bloco depois dos cartões', () => {
@@ -29,31 +36,30 @@ test('as duas listas com grupos fecham o bloco depois dos cartões', () => {
   const cat = corpo('renderCategoria');
   assert.match(cat, /'<\/div>' \+ \(blocoAberto \? FIM_DE_GRUPO : ''\) \+ cabecalhoDeGrupo\(/);
   assert.match(cat, /html \+= '<\/div>' \+ \(blocoAberto \? FIM_DE_GRUPO : ''\);\n  return html;/);
-  // Ninguém mais desenha o cabeçalho sem fechar o bloco.
-  const chamadas = [...fonte.matchAll(/cabecalhoDeGrupo\(/g)].length;
-  assert.equal(chamadas, 3, 'a função e as duas listas');
+  assert.equal([...fonte.matchAll(/cabecalhoDeGrupo\(/g)].length, 3, 'a função e as duas listas');
 });
 
-test('aberto, o bloco tem fundo e borda próprios, e a barra do título continua em cartão', () => {
+test('aberto, o grupo tem moldura sem preenchimento e o topo é um cartão', () => {
   const aberto = regra('.bloco-grupo.aberto');
-  assert.match(aberto, /background:\s*var\(--grupo-fundo\)/);
   assert.match(aberto, /border:\s*1px solid var\(--grupo-borda\)/);
-  assert.match(regra('.bloco-grupo.aberto > .grupo .grupo-botao'), /background:\s*var\(--surface\)/);
+  assert.doesNotMatch(aberto, /background/, 'nada de fundo colorido atrás das opções');
+  const topo = regra('.bloco-grupo.aberto > .grupo-topo');
+  assert.match(topo, /background:\s*var\(--surface\)/);
+  assert.match(topo, /border:\s*1px solid var\(--border\)/);
   for (const escuro of [false, true]) {
     const i = escuro ? css.indexOf(':root', css.indexOf('@media (prefers-color-scheme: dark)')) : css.indexOf(':root');
     const bloco = css.slice(i, css.indexOf('}', i));
-    assert.match(bloco, /--grupo-fundo:\s*#[0-9a-f]{6};/, 'fundo da gaveta no tema ' + (escuro ? 'escuro' : 'claro'));
-    assert.match(bloco, /--grupo-borda:\s*#[0-9a-f]{6};/, 'borda da gaveta no tema ' + (escuro ? 'escuro' : 'claro'));
+    assert.match(bloco, /--grupo-borda:\s*#[0-9a-f]{6};/, 'cor da moldura no tema ' + (escuro ? 'escuro' : 'claro'));
   }
 });
 
-test('os cartões dentro da gaveta mantêm a largura da coluna', () => {
-  // A gaveta sai para os lados o mesmo tanto que tem de borda + respiro.
+test('os cartões dentro da moldura mantêm a largura da coluna', () => {
+  // A moldura sai para os lados o mesmo tanto que tem de borda + respiro.
   const aberto = regra('.bloco-grupo.aberto');
-  assert.match(aberto, /margin-inline:\s*calc\(-1 \* var\(--gaveta\)\)/);
-  assert.match(aberto, /padding:\s*0 calc\(var\(--gaveta\) - 1px\) calc\(var\(--gaveta\) - 1px\)/);
-  // E nunca mais que o respiro lateral da página em cada largura.
-  const gavetas = [...css.matchAll(/\.bloco-grupo\.aberto \{\s*--gaveta:\s*(\d+)px/g)].map((m) => Number(m[1]));
-  assert.deepEqual(gavetas, [11, 8, 7]);
-  assert.ok(gavetas[0] < 18 && gavetas[1] < 14 && gavetas[2] < 12);
+  assert.match(aberto, /margin-inline:\s*calc\(-1 \* var\(--moldura\)\)/);
+  assert.match(aberto, /padding:\s*calc\(var\(--moldura\) - 1px\)/);
+  // E nunca mais que o respiro lateral da página em cada largura (24/18, 14 e 12 px).
+  const molduras = [...css.matchAll(/\.bloco-grupo\.aberto \{\s*--moldura:\s*(\d+)px/g)].map((m) => Number(m[1]));
+  assert.deepEqual(molduras, [9, 7, 6]);
+  assert.ok(molduras[0] < 18 && molduras[1] < 14 && molduras[2] < 12);
 });
