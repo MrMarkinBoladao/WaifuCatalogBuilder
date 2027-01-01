@@ -9,7 +9,7 @@ import { CAMPOS_DO_LOTE_CP, ENTRADAS_DO_LOTE_CP, PAPEIS_DO_LOTE_CP, TIERS_DO_LOT
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
-import { comCasa, normalizarRegrasDaCasa, sorteiosAposDesfazer } from './casa.js';
+import { comCasa, normalizarRegrasDaCasa, sorteiosAposDesfazer, regraDoCatalogo, pesoDoFiltro, sortearMundo, totalDeSorteios, ID_SORTEIO } from './casa.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados, conteudoMeu } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
 import { t, tm, tmExato, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
@@ -127,6 +127,8 @@ const ICONES_SVG = {
   bilhete: '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 6v2M14 11v2M14 16v2"/>',
   linhas: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/>',
   nuvem: '<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 17.8 8a4.75 4.75 0 0 1-.3 10.5z"/>',
+  // Regras da casa (fora do livro): um dado.
+  casa: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 8.6h.01M15.4 8.6h.01M12 12h.01M8.6 15.4h.01M15.4 15.4h.01" stroke-width="2.8"/>',
 };
 
 function svgIcone(nome, classe) {
@@ -201,7 +203,7 @@ let rolagens = {}; // endereço -> posição da rolagem
 let timerRolagem = null;
 
 function abasValidas() {
-  return listaDeAbas().map((a) => a.id).concat(abasDoCaderno().map((a) => a.id));
+  return listaDeAbas().map((a) => a.id).concat(abasDoCaderno().map((a) => a.id), abasForaDoLivro().map((a) => a.id));
 }
 
 function enderecoAtual() {
@@ -657,7 +659,7 @@ function renderAbas() {
   const pct = Math.round((feitas / etapas.length) * 100);
   const botao = (a, marcador, n, caderno) => {
     const ativa = aba === a.id && !busca;
-    return '<button class="aba' + (caderno ? ' caderno' : '') + (marcador === 'ok' ? ' feita' : '') + '" role="tab" data-a="aba" data-id="' + esc(a.id) + '" data-foco="aba:' + esc(a.id) +
+    return '<button class="aba' + (caderno ? ' caderno' : '') + (caderno === 'fora' ? ' fora-do-livro' : '') + (marcador === 'ok' ? ' feita' : '') + '" role="tab" data-a="aba" data-id="' + esc(a.id) + '" data-foco="aba:' + esc(a.id) +
       '" aria-selected="' + (ativa ? 'true' : 'false') + '"' + (ativa ? ' aria-current="step"' : '') + '>' +
       (marcador != null ? '<span class="num-passo" aria-hidden="true">' + (marcador === 'ok' ? svgIcone('ok') : marcador) + '</span>' : '') +
       '<span class="aba-icone">' + svgIcone(a.id) + '</span>' +
@@ -676,6 +678,11 @@ function renderAbas() {
     '<p class="trilha-titulo" aria-hidden="true">' + esc(t('trilha.caderno')) + '</p>' +
     '<div class="abas" role="tablist" aria-label="' + esc(t('aba.caderno')) + '">' +
     abasDoCaderno().map((a) => botao(a, null, a.n, true)).join('') +
+    '</div>' +
+    '<span class="divisor-abas" aria-hidden="true"></span>' +
+    '<p class="trilha-titulo" aria-hidden="true">' + esc(t('trilha.foraDoLivro')) + '</p>' +
+    '<div class="abas" role="tablist" aria-label="' + esc(t('trilha.foraDoLivro')) + '">' +
+    abasForaDoLivro().map((a) => botao(a, null, a.n, 'fora')).join('') +
     '</div>' +
     '</nav>'
   );
@@ -5044,13 +5051,401 @@ function valorDaLinhaCompanion(l) {
 }
 
 // ---------------------------------------------------------------------------
+// Regras da casa (fora do livro): a aba própria, o sorteio do mundo, as regras prontas com o seletor de bônus e as
+// regras do autor. As contas ficam em fonte/casa.js; aqui só a tela. Nada desta seção mexe numa opção do livro.
+
+const GRUPOS_CASA = ['mundo', 'economia', 'sequito', 'inimigos', 'memoria'];
+
+function catalogoCasa() {
+  return (D && D.casa && D.casa.catalogo) || { regras: [], limites: {} };
+}
+
+function limitesCasa() {
+  return catalogoCasa().limites || {};
+}
+
+const idiomaCasa = () => (idiomaAtual() === 'en' ? 'en' : 'pt');
+const noIdiomaCasa = (par) => (par ? par[idiomaCasa()] || par.pt || '' : '');
+
+function nomeDaRegraCasa(id) {
+  const r = regraDoCatalogo(catalogoCasa(), id);
+  return r ? noIdiomaCasa({ pt: r.pt && r.pt.nome, en: r.en && r.en.nome }) || id : id;
+}
+
+// Estado da casa para mexer dentro do aplicar (sempre um objeto completo) e a volta para a build, normalizado:
+// sem nada ligado, nenhuma regra e nenhum sorteio, a chave some e a build fica como se a casa não existisse.
+function casaDoEstado(e) {
+  const cr = e.regrasDaCasa || {};
+  return {
+    ligado: cr.ligado === true,
+    filtro: { ...(cr.filtro || { drMin: 1, drMax: 10 }) },
+    regras: (cr.regras || []).map((r) => ({ ...r })),
+    sorteios: (cr.sorteios || []).slice(),
+    antes: cr.antes || 0,
+  };
+}
+
+function gravarCasa(e, cr) {
+  const n = normalizarRegrasDaCasa(cr, catalogoCasa());
+  if (n) e.regrasDaCasa = n;
+  else delete e.regrasDaCasa;
+}
+
+const casaLigada = () => !!(E.regrasDaCasa && E.regrasDaCasa.ligado);
+const regrasDaCasaLigadas = () => (casaLigada() ? E.regrasDaCasa.regras : []);
+// As escolhidas, mesmo com a chave desligada (aparecem marcadas e travadas até a chave voltar).
+const regrasDaCasaEscolhidas = () => (E.regrasDaCasa ? E.regrasDaCasa.regras || [] : []);
+
+// Aba fora do livro: fica à parte da criação e do Caderno, sem número de passo e fora do progresso.
+function abasForaDoLivro() {
+  return [{ id: 'casa', rotulo: t('aba.casa'), n: regrasDaCasaLigadas().length }];
+}
+
+// Teto da casa agora. Com a casa ligada vem do motor; sem ela (só para mostrar quanto cada regra daria), a mesma conta.
+function tetoDaCasaAgora() {
+  if (R.casa) return { teto: R.casa.teto || 0, p: R.casa.p || 0, budget: R.casa.budget };
+  const I = Math.max(0, Math.min(10, Math.trunc(Number(R.resumo.intensity) || 0)));
+  const p = (limitesCasa().tetoPorIntensity || [])[I] || 0;
+  const B = E.drx ? null : R.conferencia.budgetInicial;
+  return { teto: B == null ? 0 : Math.floor((p * B) / 100), p, budget: B };
+}
+
+function ganhoDoPeso(oitavos) {
+  const x = tetoDaCasaAgora();
+  return x.budget == null ? 0 : Math.floor((oitavos * x.p * x.budget) / 800);
+}
+
+function rotuloDoPeso(o) {
+  return t('casa.peso.' + o);
+}
+
+function padraoDoCatalogo(r) {
+  const vs = (r && r.versoes) || [];
+  return vs.length ? vs[vs.length - 1].oitavos || 0 : 0;
+}
+
+function versaoAtualDaRegra(r) {
+  const vs = (r && r.versoes) || [];
+  return vs.length ? vs[vs.length - 1].versao : 1;
+}
+
+// A ideia de origem (texto do catálogo, em português) no idioma da tela.
+function origemDaRegraCasa(r) {
+  const s = String((r && r.origem) || '');
+  if (idiomaCasa() !== 'en') return s;
+  return s.replace(/\(desafio do Waifu Catalog Interactive, de ([^)]*)\)$/, '(a Waifu Catalog Interactive challenge, by $1)');
+}
+
+function linkDaOpcaoCasa(id) {
+  if (/^casa\//.test(id)) return esc(nomeDaRegraCasa(id));
+  const op = IX.porId.get(id);
+  if (!op) return esc(id);
+  return '<a class="link-requisito" href="#op-' + esc(id) + '" data-a="ir-requisito" data-id="' + esc(id) + '">' + esc(op.nome) + '</a>';
+}
+
+// Requer / não combina, com link para o cartão oficial quando é opção do livro.
+function condicoesDaRegraCasa(r) {
+  const p = [];
+  for (const g of r.requer || []) p.push(esc(t('casa.requer')) + ' ' + g.map(linkDaOpcaoCasa).join(' ' + esc(t('casa.ou')) + ' '));
+  for (const id of r.requerCasa || []) p.push(esc(t('casa.requer')) + ' ' + linkDaOpcaoCasa(id));
+  const nao = (r.naoCombina || []).concat(r.naoCompra || []);
+  if (nao.length) p.push(esc(t('casa.naoCombina')) + ' ' + nao.map(linkDaOpcaoCasa).join(', '));
+  if ((r.naoCompraCategoria || []).includes('lures')) p.push(esc(t('casa.semLures')));
+  if (r.drMinimo) p.push(esc(t('casa.drMinimo', r.drMinimo)));
+  return p.length ? '<p class="casa-condicoes">' + p.join(' · ') + '</p>' : '';
+}
+
+// O valor do cartão: o bônus nesta build (do motor, quando a regra está ligada; a conta de agora, quando não está).
+function precoDaRegraCasa(r, linha, oitavos) {
+  if (r.penalidade) {
+    const x = tetoDaCasaAgora();
+    const v = x.budget == null ? 0 : Math.min(0, 20 - x.budget);
+    return '<span class="preco casa-preco menos">' + esc(linha ? comSinal(linha.ganho || 0) : comSinal(v)) + '</span>';
+  }
+  const ganho = linha ? linha.ganho || 0 : ganhoDoPeso(oitavos);
+  const sem = !ganho;
+  return '<span class="preco casa-preco' + (sem ? ' zero' : ' mais') + '">' + esc(sem ? t('casa.semBonus') : '+' + fmt(ganho)) + '</span>';
+}
+
+function marcasDaRegraCasa(r, linha) {
+  const m = [];
+  m.push('<span class="marca">' + esc(t('casa.confere.' + (r.confere || 'nao'))) + '</span>');
+  m.push('<span class="marca">' + esc(t('casa.vale.' + (r.vale === 'criacao' ? 'criacao' : 'campanha'))) + '</span>');
+  if (r.ligarDepois) m.push('<span class="marca">' + esc(t('casa.ligarDepois')) + '</span>');
+  if (linha) {
+    if (linha.editado) m.push('<span class="marca nc">' + esc(t('casa.editado', rotuloDoPeso(linha.oitavosPadrao))) + '</span>');
+    if (linha.cortado) m.push('<span class="marca nc">' + esc(t('casa.cortado')) + '</span>');
+    if (linha.metade) m.push('<span class="marca nc">' + esc(t('casa.metade')) + '</span>');
+    if (linha.suspenso || linha.semBonus || linha.depois || linha.desligada) m.push('<span class="marca ' + (linha.suspenso ? 'ni' : 'nc') + '">' + esc(noIdiomaCasa(linha.motivo) || t('casa.semBonus')) + '</span>');
+  }
+  return '<div class="marcas">' + m.join('') + '</div>';
+}
+
+function seletorDePesoCasa(r, linha, oitavos, travado) {
+  if (r.penalidade) return '';
+  const padrao = linha ? linha.oitavosPadrao : r.sorteio ? null : padraoDoCatalogo(r);
+  const ops = (limitesCasa().pesosPermitidos || [0, 1, 2, 4, 8]).map((o) => {
+    const g = ganhoDoPeso(r.sorteio && linha && linha.metade ? o / 2 : o);
+    return '<option value="' + o + '"' + (o === oitavos ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(Math.floor(g)) + ')' : '') + (o === padrao ? ' · ' + t('casa.padrao') : '')) + '</option>';
+  }).join('');
+  return '<label class="campo casa-peso">' + esc(t('casa.bonus')) + '<select data-a="casa-peso" data-id="' + esc(r.id) + '" data-foco="casa-peso:' + esc(r.id) + '"' + (travado ? ' disabled' : '') + '>' + ops + '</select></label>';
+}
+
+function cartaoDaRegraCasa(r) {
+  const tx = r[idiomaCasa()] || r.pt || {};
+  const entrada = regrasDaCasaEscolhidas().find((x) => x.id === r.id);
+  const ligada = !!entrada;
+  const linha = ligada && R.casa ? R.casa.linhas.find((l) => l.id === r.id && !l.desligada) : null;
+  const filtro = (E.regrasDaCasa && E.regrasDaCasa.filtro) || { drMin: 1, drMax: 10 };
+  const doCatalogo = r.sorteio ? pesoDoFiltro(listaDeMundos(), filtro, limitesCasa().sorteio ? limitesCasa() : undefined).oitavos : padraoDoCatalogo(r);
+  const oitavos = linha ? linha.oitavos : entrada && entrada.oitavos != null ? entrada.oitavos : doCatalogo;
+  const encerrado = !!E.chargenEncerrado;
+  // Com a chave desligada tudo fica travado. Depois do chargen só se ligam as regras que não dão bônus na hora
+  // (ligarDepois); desligar continua livre.
+  const travada = !casaLigada() || (encerrado && !ligada && !r.ligarDepois);
+  return (
+    '<article class="opcao alternavel casa-regra' + (ligada ? ' sel estado-comprada' : ' estado-disponivel') + '" id="casa-' + esc(r.id.replace(/^casa\//, '')) + '">' +
+    '<div class="opcao-cabeca"><label class="check grande"><input type="checkbox" data-a="casa-regra" data-id="' + esc(r.id) + '" data-foco="casa-regra:' + esc(r.id) + '"' + (ligada ? ' checked' : '') + (travada ? ' disabled' : '') + '> <h3>' + esc(tx.nome || r.id) + '</h3></label>' +
+    precoDaRegraCasa(r, linha, oitavos) + '</div>' +
+    '<p class="casa-resumo-regra">' + esc(tx.resumo || '') + '</p>' +
+    marcasDaRegraCasa(r, linha) +
+    condicoesDaRegraCasa(r) +
+    (ligada ? seletorDePesoCasa(r, linha, oitavos, encerrado || !casaLigada()) : '') +
+    (tx.texto ? '<details class="casa-texto"><summary>' + esc(t('casa.textoNarradora')) + '</summary><p>' + esc(linha ? noIdiomaCasa(linha.texto) : tx.texto) + '</p></details>' : '') +
+    (r.origem ? '<p class="casa-origem">' + esc(t('casa.origem', origemDaRegraCasa(r))) + '</p>' : '') +
+    '</article>'
+  );
+}
+
+function cabecalhoDaCasa(g, regras) {
+  const chave = 'casa:' + g;
+  const fechado = grupoRecolhido(chave);
+  const ligadas = regras.filter((r) => regrasDaCasaEscolhidas().some((x) => x.id === r.id)).length;
+  return '<section class="bloco-grupo ' + (fechado ? 'fechado' : 'aberto') + '"><div class="grupo-topo"><h2 class="grupo"><button class="grupo-botao" data-a="grupo-alternar" data-id="' + esc(chave) + '" data-foco="grupo:' + esc(chave) + '" aria-expanded="' + (fechado ? 'false' : 'true') + '">' +
+    '<span class="seta" aria-hidden="true">' + (fechado ? '▸' : '▾') + '</span>' + esc(t('casa.grupo.' + g)) +
+    '<span class="grupo-conta">' + esc(t('casa.grupoConta', regras.length)) + (ligadas ? ' · ' + esc(t('casa.grupoLigadas', ligadas)) : '') + '</span></button></h2></div>';
+}
+
+// Sorteio do mundo inicial: filtro de DR, prévia do bônus, o botão e a lista dos sorteios (que o Desfazer não apaga).
+function painelDoSorteioCasa() {
+  const cr = E.regrasDaCasa || {};
+  const filtro = cr.filtro || { drMin: 1, drMax: 10 };
+  const lim = limitesCasa();
+  const pf = pesoDoFiltro(listaDeMundos(), filtro, lim.sorteio ? lim : undefined);
+  const contaNoBonus = regrasDaCasaLigadas().some((x) => x.id === ID_SORTEIO);
+  const n = totalDeSorteios(E.regrasDaCasa);
+  const sel = (k, v) => '<select data-a="casa-filtro" data-k="' + k + '" data-foco="casa-filtro:' + k + '"' + (casaLigada() && !E.chargenEncerrado ? '' : ' disabled') + '>' +
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((d) => '<option value="' + d + '"' + (d === v ? ' selected' : '') + '>' + d + '</option>').join('') + '</select>';
+  let previa;
+  if (!pf.mundos) previa = t('casa.sorteio.nenhum');
+  else if (!contaNoBonus) previa = t('casa.sorteio.semRegra', pf.mundos);
+  else if (!pf.oitavos) previa = t('casa.sorteio.semBonus', pf.mundos);
+  else {
+    const o = n >= 2 ? 0 : n === 1 ? pf.oitavos / 2 : pf.oitavos;
+    previa = o ? t('casa.sorteio.comBonus', pf.mundos, rotuloDoPeso(o), fmt(ganhoDoPeso(o))) : t('casa.sorteio.terceiro', pf.mundos);
+  }
+  const lista = (cr.sorteios || []).map((s, k) => '<li' + (k === cr.sorteios.length - 1 ? ' class="ultimo"' : '') + '>' +
+    esc(t('casa.sorteio.item', (cr.antes || 0) + k + 1, s.mundo + (s.condicao ? ' [' + s.condicao + ']' : ''), s.dr, s.drMin, s.drMax)) + '</li>').join('');
+  const podeSortear = casaLigada() && !E.chargenEncerrado && pf.mundos > 0;
+  return '<div class="painel-bloco casa-sorteio"><h3>' + svgIcone('casa') + esc(t('casa.sorteio.titulo')) + '</h3>' +
+    '<p class="dica">' + esc(t('casa.sorteio.dica')) + '</p>' +
+    '<div class="controles"><label class="campo">' + esc(t('casa.sorteio.drMin')) + sel('drMin', filtro.drMin) + '</label>' +
+    '<label class="campo">' + esc(t('casa.sorteio.drMax')) + sel('drMax', filtro.drMax) + '</label></div>' +
+    '<p class="casa-previa">' + esc(previa) + '</p>' +
+    '<div class="linha-botoes"><button class="btn primario" data-a="casa-sortear" data-foco="casa-sortear"' + (podeSortear ? '' : ' disabled') + '>' + svgIcone('casa') + esc(t('casa.sorteio.botao')) + '</button></div>' +
+    (E.chargenEncerrado ? '<p class="dica">' + esc(t('casa.sorteio.encerrado')) + '</p>' : '') +
+    '<p class="casa-mundo-atual">' + esc(t('casa.sorteio.atual', (E.mundo || '—') + (E.condicao ? ' [' + E.condicao + ']' : ''), E.drx ? 'X' : E.dr || 1)) + '</p>' +
+    (lista ? '<p class="casa-lista-titulo">' + esc(t('casa.sorteio.lista')) + '</p><ul class="casa-historico">' + lista + '</ul>' : '') +
+    '</div>';
+}
+
+// Regras do autor: nome, texto para a narradora, quando vale e o bônus (nenhum, ⅛, ¼ ou ½).
+function painelDasRegrasProprias() {
+  const lim = limitesCasa();
+  const proprias = regrasDaCasaEscolhidas().filter((r) => r.propria);
+  const linhas = R.casa ? R.casa.linhas.filter((l) => l.propria && !l.desligada) : [];
+  const travado = !casaLigada();
+  const encerrado = !!E.chargenEncerrado;
+  let h = '<div class="painel-bloco casa-proprias"><h3>' + esc(t('casa.proprias.titulo')) + '</h3>' +
+    '<p class="dica">' + esc(t('casa.proprias.dica')) + '</p>' +
+    '<details class="regras"><summary>' + esc(t('casa.proprias.comoPesar')) + '</summary><ul>' +
+    [0, 1, 2, 4].map((o) => '<li><b>' + esc(rotuloDoPeso(o)) + ':</b> ' + esc(t('casa.proprias.guia.' + o)) + '</li>').join('') +
+    '<li>' + esc(t('casa.proprias.guiaLivro')) + '</li></ul></details>';
+  proprias.forEach((r, k) => {
+    const l = linhas[k];
+    const status = !l ? '' : l.suspenso || l.semBonus || l.depois ? noIdiomaCasa(l.motivo) : l.ganho ? t('casa.proprias.rende', fmt(l.ganho)) : t('casa.semBonus');
+    const pesos = (lim.pesosRegraPropria || [0, 1, 2, 4]).map((o) => '<option value="' + o + '"' + (o === (r.oitavos || 0) ? ' selected' : '') + '>' + esc(rotuloDoPeso(o) + (o ? ' (+' + fmt(ganhoDoPeso(o)) + ')' : '')) + '</option>').join('');
+    h += '<article class="opcao casa-propria"><div class="formulario">' +
+      '<label class="campo">' + esc(t('casa.proprias.nome')) + '<input type="text" maxlength="' + (lim.nomeMax || 80) + '" data-a="casa-propria" data-k="nome" data-i="' + k + '" data-foco="casa-propria:nome:' + k + '" value="' + esc(r.nome || '') + '"' + (travado ? ' disabled' : '') + '></label>' +
+      '<label class="campo">' + esc(t('casa.proprias.texto')) + '<textarea maxlength="' + (lim.textoMax || 600) + '" data-a="casa-propria" data-k="texto" data-i="' + k + '" data-foco="casa-propria:texto:' + k + '"' + (travado ? ' disabled' : '') + '>' + esc(r.texto || '') + '</textarea></label>' +
+      '<div class="controles"><label class="campo">' + esc(t('casa.proprias.vale')) + '<select data-a="casa-propria" data-k="vale" data-i="' + k + '" data-foco="casa-propria:vale:' + k + '"' + (travado || encerrado ? ' disabled' : '') + '>' +
+      ['campanha', 'criacao'].map((v) => '<option value="' + v + '"' + (r.vale === v ? ' selected' : '') + '>' + esc(t('casa.proprias.vale.' + v)) + '</option>').join('') + '</select></label>' +
+      '<label class="campo">' + esc(t('casa.bonus')) + '<select data-a="casa-propria" data-k="oitavos" data-i="' + k + '" data-foco="casa-propria:oitavos:' + k + '"' + (travado || encerrado || r.vale === 'criacao' ? ' disabled' : '') + '>' + pesos + '</select></label></div>' +
+      (r.vale === 'criacao' ? '<p class="dica">' + esc(t('casa.proprias.criacaoSemBonus')) + '</p>' : '') +
+      '<div class="marcas"><span class="marca">' + esc(t('casa.proprias.naoConfere')) + '</span>' + (status ? '<span class="marca' + (l && l.ganho ? '' : ' nc') + '">' + esc(status) + '</span>' : '') + '</div>' +
+      '<div class="linha-botoes"><button class="btn perigo-suave mini" data-a="casa-propria-remover" data-i="' + k + '" data-foco="casa-propria-remover:' + k + '"' + (travado ? ' disabled' : '') + '>' + svgIcone('lixeira') + esc(t('casa.proprias.remover')) + '</button></div>' +
+      '</div></article>';
+  });
+  const cheio = proprias.length >= (lim.regrasProprias || 10);
+  h += '<div class="linha-botoes"><button class="btn" data-a="casa-propria-nova" data-foco="casa-propria-nova"' + (travado || cheio ? ' disabled' : '') + '>' + svgIcone('mais') + esc(t('casa.proprias.nova')) + '</button></div>' +
+    (cheio ? '<p class="dica">' + esc(t('casa.proprias.limite', lim.regrasProprias || 10)) + '</p>' : '') + '</div>';
+  return h;
+}
+
+function renderCasa() {
+  const cs = R.casa;
+  const x = tetoDaCasaAgora();
+  let h = '<div class="painel-bloco casa-topo"><h2>' + svgIcone('casa') + esc(t('casa.titulo')) + '</h2>' +
+    '<p class="faixa bloqueio casa-faixa">' + svgIcone('info') + '<span><b>' + esc(t('casa.faixaTitulo')) + '</b> ' + esc(t('casa.faixa')) + '</span></p>' +
+    '<label class="check grande"><input type="checkbox" data-a="casa-ligar" data-foco="casa-ligar"' + (casaLigada() ? ' checked' : '') + '> <b>' + esc(t('casa.chave')) + '</b></label>' +
+    '<p class="dica">' + esc(t(casaLigada() ? 'casa.chaveLigada' : 'casa.chaveDesligada')) + '</p>';
+  if (casaLigada()) {
+    const emUso = cs ? cs.emUso || 0 : 0;
+    h += '<p class="casa-numeros numero">' + esc(x.budget == null ? t('casa.tetoDrx') : t('casa.teto', fmt(x.teto), x.p, fmt(x.budget))) +
+      (x.teto ? ' · ' + esc(t('casa.emUso', fmt(emUso), fmt(Math.max(0, x.teto - emUso)))) : '') + '</p>';
+    if (cs && cs.suspensao) h += '<p class="dica">' + esc(noIdiomaCasa(cs.suspensao)) + '</p>';
+    if (cs && cs.avisos.length) {
+      const cls = { ERRO: 'ERRO', AVISO: '' };
+      h += '<ul class="avisos avisos-casa">' + cs.avisos.map((a) => '<li class="' + (cls[a.etiqueta] || '') + '">' + svgIcone(a.etiqueta === 'ERRO' ? 'alerta' : 'info') + '<div><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(noIdiomaCasa(a)) + '</div></li>').join('') + '</ul>';
+    }
+    if (E.chargenEncerrado) h += '<p class="dica">' + esc(t('casa.depoisDoChargen')) + '</p>';
+  }
+  h += '</div>';
+  h += painelDoSorteioCasa();
+  const regras = catalogoCasa().regras || [];
+  for (const g of GRUPOS_CASA) {
+    const doGrupo = regras.filter((r) => r.grupo === g);
+    if (!doGrupo.length) continue;
+    h += cabecalhoDaCasa(g, doGrupo);
+    if (!grupoRecolhido('casa:' + g)) h += '<div class="opcoes">' + doGrupo.map(cartaoDaRegraCasa).join('') + '</div>';
+    h += FIM_DE_GRUPO;
+  }
+  h += painelDasRegrasProprias();
+  return h;
+}
+
+function sortearMundoDaCasa() {
+  const cr = E.regrasDaCasa;
+  if (!cr || !cr.ligado || E.chargenEncerrado) return;
+  const filtro = cr.filtro || { drMin: 1, drMax: 10 };
+  const s = sortearMundo(listaDeMundos(), filtro);
+  if (!s) return;
+  const conta = cr.regras.some((r) => r.id === ID_SORTEIO);
+  const I = R.casa ? R.casa.intensity : Math.max(0, Math.min(10, Math.trunc(Number(R.resumo.intensity) || 0)));
+  aplicar((e) => {
+    e.mundo = s.mundo;
+    e.condicao = s.condicao;
+    e.dr = s.dr;
+    if (conta) {
+      const c = casaDoEstado(e);
+      c.sorteios.push({ mundo: s.mundo, condicao: s.condicao, dr: s.dr, drMin: filtro.drMin, drMax: filtro.drMax, intensity: I });
+      gravarCasa(e, c);
+    }
+  });
+}
+
+// Índice, na lista de regras da build, da k-ésima regra do autor.
+function indiceDaPropria(cr, k) {
+  let n = -1;
+  for (let j = 0; j < cr.regras.length; j++) if (cr.regras[j].propria && ++n === k) return j;
+  return -1;
+}
+
+function aoMudarCasa(a, el) {
+  const v = el.value;
+  if (a === 'casa-ligar') {
+    aplicar((e) => { const c = casaDoEstado(e); c.ligado = !!el.checked; gravarCasa(e, c); });
+  } else if (a === 'casa-regra') {
+    const id = el.getAttribute('data-id');
+    const r = regraDoCatalogo(catalogoCasa(), id);
+    aplicar((e) => {
+      const c = casaDoEstado(e);
+      const k = c.regras.findIndex((x) => x.id === id);
+      if (el.checked && k < 0 && r) c.regras.push({ id, versao: versaoAtualDaRegra(r) });
+      else if (!el.checked && k >= 0) c.regras.splice(k, 1);
+      gravarCasa(e, c);
+    });
+  } else if (a === 'casa-peso') {
+    const id = el.getAttribute('data-id');
+    const n = parseInt(v, 10);
+    const linha = R.casa ? R.casa.linhas.find((l) => l.id === id && !l.desligada) : null;
+    const padrao = linha ? linha.oitavosPadrao : padraoDoCatalogo(regraDoCatalogo(catalogoCasa(), id));
+    aplicar((e) => {
+      const c = casaDoEstado(e);
+      const x = c.regras.find((y) => y.id === id);
+      if (!x) return;
+      if (n === padrao) delete x.oitavos;
+      else x.oitavos = n;
+      gravarCasa(e, c);
+    });
+  } else if (a === 'casa-filtro') {
+    const k = el.getAttribute('data-k');
+    const n = parseInt(v, 10);
+    aplicar((e) => {
+      const c = casaDoEstado(e);
+      c.filtro = { ...c.filtro, [k]: n };
+      // Mínimo acima do máximo: o outro lado acompanha, em vez de trocar os dois de lugar.
+      if (c.filtro.drMin > c.filtro.drMax) { if (k === 'drMin') c.filtro.drMax = n; else c.filtro.drMin = n; }
+      gravarCasa(e, c);
+    });
+  } else if (a === 'casa-propria') {
+    const k = parseInt(el.getAttribute('data-i'), 10);
+    const campo = el.getAttribute('data-k');
+    aplicar((e) => {
+      const c = casaDoEstado(e);
+      const j = indiceDaPropria(c, k);
+      if (j < 0) return;
+      const r = c.regras[j];
+      if (campo === 'oitavos') r.oitavos = parseInt(v, 10) || 0;
+      else if (campo === 'vale') { r.vale = v === 'criacao' ? 'criacao' : 'campanha'; if (r.vale === 'criacao') r.oitavos = 0; }
+      else if (campo === 'nome' || campo === 'texto') r[campo] = v;
+      gravarCasa(e, c);
+    });
+  } else return false;
+  return true;
+}
+
+function aoClicarCasa(a, el) {
+  if (a === 'casa-sortear') sortearMundoDaCasa();
+  else if (a === 'casa-propria-nova') {
+    aplicar((e) => { const c = casaDoEstado(e); c.regras.push({ propria: true, nome: '', texto: '', vale: 'campanha', oitavos: 0 }); gravarCasa(e, c); });
+  } else if (a === 'casa-propria-remover') {
+    const k = parseInt(el.getAttribute('data-i'), 10);
+    aplicar((e) => { const c = casaDoEstado(e); const j = indiceDaPropria(c, k); if (j >= 0) c.regras.splice(j, 1); gravarCasa(e, c); });
+  } else return false;
+  return true;
+}
+
+// Livro-caixa: a tabela da casa, à parte das do livro.
+function tabelaDaCasa() {
+  const cs = R.casa;
+  let h = '<table class="tabela-casa"><caption>' + esc(t('livro.casa')) + '</caption><thead><tr><th>' + esc(t('livro.opcao')) + '</th><th class="n">' + esc(t('livro.valor')) + '</th><th class="n">' + esc(t('livro.saldo')) + '</th></tr></thead><tbody>';
+  for (const l of cs.linhas) {
+    const g = l.ganho || 0;
+    const nota = l.motivo ? noIdiomaCasa(l.motivo) : l.editado ? t('casa.editado', rotuloDoPeso(l.oitavosPadrao)) : '';
+    h += '<tr><td>' + esc(noIdiomaCasa(l.nome)) + (l.propria ? ' <span class="nota">(' + esc(t('casa.proprias.curto')) + ')</span>' : '') + (nota ? '<span class="nota">' + esc(nota) + '</span>' : '') + '</td>' +
+      '<td class="n' + (g > 0 ? ' positivo' : '') + '">' + esc(g ? comSinal(g) : '0') + '</td><td class="n">' + esc(l.saldo != null ? fmt(l.saldo) : '') + '</td></tr>';
+  }
+  h += '<tr class="sub"><td>' + esc(t('livro.subtotal')) + '</td><td class="n">' + esc(comSinal(cs.total || 0)) + '</td><td></td></tr></tbody></table>';
+  return h;
+}
+
+function avisosDaCasaNoPainel() {
+  const lista = R.casa && R.casa.avisos ? R.casa.avisos : [];
+  if (!lista.length) return '';
+  return '<h3 class="avisos-casa-titulo">' + esc(t('avisos.casa')) + '</h3><ul class="avisos avisos-casa">' +
+    lista.map((a) => '<li class="' + (a.etiqueta === 'ERRO' ? 'ERRO' : '') + '">' + svgIcone(a.etiqueta === 'ERRO' ? 'alerta' : 'info') + '<div><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(noIdiomaCasa(a)) + '</div></li>').join('') + '</ul>';
+}
+
+// ---------------------------------------------------------------------------
 // Cabeçalho da etapa, cartão de saldo e barra do celular
 
 function numerosDoSaldo() {
   const c = R.conferencia;
   // O que dá para gastar é o budget, o empréstimo e os ganhos (capturas, vendas, Missões...). Antes os ganhos eram
   // descontados dos gastos, e uma build que ganhou mais do que gastou mostrava "0 de 1.390 usados".
-  const total = c.budgetInicial + c.emprestimo + c.ganhos;
+  // O bônus (ou a penalidade) das regras da casa entra junto do budget.
+  const total = c.budgetInicial + (c.regrasDaCasa || 0) + c.emprestimo + c.ganhos;
   const gastoLiquido = c.gastos;
   const pctReal = total > 0 ? Math.round((gastoLiquido / total) * 100) : gastoLiquido > 0 ? 100 : 0;
   return {
@@ -5061,7 +5456,7 @@ function numerosDoSaldo() {
     pctReal,
     pct: Math.min(100, pctReal),
     negativo: c.saldoFinal < 0,
-    erros: R.avisos.filter((a) => a.etiqueta === 'ERRO').length,
+    erros: R.avisos.filter((a) => a.etiqueta === 'ERRO').length + (R.casa && R.casa.avisos ? R.casa.avisos.filter((a) => a.etiqueta === 'ERRO').length : 0),
     nc: R.avisos.filter((a) => a.etiqueta === 'NÃO CONFIRMADO').length,
   };
 }
@@ -5127,6 +5522,7 @@ function cartaoDeSaldo() {
     '<dl class="cs-grade">' +
     item(t('topo.budget'), fmt(c.budgetInicial)) +
     item(t('topo.emprestimo'), fmt(c.emprestimo)) +
+    (c.regrasDaCasa != null ? item(t('topo.casa'), comSinal(c.regrasDaCasa), c.regrasDaCasa > 0 ? 'bom' : c.regrasDaCasa < 0 ? 'ruim' : '') : '') +
     item(t('topo.gastos'), (c.gastos > 0 ? '−' : '') + fmt(c.gastos), c.gastos > 0 ? 'ruim' : '') +
     item(t('topo.ganhos'), (c.ganhos > 0 ? '+' : '') + fmt(c.ganhos), c.ganhos > 0 ? 'bom' : '') +
     item(t('topo.intensity'), R.resumo.intensity) +
@@ -5175,9 +5571,10 @@ function renderBarraMovel() {
   return botaoDeEtapa(k > 0 ? etapas[k - 1] : null, 'esquerda', 'cabeca.anterior', 'barra-nav') +
     '<button class="barra-saldo' + (s.negativo ? ' negativo' : '') + '" data-a="abrir-livro" data-foco="abrir-livro" aria-label="' +
     esc(t('saldo.abrir') + '. ' + t('topo.saldo') + ': ' + fmt(s.c.saldoFinal) + '. ' + t('topo.intensity') + ': ' + R.resumo.intensity + '.' +
-      (temImg ? ' ' + t('barra.img') + ': ' + fmt(img.saldo) + '.' : '') + (verba ? ' ' + verba.texto + '.' : '') + (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
+      (temImg ? ' ' + t('barra.img') + ': ' + fmt(img.saldo) + '.' : '') + (s.c.regrasDaCasa != null ? ' ' + t('topo.casa') + ': ' + comSinal(s.c.regrasDaCasa) + '.' : '') + (verba ? ' ' + verba.texto + '.' : '') + (s.erros ? ' ' + t('topo.erros', s.erros) + '.' : '')) + '">' +
     '<span class="bs-linha">' +
     num('bs-saldo', 'moedas', t('topo.saldo'), fmt(s.c.saldoFinal), '<span class="bs-delta" id="barra-delta"></span>') +
+    (s.c.regrasDaCasa != null ? '<span class="bs-casa" title="' + esc(t('topo.casa')) + '">' + esc(t('barra.casa')) + '</span>' : '') +
     num('bs-intensity', 'intensity', t('topo.intensity'), R.resumo.intensity) +
     (temImg ? num('bs-img' + (img.saldo < 0 ? ' negativo' : ''), 'bilhete', t('barra.img'), fmt(img.saldo)) : '') +
     '<span class="bs-abrir" aria-hidden="true">' + svgIcone('caderno') + '</span></span>' +
@@ -5212,6 +5609,7 @@ function renderPrincipal() {
   else if (aba === 'meus') return renderMeus();
   else if (aba === 'pessoas') return renderPessoas();
   else if (aba === 'pvp') return renderPvp();
+  else if (aba === 'casa') return renderCasa();
   else corpo = renderCategoria(aba);
   return corpo + (busca ? '' : navegacaoDePassos());
 }
@@ -5241,6 +5639,7 @@ function renderLivro() {
     corpo += '<table><caption>' + esc(t('livro.intensity')) + '</caption><tbody>';
     for (const l of R.intensity.linhas) corpo += '<tr><td>' + esc(l.nome) + '</td><td class="n">' + esc(comSinal(l.valor)) + '</td></tr>';
     corpo += '<tr class="sub"><td>' + esc(t('livro.conta')) + '</td><td class="n">' + R.intensity.base + ' ' + (R.intensity.soma >= 0 ? '+' : '−') + ' ' + Math.abs(R.intensity.soma) + ' = ' + R.intensity.conta + '</td></tr></tbody></table>';
+    if (R.casa && R.casa.mostrar) corpo += tabelaDaCasa();
     for (const b of R.blocos) {
       // O par do DR X é contractor e não custa nada: fica fora da tabela de Companions (está nos Contractors da conta).
       const linhasB = E.drx && b.categoria === 'companions' ? b.linhas.filter((l) => l.entrada !== 'drx') : b.linhas;
@@ -5269,6 +5668,7 @@ function renderLivro() {
     }
     corpo +=
       '<dl class="conferencia"><dt>' + esc(t('topo.budget')) + '</dt><dd>' + fmt(c.budgetInicial) + '</dd>' +
+      (c.regrasDaCasa != null ? '<dt>' + esc(t('livro.casaConf')) + '</dt><dd>' + esc(comSinal(c.regrasDaCasa)) + '</dd>' : '') +
       '<dt>' + esc(t('topo.emprestimo')) + '</dt><dd>' + fmt(c.emprestimo) + '</dd>' +
       '<dt>' + esc(t('topo.ganhos')) + '</dt><dd>' + (c.ganhos > 0 ? '+' : '') + fmt(c.ganhos) + '</dd>' +
       '<dt>' + esc(t('topo.gastos')) + '</dt><dd>' + (c.gastos > 0 ? '−' : '') + fmt(c.gastos) + '</dd>' +
@@ -5481,10 +5881,11 @@ function renderSalvamentos() {
 }
 
 function renderAvisos() {
-  if (!R.avisos.length) return '<div class="vazio">' + svgIcone('ok', 'ico-grande') + '<p>' + esc(t('avisos.nenhum')) + '</p></div>';
+  const casa = avisosDaCasaNoPainel();
+  if (!R.avisos.length) return casa || '<div class="vazio">' + svgIcone('ok', 'ico-grande') + '<p>' + esc(t('avisos.nenhum')) + '</p></div>';
   const cls = { ERRO: 'ERRO', 'NÃO CONFIRMADO': 'NC', 'NÃO IMPLEMENTADA': 'NI', AVISO: '' };
   const ico = { ERRO: 'alerta', 'NÃO CONFIRMADO': 'info', 'NÃO IMPLEMENTADA': 'info', AVISO: 'info' };
-  return '<ul class="avisos">' + R.avisos.map((a) => '<li class="' + cls[a.etiqueta] + '">' + svgIcone(ico[a.etiqueta] || 'info') + '<div><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(tm(a.texto)) + '</div></li>').join('') + '</ul>';
+  return '<ul class="avisos">' + R.avisos.map((a) => '<li class="' + cls[a.etiqueta] + '">' + svgIcone(ico[a.etiqueta] || 'info') + '<div><b>' + esc(t('etiqueta.' + a.etiqueta)) + '</b> ' + esc(tm(a.texto)) + '</div></li>').join('') + '</ul>' + casa;
 }
 
 // ---------------------------------------------------------------------------
@@ -5730,7 +6131,10 @@ function importarInteractive(texto) {
   if (r.avisos.includes('extra')) textos.push(t('interactive.extra'));
   if (r.fora.length) {
     textos.push(t('interactive.fora', r.fora.length));
-    for (const f of r.fora) textos.push('• ' + f.secao + ': ' + f.texto);
+    const daCasa = r.fora.filter((f) => f.motivo === 'casa');
+    for (const f of r.fora) if (f.motivo !== 'casa') textos.push('• ' + f.secao + ': ' + f.texto);
+    // A seção das regras da casa fica de fora inteira: uma linha só, e elas se ligam de novo na aba delas.
+    if (daCasa.length) textos.push('• ' + t('interactive.foraCasa', daCasa.length));
   }
   mensagemImportacao = { erro: false, textos };
   renderizarTudo();
@@ -5901,6 +6305,7 @@ function aoClicar(ev) {
   const a = el.getAttribute('data-a');
   const id = el.getAttribute('data-id');
   const i = el.hasAttribute('data-i') ? parseInt(el.getAttribute('data-i'), 10) : null;
+  if (/^casa-/.test(a) && aoClicarCasa(a, el)) return;
   switch (a) {
     case 'ir-requisito': ev.preventDefault(); irParaOpcao(id); break;
     case 'ganho-abrir': {
@@ -6530,6 +6935,7 @@ function aoMudar(ev) {
   const id = el.getAttribute('data-id');
   const i = el.hasAttribute('data-i') ? parseInt(el.getAttribute('data-i'), 10) : null;
   const v = el.value;
+  if (/^casa-/.test(a) && aoMudarCasa(a, el)) return;
   switch (a) {
     case 'aparelho-nome': definirNomeDoAparelho(v); renderizarTudo(); break;
     case 'campo': aplicar((e) => { e[el.getAttribute('data-k')] = v.trim(); }); break;

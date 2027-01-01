@@ -1,6 +1,6 @@
 # Waifu Catalog Builder
 
-![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-6a3fd1) ![Tests](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/testes.yml/badge.svg) ![Site](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/site.yml/badge.svg)
+![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-6a3fd1) ![Tests](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/testes.yml/badge.svg) ![Site](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/site.yml/badge.svg)
 
 A build creator and contractor notebook for Waifu Catalog, based on the [Main Sourcebook (Current/unstable ver.)](https://docs.google.com/document/d/1ILzH_MYYTsS40Dx4YnnqbGiFaHiqVRZD-yJBEz4CnEg/edit). You pick options, the app keeps the balance, and it gives you a text of the build to paste into a conversation with an LLM, which turns it into a roleplay prompt. After chargen, the same page keeps track of the story: missions, worlds, loans, swaps and the fate of every retinue member.
 
@@ -11,6 +11,10 @@ The app is a single HTML page. It runs in the browser, works offline once it is 
 ## Source of truth
 
 The only rules reference for this project is the Main Sourcebook linked above. Every option, rule and mechanic comes from it: 330 options in 11 categories, each checked against the document. The one exception is the Specific Waifu Perks, which come from the official *Setting-Specific Supplement*. The Waifu Catalog Interactive is used only for character data (Defense tags) and for importing builds made there, never for rules.
+
+### House rules (off the book)
+
+One part of the app is not from the Main Sourcebook and is not covered by the rule above: the **House rules** tab, in its own group (*Off the book*), after the *After chargen* tabs. It is off by default, and while it is off the app and every build text are exactly as if it did not exist. Its rules are optional rules for your own game. Some are written for this site, a few of them taking their idea from a Waifu Catalog Interactive challenge and rewritten for the Main Sourcebook; others you write yourself. They never change the Sourcebook data in `dados/` or any official option, and the tools that check the data against the book never read them. When a build uses them, they show up apart from the book and marked as house rules: in the Ledger, in the Warnings and in the build texts. Their catalog is in [`casa/`](casa/).
 
 ## Languages
 
@@ -78,6 +82,7 @@ Open `dist/index.html` in a browser. The file works without a network connection
 | --- | --- |
 | [`fonte/`](fonte/) | The app: engine (`motor.js`), text formats (`texto.js`, `build-colar.js`, `interactive.js`), languages (`idiomas.js`), saves, PvP, characters and the interface. |
 | [`dados/`](dados/) | One JSON file per category, the character and world banks in `banco/`, and the document texts and translations in `documento/`. |
+| [`casa/`](casa/) | The house rules catalog (off the book, see [House rules](#house-rules-off-the-book)). Never read by the data tools. |
 | [`docs/`](docs/) | Data schema, build format, special rules and data still to confirm (in Portuguese). |
 | [`ferramentas/`](ferramentas/) | The page builder, the data checker, the document watcher and the importers. |
 | [`testes/`](testes/) | The test suite. |
