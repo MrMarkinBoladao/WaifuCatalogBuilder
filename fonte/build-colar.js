@@ -4,6 +4,7 @@
 // Os nomes de opção são os do documento (em inglês), como no Interactive.
 
 import { rotuloTierGanho, rotuloDeTiers } from './motor.js';
+import { linhasDaCasaColar } from './casa.js';
 
 const SECAO = {
   origens: 'Origin',
@@ -435,6 +436,9 @@ export function gerarBuildColar(r, opcoes = {}) {
   const mesesNoSalario = rs.salario && rs.salario.mesesFechados > 0 ? rs.salario.mesesFechados : 0;
   if (rs.chargenEncerrado) out.push('Chargen finished' + (rs.passaram180Dias && mesesNoSalario < 6 ? ', 180+ days have passed' : ''));
   if (rs.emprestimo > 0) out.push('Loan +' + rs.emprestimo + ' [' + (c.budgetInicial + rs.emprestimo) + ']');
+  // Regras da casa (fora do livro, fonte/casa.js): seção à parte, sem linha em branco dentro; os colchetes seguem
+  // o saldo com o bônus (as linhas de baixo já o incluem).
+  if (r.casa && r.casa.mostrar) out.push(...linhasDaCasaColar(r.casa, TR.en, c.budgetInicial + rs.emprestimo));
   out.push('');
   out.push('Intensity [' + rs.intensity + ']');
   // O DR X troca a base da Intensity (1) por 6; sem esta linha as opções não somam o número do cabeçalho.

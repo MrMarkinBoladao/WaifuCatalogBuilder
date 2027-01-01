@@ -3,11 +3,12 @@
 import { BLOCOS, VERSAO_BUILDER, calcular, indexarDados, normalizarNome, estadoVazio, normalizarTier, PREFIXO_MISSAO, PREFIXO_PVP, chaveDeCompanionGanha } from './motor.js';
 import { TAGS_PERSONAGEM, siglaDaTag } from './personagens.js';
 import { tmEn, nomeDeLutaEn, definirTraducaoDeDados, semTraducaoDeDados } from './idiomas.js';
+import { linhasDaCasaNoTexto, lerBlocoDaCasa, traduzirLinhaDaCasa, normalizarRegrasDaCasa } from './casa.js';
 
 export const FORMATO = 'wcb/1';
 
 const TITULOS_BLOCO = [
-  'Resumo', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
+  'Resumo', 'Regras da casa', 'Intensity', 'Origin', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Sanctuaries & Strongholds', 'Talents', 'Defenses', 'Other Perks', 'Company Services',
   'Partner Origin', 'Team', 'Companions', 'Waifu Perks', 'Mission Rewards', 'PvP Rewards', 'Loans', 'Specific credit modifiers', 'Intensity Buybacks', 'Mundos visitados', 'Pessoas e tags', 'PvP', 'Conferência', 'Avisos',
 ];
@@ -292,6 +293,8 @@ function renderizarEmPortugues(r, dados) {
     if (cheias.length) out.push('Tempest, quem usa: ' + cheias.join(' | '));
   }
   out.push('');
+  // Regras da casa (fora do livro, fonte/casa.js): só quando a build tem regra da casa ligada.
+  out.push(...linhasDaCasaNoTexto(r.casa));
   out.push('## Intensity');
   for (const l of r.intensity.linhas) out.push('- ' + l.nome + ' | valor ' + sinalTxt(l.valor));
   out.push('Soma das cláusulas: ' + sinalTxt(r.intensity.soma));
@@ -363,6 +366,7 @@ function renderizarEmPortugues(r, dados) {
   const c = r.conferencia;
   out.push('## Conferência');
   out.push('Budget inicial: ' + c.budgetInicial);
+  if (c.regrasDaCasa != null) out.push('Regras da casa: ' + c.regrasDaCasa);
   out.push('Empréstimo: ' + c.emprestimo);
   out.push('Ganhos: ' + c.ganhos);
   out.push('Gastos: ' + c.gastos);
@@ -469,6 +473,11 @@ export function importarTexto(texto, dados) {
   }
   const estado = estadoVazio();
   estado.desconhecidas = [];
+  // Regras da casa (fora do livro): só a entrada volta; o resto é recalculado.
+  if (blocos.has('Regras da casa')) {
+    const cr = normalizarRegrasDaCasa(lerBlocoDaCasa(blocos.get('Regras da casa')), dados.casa && dados.casa.catalogo);
+    if (cr) estado.regrasDaCasa = cr;
+  }
 
   // Resumo
   for (const l of blocos.get('Resumo') || []) {
@@ -941,14 +950,14 @@ function secaoSemAvisos(linhas) {
 // (ver docs/formato-da-build.md). A tradução é linha a linha, pela estrutura do formato, e tem volta para tudo o que
 // a importação lê.
 
-const TXEN_BLOCOS = { Resumo: 'Summary', 'Mundos visitados': 'Visited worlds', 'Pessoas e tags': 'People and tags', 'Conferência': 'Check', Avisos: 'Warnings' };
+const TXEN_BLOCOS = { Resumo: 'Summary', 'Regras da casa': 'House rules', 'Mundos visitados': 'Visited worlds', 'Pessoas e tags': 'People and tags', 'Conferência': 'Check', Avisos: 'Warnings' };
 const TXEN_CHAVES = {
   Formato: 'Format', Documento: 'Document', 'Mundo inicial': 'Starting world', 'DR do mundo': 'World DR', 'Budget inicial': 'Starting budget',
   'Empréstimo na criação': 'Chargen loan', 'Nome do empréstimo na criação': 'Chargen loan name', 'Limite de empréstimo': 'Loan limit', 'Verbas do DR X': 'DR X budgets', 'Verbas perdidas': 'Forfeited budgets',
   'Arquétipos da origem': 'Origin archetypes', 'Tier do contractor': 'Contractor tier', 'Tier atual do contractor': 'Contractor current tier', 'DR X, 7 dias': 'DR X, 7 days', 'Ordem dos contractors': 'Contractor order', '180 dias como contractor': '180 days as contractor', 'Meses de contrato': 'Contract months', 'Salário pago (USD)': 'Salary paid (USD)', 'Bônus de captura (USD)': 'Capture bonus (USD)', 'Tempest, quem usa': 'Tempest, wearing',
   'Soma das cláusulas': 'Sum of clauses', Conta: 'Total', 'Saldo devedor': 'Amount owed', 'Limite de empréstimo atual': 'Current loan limit', 'Mundo atual': 'Current world',
   'Contractor no séquito': 'Contractor in retinue', 'Fora da luta': 'Out of the fight', 'Tier efetivo': 'Effective tier', 'Diário de PvP': 'PvP log',
-  'Empréstimo': 'Loan', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
+  'Empréstimo': 'Loan', 'Regras da casa': 'House rules', Ganhos: 'Gained', Gastos: 'Spent', 'Saldo final': 'Final balance', 'Dívida': 'Debt', 'IMG gastos': 'IMG spent', 'IMG ganhos': 'IMG gained', 'IMG saldo': 'IMG balance',
   'Capturas em andamento': 'Captures in progress', 'Previsto das capturas': 'Expected from captures', 'IMG previsto das capturas': 'IMG expected from captures',
 };
 // Valor de uma chave que também muda de língua.
@@ -1122,6 +1131,7 @@ export function traduzirTextoDaBuild(texto, para, extra = {}) {
       continue;
     }
     if (!bloco || l.trim() === '' || l === 'WAIFU CATALOG BUILD') { out.push(bloco ? l : (/^[^:]+:/.test(l) ? txenChave(l, d, bloco) : l)); continue; }
+    if (bloco === 'Regras da casa') { out.push(traduzirLinhaDaCasa(l, para)); continue; }
     if (bloco === 'Avisos') {
       if (l === '- nenhum' || l === '- none') { out.push(para === 'en' ? '- none' : '- nenhum'); continue; }
       const ma = /^- \[([^\]]+)\] (.*)$/.exec(l);

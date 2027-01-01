@@ -9,6 +9,7 @@ import { CAMPOS_DO_LOTE_CP, ENTRADAS_DO_LOTE_CP, PAPEIS_DO_LOTE_CP, TIERS_DO_LOT
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
+import { comCasa, normalizarRegrasDaCasa, sorteiosAposDesfazer } from './casa.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados, conteudoMeu } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
 import { t, tm, tmExato, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
@@ -286,6 +287,10 @@ function normalizarEstado(e) {
   out.emprestimo = Math.max(0, Math.trunc(Number(out.emprestimo) || 0));
   out.emprestimoNome = typeof out.emprestimoNome === 'string' ? out.emprestimoNome : '';
   out.compras = migrarCompraPelaLista(migrarTalentSharing(migrarTemplateStacking(out.compras)), D ? idsCompradosPelaLista(D) : null);
+  // Regras da casa (fora do livro): só o que os limites do catálogo deixam; sem nada, o campo some (build igual à de antes).
+  const casa = normalizarRegrasDaCasa(out.regrasDaCasa, D && D.casa ? D.casa.catalogo : null);
+  if (casa) out.regrasDaCasa = casa;
+  else delete out.regrasDaCasa;
   return out;
 }
 
@@ -458,10 +463,18 @@ function aplicar(mutador) {
   renderizarTudo();
 }
 
+// Desfazer e Refazer não apagam os sorteios do mundo (regras da casa) da mesma build: a lista só cresce.
+function manterSorteios(atual, restaurado) {
+  const m = sorteiosAposDesfazer(atual.regrasDaCasa, restaurado.regrasDaCasa);
+  if (!m) return restaurado;
+  const cr = restaurado.regrasDaCasa || { ligado: true, regras: [] };
+  return normalizarEstado({ ...restaurado, regrasDaCasa: { ...cr, sorteios: m.sorteios, antes: m.antes } });
+}
+
 function desfazer() {
   if (!hist.passado.length) return;
   hist.futuro.push(JSON.stringify(E));
-  E = normalizarEstado(JSON.parse(hist.passado.pop()));
+  E = manterSorteios(E, normalizarEstado(JSON.parse(hist.passado.pop())));
   recalcular();
   guardarRascunho();
   renderizarTudo();
@@ -469,7 +482,7 @@ function desfazer() {
 function refazer() {
   if (!hist.futuro.length) return;
   hist.passado.push(JSON.stringify(E));
-  E = normalizarEstado(JSON.parse(hist.futuro.pop()));
+  E = manterSorteios(E, normalizarEstado(JSON.parse(hist.futuro.pop())));
   recalcular();
   guardarRascunho();
   renderizarTudo();
@@ -7665,6 +7678,10 @@ export function iniciar(documento) {
   doc = documento;
   const bruto = $('#dados').textContent;
   D = JSON.parse(bruto);
+  // Regras da casa (fora do livro): catálogo à parte, no <script id="casa">. Sem ele, a casa fica com catálogo vazio.
+  let catalogoCasa = null;
+  try { const el = $('#casa'); catalogoCasa = el ? JSON.parse(el.textContent) : null; } catch (e) { catalogoCasa = null; }
+  D = comCasa(D, catalogoCasa);
   definirTraducaoDeDados((D.documento || {}).traducaoEn);
   IX = indexarDados(D);
   IX.titulos = new Map(BLOCOS.map((b) => [b.categoria, b.titulo]));

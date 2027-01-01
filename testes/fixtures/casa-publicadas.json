@@ -1,0 +1,152 @@
+{
+  "limites": {
+    "versao": 1,
+    "tetoPorIntensity": [
+      0,
+      40,
+      40,
+      28,
+      22,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18
+    ]
+  },
+  "regras": [
+    {
+      "id": "casa/mundo-sorteado",
+      "versao": 1,
+      "oitavos": 0,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/frog-in-a-well",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": [
+        "soOMundoInicial"
+      ]
+    },
+    {
+      "id": "casa/power-trip",
+      "versao": 1,
+      "oitavos": 8,
+      "oitavosCom": {},
+      "checagens": [
+        "semVenda",
+        "soSubjectsDepois"
+      ]
+    },
+    {
+      "id": "casa/two-dime",
+      "versao": 1,
+      "oitavos": 0,
+      "oitavosCom": {},
+      "checagens": [
+        "semEmprestimoNaCriacao"
+      ]
+    },
+    {
+      "id": "casa/small-team",
+      "versao": 1,
+      "oitavos": 4,
+      "oitavosCom": {},
+      "checagens": [
+        "sequitoMax5"
+      ]
+    },
+    {
+      "id": "casa/freedom-anomaly",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/wild-girlfriend-appeared",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/waifu-manager",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": [
+        "tierOrigemAte4"
+      ]
+    },
+    {
+      "id": "casa/natural-progression",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/rebellious-brats",
+      "versao": 1,
+      "oitavos": 0,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/worthy-opponent",
+      "versao": 1,
+      "oitavos": 4,
+      "oitavosCom": {
+        "casa/frog-in-a-well": 2
+      },
+      "checagens": []
+    },
+    {
+      "id": "casa/time-bomb-situation",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/insider-information",
+      "versao": 1,
+      "oitavos": 1,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/eternal-rivalry",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/angry-kaiju",
+      "versao": 1,
+      "oitavos": 2,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/lost-goods",
+      "versao": 1,
+      "oitavos": 1,
+      "oitavosCom": {},
+      "checagens": []
+    },
+    {
+      "id": "casa/forgetful-hopper",
+      "versao": 1,
+      "oitavos": 1,
+      "oitavosCom": {},
+      "checagens": []
+    }
+  ]
+}

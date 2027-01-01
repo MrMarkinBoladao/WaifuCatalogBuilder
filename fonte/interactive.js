@@ -4,6 +4,7 @@
 // volta numa lista de "não trazidas", para a pessoa refazer à mão. Preços, descontos e saldos não são copiados:
 // o Builder recalcula tudo pelas regras do Sourcebook.
 import { estadoVazio, normalizarNome, acharWaifuPerk, waifuPerkCombina, chaveWaifuPerk } from './motor.js';
+import { TITULO_CASA_COLAR } from './casa.js';
 
 const CABECALHOS_INTERACTIVE = new Set(['Patron', 'Challenges', 'Orbs', 'Mode', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Rides', 'Home Perks', 'Talents', 'Defenses', 'Misc Perks', 'Generic Waifu Perks', 'Waifu Perks']);
@@ -202,9 +203,14 @@ export function importarDoInteractive(texto, dados) {
     estado.compras.push(c);
   };
   const linhas = String(texto || '').replace(/\r\n?/g, '\n').replace(/ /g, ' ').split('\n');
+  let naCasa = false; // seção "House rules (not from the Main Sourcebook)" da build de colar do Builder
   for (const bruta of linhas) {
     const t = bruta.trim();
-    if (!t) { if (modo !== 'missoes') { modo = null; secao = null; } continue; }
+    if (!t) { naCasa = false; if (modo !== 'missoes') { modo = null; secao = null; } continue; }
+    // Regras da casa (fora do livro): a seção inteira fica de fora, antes de qualquer outra leitura, para que o
+    // texto de uma regra nunca vire linha oficial. Elas voltam pelo texto completo, por um save ou pelo código.
+    if (t === TITULO_CASA_COLAR) { naCasa = true; fora.push({ secao: 'House rules', texto: t, motivo: 'casa' }); continue; }
+    if (naCasa) { fora.push({ secao: 'House rules', texto: t, motivo: 'casa' }); continue; }
     let m;
     if ((m = t.match(RX_INT.mundo))) {
       const mc = m[1].match(/^(.*?)\s*\[(.*)\]\s*$/);

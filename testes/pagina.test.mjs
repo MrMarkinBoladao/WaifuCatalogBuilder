@@ -54,7 +54,7 @@ test('o JSON da página não quebra o <script> mesmo com "<" e separadores de li
   assert.ok(m, 'bloco de dados presente');
   const lido = JSON.parse(m[1]);
   assert.equal(lido.categorias.talents.opcoes[0].resumo, 'abre </script><b> e separador   e  ');
-  assert.equal((html.match(/<\/script>/g) || []).length, 2, 'só os dois </script> da própria página');
+  assert.equal((html.match(/<\/script>/g) || []).length, 3, 'só os três </script> da própria página (dados, casa e o código)');
 });
 
 test('a montagem recusa nome repetido entre módulos', () => {
