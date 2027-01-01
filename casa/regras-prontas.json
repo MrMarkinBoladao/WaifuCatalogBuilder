@@ -60,12 +60,12 @@
       "origem": "Good Luck Smiles on the Daring (desafio do Waifu Catalog Interactive, de Kingcarlos)",
       "pt": {
         "nome": "Mundo sorteado",
-        "resumo": "O Builder sorteia o mundo inicial. Bônus de 25% da base do bônus com 3 DRs ou mais no filtro, ou 50% com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
+        "resumo": "O Builder sorteia o mundo inicial. Vale 25% da base do bônus com 3 DRs ou mais no filtro, ou 50% com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
         "texto": "O mundo inicial deste contractor não foi escolhido: o Builder o sorteou entre os mundos de DR {drMin} a {drMax} da lista oficial de World Ratings ({n}: {lista}). O contractor começa nele, na condição sorteada; na campanha, esta regra não muda mais nada."
       },
       "en": {
         "nome": "Random starting world",
-        "resumo": "The Builder draws the starting world. Bonus of 25% of the bonus base with 3 or more DRs in the filter, or 50% with one DR of 3 or less and one of 8 or more; the 2nd draw is worth half and the 3rd nothing.",
+        "resumo": "The Builder draws the starting world. Worth 25% of the bonus base with 3 or more DRs in the filter, or 50% with one DR of 3 or less and one of 8 or more; the 2nd draw is worth half and the 3rd nothing.",
         "texto": "This contractor's starting world was not chosen: the Builder drew it among the DR {drMin} to {drMax} worlds of the official World Ratings list ({n}: {lista}). The contractor starts there, in the drawn condition; during the campaign this rule changes nothing else."
       },
       "versoes": [
