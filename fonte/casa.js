@@ -298,7 +298,7 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
     // Com o chargen aberto, vale a versão atual do site; encerrado, a guardada (a da foto).
     const v = ctx.chargenEncerrado ? versaoDaRegra(r, e.versao) : ultimaVersao(r);
     const linha = {
-      chave: r.id, id: r.id, grupo: r.grupo, nome: { pt: nomeNoIdioma(r, 'pt'), en: nomeNoIdioma(r, 'en') }, vale: r.vale, confere: r.confere,
+      chave: r.id, id: r.id, grupo: r.grupo, nome: { pt: nomeNoIdioma(r, 'pt'), en: nomeNoIdioma(r, 'en') }, desafio: r.desafio || null, vale: r.vale, confere: r.confere,
       conferida: r.confere === 'sim', ligarDepois: !!r.ligarDepois, penalidade: !!r.penalidade, sorteio: !!r.sorteio,
       versao: v ? v.versao : e.versao, texto: { pt: (r.pt || {}).texto || '', en: (r.en || {}).texto || '' }, falhas: [],
     };
@@ -542,17 +542,18 @@ export function traduzirLinhaDaCasa(l, para) {
 
 export function linhasDaCasaColar(casa, en, saldoInicial) {
   if (!casa || !casa.mostrar) return [];
-  const L = en ? 'en' : 'pt';
   // Igual ao bloco Challenges do BuildFix (aplicarChallenges): uma linha em branco depois do Starting budget, o título
   // e uma linha por regra. Com bônus: "Nome (challenge bonus: P% of B) +V [saldo]"; sem bônus: "Nome free [saldo]".
-  // A penalidade do Two Dime sai como um custo: "Two Dime -190 [20]".
+  // A penalidade do Two Dime sai como um custo: "Two Dime -190 [20]". O nome é o original, em inglês, do desafio do
+  // Interactive de que a regra veio (o Mundo sorteado sai "Good Luck Smiles on the Daring"), nos dois idiomas; a
+  // regra do autor sai com o nome que ele escreveu.
   const out = ['', TITULO_CASA_COLAR];
   const fmt = (n) => String(Math.round(n * 100) / 100);
   let saldo = saldoInicial;
   for (const l of casa.linhas) {
     const g = l.ganho || 0;
     saldo += g;
-    const nome = limpa(l.nome[L]);
+    const nome = limpa(l.desafio || l.nome.en);
     if (g > 0) out.push(nome + ' (challenge bonus: ' + fmt(l.metade ? l.pct / 2 : l.pct) + '% of ' + fmt(l.baseDoGanho != null ? l.baseDoGanho : casa.baseValor) + ') +' + g + ' [' + saldo + ']');
     else if (g < 0) out.push(nome + ' -' + -g + ' [' + saldo + ']');
     else out.push(nome + ' free [' + saldo + ']');
@@ -581,7 +582,7 @@ export function lerCasaDoColar(linhas, catalogo, ctx = {}) {
     if (!bate.length || padroes.some((p) => bate.includes(p))) return null;
     return bate[0];
   };
-  const doCatalogo = (nome) => cat.regras.find((x) => [x.pt && x.pt.nome, x.en && x.en.nome].some((n) => n && normalizarNome(n) === normalizarNome(nome)));
+  const doCatalogo = (nome) => cat.regras.find((x) => [x.desafio, x.pt && x.pt.nome, x.en && x.en.nome].some((n) => n && normalizarNome(n) === normalizarNome(nome)));
   const naoLidas = [];
   for (const bruta of linhas || []) {
     const t = String(bruta).trim();

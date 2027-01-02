@@ -31,7 +31,7 @@ As quatro primeiras linhas, nesta ordem:
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.2.5
+Builder: 1.2.6
 ```
 
 - `Formato` diz a versão deste documento. Mudança que quebra a leitura sobe o número (`wcb/2`); acréscimo de campo opcional não sobe. O Builder abre `wcb/1` e recusa outra versão, dizendo qual.
@@ -451,7 +451,7 @@ Intensity 2, mundo DR 3, Drop-In, dois Talents, um perk e duas companions compra
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.2.5
+Builder: 1.2.6
 
 ## Resumo
 Contractor: Aiko Exemplo
@@ -505,7 +505,7 @@ Intensity 4, mundo DR 7, Possess, binding Mystic Tattoo com uma expansão, brind
 WAIFU CATALOG BUILD
 Formato: wcb/1
 Documento: Main Sourcebook (Current_unstable ver.), export de 2026-11-20
-Builder: 1.2.5
+Builder: 1.2.6
 
 ## Resumo
 Contractor: Kenji Exemplo

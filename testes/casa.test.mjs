@@ -325,7 +325,8 @@ test('build de colar: mundo sorteado e Two Dime no bloco Challenges; o formato a
   const l = R.casa.linhas[0];
   assert.ok(l.ganho > 0);
   const colar = gerarBuildColar(R);
-  assert.ok(colar.includes('\n\nChallenges\nMundo sorteado (challenge bonus: 50% of ' + R.casa.baseValor + ') +' + l.ganho + ' ['));
+  assert.ok(colar.includes('\n\nChallenges\nGood Luck Smiles on the Daring (challenge bonus: 50% of ' + R.casa.baseValor + ') +' + l.ganho + ' ['), 'nome original do desafio, em inglês');
+  assert.equal(gerarBuildColar(R, { idioma: 'en' }).split('\n').find((x) => x.startsWith('Good Luck')), colar.split('\n').find((x) => x.startsWith('Good Luck')), 'igual nos dois idiomas');
   const imp = importarDoInteractive(colar, D);
   const cr = imp.estado.regrasDaCasa;
   assert.equal(cr.regras[0].id, 'casa/mundo-sorteado');
