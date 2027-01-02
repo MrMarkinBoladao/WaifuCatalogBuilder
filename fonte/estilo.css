@@ -1452,6 +1452,9 @@ button.chip-alerta:hover { text-decoration: underline; }
 .casa-previa { margin: 10px 0; font-weight: 600; }
 .casa-mundo-atual { margin: 10px 0 0; color: var(--text-2); font-size: .88rem; }
 .casa-resumo-regra { margin: 8px 0 6px; }
+.casa-mensagem { margin: 8px 0 4px; max-width: 72ch; font-size: .88rem; line-height: 1.5; font-style: italic; color: var(--text-2); }
+.casa-mensagem p { margin: 0 0 8px; }
+.casa-mensagem p:last-child { margin-bottom: 0; }
 .opcao .preco.casa-preco.zero { background: var(--surface-3); color: var(--text-2); border-color: var(--border); }
 .opcao .preco.casa-preco.menos { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
 .casa-propria .formulario { display: flex; flex-direction: column; gap: 10px; }
