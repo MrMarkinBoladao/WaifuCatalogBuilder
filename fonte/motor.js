@@ -3,7 +3,7 @@
 // Roda em Node (testes) e dentro da página (montada por ferramentas/montar.mjs).
 // Contrato dos dados: docs/esquema-de-dados.md. Formato do texto: docs/formato-da-build.md.
 
-export const VERSAO_BUILDER = '1.2.6';
+export const VERSAO_BUILDER = '1.2.7';
 
 // Opções de Team Play que trazem outras pessoas para a criação da build.
 export const ID_COUPLES_ACCOUNT = 'intensity/couples-account-cooperative';
@@ -3156,32 +3156,12 @@ export function calcular(estadoEntrada, dados) {
         fotoCasa = calcular({ ...estado.foto, foto: null, missoes: [], batalhasPvp: [], emprestimos: [], chargenEncerrado: false }, dados).casa || null;
       } catch (e) { fotoCasa = null; }
     }
-    const comprados = new Set();
-    const categoriasCompradas = new Set();
-    for (const [id, n] of contagem) {
-      if (!(n > 0)) continue;
-      comprados.add(id);
-      const op = ix.porId.get(id);
-      if (op) categoriasCompradas.add(op.categoria);
-    }
-    const depoisDoChargen = [];
-    for (const [cat, ls] of linhasPorCat) if (cat !== 'companions') for (const l of ls) if (l.depoisDoChargen && l.custo > 0) depoisDoChargen.push(l.nome);
-    const tierC = normalizarTier(estado.tierContractor);
     casa = dados.casa.avaliar(estado, {
       budget: modoDrx ? null : budget,
       intensity,
       dr,
       drx: modoDrx,
-      idsIntensity: idsIntensity.slice(),
-      comprados,
-      categoriasCompradas,
-      depoisDoChargen,
-      emprestimoNaCriacao: emprestimo,
       chargenEncerrado: !!estado.chargenEncerrado,
-      tierContractor: typeof tierC === 'number' ? tierC : null,
-      budgetDaTabela: (i, d) => budgetInicial(eco, i, d),
-      mundos: dados.mundos && Array.isArray(dados.mundos.mundos) ? dados.mundos.mundos : [],
-      nomeDe: (id) => nomeDe(ix, id),
       fotoCasa,
     }, dados.casa.catalogo);
   }

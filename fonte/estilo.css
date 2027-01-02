@@ -1451,22 +1451,10 @@ button.chip-alerta:hover { text-decoration: underline; }
 .casa-numeros { margin: 10px 0 4px; font-weight: 650; }
 .casa-previa { margin: 10px 0; font-weight: 600; }
 .casa-mundo-atual { margin: 10px 0 0; color: var(--text-2); font-size: .88rem; }
-.casa-lista-titulo { margin: 12px 0 4px; font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
-.casa-historico { margin: 0; padding: 0; list-style: none; font-size: .88rem; color: var(--text-2); }
-.casa-historico li + li { margin-top: 2px; }
-.casa-historico li.ultimo { color: var(--text); font-weight: 650; }
 .casa-resumo-regra { margin: 8px 0 6px; }
-.casa-condicoes { margin: 6px 0; font-size: .85rem; color: var(--text-2); }
-.casa-peso { margin: 8px 0 4px; }
-.casa-texto { margin: 8px 0 0; font-size: .88rem; }
-.casa-texto summary { cursor: pointer; font-weight: 650; color: var(--text-2); }
-.casa-texto p { margin: 6px 0 0; white-space: pre-line; }
-.casa-origem { margin: 8px 0 0; font-size: .78rem; color: var(--text-3); }
 .opcao .preco.casa-preco.zero { background: var(--surface-3); color: var(--text-2); border-color: var(--border); }
 .opcao .preco.casa-preco.menos { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
 .casa-propria .formulario { display: flex; flex-direction: column; gap: 10px; }
 .casa-propria .campo { width: 100%; }
 .casa-propria textarea { min-height: 5.5rem; }
-.avisos-casa-titulo { margin: 16px 0 6px; font-size: .95rem; }
 .bs-casa { font-size: .7rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px dashed var(--border-strong); color: var(--text-2); }
-.casa-base { margin: 10px 0 2px; font-weight: 600; color: var(--text-2); }

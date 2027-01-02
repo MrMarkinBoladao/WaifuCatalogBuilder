@@ -3,22 +3,6 @@
   "aviso": "Regras da casa: fora do Main Sourcebook. Ver casa/LEIA-ME.md.",
   "limites": {
     "versao": 3,
-    "pesosPermitidos": [
-      0,
-      10,
-      12.5,
-      20,
-      25,
-      30,
-      40,
-      50,
-      60,
-      70,
-      75,
-      80,
-      90,
-      100
-    ],
     "pesosRegraPropria": [
       0,
       10,
@@ -37,38 +21,28 @@
     ],
     "regrasProprias": 10,
     "nomeMax": 80,
-    "textoMax": 600,
-    "sorteio": {
-      "drsSeguidosMin": 3,
-      "mundosMin": 10,
-      "largaAte": 3,
-      "largaDesde": 8,
-      "pctFaixa": 25,
-      "pctLarga": 50
-    }
+    "textoMax": 600
   },
   "regras": [
     {
       "id": "casa/mundo-sorteado",
       "grupo": "mundo",
-      "vale": "criacao",
-      "confere": "sim",
       "origem": "Good Luck Smiles on the Daring (desafio do Waifu Catalog Interactive, de Kingcarlos)",
       "desafio": "Good Luck Smiles on the Daring",
       "pt": {
         "nome": "Mundo sorteado",
-        "resumo": "O Builder sorteia o mundo inicial. Vale 25% da base do bônus com 3 DRs ou mais no filtro, ou 50% com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
-        "texto": "O mundo inicial deste contractor não foi escolhido: o Builder o sorteou entre os mundos de DR {drMin} a {drMax} da lista oficial de World Ratings ({n}: {lista}). O contractor começa nele, na condição sorteada; na campanha, esta regra não muda mais nada."
+        "resumo": "O mundo inicial é sorteado no botão de sortear, entre os mundos do filtro de DR.",
+        "texto": "O mundo inicial deste contractor não foi escolhido: o Builder o sorteou entre os mundos de DR {drMin} a {drMax} da lista oficial de World Ratings ({lista}). O contractor começa nele, na condição sorteada; na campanha, esta regra não muda mais nada."
       },
       "en": {
         "nome": "Random starting world",
-        "resumo": "The Builder draws the starting world. Worth 25% of the bonus base with 3 or more DRs in the filter, or 50% with one DR of 3 or less and one of 8 or more; the 2nd draw is worth half and the 3rd nothing.",
-        "texto": "This contractor's starting world was not chosen: the Builder drew it among the DR {drMin} to {drMax} worlds of the official World Ratings list ({n}: {lista}). The contractor starts there, in the drawn condition; during the campaign this rule changes nothing else."
+        "resumo": "The starting world is drawn with the draw button, among the worlds in the DR filter.",
+        "texto": "This contractor's starting world was not chosen: the Builder drew it among the DR {drMin} to {drMax} worlds of the official World Ratings list ({lista}). The contractor starts there, in the drawn condition; during the campaign this rule changes nothing else."
       },
       "versoes": [
         {
           "versao": 1,
-          "oitavos": 0
+          "pct": 50
         }
       ],
       "sorteio": true
@@ -76,8 +50,6 @@
     {
       "id": "casa/frog-in-a-well",
       "grupo": "mundo",
-      "vale": "campanha",
-      "confere": "sim",
       "origem": "Frog in a Well (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Frog in a Well",
       "pt": {
@@ -90,114 +62,67 @@
         "resumo": "The starting world, with its local multiverse, is the only world the contractor visits.",
         "texto": "The starting world, with its local multiverse (planes, timelines and universes linked by its own inhabitants, as the book describes in So Far Away), is the only world you visit: you only leave it for your Demiplane or Dominion, for the Green Eye Orb clubs, for the Arranged PvP arenas and for Invasions and help calls in parallels of the starting world. You do not buy Travel Perks (Exit Stage Left, We Will Meet Again, Pursued by a Bear, Blank Slate), you do not accept missions in other worlds and you do not use travel powers, yours, your retinue's or anyone else's, to leave the local multiverse."
       },
-      "naoCombina": [
-        "intensity/open-exploration",
-        "intensity/limited-exploration",
-        "intensity/interesting-times",
-        "intensity/calming-up",
-        "intensity/closer-than-they-appear",
-        "intensity/brave-new-worlds",
-        "intensity/not-in-kansas-anymore"
-      ],
-      "naoCompra": [
-        "outros-perks/exit-stage-left",
-        "outros-perks/we-will-meet-again",
-        "outros-perks/pursued-by-a-bear",
-        "outros-perks/blank-slate"
-      ],
       "versoes": [
         {
           "versao": 1,
-          "oitavos": 2,
-          "checagens": [
-            "soOMundoInicial"
-          ]
+          "oitavos": 2
         },
         {
           "versao": 2,
-          "pct": 20,
-          "checagens": [
-            "soOMundoInicial"
-          ]
+          "pct": 20
         }
       ]
     },
     {
       "id": "casa/power-trip",
       "grupo": "economia",
-      "vale": "campanha",
-      "confere": "sim",
       "origem": "Power Trip (desafio do Waifu Catalog Interactive, de KatzSmile)",
       "desafio": "Power Trip",
       "pt": {
         "nome": "Power Trip",
-        "resumo": "Só cliente da Company: nenhuma venda e, depois do chargen, só compra de subjects. Vale 100% da base do bônus.",
+        "resumo": "Só cliente da Company: nenhuma venda e, depois do chargen, só compra de subjects.",
         "texto": "Regra da casa Power Trip: este contractor é só cliente da Company. Não vende nenhum subject (a captura continua pagando como o livro diz) e, depois do chargen, só compra subjects (companions e followers), sem Waifu Perks nem outras opções, e só devolve subjects, pelas regras de devolução do livro; recompensa de missão ou de PvP que seja opção do catálogo também só pode ser subject, e o resto vem em créditos. Missões, Arranged PvP e Intensity Buybacks seguem o livro."
       },
       "en": {
         "nome": "Power Trip",
-        "resumo": "Only a customer of the Company: no sales and, after chargen, only subjects are bought. Worth 100% of the bonus base.",
+        "resumo": "Only a customer of the Company: no sales and, after chargen, only subjects are bought.",
         "texto": "House rule Power Trip: this contractor is only a customer of the Company. The contractor sells no subject (captures still pay as the book says) and, after chargen, buys only subjects (companions and followers), no Waifu Perks or other options, and returns only subjects, under the book's return rules; a mission or PvP reward that is a catalog option can only be a subject too, and the rest comes in credits. Missions, Arranged PvP and Intensity Buybacks follow the book."
       },
-      "naoCombina": [
-        "intensity/cash-still-rules",
-        "intensity/100-0",
-        "intensity/75-25",
-        "intensity/50-50",
-        "intensity/0-100",
-        "casa/two-dime"
-      ],
       "versoes": [
         {
           "versao": 1,
-          "oitavos": 8,
-          "checagens": [
-            "semVenda",
-            "soSubjectsDepois"
-          ]
+          "oitavos": 8
         }
       ]
     },
     {
       "id": "casa/two-dime",
       "grupo": "economia",
-      "vale": "criacao",
-      "confere": "sim",
       "origem": "Two Dime (desafio do Waifu Catalog Interactive, de Om1cr0n)",
       "desafio": "Two Dime",
       "pt": {
         "nome": "Two Dime",
-        "resumo": "Penalidade: o budget inicial vira 20 créditos. Com ela, as outras regras da casa ficam sem bônus.",
+        "resumo": "O budget inicial vira 20 créditos.",
         "texto": "Este contractor começou com só 20 créditos (regra da casa Two Dime) e não pega empréstimo da Company antes das três primeiras capturas; depois delas, e sempre que o livro obrigar a um empréstimo, os empréstimos seguem o livro."
       },
       "en": {
         "nome": "Two Dime",
-        "resumo": "Penalty: the starting budget becomes 20 credits. With it, the other house rules give no bonus.",
+        "resumo": "The starting budget becomes 20 credits.",
         "texto": "This contractor started with only 20 credits (house rule Two Dime) and takes no Company loan before the first three captures; after them, and whenever the book forces a loan, loans follow the book."
       },
       "penalidade": {
         "budgetFixo": 20
       },
-      "drMinimo": 4,
-      "naoCombina": [
-        "intensity/cash-still-rules",
-        "casa/power-trip"
-      ],
       "versoes": [
         {
           "versao": 1,
-          "oitavos": 0,
-          "checagens": [
-            "semEmprestimoNaCriacao"
-          ]
+          "oitavos": 0
         }
       ]
     },
     {
       "id": "casa/small-team",
       "grupo": "sequito",
-      "vale": "campanha",
-      "confere": "sim",
       "origem": "Small Team (desafio do Waifu Catalog Interactive, de Om1cr0n)",
       "desafio": "Small Team",
       "pt": {
@@ -213,18 +138,13 @@
       "versoes": [
         {
           "versao": 1,
-          "oitavos": 4,
-          "checagens": [
-            "sequitoMax5"
-          ]
+          "oitavos": 4
         }
       ]
     },
     {
       "id": "casa/freedom-anomaly",
       "grupo": "sequito",
-      "vale": "campanha",
-      "confere": "parte",
       "origem": "Freedom Anomaly (desafio do Waifu Catalog Interactive, de Om1cr0n)",
       "desafio": "Freedom Anomaly",
       "pt": {
@@ -237,22 +157,6 @@
         "resumo": "In the starting world, capture only by a sincere confession of love, with no power helping.",
         "texto": "In the starting world, you capture only by a sincere confession of love (in person or by a live two-way transmission) and you use no Binding, Other Controls, Heritage capture method, Lure or third-party mind control to win over or capture anyone there. The Company's powers keep working: the rule is your commitment. Outside the starting world, capture follows the book."
       },
-      "requer": [
-        [
-          "intensity/delayed-exploration",
-          "intensity/limited-exploration"
-        ]
-      ],
-      "naoCombina": [
-        "intensity/open-exploration",
-        "casa/wild-girlfriend-appeared"
-      ],
-      "naoCompra": [
-        "outros-perks/yoink"
-      ],
-      "naoCompraCategoria": [
-        "lures"
-      ],
       "versoes": [
         {
           "versao": 1,
@@ -263,8 +167,6 @@
     {
       "id": "casa/wild-girlfriend-appeared",
       "grupo": "sequito",
-      "vale": "campanha",
-      "confere": "parte",
       "origem": "Wild GIRLFRIEND appeared! (desafio do Waifu Catalog Interactive, de Om1cr0n)",
       "desafio": "Wild GIRLFRIEND appeared!",
       "pt": {
@@ -277,12 +179,6 @@
         "resumo": "Capture by power only on someone defeated and unconscious; no Lures.",
         "texto": "Bindings, the capturing Other Controls and Heritage capture methods can only be applied to someone defeated in combat by you or your retinue who stays unconscious for the whole application; each one's normal requirements still apply, and ramp-up follows the book. A sincere confession of love captures as the book says."
       },
-      "naoCombina": [
-        "casa/freedom-anomaly"
-      ],
-      "naoCompraCategoria": [
-        "lures"
-      ],
       "versoes": [
         {
           "versao": 1,
@@ -293,36 +189,28 @@
     {
       "id": "casa/waifu-manager",
       "grupo": "sequito",
-      "vale": "campanha",
-      "confere": "parte",
       "origem": "Waifu Manager (desafio do Waifu Catalog Interactive, de Om1cr0n)",
       "desafio": "Waifu Manager",
       "pt": {
         "nome": "Waifu Manager",
-        "resumo": "O poder pessoal do contractor nunca passa do Tier 4; o séquito não tem limite. Requer mundo de DR 7 ou mais.",
+        "resumo": "O poder pessoal do contractor nunca passa do Tier 4; o séquito não tem limite.",
         "texto": "O poder pessoal do contractor nunca passa do Tier 4 na campanha inteira: você não compra nada que eleve o seu tier efetivo acima de 4, e o que ganhar na história além disso (item, power armor, poder local ou outro meio) só rende, em você, o de um Tier 4. Você vai a campo com o séquito nas missões e nas lutas, e a cena mostra esse limite. O séquito não tem limite de tier."
       },
       "en": {
         "nome": "Waifu Manager",
-        "resumo": "The contractor's personal power never goes above Tier 4; the retinue has no limit. Requires a DR 7 or higher world.",
+        "resumo": "The contractor's personal power never goes above Tier 4; the retinue has no limit.",
         "texto": "The contractor's personal power never goes above Tier 4 for the whole campaign: you buy nothing that raises your effective tier above 4, and whatever you gain in the story beyond that (an item, power armor, a local power or any other means) only gives you what a Tier 4 would have. You go into the field with your retinue on missions and in fights, and the scene shows that limit. The retinue has no tier limit."
       },
-      "drMinimo": 7,
       "versoes": [
         {
           "versao": 1,
-          "oitavos": 2,
-          "checagens": [
-            "tierOrigemAte4"
-          ]
+          "oitavos": 2
         }
       ]
     },
     {
       "id": "casa/natural-progression",
       "grupo": "sequito",
-      "vale": "campanha",
-      "confere": "nao",
       "origem": "Natural Progression (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Natural Progression",
       "pt": {
@@ -345,8 +233,6 @@
     {
       "id": "casa/rebellious-brats",
       "grupo": "sequito",
-      "vale": "campanha",
-      "confere": "nao",
       "origem": "Rebellious Brats (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Rebellious Brats",
       "pt": {
@@ -359,7 +245,6 @@
         "resumo": "Descendants get no demi-tattoo and one day will try to kill the contractor.",
         "texto": "Your descendants are part of the retinue from birth, but they get no demi-tattoo and are not affected by any of your Bindings. One day, each of them will try to kill you to take your place and become a contractor; the narrator chooses when and how, and leaves signs in the story first. (In this campaign, this rule replaces the book's Offspring rule about the demi-tattoo.)"
       },
-      "ligarDepois": true,
       "versoes": [
         {
           "versao": 1,
@@ -374,52 +259,40 @@
     {
       "id": "casa/worthy-opponent",
       "grupo": "inimigos",
-      "vale": "campanha",
-      "confere": "nao",
       "origem": "Worthy Opponent (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Worthy Opponent",
       "pt": {
         "nome": "Worthy Opponent",
-        "resumo": "Em todo mundo novo surge um nêmesis à altura, e você só sai do mundo depois de derrotá-lo. Vale ¼ com Frog in a Well.",
+        "resumo": "Em todo mundo novo surge um nêmesis à altura, e você só sai do mundo depois de derrotá-lo.",
         "texto": "Em todo mundo novo, a começar pelo inicial, surge um nêmesis tão poderoso quanto você, ou mais, que age contra você e o seu séquito o tempo todo, buscando o seu fim; enquanto você continuar no mesmo mundo, surge outro 12 meses depois da derrota do anterior, do ponto de vista do contractor. Você não vai para outro mundo (por Exit Stage Left, missão, perk ou poder) antes de derrotar o nêmesis daquele mundo; ir ao seu Demiplane ou Dominion não conta como sair, e o nêmesis continua agindo enquanto isso. Todo nêmesis pode ser derrotado por você e pelo seu séquito, como o livro garante para as missões, mas não é alvo fácil de capturar, e capturar o nêmesis conta como derrota sem render créditos de captura, de venda nem IMG."
       },
       "en": {
         "nome": "Worthy Opponent",
-        "resumo": "A nemesis as strong as you appears in every new world, and you only leave after defeating them. Worth ¼ with Frog in a Well.",
+        "resumo": "A nemesis as strong as you appears in every new world, and you only leave after defeating them.",
         "texto": "In every new world, starting with the first one, a nemesis as powerful as you, or more, appears and acts against you and your retinue all the time, seeking your end; while you stay in the same world, another one appears 12 months after the previous one is defeated, from the contractor's point of view. You do not go to another world (by Exit Stage Left, mission, perk or power) before defeating that world's nemesis; going to your Demiplane or Dominion does not count as leaving, and the nemesis keeps acting meanwhile. Every nemesis can be defeated by you and your retinue, as the book guarantees for missions, but is no easy capture target, and capturing the nemesis counts as a defeat with no capture, sale or IMG credits."
       },
-      "ligarDepois": true,
       "versoes": [
         {
           "versao": 1,
-          "oitavos": 4,
-          "oitavosCom": {
-            "casa/frog-in-a-well": 2
-          }
+          "oitavos": 4
         }
       ]
     },
     {
       "id": "casa/time-bomb-situation",
       "grupo": "inimigos",
-      "vale": "campanha",
-      "confere": "nao",
       "origem": "Time Bomb Situation (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Time Bomb Situation",
       "pt": {
         "nome": "Time Bomb Situation",
-        "resumo": "Requer Worthy Opponent. Prazo de 6 meses × DR para derrotar cada nêmesis; se falhar, o mundo é destruído e a campanha acaba.",
+        "resumo": "Prazo de 6 meses × DR para derrotar cada nêmesis; se falhar, o mundo é destruído e a campanha acaba.",
         "texto": "Requer Worthy Opponent. Você tem um prazo para derrotar cada nêmesis, contado da primeira aparição do nêmesis, do ponto de vista do contractor: 6 meses vezes o DR daquele mundo (DR 1: 6 meses; DR 5: 2 anos e meio; DR 10: 5 anos). Se o prazo acabar com o nêmesis vivo, o mundo é destruído e a campanha acaba, esteja você onde estiver, e contar ao nêmesis da catástrofe não adianta: o nêmesis prefere morrer a ver você vivo. Diga o que resta do prazo sempre que passar tempo na história."
       },
       "en": {
         "nome": "Time Bomb Situation",
-        "resumo": "Requires Worthy Opponent. A deadline of 6 months × DR to defeat each nemesis; if you fail, the world is destroyed and the campaign ends.",
+        "resumo": "A deadline of 6 months × DR to defeat each nemesis; if you fail, the world is destroyed and the campaign ends.",
         "texto": "Requires Worthy Opponent. You have a deadline to defeat each nemesis, counted from the nemesis's first appearance, from the contractor's point of view: 6 months times that world's DR (DR 1: 6 months; DR 5: 2 and a half years; DR 10: 5 years). If the deadline runs out with the nemesis alive, the world is destroyed and the campaign ends, wherever you are, and telling the nemesis about the catastrophe does not help: the nemesis would rather die than see you alive. Say how much of the deadline is left whenever time passes in the story."
       },
-      "requerCasa": [
-        "casa/worthy-opponent"
-      ],
-      "ligarDepois": true,
       "versoes": [
         {
           "versao": 1,
@@ -430,24 +303,18 @@
     {
       "id": "casa/insider-information",
       "grupo": "inimigos",
-      "vale": "campanha",
-      "confere": "nao",
       "origem": "Insider information (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Insider information",
       "pt": {
         "nome": "Insider information",
-        "resumo": "Requer Worthy Opponent. Todo nêmesis sabe que você é contractor e como a Company funciona.",
+        "resumo": "Todo nêmesis sabe que você é contractor e como a Company funciona.",
         "texto": "Requer Worthy Opponent. Todo nêmesis sabe, desde que aparece, que você é um contractor e como a Company funciona em linhas gerais (Bindings, capturas, Defenses, o app), e usa isso para descobrir mais sobre você e o seu séquito ou para acabar com você. O que é só seu, como a sua build, os seus perks e o seu séquito, continua protegido pelo que o livro dá (Information Defense, Trace Defense, o Help Desk, que é confidencial, e o aparelho, que não pode ser hackeado): isso o nêmesis só descobre na história."
       },
       "en": {
         "nome": "Insider information",
-        "resumo": "Requires Worthy Opponent. Every nemesis knows you are a contractor and how the Company works.",
+        "resumo": "Every nemesis knows you are a contractor and how the Company works.",
         "texto": "Requires Worthy Opponent. Every nemesis knows, from the moment they appear, that you are a contractor and how the Company works in broad strokes (Bindings, captures, Defenses, the app), and uses that to learn more about you and your retinue or to finish you off. What is only yours, like your build, your perks and your retinue, stays protected by what the book gives (Information Defense, Trace Defense, the Help Desk, which is confidential, and the device, which cannot be hacked): the nemesis only finds that out in the story."
       },
-      "requerCasa": [
-        "casa/worthy-opponent"
-      ],
-      "ligarDepois": true,
       "versoes": [
         {
           "versao": 1,
@@ -458,8 +325,6 @@
     {
       "id": "casa/eternal-rivalry",
       "grupo": "inimigos",
-      "vale": "campanha",
-      "confere": "nao",
       "origem": "Eternal Rivalry (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Eternal Rivalry",
       "pt": {
@@ -482,8 +347,6 @@
     {
       "id": "casa/angry-kaiju",
       "grupo": "inimigos",
-      "vale": "campanha",
-      "confere": "nao",
       "origem": "Angry Kaiju from Outer Dimension (desafio do Waifu Catalog Interactive, de D)",
       "desafio": "Angry Kaiju from Outer Dimension",
       "pt": {
@@ -496,7 +359,6 @@
         "resumo": "Kaiju attack in every new world and every 6 months; after five attacks comes the Kaiju Queen.",
         "texto": "In every new world you reach, including the first one, and every 6 months in the same world, the dimensional walls there grow thin and the Kaiju, creatures of the space between dimensions, send an attack group matched to your retinue's tiers, focused on eliminating you; these Kaiju cannot be captured, and, if you have Trace Defense and Information Defense, they cannot track you properly and turn to scorched earth. After repelling five attacks, you get the coordinates of the Kaiju Queen, one tier above the highest tier in your retinue at that time (Tier 10 at most). If you capture the Kaiju Queen under the book's rules and keep her in the retinue, the attacks stop, but she gives no capture, sale or IMG credits, and, if she leaves the retinue, the attacks come back."
       },
-      "ligarDepois": true,
       "versoes": [
         {
           "versao": 1,
@@ -507,8 +369,6 @@
     {
       "id": "casa/lost-goods",
       "grupo": "memoria",
-      "vale": "campanha",
-      "confere": "parte",
       "origem": "Lost Goods (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Lost Goods",
       "pt": {
@@ -521,12 +381,6 @@
         "resumo": "The contractor's memories did not come along: no memory of life before the contract and no knowledge of fiction, forever.",
         "texto": "Through a processing error, the contractor's memories did not come along: you arrive in the starting world not knowing who you are, what you are or where you are, without your memories from before the contract (nor the ones the Origin would give) and without any knowledge of fiction, and this never comes back, because it is not an inflicted effect that a power, perk or Defense can undo. Your perks work, and you can relearn what you have and who is with you through your retinue, the app and the Help Desk, but without remembering again. If the player acts on what they know about this world's story, the scene shows that the contractor does not know: hesitating, getting it wrong or acting without basis."
       },
-      "naoCombina": [
-        "casa/forgetful-hopper"
-      ],
-      "naoCompra": [
-        "outros-perks/memoria"
-      ],
       "versoes": [
         {
           "versao": 1,
@@ -541,8 +395,6 @@
     {
       "id": "casa/forgetful-hopper",
       "grupo": "memoria",
-      "vale": "campanha",
-      "confere": "parte",
       "origem": "Forgetful Hopper (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
       "desafio": "Forgetful Hopper",
       "pt": {
@@ -555,9 +407,6 @@
         "resumo": "In every new world, memory of the world, the retinue and your powers arrives slowly, over at least 30 days.",
         "texto": "In every new world you reach, including the first one, what you knew about that world, your retinue and your own powers does not arrive with you, and comes back little by little, with time and with your retinue's care, over at least 30 days of the story. Since it is not an inflicted effect but memory still arriving, no Defense stops it, and no power, perk, app or Help Desk speeds it up: explaining helps you act, but does not give the memory back. Going back to a world already visited erases nothing."
       },
-      "naoCombina": [
-        "casa/lost-goods"
-      ],
       "versoes": [
         {
           "versao": 1,
