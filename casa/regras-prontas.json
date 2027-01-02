@@ -54,6 +54,7 @@
       "vale": "criacao",
       "confere": "sim",
       "origem": "Good Luck Smiles on the Daring (desafio do Waifu Catalog Interactive, de Kingcarlos)",
+      "desafio": "Good Luck Smiles on the Daring",
       "pt": {
         "nome": "Mundo sorteado",
         "resumo": "O Builder sorteia o mundo inicial. Vale 25% da base do bônus com 3 DRs ou mais no filtro, ou 50% com um DR de 3 ou menos e um de 8 ou mais; o 2º sorteio vale metade e o 3º, nada.",
@@ -78,6 +79,7 @@
       "vale": "campanha",
       "confere": "sim",
       "origem": "Frog in a Well (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Frog in a Well",
       "pt": {
         "nome": "Frog in a Well",
         "resumo": "O mundo inicial, com o multiverso local dele, é o único mundo que o contractor visita.",
@@ -126,6 +128,7 @@
       "vale": "campanha",
       "confere": "sim",
       "origem": "Power Trip (desafio do Waifu Catalog Interactive, de KatzSmile)",
+      "desafio": "Power Trip",
       "pt": {
         "nome": "Power Trip",
         "resumo": "Só cliente da Company: nenhuma venda e, depois do chargen, só compra de subjects. Vale 100% da base do bônus.",
@@ -161,6 +164,7 @@
       "vale": "criacao",
       "confere": "sim",
       "origem": "Two Dime (desafio do Waifu Catalog Interactive, de Om1cr0n)",
+      "desafio": "Two Dime",
       "pt": {
         "nome": "Two Dime",
         "resumo": "Penalidade: o budget inicial vira 20 créditos. Com ela, as outras regras da casa ficam sem bônus.",
@@ -195,6 +199,7 @@
       "vale": "campanha",
       "confere": "sim",
       "origem": "Small Team (desafio do Waifu Catalog Interactive, de Om1cr0n)",
+      "desafio": "Small Team",
       "pt": {
         "nome": "Small Team",
         "resumo": "Séquito de no máximo 5 membros; o resto fica como Exile, sem nenhum benefício do catálogo.",
@@ -221,6 +226,7 @@
       "vale": "campanha",
       "confere": "parte",
       "origem": "Freedom Anomaly (desafio do Waifu Catalog Interactive, de Om1cr0n)",
+      "desafio": "Freedom Anomaly",
       "pt": {
         "nome": "Freedom Anomaly",
         "resumo": "No mundo inicial, só captura por confissão de amor sincera, sem poder nenhum ajudando.",
@@ -260,6 +266,7 @@
       "vale": "campanha",
       "confere": "parte",
       "origem": "Wild GIRLFRIEND appeared! (desafio do Waifu Catalog Interactive, de Om1cr0n)",
+      "desafio": "Wild GIRLFRIEND appeared!",
       "pt": {
         "nome": "Wild GIRLFRIEND appeared!",
         "resumo": "Captura por poder só em quem foi derrotado e está inconsciente; sem Lures.",
@@ -289,6 +296,7 @@
       "vale": "campanha",
       "confere": "parte",
       "origem": "Waifu Manager (desafio do Waifu Catalog Interactive, de Om1cr0n)",
+      "desafio": "Waifu Manager",
       "pt": {
         "nome": "Waifu Manager",
         "resumo": "O poder pessoal do contractor nunca passa do Tier 4; o séquito não tem limite. Requer mundo de DR 7 ou mais.",
@@ -316,6 +324,7 @@
       "vale": "campanha",
       "confere": "nao",
       "origem": "Natural Progression (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Natural Progression",
       "pt": {
         "nome": "Natural Progression",
         "resumo": "Os poderes próprios começam do zero e cada um leva pelo menos 30 dias de treino, três por vez.",
@@ -339,6 +348,7 @@
       "vale": "campanha",
       "confere": "nao",
       "origem": "Rebellious Brats (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Rebellious Brats",
       "pt": {
         "nome": "Rebellious Brats",
         "resumo": "Os descendentes não recebem a demi-tatuagem e um dia vão tentar matar o contractor.",
@@ -367,6 +377,7 @@
       "vale": "campanha",
       "confere": "nao",
       "origem": "Worthy Opponent (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Worthy Opponent",
       "pt": {
         "nome": "Worthy Opponent",
         "resumo": "Em todo mundo novo surge um nêmesis à altura, e você só sai do mundo depois de derrotá-lo. Vale ¼ com Frog in a Well.",
@@ -394,6 +405,7 @@
       "vale": "campanha",
       "confere": "nao",
       "origem": "Time Bomb Situation (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Time Bomb Situation",
       "pt": {
         "nome": "Time Bomb Situation",
         "resumo": "Requer Worthy Opponent. Prazo de 6 meses × DR para derrotar cada nêmesis; se falhar, o mundo é destruído e a campanha acaba.",
@@ -421,6 +433,7 @@
       "vale": "campanha",
       "confere": "nao",
       "origem": "Insider information (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Insider information",
       "pt": {
         "nome": "Insider information",
         "resumo": "Requer Worthy Opponent. Todo nêmesis sabe que você é contractor e como a Company funciona.",
@@ -448,6 +461,7 @@
       "vale": "campanha",
       "confere": "nao",
       "origem": "Eternal Rivalry (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Eternal Rivalry",
       "pt": {
         "nome": "Eternal Rivalry",
         "resumo": "Um contractor rival disputa rodadas com você a cada mundo novo e a cada 12 meses; perder dá a ele a escolha do próximo mundo.",
@@ -471,6 +485,7 @@
       "vale": "campanha",
       "confere": "nao",
       "origem": "Angry Kaiju from Outer Dimension (desafio do Waifu Catalog Interactive, de D)",
+      "desafio": "Angry Kaiju from Outer Dimension",
       "pt": {
         "nome": "Angry Kaiju from Outer Dimension",
         "resumo": "Kaiju atacam a cada mundo novo e a cada 6 meses; depois de cinco ataques vem a Kaiju Queen.",
@@ -495,6 +510,7 @@
       "vale": "campanha",
       "confere": "parte",
       "origem": "Lost Goods (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Lost Goods",
       "pt": {
         "nome": "Lost Goods",
         "resumo": "As memórias do contractor não vieram: sem lembrança de antes do contrato nem conhecimento de ficções, para sempre.",
@@ -528,6 +544,7 @@
       "vale": "campanha",
       "confere": "parte",
       "origem": "Forgetful Hopper (desafio do Waifu Catalog Interactive, de DepressedAlucard)",
+      "desafio": "Forgetful Hopper",
       "pt": {
         "nome": "Forgetful Hopper",
         "resumo": "A cada mundo novo, a memória do mundo, do séquito e dos poderes chega devagar, em pelo menos 30 dias.",
