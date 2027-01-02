@@ -27,6 +27,8 @@ test('a aba é simples como no BuildFix: sem seletor de bônus, condições nem 
   assert.match(cartao, /data-a="casa-regra"/);
   assert.match(cartao, /precoDaRegraCasa\(r, linha\)/);
   assert.match(cartao, /casa-resumo-regra/);
+  assert.match(cartao, /'<\/p>' \+\n    mensagemDaCompany\(tx\.mensagem\)/, 'a mensagem da Company vem logo embaixo da descrição');
+  assert.match(corpo('mensagemDaCompany'), /split\(\/\\n\\s\*\\n\/\)/, 'um parágrafo por bloco');
 });
 
 test('todo texto da casa usado na tela existe nos dois idiomas', () => {

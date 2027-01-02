@@ -5143,8 +5143,16 @@ function cartaoDaRegraCasa(r) {
     '<div class="opcao-cabeca"><label class="check grande"><input type="checkbox" data-a="casa-regra" data-id="' + esc(r.id) + '" data-foco="casa-regra:' + esc(r.id) + '"' + (ligada ? ' checked' : '') + (casaLigada() ? '' : ' disabled') + '> <h3>' + esc(tx.nome || r.id) + '</h3></label>' +
     precoDaRegraCasa(r, linha) + '</div>' +
     '<p class="casa-resumo-regra">' + esc(tx.resumo || '') + '</p>' +
+    mensagemDaCompany(tx.mensagem) +
     '</article>'
   );
+}
+
+// A mensagem da Company do desafio (campo `mensagem` do catálogo, já entre aspas), logo embaixo da descrição, um
+// parágrafo para cada bloco separado por linha em branco. É só da tela: não vai para nenhum texto da build.
+function mensagemDaCompany(m) {
+  if (!m) return '';
+  return '<div class="casa-mensagem">' + String(m).split(/\n\s*\n/).map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>';
 }
 
 function cabecalhoDaCasa(g, regras) {

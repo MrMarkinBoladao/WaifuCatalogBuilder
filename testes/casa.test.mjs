@@ -97,6 +97,29 @@ test('catálogo: versões publicadas não mudam (testes/fixtures/casa-publicadas
   }
 });
 
+test('catálogo: cada regra pronta tem a mensagem da Company entre aspas, em pt e en, e ela fica só na tela', () => {
+  for (const r of CAT.regras) {
+    for (const l of ['pt', 'en']) {
+      const m = r[l].mensagem;
+      assert.ok(typeof m === 'string' && m.length > 40, r.id + ' ' + l + '.mensagem');
+      assert.ok(m.startsWith('"') && m.endsWith('"'), r.id + ' ' + l + ': entre aspas');
+    }
+  }
+  const e = build({}, { ligado: true, regras: CAT.regras.map((r) => ({ id: r.id, versao: r.versoes[r.versoes.length - 1].versao })), sorteios: [sorteio()] });
+  const R = calcular(e, D);
+  const saidas = [
+    exportarTexto(e, D), exportarTexto(e, D, { idioma: 'en' }),
+    gerarBuildColar(R), gerarBuildColar(R, { idioma: 'en' }),
+    JSON.stringify(R.casa), JSON.stringify(LIVRO),
+  ].join('\n');
+  for (const r of CAT.regras) {
+    for (const l of ['pt', 'en']) {
+      const trecho = r[l].mensagem.split('\n')[0].slice(1, 50);
+      assert.ok(!saidas.includes(trecho), r.id + ' ' + l + ': a mensagem não entra na build');
+    }
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Bônus fixo (porcentagem do budget da build), sem condição
 
