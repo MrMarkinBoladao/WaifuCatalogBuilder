@@ -102,27 +102,25 @@ test('catálogo: versões publicadas não mudam (testes/fixtures/casa-publicadas
 // ---------------------------------------------------------------------------
 // Pesos (fração do budget inicial, sem teto) e suspensões
 
-test('base do bônus: o budget do DR na Intensity 1 (padrão) ou o da build; o sorteio largo vale 50%', () => {
+test('base do bônus: o budget da build, na Intensity atual; o sorteio largo vale 50%', () => {
   const R = calcular(build({}, { ligado: true, regras: [{ id: 'casa/mundo-sorteado', versao: 1 }], sorteios: [sorteio()] }), D);
   assert.equal(R.conferencia.budgetInicial, 420);
-  assert.equal(R.casa.base, 'dr1');
-  assert.equal(R.casa.baseValor, 590, 'DR 7 na Intensity 1');
+  assert.equal(R.casa.baseValor, 420);
   assert.equal(R.casa.teto, undefined, 'não há mais teto da casa');
-  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 295);
-  assert.equal(R.conferencia.regrasDaCasa, 295);
-  assert.equal(R.conferencia.saldoFinal, 715);
-  const Rb = calcular(build({}, { ligado: true, base: 'build', regras: [{ id: 'casa/mundo-sorteado', versao: 1 }], sorteios: [sorteio()] }), D);
-  assert.equal(Rb.casa.baseValor, 420);
-  assert.equal(linha(Rb, 'casa/mundo-sorteado').ganho, 210);
+  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 210);
+  assert.equal(R.conferencia.regrasDaCasa, 210);
+  assert.equal(R.conferencia.saldoFinal, 630);
+  // Build salva na 1.2.2 com a base antiga (DR na Intensity 1): passa a usar o budget da build, sem erro.
+  const Ra = calcular(build({}, { ligado: true, base: 'dr1', regras: [{ id: 'casa/mundo-sorteado', versao: 1 }], sorteios: [sorteio()] }), D);
+  assert.equal(linha(Ra, 'casa/mundo-sorteado').ganho, 210);
+  assert.equal(normalizarRegrasDaCasa({ ligado: true, base: 'dr1', regras: [] }, CAT).base, undefined);
 });
 
-test('Intensity alta: com a base do DR na Intensity 1 o bônus não cai; com a da build, segue o budget', () => {
+test('Intensity alta: o bônus acompanha o budget da build (Power Trip dá 100% dele)', () => {
   const ids5 = ['intensity/interesting-times', 'intensity/no-defenses', 'intensity/snail-mail'];
   const R = calcular(build({ intensity: ids5, dr: 10 }, { ligado: true, regras: [{ id: 'casa/power-trip', versao: 1 }] }), D);
   assert.equal(R.resumo.intensity, 7);
-  assert.equal(linha(R, 'casa/power-trip').ganho, 2500, 'DR 10 na Intensity 1');
-  const Rb = calcular(build({ intensity: ids5, dr: 10 }, { ligado: true, base: 'build', regras: [{ id: 'casa/power-trip', versao: 1 }] }), D);
-  assert.equal(linha(Rb, 'casa/power-trip').ganho, Rb.conferencia.budgetInicial);
+  assert.equal(linha(R, 'casa/power-trip').ganho, R.conferencia.budgetInicial);
 });
 
 test('porcentagens do Interactive: Frog 20%, Lost Goods 40%, Forgetful Hopper 60%, Rebellious Brats 10%', () => {
@@ -213,7 +211,7 @@ test('sorteio: filtro estreito não dá bônus; 2º sorteio pela metade; 3º sem
   assert.equal(pesoDoFiltro(m, { drMin: 3, drMax: 8 }).pct, 50);
   const regras = [{ id: 'casa/mundo-sorteado', versao: 1 }];
   const dois = calcular(build({}, { ligado: true, regras, sorteios: [sorteio({ mundo: 'Outro' }), sorteio()] }), D);
-  assert.equal(linha(dois, 'casa/mundo-sorteado').ganho, 147, '25% de 590');
+  assert.equal(linha(dois, 'casa/mundo-sorteado').ganho, 105, '25% de 420');
   const tres = calcular(build({}, { ligado: true, regras, sorteios: [sorteio(), sorteio(), sorteio()] }), D);
   assert.equal(linha(tres, 'casa/mundo-sorteado').ganho, 0);
   const outro = calcular(build({ mundo: 'Dog Days' }, { ligado: true, regras, sorteios: [sorteio()] }), D);
@@ -223,14 +221,11 @@ test('sorteio: filtro estreito não dá bônus; 2º sorteio pela metade; 3º sem
 test('sorteio: baixar a Intensity ou mudar o DR depois não aumenta o bônus', () => {
   const regras = [{ id: 'casa/mundo-sorteado', versao: 1 }];
   const R = calcular(build({ intensity: [] }, { ligado: true, regras, sorteios: [sorteio({ intensity: 2 })] }), D);
-  // Base do DR na Intensity 1: a Intensity não muda nada (50% de 590 = 295).
-  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 295);
-  // Com a base da build: I1 no DR 7 dá 50% de 590 = 295; no sorteio (I2), 50% de 420 = 210. Fica o menor.
-  const Rb = calcular(build({ intensity: [] }, { ligado: true, base: 'build', regras, sorteios: [sorteio({ intensity: 2 })] }), D);
-  assert.equal(linha(Rb, 'casa/mundo-sorteado').ganho, 210);
-  // DR 8 depois do sorteio no DR 7: 50% de 955 = 477 agora, 295 no sorteio. Fica o menor.
+  // I1 no DR 7 dá 50% de 590 = 295; no sorteio (I2), 50% de 420 = 210. Fica o menor.
+  assert.equal(linha(R, 'casa/mundo-sorteado').ganho, 210);
+  // DR 8 (I2) depois do sorteio no DR 7: 50% de 680 = 340 agora, 210 no sorteio. Fica o menor.
   const dr = calcular(build({ dr: 8 }, { ligado: true, regras, sorteios: [sorteio()] }), D);
-  assert.equal(linha(dr, 'casa/mundo-sorteado').ganho, 295);
+  assert.equal(linha(dr, 'casa/mundo-sorteado').ganho, 210);
   assert.ok(dr.casa.avisos.some((a) => /DR mudou/.test(a.pt)));
 });
 
@@ -275,7 +270,6 @@ test('texto completo: o bloco vai e volta igual, em português e em inglês', ()
     const cr = v.estado.regrasDaCasa;
     assert.equal(cr.regras.find((r) => r.id === 'casa/small-team').pct, 100, 'peso editado volta');
     assert.equal(cr.regras.find((r) => r.propria).pct, 12.5, 'peso com vírgula volta');
-    assert.equal(cr.base, 'dr1');
     assert.equal(cr.regras.find((r) => r.propria).texto, 'Poderes de combate só de dia.\nSegunda linha / com barra');
     assert.equal(cr.sorteios.length, 1);
   }

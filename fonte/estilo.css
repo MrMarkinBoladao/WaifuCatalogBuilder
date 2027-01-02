@@ -1469,3 +1469,4 @@ button.chip-alerta:hover { text-decoration: underline; }
 .casa-propria textarea { min-height: 5.5rem; }
 .avisos-casa-titulo { margin: 16px 0 6px; font-size: .95rem; }
 .bs-casa { font-size: .7rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px dashed var(--border-strong); color: var(--text-2); }
+.casa-base { margin: 10px 0 2px; font-weight: 600; color: var(--text-2); }

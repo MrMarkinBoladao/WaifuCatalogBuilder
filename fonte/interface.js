@@ -9,7 +9,7 @@ import { CAMPOS_DO_LOTE_CP, ENTRADAS_DO_LOTE_CP, PAPEIS_DO_LOTE_CP, TIERS_DO_LOT
 import { enderecoDaAba, lerEndereco, lerRolagens } from './endereco.js';
 import { CONFERIR_VERSAO_A_CADA, INTERVALO_MINIMO_VERSAO, montagemValida, lerVersaoPublicada, haVersaoNova, montagemDoHtml, enderecoDaVersao } from './versao-site.js';
 import { pareceTextoDoInteractive, importarDoInteractive } from './interactive.js';
-import { comCasa, normalizarRegrasDaCasa, sorteiosAposDesfazer, regraDoCatalogo, pesoDoFiltro, sortearMundo, totalDeSorteios, porcentagemDoPeso, ID_SORTEIO, BASE_PADRAO } from './casa.js';
+import { comCasa, normalizarRegrasDaCasa, sorteiosAposDesfazer, regraDoCatalogo, pesoDoFiltro, sortearMundo, totalDeSorteios, porcentagemDoPeso, ID_SORTEIO } from './casa.js';
 import { TAGS_PERSONAGEM, TAG_ARQUETIPO, registroMeu, novoIdMeu, lerImportacaoMeus, mesclarMeus, backupMeus, lerMeusGuardados, buscarNosMeus, acharNosMeus, importarMeusSemConflito, MODOS_IMPORTAR_MEUS, meusSelecionados, conteudoMeu } from './personagens.js';
 import { limparPvpEstado, calcularValoresPvp, valorPvpDoTier, faixaDeInvasao, premioDeInvasao, faixaDeAliado, partidaArranjada, dentroDe25, ORBS_PVP, FORCA_PVP_TXT, APOSTA_PVP, premioDeArranjada, apostaDoContractor } from './pvp.js';
 import { t, tm, tmExato, definirIdioma, idiomaAtual, definirTraducaoDeDados, IDIOMAS_INFO, BANDEIRAS } from './idiomas.js';
@@ -5078,7 +5078,6 @@ function casaDoEstado(e) {
   const cr = e.regrasDaCasa || {};
   return {
     ligado: cr.ligado === true,
-    base: cr.base === 'build' ? 'build' : BASE_PADRAO,
     filtro: { ...(cr.filtro || { drMin: 1, drMax: 10 }) },
     regras: (cr.regras || []).map((r) => ({ ...r })),
     sorteios: (cr.sorteios || []).slice(),
@@ -5102,13 +5101,11 @@ function abasForaDoLivro() {
   return [{ id: 'casa', rotulo: t('aba.casa'), n: regrasDaCasaLigadas().length }];
 }
 
-// A base sobre a qual as regras da casa rendem: o budget do DR na Intensity 1 (padrão) ou o budget da build. Com a
-// casa ligada vem do motor; sem ela (só para mostrar quanto cada regra daria), a mesma conta. No DR X não há base.
-const baseEscolhidaCasa = () => (E.regrasDaCasa && E.regrasDaCasa.base === 'build' ? 'build' : BASE_PADRAO);
-function baseDaCasaAgora(tipo = baseEscolhidaCasa()) {
-  if (R.casa && tipo === R.casa.base) return R.casa.baseValor;
-  if (E.drx) return null;
-  return tipo === 'build' ? R.conferencia.budgetInicial : budgetInicial(D.economia, 1, R.resumo.dr);
+// A base sobre a qual as regras da casa rendem: o budget da build (DR do mundo inicial na Intensity atual). Com a casa
+// ligada vem do motor; sem ela (só para mostrar quanto cada regra daria), o budget inicial. No DR X não há base.
+function baseDaCasaAgora() {
+  if (R.casa) return R.casa.baseValor;
+  return E.drx ? null : R.conferencia.budgetInicial;
 }
 
 function budgetDaCasaAgora() {
@@ -5306,13 +5303,9 @@ function renderCasa() {
     '<label class="check grande"><input type="checkbox" data-a="casa-ligar" data-foco="casa-ligar"' + (casaLigada() ? ' checked' : '') + '> <b>' + esc(t('casa.chave')) + '</b></label>' +
     '<p class="dica">' + esc(t(casaLigada() ? 'casa.chaveLigada' : 'casa.chaveDesligada')) + '</p>';
   if (casaLigada()) {
-    // A base do bônus (budget do DR na Intensity 1 ou o da build) e o total que as regras da casa somam nesta build.
-    const bDr1 = baseDaCasaAgora('dr1');
-    const bBuild = baseDaCasaAgora('build');
-    h += '<label class="campo casa-base">' + esc(t('casa.base')) + '<select data-a="casa-base" data-foco="casa-base"' + (E.chargenEncerrado || E.drx ? ' disabled' : '') + '>' +
-      '<option value="dr1"' + (baseEscolhidaCasa() === 'dr1' ? ' selected' : '') + '>' + esc(t('casa.base.dr1', R.resumo.dr, bDr1 == null ? '—' : fmt(bDr1))) + '</option>' +
-      '<option value="build"' + (baseEscolhidaCasa() === 'build' ? ' selected' : '') + '>' + esc(t('casa.base.build', bBuild == null ? '—' : fmt(bBuild))) + '</option></select></label>' +
-      '<p class="dica">' + esc(t('casa.baseDica')) + '</p>';
+    // A base do bônus (o budget da build, que acompanha a Intensity atual) e o total que as regras da casa somam.
+    const base = baseDaCasaAgora();
+    if (base != null) h += '<p class="casa-base">' + esc(t('casa.baseLinha', R.resumo.dr, cs ? cs.intensity : R.resumo.intensity, fmt(base))) + '</p>';
     h += '<p class="casa-numeros numero">' + esc(t('casa.total', comSinal(cs ? cs.total || 0 : 0))) + '</p>';
     if (cs && cs.suspensao) h += '<p class="dica">' + esc(noIdiomaCasa(cs.suspensao)) + '</p>';
     if (cs && cs.avisos.length) {
@@ -5376,8 +5369,6 @@ function aoMudarCasa(a, el) {
       else if (!el.checked && k >= 0) c.regras.splice(k, 1);
       gravarCasa(e, c);
     });
-  } else if (a === 'casa-base') {
-    aplicar((e) => { const c = casaDoEstado(e); c.base = v === 'build' ? 'build' : BASE_PADRAO; gravarCasa(e, c); });
   } else if (a === 'casa-peso') {
     const id = el.getAttribute('data-id');
     const n = parseFloat(v);

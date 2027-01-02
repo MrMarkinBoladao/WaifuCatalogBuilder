@@ -3,10 +3,10 @@
 // (comCasa), e sem isso (ferramentas do livro, testes de dados) o motor ignora a casa. Nada daqui muda uma opção oficial.
 //
 // Números:
-// - cada regra vale uma porcentagem da base (limites.pesosPermitidos, de 0% a 100%). A base é o budget do DR do mundo
-//   inicial na Intensity 1 (padrão, como os "valores legados" do BuildFix) ou o budget inicial da build, à escolha do
-//   autor. O bônus de uma regra é piso(porcentagem × base ÷ 100). Não há teto nem corte: as regras somam (o Marcos
-//   tirou o teto da casa em 01/01/2027, porque o peso de cada regra já é escolhido por ele no seletor).
+// - cada regra vale uma porcentagem da base do bônus (limites.pesosPermitidos, de 0% a 100%). A base é o budget
+//   inicial da build: o do DR do mundo inicial na Intensity atual (o Marcos tirou a base fixa na Intensity 1 em
+//   02/01/2027). O bônus de uma regra é piso(porcentagem × base ÷ 100). Não há teto nem corte: as regras somam (o
+//   Marcos tirou o teto da casa em 01/01/2027, porque o peso de cada regra já é escolhido por ele no seletor).
 // - As porcentagens padrão das regras que o Interactive paga em créditos são as dele (Power Trip 100%, Good Luck
 //   Smiles on the Daring 50%, Forgetful Hopper 60%, Lost Goods 40%, Frog in a Well 20%, Rebellious Brats 10%).
 //   Versões antigas do catálogo guardam o peso em oitavos (oitavos × 12,5 = porcentagem).
@@ -22,7 +22,6 @@ export const TITULO_CASA_COLAR = 'House rules (not from the Main Sourcebook)';
 const MAX_SORTEIOS_GUARDADOS = 20;
 
 const PESOS = [0, 10, 12.5, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100];
-export const BASE_PADRAO = 'dr1';
 const LIMITES_PADRAO = {
   versao: 3,
   pesosPermitidos: PESOS,
@@ -69,7 +68,7 @@ export function normalizarRegrasDaCasa(x, catalogo) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
   const cat = catalogoDaCasa(catalogo);
   const lim = cat.limites;
-  const out = { ligado: x.ligado === true, base: x.base === 'build' ? 'build' : BASE_PADRAO, filtro: { drMin: 1, drMax: 10 }, regras: [], sorteios: [], antes: 0 };
+  const out = { ligado: x.ligado === true, filtro: { drMin: 1, drMax: 10 }, regras: [], sorteios: [], antes: 0 };
   if (x.filtro && typeof x.filtro === 'object') {
     const a = inteiro(x.filtro.drMin, 1, 10, 1);
     const b = inteiro(x.filtro.drMax, 1, 10, 10);
@@ -189,11 +188,10 @@ export function porcentagemDoPeso(pct, en) {
   return (en ? String(v) : String(v).replace('.', ',')) + '%';
 }
 
-// A base do bônus em palavras ({pt, en}).
+// A base do bônus em palavras ({pt, en}): o budget da build, com o DR e a Intensity de onde ele vem.
 export function descricaoDaBase(casa) {
   const v = casa.baseValor == null ? '?' : casa.baseValor;
-  if (casa.base === 'build') return { pt: 'budget da build (' + v + ')', en: 'build budget (' + v + ')' };
-  return { pt: 'DR ' + (casa.dr || '?') + ' na Intensity 1 (' + v + ')', en: 'DR ' + (casa.dr || '?') + ' at Intensity 1 (' + v + ')' };
+  return { pt: 'budget do DR ' + (casa.dr || '?') + ' na Intensity ' + casa.intensity + ' (' + v + ')', en: 'budget of DR ' + (casa.dr || '?') + ' at Intensity ' + casa.intensity + ' (' + v + ')' };
 }
 
 const M = {
@@ -361,8 +359,8 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
 
   // Cada regra dá a porcentagem da base do seu peso (o 2º sorteio, metade), sem teto e sem corte. A conta é em
   // milésimos de ponto percentual para ficar só em inteiros (12,5% = 12500).
-  const baseDe = (i, dr) => (cr.base === 'build' ? ctx.budgetDaTabela(i, dr) : ctx.budgetDaTabela(1, dr));
-  const base = B == null ? null : cr.base === 'build' ? B : ctx.dr ? ctx.budgetDaTabela(1, ctx.dr) : null;
+  const baseDe = (i, dr) => ctx.budgetDaTabela(i, dr);
+  const base = B;
   const ativas = linhas.filter((l) => !l.suspenso && !l.semBonus && !l.penalidade && l.pct > 0);
   const ganhoCom = (l, b) => (b == null ? 0 : Math.floor((Math.round(l.pct * 1000) * b) / ((l.metade ? 2 : 1) * 100000)));
   for (const l of linhas) {
@@ -414,7 +412,7 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
   const total = linhas.reduce((s, l) => s + (l.ganho || 0), 0);
   const emUso = linhas.reduce((s, l) => s + Math.max(0, l.ganho || 0), 0);
   return {
-    ligado: cr.ligado, mostrar: linhas.length > 0, intensity: I, budget: B, base: cr.base, baseValor: base, dr: ctx.dr, total, emUso,
+    ligado: cr.ligado, mostrar: linhas.length > 0, intensity: I, budget: B, baseValor: base, dr: ctx.dr, total, emUso,
     linhas, avisos, sorteios: cr.sorteios, antes: cr.antes, totalSorteios: n, filtro: cr.filtro, suspensao: suspensao ? msg(suspensao) : null,
   };
 }
@@ -431,7 +429,6 @@ export const PRIMEIRA_LINHA_CASA = 'Fora do livro: regras da casa escolhidas pel
 export function linhasDaCasaNoTexto(casa) {
   if (!casa || !casa.mostrar) return [];
   const out = ['## Regras da casa', PRIMEIRA_LINHA_CASA];
-  out.push('Base do bônus: ' + descricaoDaBase(casa).pt);
   if (casa.antes) out.push('Sorteios antes destes: ' + casa.antes);
   (casa.sorteios || []).forEach((s, k) => out.push('Sorteio ' + (casa.antes + k + 1) + ': ' + limpaMundo(s.mundo) + (s.condicao ? ' [' + limpaMundo(s.condicao) + ']' : '') + ' | DR ' + s.dr + ' | filtro ' + s.drMin + '-' + s.drMax + ' | intensity ' + s.intensity));
   for (const l of casa.linhas) {
@@ -460,10 +457,11 @@ function pesoDoTexto(s) {
 }
 // Lê as linhas do bloco (em português) e devolve o estado da casa (para normalizarRegrasDaCasa).
 export function lerBlocoDaCasa(linhas) {
-  const cr = { ligado: true, base: BASE_PADRAO, regras: [], sorteios: [], antes: 0 };
+  const cr = { ligado: true, regras: [], sorteios: [], antes: 0 };
   for (const l of linhas || []) {
     let m;
-    if (/^Base do bônus: budget da build/.test(l)) { cr.base = 'build'; continue; }
+    // "Base do bônus: ..." (texto da 1.2.2): a base agora é sempre o budget da build, e a linha não é entrada.
+    if (/^Base do bônus:/.test(l)) continue;
     if ((m = /^Sorteios antes destes:\s*(\d+)/.exec(l))) { cr.antes = Number(m[1]); continue; }
     if ((m = /^Sorteio\s+\d+:\s*(.*?)\s*\|\s*DR\s*(\d+)\s*\|\s*filtro\s*(\d+)-(\d+)\s*\|\s*intensity\s*(\d+)\s*$/.exec(l))) {
       const mc = /^(.*?)\s*\[(.*)\]$/.exec(m[1]);
@@ -503,8 +501,8 @@ export function traduzirLinhaDaCasa(l, para) {
   const en = para === 'en';
   if (l === PRIMEIRA_LINHA_CASA || l === CASA_LINHA_EN) return en ? CASA_LINHA_EN : PRIMEIRA_LINHA_CASA;
   let mb;
-  if (en && (mb = /^Base do bônus: (.*)$/.exec(l))) return 'Bonus base: ' + mb[1].replace(/^budget da build/, 'build budget').replace(/ na Intensity 1/, ' at Intensity 1');
-  if (!en && (mb = /^Bonus base: (.*)$/.exec(l))) return 'Base do bônus: ' + mb[1].replace(/^build budget/, 'budget da build').replace(/ at Intensity 1/, ' na Intensity 1');
+  if (en && (mb = /^Base do bônus: (.*)$/.exec(l))) return 'Bonus base: ' + mb[1];
+  if (!en && (mb = /^Bonus base: (.*)$/.exec(l))) return 'Base do bônus: ' + mb[1];
   const pares = [['Teto da casa:', 'House cap:'], ['Sorteios antes destes:', 'Draws before these:'], ['Subtotal:', 'Subtotal:']];
   for (const [a, b] of pares) {
     if (en && l.startsWith(a)) return b + l.slice(a.length);
@@ -549,7 +547,7 @@ export function linhasDaCasaColar(casa, en, saldoInicial) {
   out.push(en ? 'The contractor only leaves one of these rules after 180 days as an active contractor, paying the price stated in it, and never to escape a consequence already under way.' : 'O contractor só sai de uma destas regras depois de 180 dias como contractor ativo, pagando o preço dito em cada uma, e nunca para escapar de uma consequência que já está em curso.');
   if (casa.baseValor != null) {
     const b = descricaoDaBase(casa);
-    out.push(en ? 'Each house rule gives a share of the bonus base: ' + (casa.base === 'build' ? 'the ' + b.en : 'the budget of ' + b.en) + '.' : 'Cada regra da casa dá uma parte da base do bônus: ' + (casa.base === 'build' ? 'o ' + b.pt : 'o budget do ' + b.pt) + '.');
+    out.push(en ? 'Each house rule gives a share of the bonus base: the ' + b.en + '.' : 'Cada regra da casa dá uma parte da base do bônus: o ' + b.pt + '.');
   }
   let saldo = saldoInicial;
   for (const l of casa.linhas) {
