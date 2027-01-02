@@ -1,6 +1,6 @@
 # Waifu Catalog Builder
 
-![Version 1.2.8](https://img.shields.io/badge/version-1.2.8-6a3fd1) ![Tests](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/testes.yml/badge.svg) ![Site](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/site.yml/badge.svg)
+![Version 1.2.9](https://img.shields.io/badge/version-1.2.9-6a3fd1) ![Tests](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/testes.yml/badge.svg) ![Site](https://github.com/MrMarkinBoladao/WaifuCatalogBuilder/actions/workflows/site.yml/badge.svg)
 
 A build creator and contractor notebook for Waifu Catalog, based on the [Main Sourcebook (Current/unstable ver.)](https://docs.google.com/document/d/1ILzH_MYYTsS40Dx4YnnqbGiFaHiqVRZD-yJBEz4CnEg/edit). You pick options, the app keeps the balance, and it gives you a text of the build to paste into a conversation with an LLM, which turns it into a roleplay prompt. After chargen, the same page keeps track of the story: missions, worlds, loans, swaps and the fate of every retinue member.
 
@@ -36,7 +36,7 @@ The language selector at the top (with flags, like in the BuildFix) switches bet
 - **One binding at a time.** As the General Binding Rules say, picking a new binding method replaces the old one: it and its expansions leave the build, and the card shows what goes before you click. During chargen the swap is free; after chargen the old binding and its expansions are refunded at 80% of what you paid, and the 20% lost goes to the Notebook's credit modifiers.
 - **Companions** from a character search that combines the official *Main Listing* spreadsheet (official tier, about 9,000 characters) with the Waifu Catalog Interactive database (Defense and Dragon tags, about 38,000 characters), or typed in by hand.
 - **Waifu Perks.** On a companion's card, buy the Specific Waifu Perks of the official Setting-Specific Supplement (Darkness turns a tier 6 Konjiki no Yami into tier 10, for example). When your origin is a character (Possess, Substitute or Walk-In), you can buy that character's perks for yourself in the origin panel, and in a Couple's Account your partner buys theirs. The cost, the credit refund, the requirements and the final tier are checked, and the perks go to the build text and to the text to paste.
-- **Automatic discounts.** Yeet, Slightly Used and Yoink on the purchased companion, the heritage archetype discount and the **Defense Rebates**, which are ticked automatically from each person's tags. Untick one and it stays unticked.
+- **Automatic discounts.** Yeet, Slightly Used and Yoink on the purchased companion, the heritage archetype discount and the **Defense Rebates**, which are ticked automatically from each person's tags. Untick one and it stays unticked. Before you buy a Defense, its card shows how much your retinue's rebates take off ("60% off") and the price of each level, with who gives the discount; nothing is bought for you.
 - **Undo, redo and Clear build** for every change.
 
 ### After chargen
