@@ -3,7 +3,7 @@
 // Roda em Node (testes) e dentro da página (montada por ferramentas/montar.mjs).
 // Contrato dos dados: docs/esquema-de-dados.md. Formato do texto: docs/formato-da-build.md.
 
-export const VERSAO_BUILDER = '1.2.8';
+export const VERSAO_BUILDER = '1.2.9';
 
 // Opções de Team Play que trazem outras pessoas para a criação da build.
 export const ID_COUPLES_ACCOUNT = 'intensity/couples-account-cooperative';
@@ -1530,6 +1530,45 @@ export function podarRebates(compras, nomes) {
     }
   }
   return mudou;
+}
+
+// Quanto uma Defense que ainda não está na build sairia com os Defense Rebates, nível por nível. É a conta da compra:
+// simula a compra de um nível e depois de `niveis` níveis, com `rebates` marcados (quem a interface marcaria sozinha),
+// e o preço de cada nível é quanto o saldo baixa. Assim vale tudo o que vale na compra: o teto de 40% por pessoa, o que
+// cada pessoa já deu em outras Defenses, Walk-In, Power Swap, Yeet e afins. Nada é gravado no estado.
+// `base` é o resultado de calcular(estado, dados), quando já se tem. Devolve null quando a simulação não acha a compra.
+export function precoDaDefenseComRebates(estado, dados, id, rebates, niveis, base) {
+  const r0 = base || calcular(JSON.parse(JSON.stringify(estado)), dados);
+  const chaves = new Set(lista(rebates).map(normalizarNome));
+  const quemDeu = (l) => (l.descontos || []).filter((d) => /^rebate: /.test(d.motivo || '') && d.valor > 0).map((d) => normalizarNome(d.motivo.slice(8)));
+  const simular = (q) => {
+    const e = JSON.parse(JSON.stringify(estado));
+    e.compras = (Array.isArray(e.compras) ? e.compras : []).concat([q > 1 ? { id, quantidade: q, rebates: lista(rebates).slice() } : { id, rebates: lista(rebates).slice() }]);
+    const r = calcular(e, dados);
+    const linha = r.blocos.flatMap((b) => b.linhas).find((l) => l.op && l.op.id === id && !l.gratisDe);
+    return linha ? { saldo: r.conferencia.saldoFinal, lista: linha.lista || 0, deram: quemDeu(linha) } : null;
+  };
+  const n = Math.max(1, Math.trunc(Number(niveis) || 1));
+  const out = { niveis: [], deram: [], usadoEmOutras: [] };
+  let saldo = r0.conferencia.saldoFinal;
+  let lista0 = 0;
+  for (let q = 1; q <= n; q++) {
+    const s = simular(q);
+    if (!s) return null;
+    const listaNivel = s.lista - lista0;
+    out.niveis.push({ lista: listaNivel, preco: Math.min(listaNivel, Math.max(0, saldo - s.saldo)) });
+    saldo = s.saldo;
+    lista0 = s.lista;
+    if (q === n) out.deram = lista(rebates).filter((x) => s.deram.includes(normalizarNome(x)));
+  }
+  const totalLista = out.niveis.reduce((a, x) => a + x.lista, 0);
+  out.desconto = totalLista - out.niveis.reduce((a, x) => a + x.preco, 0);
+  out.percentual = out.desconto > 0 && totalLista > 0 ? Math.max(1, Math.floor((out.desconto * 100) / totalLista)) : 0;
+  // Quem tem a tag mas já deu o desconto todo em outras Defenses compradas.
+  const emOutras = new Set();
+  for (const l of r0.blocos.flatMap((b) => b.linhas)) if (l.op && l.op.id !== id && l.op.categoria === 'defenses') for (const k of quemDeu(l)) if (chaves.has(k)) emOutras.add(k);
+  out.usadoEmOutras = lista(rebates).filter((x) => emOutras.has(normalizarNome(x)));
+  return out;
 }
 
 // Situação de cada membro do séquito. Só quem está no séquito dá Defense Rebates.

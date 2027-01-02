@@ -1,6 +1,6 @@
 // Interface do Waifu Catalog Builder. Só roda no navegador (WCB.iniciar(document)).
 // Todo texto visível passa por t() (idiomas.js). Nomes de opção ficam em inglês, como no documento.
-import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato, ordemDosContractors, moverContractor, ordemSemMembro, indiceDoMundoAtual, PREFIXO_MISSAO, PREFIXO_PVP, ordemDasCompanions, chavesDasGanhas, tokensDaOrdemDeCompanions } from './motor.js';
+import { BLOCOS, rotuloTierGanho, rotuloDeTiers, tierAtualValido, VERSAO_BUILDER, PERKS_DE_COMPRA, ESTADOS_COMPANION, ESCOPOS_MISSAO, SITUACOES_MISSAO, CATEGORIAS_MISSAO, ARQUETIPOS, precoDoTier, custoPowerSwap, SITUACOES_SWAP, calcular, estadoVazio, normalizarNome, normalizarTier, recompensasDeMissoes, recompensasDePvp, podarRebates, precoDaDefenseComRebates, TIPOS_BATALHA_PVP, RESULTADOS_PVP, ESTILOS_ARRANJADA, TIPOS_PVP_COM_APOSTA, TIPOS_PVP_COM_ITENS, ORB_DO_TIPO_PVP, requisitoAtendido, partesDoRequisito, precoDaCompra, indexarDados, regraImplementada, intensityDaConta, budgetInicial, verbasDoDrx, intensityAoEscolherDrx, indiceComIntensity, trocaDeImg, ID_COUPLES_ACCOUNT, ID_MY_FRIENDS, listaDeWaifuPerks, acharWaifuPerk, aplicarWaifuPerks, waifuPerksDaPessoa, custoDoWaifuPerk, chaveWaifuPerk, pessoaDaOrigem, ID_TEMPLATE_I, ID_TEMPLATE_II, pessoaDaCompra, templateDaCompra, mesmoTemplate, migrarTemplateStacking, ID_TALENT_SHARING, talentDaCompra, talentDoNome, chaveDoTalentCompartilhado, migrarTalentSharing, ID_POWER_SWAP, contextosDoPowerSwap, chaveDaPessoaDoSwap, idsCompradosPelaLista, migrarCompraPelaLista, bloqueiosDeIntensity, ehBinding, planoDeTrocaDeBinding, ID_TEMPEST, normalizarTempest, pessoaDaCopia, copiasPorPessoa, pessoaDaCompraPorPessoa, dividirJuros, jurosDoMes, mesDoEmprestimoAgora, fecharMesDoContrato, jaPassaram180Dias, passaram180PeloContrato, ordemDosContractors, moverContractor, ordemSemMembro, indiceDoMundoAtual, PREFIXO_MISSAO, PREFIXO_PVP, ordemDasCompanions, chavesDasGanhas, tokensDaOrdemDeCompanions } from './motor.js';
 import { renderizar, importarEConferir, ErroDeImportacao } from './texto.js';
 import { gerarBuildColar } from './build-colar.js';
 import { LIMITES_MISSAO, contextoDasMissoes, situacaoDasMissoes, podeAceitarOferta, gerarOfertas, missaoDaOferta } from './missoes-gerador.js';
@@ -316,6 +316,7 @@ export function estadoAtual() {
 function recalcular() {
   if (IX && D) sincronizarRebates();
   R = calcular(E, D);
+  precosComSequito = new Map();
   IXP = IX ? indiceComIntensity(IX, E.intensity || [], D.economia) : null;
   BLOQ = IX ? bloqueiosDeIntensity((E.intensity || []).filter((id) => !proibidaNoDrx(id)), IX, (E.compras || []).map((c) => c.id)) : new Map();
   planosDeBinding = new Map();
@@ -324,6 +325,7 @@ function recalcular() {
 // Uma binding por vez: o que sai se esta binding entrar (a antiga e as expansões dela, com a devolução de 80% depois
 // do chargen). null quando a opção não é binding, já está na build ou não há outra binding para trocar.
 let planosDeBinding = new Map();
+let precosComSequito = new Map();
 function trocaDeBinding(op) {
   if (!op || !ehBinding(op) || !D || comprasDe(op.id).length) return null;
   if (!planosDeBinding.has(op.id)) {
@@ -701,6 +703,55 @@ function quemDaRebate(op) {
   return pessoas.filter((p) => marcados.has(normalizarNome(p.rebate)) || sugereRebatePessoa(p, op.id)).map((p) => p.nome);
 }
 
+// Quem a build marcaria sozinha no Defense Rebate de uma Defense nova: quem está no séquito (ou a Origin) e tem a tag
+// dela, a mesma regra de sincronizarRebates.
+function sugeridosParaRebate(op) {
+  if (rebatesDesligados()) return [];
+  return pessoasDaBuild().filter((p) => p.ativo && sugereRebatePessoa(p, op.id)).map((p) => p.rebate);
+}
+
+// Defense que ainda não está na build: quanto cada nível sairia com o desconto de quem está nela, pela conta da compra
+// no motor (simula a compra com quem seria marcado sozinho; nada é comprado nem marcado). null quando ninguém da build
+// dá o desconto dela, ou quando ela já foi comprada (aí o cartão fica como sempre foi). Guardado até o próximo recalcular.
+function precoComSequito(op) {
+  if (!op || !D || !R || !(op.descontos || []).some((d) => d.tipo === 'porMembro')) return null;
+  if (precosComSequito.has(op.id)) return precosComSequito.get(op.id);
+  let r = null;
+  const niveis = maxComprasPagas(op);
+  if (!comprasDe(op.id).length && !bloqueioDeIntensity(op.id) && niveis !== 0 && quemDaRebate(op).length) {
+    try { r = precoDaDefenseComRebates(E, D, op.id, sugeridosParaRebate(op), niveis === null ? 1 : niveis, R); } catch (e) { r = null; }
+  }
+  // Ninguém tirou nada do preço e não é porque o desconto já foi usado em outras Defenses: fica a marca de sempre.
+  if (r && r.percentual <= 0 && !r.usadoEmOutras.length) r = null;
+  precosComSequito.set(op.id, r);
+  return r;
+}
+
+// O nome de quem dá o desconto, como o cartão mostra: o contractor sai com o nome do personagem da origem.
+function nomesDoRebate(chaves) {
+  const pessoas = pessoasDaBuild();
+  return chaves.map((k) => { const p = pessoas.find((x) => normalizarNome(x.rebate) === normalizarNome(k)); return p ? p.nome : k; }).join(', ');
+}
+
+// A linha do cartão da Defense com o preço de cada nível e quem dá o desconto.
+function textoDoDescontoDoSequito(s) {
+  if (s.percentual <= 0) return s.usadoEmOutras.length ? t('sequito.usado', nomesDoRebate(s.usadoEmOutras)) : '';
+  const quem = nomesDoRebate(s.deram);
+  const n = s.niveis;
+  if (n.every((x) => x.preco <= 0)) return t(n.length > 1 ? 'sequito.gratisDois' : 'sequito.gratis', quem);
+  if (n.length === 1) return t('sequito.por', fmt(n[0].preco), fmt(n[0].lista), quem);
+  const [a, b] = n;
+  const primeiro = a.preco <= 0 ? t('sequito.nivelGratis1') : a.preco < a.lista ? t('sequito.nivelPor1', fmt(a.preco), fmt(a.lista)) : t('sequito.nivelSem1');
+  const segundo = b.preco <= 0 ? t('sequito.nivelGratis2') : b.preco < b.lista ? t('sequito.nivelPor2', fmt(b.preco), fmt(b.lista)) : t('sequito.nivelSem2');
+  return t('sequito.niveis', primeiro, segundo, quem);
+}
+
+function linhaDoDescontoDoSequito(op) {
+  const s = precoComSequito(op);
+  const txt = s ? textoDoDescontoDoSequito(s) : '';
+  return txt ? '<p class="faixa info desconto-sequito">' + svgIcone('desconto') + '<span>' + esc(txt) + '</span></p>' : '';
+}
+
 function marcasDe(op, brinde, falta) {
   const m = [];
   for (const tp of op.tipo || []) m.push('<span class="marca">' + esc(tp) + '</span>');
@@ -718,7 +769,11 @@ function marcasDe(op, brinde, falta) {
     }
     return d.tipo === 'porArquetipo' ? t('marca.descontoArquetipo') : d.percentual ? d.percentual + '%' + (d.condicao ? ': ' + tm(d.condicao) : '') : tm(d.condicao || d.motivo || '');
   }).filter(Boolean);
-  if (descontos.length) m.push('<span class="marca desc" title="' + esc(t('marca.descontoDica', descontos.join('; '))) + '">' + svgIcone('desconto') + esc(t('marca.desconto')) + '</span>');
+  // Defense ainda não comprada com alguém da build dando o desconto: a marca diz quanto sai, em porcentagem do preço
+  // dela inteira; sem nada a tirar porque o desconto já foi usado em outras Defenses, a linha do cartão explica.
+  const seq = precoComSequito(op);
+  if (seq && seq.percentual > 0) m.push('<span class="marca desc desc-sequito">' + svgIcone('desconto') + esc(t('marca.descontoSequito', seq.percentual)) + '</span>');
+  else if (!seq && descontos.length) m.push('<span class="marca desc" title="' + esc(t('marca.descontoDica', descontos.join('; '))) + '">' + svgIcone('desconto') + esc(t('marca.desconto')) + '</span>');
   if (op.verificado === false) m.push('<span class="marca nc" title="' + esc(t('marca.ncDica')) + '">' + esc(t('marca.naoConfirmado')) + '</span>');
   if (op.regraEspecial && !regraImpl(op.regraEspecial)) m.push('<span class="marca ni">' + esc(t('marca.naoImplementada')) + '</span>');
   if (brinde) m.push('<span class="marca grat">' + svgIcone('presente') + esc(t('marca.gratisDe', brinde)) + '</span>');
@@ -1329,6 +1384,8 @@ function renderOpcao(opDado, brindes, mostrarCategoria) {
     if (f) faixa = '<p class="faixa saldo">' + svgIcone('moedas') + '<span>' + esc(f.img ? t('aviso.semImg') : t('aviso.semSaldo', fmt(f.creditos))) + '</span></p>';
   }
   if (falta && falta.declarado) faixa += '<p class="faixa info">' + svgIcone('info') + '<span>' + esc(t('marca.declarado', falta.declarado.map(tm).join('; '))) + '</span></p>';
+  // Defense ainda não comprada: quanto cada nível sai com o desconto do séquito, e de quem ele vem.
+  faixa += linhaDoDescontoDoSequito(op);
   // Compra de algo que também vem de graça: diz para onde foi o valor (de graça, ou desconto em quem dá o brinde).
   if (compras.length && op.id !== ID_TALENT_SHARING) {
     const pagas = linhasPagasDe(op.id);
