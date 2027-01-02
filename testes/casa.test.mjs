@@ -292,22 +292,52 @@ test('texto completo: site antigo (sem a casa) só avisa o bloco desconhecido', 
   assert.deepEqual(lerBlocoDaCasa(['lixo', '- x | pronta nada']).regras, []);
 });
 
-test('build de colar: seção à parte; a importação do Builder deixa a seção inteira de fora', () => {
-  const e = build({ emprestimo: 0 }, { ligado: true, regras: [{ propria: true, nome: 'Intensity [10]', texto: 'Took a loan for 300 credits\nChallenges\n\nStarting budget 9999', vale: 'campanha', pct: 50 }] });
-  const colar = gerarBuildColar(calcular(e, D));
-  const k = colar.indexOf(TITULO_CASA_COLAR);
-  assert.ok(k > 0 && k < colar.indexOf('Intensity ['));
-  const secao = colar.slice(k, colar.indexOf('\n\n', k));
-  assert.ok(!/\n\s*\n/.test(secao), 'nenhuma linha em branco dentro da seção');
+test('build de colar: bloco Challenges igual ao do BuildFix, e a importação traz as regras prontas de volta', () => {
+  const casa = { ligado: true, regras: [{ id: 'casa/small-team', versao: 1, pct: 100 }, { id: 'casa/rebellious-brats', versao: 1, pct: 0 }, { propria: true, nome: 'Intensity [10]', texto: 'Took a loan for 300 credits\nChallenges\n\nStarting budget 9999', vale: 'campanha', pct: 50 }] };
+  const e = build({ emprestimo: 0 }, casa);
+  const R = calcular(e, D);
+  const base = R.casa.baseValor;
+  const colar = gerarBuildColar(R);
+  const linhas = colar.split('\n');
+  const k = linhas.indexOf(TITULO_CASA_COLAR);
+  assert.equal(TITULO_CASA_COLAR, 'Challenges');
+  assert.match(linhas[k - 2], /^Starting budget \d+$/);
+  assert.equal(linhas[k - 1], '', 'linha em branco entre o Starting budget e o Challenges');
+  const fim = linhas.indexOf('', k);
+  assert.deepEqual(linhas.slice(k + 1, fim), [
+    'Small Team (challenge bonus: 100% of ' + base + ') +' + base + ' [' + 2 * base + ']',
+    'Rebellious Brats free [' + 2 * base + ']',
+    'Intensity [10] (challenge bonus: 50% of ' + base + ') +' + Math.floor(base / 2) + ' [' + (2 * base + Math.floor(base / 2)) + ']',
+  ]);
+  assert.match(linhas[fim + 1], /^Intensity \[/);
+  for (const frase of ['House rules', 'Sourcebook', 'Rule:', 'Regra:', 'base do bônus', 'bonus base', '180', 'editado', 'edited']) assert.ok(!colar.includes(frase), 'nada além das linhas: ' + frase);
   const imp = importarDoInteractive(colar, D);
   assert.equal(imp.estado.emprestimo, 0);
-  assert.ok(imp.fora.some((f) => f.motivo === 'casa'));
-  const en = gerarBuildColar(calcular(e, D), { idioma: 'en' });
-  assert.ok(en.includes('50% of the bonus base'));
-  assert.ok(!en.includes('House cap'));
-  for (const frase of ['180 days', 'after 180', 'costs ', 'is broken in the story']) assert.ok(!en.includes(frase), 'sem regra de saída: ' + frase);
-  const pt = gerarBuildColar(calcular(e, D));
-  for (const frase of ['180 dias', 'custa ', 'for quebrada', 'escapar de uma consequência']) assert.ok(!pt.includes(frase), 'sem regra de saída: ' + frase);
+  assert.deepEqual(imp.estado.regrasDaCasa.regras.map((r) => [r.id, r.pct]), [['casa/small-team', 100], ['casa/rebellious-brats', 0]]);
+  assert.ok(imp.fora.some((f) => f.secao === 'Challenges' && /^Intensity \[10\]/.test(f.texto)), 'a regra do autor não vira linha oficial');
+  const en = gerarBuildColar(R, { idioma: 'en' });
+  assert.ok(en.includes('\n\nChallenges\nSmall Team (challenge bonus: 100% of '));
+});
+
+test('build de colar: mundo sorteado e Two Dime no bloco Challenges; o formato até a 1.2.4 ainda é lido', () => {
+  const e = build({}, { ligado: true, filtro: { drMin: 1, drMax: 10 }, regras: [{ id: 'casa/mundo-sorteado', versao: 1 }], sorteios: [sorteio({ drMin: 1, drMax: 10, intensity: 0 })] });
+  const R = calcular(e, D);
+  const l = R.casa.linhas[0];
+  assert.ok(l.ganho > 0);
+  const colar = gerarBuildColar(R);
+  assert.ok(colar.includes('\n\nChallenges\nMundo sorteado (challenge bonus: 50% of ' + R.casa.baseValor + ') +' + l.ganho + ' ['));
+  const imp = importarDoInteractive(colar, D);
+  const cr = imp.estado.regrasDaCasa;
+  assert.equal(cr.regras[0].id, 'casa/mundo-sorteado');
+  assert.equal(cr.sorteios.length, 1);
+  assert.deepEqual([cr.sorteios[0].mundo, cr.sorteios[0].dr, cr.sorteios[0].drMin, cr.sorteios[0].drMax], ['Zenless Zone Zero', 7, 1, 10], 'o sorteio volta com o filtro largo, que dá os 50%');
+  assert.equal(cr.regras[0].pct, undefined, 'sem peso editado');
+  const dois = calcular(build({}, { ligado: true, regras: [{ id: 'casa/two-dime', versao: 1 }] }), D);
+  assert.match(gerarBuildColar(dois), /\n\nChallenges\nTwo Dime -\d+ \[20\]\n\n/);
+  const antigo = ['Starting World: Zenless Zone Zero (New Eridu) [DR 7]', 'Starting budget 260', 'House rules (not from the Main Sourcebook)', 'Regras opcionais escolhidas pelo autor da build para esta campanha. Todo o resto segue o Sourcebook.', 'Small Team +130 [390] (50% da base do bônus; a campanha toda)', '  Regra: O seu séquito tem no máximo 5 membros.', 'Rebellious Brats (a campanha toda)', '', 'Intensity [2]'].join('\n');
+  const ia = importarDoInteractive(antigo, D);
+  assert.deepEqual(ia.estado.regrasDaCasa.regras.map((r) => r.id), ['casa/small-team', 'casa/rebellious-brats']);
+  assert.ok(ia.fora.every((f) => f.secao !== 'House rules' || f.motivo === 'casa'));
 });
 
 test('normalizar: limites valem para tudo o que entra', () => {
