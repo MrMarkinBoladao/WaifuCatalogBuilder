@@ -18,7 +18,10 @@ export const FORMATO_CASA = 'wcb-casa/1';
 export const ID_SORTEIO = 'casa/mundo-sorteado';
 export const ID_TWO_DIME = 'casa/two-dime';
 export const ID_CASH_STILL_RULES = 'intensity/cash-still-rules';
-export const TITULO_CASA_COLAR = 'House rules (not from the Main Sourcebook)';
+// Título da seção na build de colar: o do bloco Challenges do Interactive e do BuildFix, como o Marcos pediu.
+export const TITULO_CASA_COLAR = 'Challenges';
+// Título da seção na build de colar até a versão 1.2.4 (a importação ainda lê).
+export const TITULO_CASA_COLAR_ANTIGO = 'House rules (not from the Main Sourcebook)';
 const MAX_SORTEIOS_GUARDADOS = 20;
 
 const PESOS = [0, 10, 12.5, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100];
@@ -369,8 +372,9 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
     if (l.sorteio && l.drSorteio != null) {
       // O bônus do sorteio é o menor entre o do momento do sorteio e o do fim (o budget da Intensity e do DR de cada
       // um): baixar a Intensity depois de ver o mundo não aumenta o bônus.
-      const noSorteio = ganhoCom(l, baseDe(l.intensitySorteio, l.drSorteio));
-      if (noSorteio < l.ganho) l.ganho = noSorteio;
+      const baseNoSorteio = baseDe(l.intensitySorteio, l.drSorteio);
+      const noSorteio = ganhoCom(l, baseNoSorteio);
+      if (noSorteio < l.ganho) { l.ganho = noSorteio; l.baseDoGanho = baseNoSorteio; }
       if (l.drSorteio !== ctx.dr) av('AVISO', msg('drMudou'), l.nome);
     }
   }
@@ -539,29 +543,79 @@ export function traduzirLinhaDaCasa(l, para) {
 export function linhasDaCasaColar(casa, en, saldoInicial) {
   if (!casa || !casa.mostrar) return [];
   const L = en ? 'en' : 'pt';
-  const out = [TITULO_CASA_COLAR];
-  out.push(en ? 'Optional rules chosen by the author of the build for this campaign. Everything else follows the Sourcebook.' : 'Regras opcionais escolhidas pelo autor da build para esta campanha. Todo o resto segue o Sourcebook.');
-  if (casa.baseValor != null) {
-    const b = descricaoDaBase(casa);
-    out.push(en ? 'Each house rule gives a share of the bonus base: the ' + b.en + '.' : 'Cada regra da casa dá uma parte da base do bônus: o ' + b.pt + '.');
-  }
+  // Igual ao bloco Challenges do BuildFix (aplicarChallenges): uma linha em branco depois do Starting budget, o título
+  // e uma linha por regra. Com bônus: "Nome (challenge bonus: P% of B) +V [saldo]"; sem bônus: "Nome free [saldo]".
+  // A penalidade do Two Dime sai como um custo: "Two Dime -190 [20]".
+  const out = ['', TITULO_CASA_COLAR];
+  const fmt = (n) => String(Math.round(n * 100) / 100);
   let saldo = saldoInicial;
   for (const l of casa.linhas) {
-    const nome = l.nome[L];
-    const detalhes = [];
-    if (l.penalidade) detalhes.push(en ? 'penalty: the starting budget is 20' : 'penalidade: o budget inicial é 20');
-    else if (l.propria) detalhes.push(en ? "the author's own rule" : 'regra do próprio autor');
-    if (!l.penalidade && l.pct) detalhes.push(porcentagemDoPeso(l.metade ? l.pct / 2 : l.pct, en) + (en ? ' of the bonus base' : ' da base do bônus') + (l.editado ? (en ? ', edited by the author' : ', editado pelo autor') : ''));
-    detalhes.push(l.vale === 'criacao' ? (en ? 'at creation' : 'na criação') : (en ? 'whole campaign' : 'a campanha toda'));
-    if (l.sorteio && l.filtroUsado) detalhes.push(en ? 'drawn by the Builder among DR ' + l.filtroUsado.drMin + ' to ' + l.filtroUsado.drMax + ' worlds, every world with the same chance; draw ' + casa.totalSorteios : 'sorteado pelo Builder entre os mundos de DR ' + l.filtroUsado.drMin + ' a ' + l.filtroUsado.drMax + ', cada mundo com a mesma chance; sorteio ' + casa.totalSorteios);
-    if (l.motivo && (l.suspenso || l.semBonus || l.depois || l.desligada)) detalhes.push((en ? 'no bonus: ' : 'sem bônus: ') + l.motivo[L]);
-    saldo += l.ganho || 0;
-    const valor = l.ganho ? ' ' + (l.ganho > 0 ? '+' : '') + l.ganho + ' [' + saldo + ']' : '';
-    out.push(nome + valor + ' (' + detalhes.join('; ') + ')');
-    let regra = (l.propria ? l.textoAutor : l.texto[L]) || '';
-    regra = String(regra).replace(/\r\n?|\n/g, ' ').trim();
-    if (regra) out.push('  ' + (en ? 'Rule: ' : 'Regra: ') + regra);
+    const g = l.ganho || 0;
+    saldo += g;
+    const nome = limpa(l.nome[L]);
+    if (g > 0) out.push(nome + ' (challenge bonus: ' + fmt(l.metade ? l.pct / 2 : l.pct) + '% of ' + fmt(l.baseDoGanho != null ? l.baseDoGanho : casa.baseValor) + ') +' + g + ' [' + saldo + ']');
+    else if (g < 0) out.push(nome + ' -' + -g + ' [' + saldo + ']');
+    else out.push(nome + ' free [' + saldo + ']');
   }
-  for (const a of casa.avisos) out.push('[' + (en ? ({ ERRO: 'ERROR', AVISO: 'WARNING' }[a.etiqueta] || a.etiqueta) : a.etiqueta) + '] ' + a[L].replace(/\r\n?|\n/g, ' '));
   return out;
+}
+
+// Lê de volta a seção Challenges da build de colar (e a "House rules" do formato até a 1.2.4): cada linha
+// "Nome (challenge bonus: ...) +N [saldo]" ou "Nome free [saldo]" com o nome de uma regra pronta (em português ou
+// inglês) vira essa regra, ligada. O texto só traz o bônus, então a porcentagem volta pela conta (com a base, o budget da
+// build): a padrão quando bate, senão a primeira que dá o mesmo número. O mundo sorteado volta como o mundo inicial
+// do texto, com um filtro que dá o bônus visto (largo para 50%, 3 DRs para 25%, só o DR do mundo sem bônus).
+// Devolve { casa (o estado da casa, ou null sem nenhuma regra), naoLidas (as linhas que não são de regra pronta) }.
+const RX_LINHA_CASA_COLAR = /^(.+?)(?:\s+\(challenge bonus:\s*(\d+(?:\.\d+)?)%[^)]*\))?\s+(free|[+\-−]\d+)\s+\[[-−]?\d+\](?:\s+\(.*\))?$/;
+const RX_LINHA_CASA_ANTIGA = /^(.+?)\s+\((?:.*)\)$/;
+export function lerCasaDoColar(linhas, catalogo, ctx = {}) {
+  const cat = catalogoDaCasa(catalogo);
+  const lim = cat.limites;
+  const base = Number.isFinite(ctx.base) && ctx.base > 0 ? ctx.base : null;
+  const regras = [];
+  const sorteios = [];
+  let filtro = null;
+  const pctQueDa = (ganho, pesos, padroes) => {
+    if (base == null || !(ganho >= 0)) return null;
+    const bate = pesos.filter((p) => Math.floor((Math.round(p * 1000) * base) / 100000) === ganho);
+    if (!bate.length || padroes.some((p) => bate.includes(p))) return null;
+    return bate[0];
+  };
+  const doCatalogo = (nome) => cat.regras.find((x) => [x.pt && x.pt.nome, x.en && x.en.nome].some((n) => n && normalizarNome(n) === normalizarNome(nome)));
+  const naoLidas = [];
+  for (const bruta of linhas || []) {
+    const t = String(bruta).trim();
+    let m = RX_LINHA_CASA_COLAR.exec(t);
+    // Formato até a 1.2.4: a regra sem bônus saía sem valor, "Nome (detalhes)".
+    if (!m && ctx.antigo) { const a = RX_LINHA_CASA_ANTIGA.exec(t); if (a && doCatalogo(a[1].trim())) m = [t, a[1], null, 'free']; }
+    const r = m ? doCatalogo(m[1].trim()) : null;
+    // Nome que não é de uma regra pronta (um desafio do Interactive, uma regra do autor, uma explicação do formato
+    // antigo) não entra: volta na lista do que ficou de fora.
+    if (!r) { naoLidas.push(t); continue; }
+    const ganho = m[3] === 'free' ? 0 : Number(m[3].replace('−', '-'));
+    const pctDoTexto = m[2] != null ? Number(m[2]) : null;
+    if (regras.some((x) => x.id === r.id)) continue;
+    const v = ultimaVersao(r);
+    const y = { id: r.id, versao: v ? v.versao : 1 };
+    if (r.sorteio) {
+      const dr = inteiro(ctx.dr, 1, 10, null);
+      if (ctx.mundo && dr != null) {
+        const sl = lim.sorteio;
+        const larga = pctDoTexto != null ? pctDoTexto * 2 >= sl.pctFaixa + sl.pctLarga : base != null && ganho * 100 >= base * ((sl.pctFaixa + sl.pctLarga) / 2);
+        const f = ganho <= 0 ? { drMin: dr, drMax: dr }
+          : larga ? { drMin: 1, drMax: 10 }
+          : { drMin: Math.max(1, Math.min(dr - 1, 8)), drMax: Math.min(10, Math.max(dr + 1, 3)) };
+        sorteios.push({ mundo: ctx.mundo, condicao: ctx.condicao || '', dr, ...f, intensity: 0 });
+        filtro = f;
+      }
+    } else if (!r.penalidade && v) {
+      const padroes = [v.pct != null ? v.pct : (v.oitavos || 0) * 12.5, ...Object.values(v.pctCom || {}), ...Object.values(v.oitavosCom || {}).map((o) => o * 12.5)];
+      // A porcentagem escrita na linha vale; sem ela, a que dá o mesmo bônus sobre a base.
+      const pc = pctDoTexto != null ? (lim.pesosPermitidos.includes(pctDoTexto) && !padroes.includes(pctDoTexto) ? pctDoTexto : null) : pctQueDa(ganho, lim.pesosPermitidos, padroes);
+      if (pc != null) y.pct = pc;
+    }
+    regras.push(y);
+  }
+  const casa = regras.length ? normalizarRegrasDaCasa({ ligado: true, regras, sorteios, ...(filtro ? { filtro } : {}) }, cat) : null;
+  return { casa, naoLidas };
 }

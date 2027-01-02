@@ -4,7 +4,7 @@
 // volta numa lista de "não trazidas", para a pessoa refazer à mão. Preços, descontos e saldos não são copiados:
 // o Builder recalcula tudo pelas regras do Sourcebook.
 import { estadoVazio, normalizarNome, acharWaifuPerk, waifuPerkCombina, chaveWaifuPerk } from './motor.js';
-import { TITULO_CASA_COLAR } from './casa.js';
+import { TITULO_CASA_COLAR, TITULO_CASA_COLAR_ANTIGO, lerCasaDoColar } from './casa.js';
 
 const CABECALHOS_INTERACTIVE = new Set(['Patron', 'Challenges', 'Orbs', 'Mode', 'Heritage', 'Bindings', 'Lures', 'Other Controls',
   'Rides', 'Home Perks', 'Talents', 'Defenses', 'Misc Perks', 'Generic Waifu Perks', 'Waifu Perks']);
@@ -203,14 +203,17 @@ export function importarDoInteractive(texto, dados) {
     estado.compras.push(c);
   };
   const linhas = String(texto || '').replace(/\r\n?/g, '\n').replace(/ /g, ' ').split('\n');
-  let naCasa = false; // seção "House rules (not from the Main Sourcebook)" da build de colar do Builder
+  let naCasa = null; // seção Challenges (ou a "House rules" até a 1.2.4): regras da casa, fora do livro
+  const linhasDaCasa = { novo: [], antigo: [] };
   for (const bruta of linhas) {
     const t = bruta.trim();
-    if (!t) { naCasa = false; if (modo !== 'missoes') { modo = null; secao = null; } continue; }
-    // Regras da casa (fora do livro): a seção inteira fica de fora, antes de qualquer outra leitura, para que o
-    // texto de uma regra nunca vire linha oficial. Elas voltam pelo texto completo, por um save ou pelo código.
-    if (t === TITULO_CASA_COLAR) { naCasa = true; fora.push({ secao: 'House rules', texto: t, motivo: 'casa' }); continue; }
-    if (naCasa) { fora.push({ secao: 'House rules', texto: t, motivo: 'casa' }); continue; }
+    if (!t) { naCasa = null; if (modo !== 'missoes') { modo = null; secao = null; } continue; }
+    // Regras da casa (fora do livro): a seção inteira é lida à parte, antes de qualquer outra leitura, para que uma
+    // linha dela nunca vire linha oficial. A linha com o nome de uma regra pronta volta como essa regra ligada
+    // (fonte/casa.js, lerCasaDoColar); as outras, como os desafios do Interactive, ficam de fora.
+    if (t === TITULO_CASA_COLAR) { naCasa = 'novo'; continue; }
+    if (t === TITULO_CASA_COLAR_ANTIGO) { naCasa = 'antigo'; fora.push({ secao: 'House rules', texto: t, motivo: 'casa' }); continue; }
+    if (naCasa) { linhasDaCasa[naCasa].push(t); continue; }
     let m;
     if ((m = t.match(RX_INT.mundo))) {
       const mc = m[1].match(/^(.*?)\s*\[(.*)\]\s*$/);
@@ -489,6 +492,14 @@ export function importarDoInteractive(texto, dados) {
     if (at && k === 0 && chave(at) !== chave({ mundo: estado.mundo, condicao: estado.condicao })) k = estado.mundosVisitados.length;
     estado.mundoAtual = k;
   }
+  const catCasa = dados && dados.casa ? dados.casa.catalogo : null;
+  const ctxCasa = { base: budgetInteractive, mundo: estado.mundo, condicao: estado.condicao, dr: estado.dr };
+  const lidaNova = lerCasaDoColar(linhasDaCasa.novo, catCasa, ctxCasa);
+  const lidaAntiga = lerCasaDoColar(linhasDaCasa.antigo, catCasa, { ...ctxCasa, antigo: true });
+  for (const x of lidaNova.naoLidas) fora.push({ secao: 'Challenges', texto: x, motivo: 'semPar' });
+  for (const x of lidaAntiga.naoLidas) fora.push({ secao: 'House rules', texto: x, motivo: 'casa' });
+  const casa = lidaNova.casa || lidaAntiga.casa;
+  if (casa) estado.regrasDaCasa = casa;
   if (!estado.mundo && !estado.origem && !estado.compras.length && !estado.companions.length) return { erro: 'vazio' };
   return { estado, trazidas, fora, avisos, budgetInteractive };
 }
