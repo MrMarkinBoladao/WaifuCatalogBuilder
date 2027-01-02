@@ -3,164 +3,107 @@
     {
       "id": "casa/mundo-sorteado",
       "versao": 1,
-      "oitavos": 0,
-      "oitavosCom": {},
-      "checagens": []
+      "pct": 50
     },
     {
       "id": "casa/frog-in-a-well",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": [
-        "soOMundoInicial"
-      ]
+      "oitavos": 2
+    },
+    {
+      "id": "casa/frog-in-a-well",
+      "versao": 2,
+      "pct": 20
     },
     {
       "id": "casa/power-trip",
       "versao": 1,
-      "oitavos": 8,
-      "oitavosCom": {},
-      "checagens": [
-        "semVenda",
-        "soSubjectsDepois"
-      ]
+      "oitavos": 8
     },
     {
       "id": "casa/two-dime",
       "versao": 1,
-      "oitavos": 0,
-      "oitavosCom": {},
-      "checagens": [
-        "semEmprestimoNaCriacao"
-      ]
+      "oitavos": 0
     },
     {
       "id": "casa/small-team",
       "versao": 1,
-      "oitavos": 4,
-      "oitavosCom": {},
-      "checagens": [
-        "sequitoMax5"
-      ]
+      "oitavos": 4
     },
     {
       "id": "casa/freedom-anomaly",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 2
     },
     {
       "id": "casa/wild-girlfriend-appeared",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 2
     },
     {
       "id": "casa/waifu-manager",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": [
-        "tierOrigemAte4"
-      ]
+      "oitavos": 2
     },
     {
       "id": "casa/natural-progression",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 2
     },
     {
       "id": "casa/rebellious-brats",
       "versao": 1,
-      "oitavos": 0,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 0
+    },
+    {
+      "id": "casa/rebellious-brats",
+      "versao": 2,
+      "pct": 10
     },
     {
       "id": "casa/worthy-opponent",
       "versao": 1,
-      "oitavos": 4,
-      "oitavosCom": {
-        "casa/frog-in-a-well": 2
-      },
-      "checagens": []
+      "oitavos": 4
     },
     {
       "id": "casa/time-bomb-situation",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 2
     },
     {
       "id": "casa/insider-information",
       "versao": 1,
-      "oitavos": 1,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 1
     },
     {
       "id": "casa/eternal-rivalry",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 2
     },
     {
       "id": "casa/angry-kaiju",
       "versao": 1,
-      "oitavos": 2,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 2
     },
     {
       "id": "casa/lost-goods",
       "versao": 1,
-      "oitavos": 1,
-      "oitavosCom": {},
-      "checagens": []
-    },
-    {
-      "id": "casa/forgetful-hopper",
-      "versao": 1,
-      "oitavos": 1,
-      "oitavosCom": {},
-      "checagens": []
-    },
-    {
-      "id": "casa/frog-in-a-well",
-      "versao": 2,
-      "pct": 20,
-      "oitavosCom": {},
-      "checagens": [
-        "soOMundoInicial"
-      ]
-    },
-    {
-      "id": "casa/rebellious-brats",
-      "versao": 2,
-      "pct": 10,
-      "oitavosCom": {},
-      "checagens": []
+      "oitavos": 1
     },
     {
       "id": "casa/lost-goods",
       "versao": 2,
-      "pct": 40,
-      "oitavosCom": {},
-      "checagens": []
+      "pct": 40
+    },
+    {
+      "id": "casa/forgetful-hopper",
+      "versao": 1,
+      "oitavos": 1
     },
     {
       "id": "casa/forgetful-hopper",
       "versao": 2,
-      "pct": 60,
-      "oitavosCom": {},
-      "checagens": []
+      "pct": 60
     }
   ]
 }

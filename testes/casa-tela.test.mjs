@@ -20,30 +20,29 @@ test('a aba Regras da casa fica fora da criação (sem passo, sem progresso) e �
   assert.match(corpo('renderPrincipal'), /else if \(aba === 'casa'\) return renderCasa\(\);/, 'sem navegação de passos');
 });
 
-test('os avisos da casa ficam num grupo à parte, depois dos do livro', () => {
-  const av = corpo('renderAvisos');
-  assert.match(av, /const casa = avisosDaCasaNoPainel\(\);/);
-  assert.match(av, /'<\/ul>' \+ casa;/);
-  assert.match(corpo('avisosDaCasaNoPainel'), /t\('avisos\.casa'\)/);
+test('a aba é simples como no BuildFix: sem seletor de bônus, condições nem avisos da casa', () => {
+  assert.ok(!/avisosDaCasaNoPainel|seletorDePesoCasa|condicoesDaRegraCasa|marcasDaRegraCasa|casa-peso/.test(fonte));
+  assert.ok(!/const casa = /.test(corpo('renderAvisos')));
+  const cartao = corpo('cartaoDaRegraCasa');
+  assert.match(cartao, /data-a="casa-regra"/);
+  assert.match(cartao, /precoDaRegraCasa\(r, linha\)/);
+  assert.match(cartao, /casa-resumo-regra/);
 });
 
 test('todo texto da casa usado na tela existe nos dois idiomas', () => {
   const usadas = new Set([...fonte.matchAll(/t\('((?:casa|aba|trilha|topo|barra|livro|avisos|interactive)\.[\w.]*)'/g)].map((m) => m[1]).filter((k) => /casa|foraDoLivro|foraCasa/i.test(k)));
-  // Chaves montadas na hora: pesos, grupos, quem confere, quando vale e o guia das regras do autor.
+  // Chaves montadas na hora: os grupos.
   for (const g of ['mundo', 'economia', 'sequito', 'inimigos', 'memoria']) usadas.add('casa.grupo.' + g);
-  for (const c of ['sim', 'parte', 'nao']) usadas.add('casa.confere.' + c);
-  for (const v of ['criacao', 'campanha']) { usadas.add('casa.vale.' + v); usadas.add('casa.proprias.vale.' + v); }
-  for (const o of [0, 1, 2, 4]) usadas.add('casa.proprias.guia.' + o);
   for (const k of [...usadas].filter((x) => !/\.$/.test(x))) {
     assert.ok(typeof TEXTOS.pt[k] === 'string' && TEXTOS.pt[k], 'pt: ' + k);
     assert.ok(typeof TEXTOS.en[k] === 'string' && TEXTOS.en[k], 'en: ' + k);
   }
-  assert.ok(usadas.size > 60);
+  assert.ok(usadas.size > 25);
 });
 
-test('o seletor de bônus guarda só o peso editado: voltar ao padrão apaga o campo', () => {
-  const m = corpo('aoMudarCasa');
-  assert.match(m, /if \(n === padrao\) delete x\.pct;\s*else x\.pct = n;/);
+test('o sorteio guarda só o último mundo, sem histórico', () => {
+  assert.match(corpo('sortearMundoDaCasa'), /c\.sorteios = \[\{/);
+  assert.ok(!/manterSorteios|sorteiosAposDesfazer|casa-historico/.test(fonte));
 });
 
 test('o sorteio só anota na lista quando a regra Mundo sorteado está ligada, e nunca depois do chargen', () => {
