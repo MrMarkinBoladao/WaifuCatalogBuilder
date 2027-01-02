@@ -30,7 +30,6 @@ const LIMITES_PADRAO = {
   nomeMax: 80,
   textoMax: 600,
   sorteio: { drsSeguidosMin: 3, mundosMin: 10, largaAte: 3, largaDesde: 8, pctFaixa: 25, pctLarga: 50 },
-  saida: { vezesOBonus: 2, dias: 180 },
 };
 
 // Catálogo lido da página (ou dos testes). Inválido ou ausente: catálogo vazio, e toda regra pronta fica suspensa.
@@ -207,7 +206,7 @@ const M = {
   drMudou: ['o DR mudou depois do sorteio; confira se foi por uma regra do livro (o bônus usa o menor)', 'the DR changed after the draw; check that a book rule did it (the bonus uses the lower one)'],
   depoisSem: ['ligada depois do chargen: sem bônus', 'turned on after chargen: no bonus'],
   depoisErro: ['ligada depois do chargen: esta regra só se liga na criação', 'turned on after chargen: this rule can only be turned on during creation'],
-  desligada: ['desligada depois do chargen: o bônus da criação continua na conta até a regra ser encerrada', 'turned off after chargen: the creation bonus stays in the balance until the rule is ended'],
+  desligada: ['desligada depois do chargen: o bônus da criação continua na conta', 'turned off after chargen: the creation bonus stays in the balance'],
   recuperacao: ['a foto do chargen tem regras da casa, e a build não: um site antigo pode ter apagado o bloco. Refaça-as nesta aba ou desfaça.', 'the chargen snapshot has house rules and the build does not: an old version of the site may have removed the block. Set them again in this tab or undo.'],
 };
 const msg = (k, extra) => ({ pt: M[k][0] + (extra ? extra.pt : ''), en: M[k][1] + (extra ? extra.en : '') });
@@ -347,7 +346,6 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
       av('AVISO', { pt: l.falhas.map((x) => x.pt).join('; ') + '; o bônus fica suspenso até isso mudar', en: l.falhas.map((x) => x.en).join('; ') + '; the bonus stays suspended until that changes' }, l.nome);
       continue;
     }
-    if (l.falhas.length) av('ERRO', { pt: 'quebrada depois do chargen (' + l.falhas.map((x) => x.pt).join('; ') + '); o bônus da criação continua até a regra ser encerrada', en: 'broken after chargen (' + l.falhas.map((x) => x.en).join('; ') + '); the creation bonus stays until the rule is ended' }, l.nome);
     if (twoDime && l !== twoDime && !l.penalidade) { l.semBonus = true; l.motivo = msg('twoDime'); }
     if (l.motivoSorteio && !l.semBonus) {
       l.semBonus = true;
@@ -377,8 +375,8 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
     }
   }
 
-  // Depois do chargen: o bônus é o da foto. Regra ligada depois fica sem bônus; regra da foto que sumiu continua
-  // contando até ser encerrada.
+  // Depois do chargen: o bônus é o da foto. Regra ligada depois fica sem bônus; o bônus de uma regra da foto que saiu
+  // da build continua na conta, sem cobrança (não há regra de saída).
   if (ctx.chargenEncerrado && foto) {
     const daFoto = new Map((foto.linhas || []).map((l) => [l.chave, l]));
     for (const l of linhas) {
@@ -391,8 +389,8 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
       if (!l.motivo) l.motivo = msg(semBonusNaOrigem ? 'depoisSem' : 'depoisErro');
     }
     for (const fl of daFoto.values()) {
+      // Desligar depois do chargen não cobra nada: a regra vale como o autor decidir na campanha.
       linhas.push({ ...fl, desligada: true, motivo: msg('desligada') });
-      av('ERRO', msg('desligada'), fl.nome);
     }
   }
 
@@ -407,7 +405,6 @@ export function avaliarRegrasDaCasa(estado, ctx, catalogo) {
         en: preencher(l.texto.en, { drMin: f.drMin, drMax: f.drMax, n: n === 1 ? '1 draw' : n + ' draws', lista: lista.join('; ') || '-' }),
       };
     }
-    l.preco = l.ganho > 0 && l.vale === 'campanha' ? lim.saida.vezesOBonus * l.ganho : 0;
   }
   const total = linhas.reduce((s, l) => s + (l.ganho || 0), 0);
   const emUso = linhas.reduce((s, l) => s + Math.max(0, l.ganho || 0), 0);
@@ -544,7 +541,6 @@ export function linhasDaCasaColar(casa, en, saldoInicial) {
   const L = en ? 'en' : 'pt';
   const out = [TITULO_CASA_COLAR];
   out.push(en ? 'Optional rules chosen by the author of the build for this campaign. Everything else follows the Sourcebook.' : 'Regras opcionais escolhidas pelo autor da build para esta campanha. Todo o resto segue o Sourcebook.');
-  out.push(en ? 'The contractor only leaves one of these rules after 180 days as an active contractor, paying the price stated in it, and never to escape a consequence already under way.' : 'O contractor só sai de uma destas regras depois de 180 dias como contractor ativo, pagando o preço dito em cada uma, e nunca para escapar de uma consequência que já está em curso.');
   if (casa.baseValor != null) {
     const b = descricaoDaBase(casa);
     out.push(en ? 'Each house rule gives a share of the bonus base: the ' + b.en + '.' : 'Cada regra da casa dá uma parte da base do bônus: o ' + b.pt + '.');
@@ -564,10 +560,8 @@ export function linhasDaCasaColar(casa, en, saldoInicial) {
     out.push(nome + valor + ' (' + detalhes.join('; ') + ')');
     let regra = (l.propria ? l.textoAutor : l.texto[L]) || '';
     regra = String(regra).replace(/\r\n?|\n/g, ' ').trim();
-    if (l.preco) regra += (regra ? ' ' : '') + (en ? 'If the contractor breaks this rule, show it in the scene: it ends and costs ' + l.preco + ' credits.' : 'Se o contractor quebrar esta regra, mostre isso na cena: ela se encerra e custa ' + l.preco + ' créditos.');
     if (regra) out.push('  ' + (en ? 'Rule: ' : 'Regra: ') + regra);
   }
   for (const a of casa.avisos) out.push('[' + (en ? ({ ERRO: 'ERROR', AVISO: 'WARNING' }[a.etiqueta] || a.etiqueta) : a.etiqueta) + '] ' + a[L].replace(/\r\n?|\n/g, ' '));
-  out.push(en ? 'If a house rule is broken in the story, say so; the author records it in the Builder.' : 'Se uma regra da casa for quebrada na história, diga isso; o autor registra no Builder.');
   return out;
 }

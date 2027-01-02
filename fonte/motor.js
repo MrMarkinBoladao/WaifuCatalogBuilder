@@ -3,7 +3,7 @@
 // Roda em Node (testes) e dentro da página (montada por ferramentas/montar.mjs).
 // Contrato dos dados: docs/esquema-de-dados.md. Formato do texto: docs/formato-da-build.md.
 
-export const VERSAO_BUILDER = '1.2.3';
+export const VERSAO_BUILDER = '1.2.4';
 
 // Opções de Team Play que trazem outras pessoas para a criação da build.
 export const ID_COUPLES_ACCOUNT = 'intensity/couples-account-cooperative';

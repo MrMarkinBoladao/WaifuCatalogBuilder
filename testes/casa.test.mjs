@@ -240,7 +240,7 @@ test('Desfazer não apaga sorteios da mesma build; outra build fica com os dela'
 // ---------------------------------------------------------------------------
 // Depois do chargen
 
-test('depois do chargen: o bônus é o da foto; regra ligada depois fica sem bônus; a que sumiu dá ERRO', () => {
+test('depois do chargen: o bônus é o da foto; regra ligada depois fica sem bônus; a que sumiu não cobra nem dá erro', () => {
   const casa = { ligado: true, regras: [{ id: 'casa/small-team', versao: 1 }] };
   const foto = build({ intensity: [] }, casa);
   const e = build({ intensity: [], chargenEncerrado: true, foto: JSON.parse(JSON.stringify(foto)) }, { ligado: true, regras: [{ id: 'casa/small-team', versao: 1 }, { id: 'casa/eternal-rivalry', versao: 1 }] });
@@ -250,7 +250,7 @@ test('depois do chargen: o bônus é o da foto; regra ligada depois fica sem bô
   assert.equal(linha(R, 'casa/eternal-rivalry').ganho, 0);
   const sumiu = calcular(build({ intensity: [], chargenEncerrado: true, foto: JSON.parse(JSON.stringify(foto)) }, { ligado: true, regras: [] }), D);
   assert.equal(sumiu.casa.total, linha(rf, 'casa/small-team').ganho);
-  assert.ok(sumiu.casa.avisos.some((a) => a.etiqueta === 'ERRO'));
+  assert.ok(!sumiu.casa.avisos.some((a) => a.etiqueta === 'ERRO'), 'sem regra de saída: desligar não é erro');
   const apagou = calcular(build({ intensity: [], chargenEncerrado: true, foto: JSON.parse(JSON.stringify(foto)) }), D);
   assert.ok(apagou.casa && apagou.casa.avisos.some((a) => /site antigo/.test(a.pt)));
 });
@@ -305,6 +305,9 @@ test('build de colar: seção à parte; a importação do Builder deixa a seçã
   const en = gerarBuildColar(calcular(e, D), { idioma: 'en' });
   assert.ok(en.includes('50% of the bonus base'));
   assert.ok(!en.includes('House cap'));
+  for (const frase of ['180 days', 'after 180', 'costs ', 'is broken in the story']) assert.ok(!en.includes(frase), 'sem regra de saída: ' + frase);
+  const pt = gerarBuildColar(calcular(e, D));
+  for (const frase of ['180 dias', 'custa ', 'for quebrada', 'escapar de uma consequência']) assert.ok(!pt.includes(frase), 'sem regra de saída: ' + frase);
 });
 
 test('normalizar: limites valem para tudo o que entra', () => {

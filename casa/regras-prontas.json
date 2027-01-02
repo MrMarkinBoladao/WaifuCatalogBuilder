@@ -45,10 +45,6 @@
       "largaDesde": 8,
       "pctFaixa": 25,
       "pctLarga": 50
-    },
-    "saida": {
-      "vezesOBonus": 2,
-      "dias": 180
     }
   },
   "regras": [
@@ -85,12 +81,12 @@
       "pt": {
         "nome": "Frog in a Well",
         "resumo": "O mundo inicial, com o multiverso local dele, é o único mundo que o contractor visita.",
-        "texto": "O mundo inicial, com o multiverso local dele (planos, linhas do tempo e universos ligados pelos próprios habitantes, como o livro descreve em So Far Away), é o único mundo que você visita: você só sai dele para o seu Demiplane ou Dominion, para os clubes do Green Eye Orb, para as arenas do Arranged PvP e para Invasões e chamados de ajuda em paralelos do mundo inicial. Você não compra Travel Perks (Exit Stage Left, We Will Meet Again, Pursued by a Bear, Blank Slate), não aceita missão em outro mundo e não usa poder de viagem, seu, do séquito ou de terceiros, para sair do multiverso local. Entrar em dívida é escolha sua: se uma missão obrigatória de devedor levar você a outro mundo, a regra se quebra."
+        "texto": "O mundo inicial, com o multiverso local dele (planos, linhas do tempo e universos ligados pelos próprios habitantes, como o livro descreve em So Far Away), é o único mundo que você visita: você só sai dele para o seu Demiplane ou Dominion, para os clubes do Green Eye Orb, para as arenas do Arranged PvP e para Invasões e chamados de ajuda em paralelos do mundo inicial. Você não compra Travel Perks (Exit Stage Left, We Will Meet Again, Pursued by a Bear, Blank Slate), não aceita missão em outro mundo e não usa poder de viagem, seu, do séquito ou de terceiros, para sair do multiverso local."
       },
       "en": {
         "nome": "Frog in a Well",
         "resumo": "The starting world, with its local multiverse, is the only world the contractor visits.",
-        "texto": "The starting world, with its local multiverse (planes, timelines and universes linked by its own inhabitants, as the book describes in So Far Away), is the only world you visit: you only leave it for your Demiplane or Dominion, for the Green Eye Orb clubs, for the Arranged PvP arenas and for Invasions and help calls in parallels of the starting world. You do not buy Travel Perks (Exit Stage Left, We Will Meet Again, Pursued by a Bear, Blank Slate), you do not accept missions in other worlds and you do not use travel powers, yours, your retinue's or anyone else's, to leave the local multiverse. Going into debt is your choice: if a mandatory debtor mission takes you to another world, the rule breaks."
+        "texto": "The starting world, with its local multiverse (planes, timelines and universes linked by its own inhabitants, as the book describes in So Far Away), is the only world you visit: you only leave it for your Demiplane or Dominion, for the Green Eye Orb clubs, for the Arranged PvP arenas and for Invasions and help calls in parallels of the starting world. You do not buy Travel Perks (Exit Stage Left, We Will Meet Again, Pursued by a Bear, Blank Slate), you do not accept missions in other worlds and you do not use travel powers, yours, your retinue's or anyone else's, to leave the local multiverse."
       },
       "naoCombina": [
         "intensity/open-exploration",
@@ -228,12 +224,12 @@
       "pt": {
         "nome": "Freedom Anomaly",
         "resumo": "No mundo inicial, só captura por confissão de amor sincera, sem poder nenhum ajudando.",
-        "texto": "No mundo inicial, você só captura por confissão de amor sincera (em pessoa ou por transmissão ao vivo de mão dupla) e não usa Binding, Other Controls, método de captura de Heritage, Lure nem controle mental de terceiros para conquistar ou capturar ninguém lá. Os poderes da Company continuam funcionando: a regra é um compromisso seu, e usar um desses meios para capturar no mundo inicial encerra a regra. Fora do mundo inicial, a captura segue o livro."
+        "texto": "No mundo inicial, você só captura por confissão de amor sincera (em pessoa ou por transmissão ao vivo de mão dupla) e não usa Binding, Other Controls, método de captura de Heritage, Lure nem controle mental de terceiros para conquistar ou capturar ninguém lá. Os poderes da Company continuam funcionando: a regra é um compromisso seu. Fora do mundo inicial, a captura segue o livro."
       },
       "en": {
         "nome": "Freedom Anomaly",
         "resumo": "In the starting world, capture only by a sincere confession of love, with no power helping.",
-        "texto": "In the starting world, you capture only by a sincere confession of love (in person or by a live two-way transmission) and you use no Binding, Other Controls, Heritage capture method, Lure or third-party mind control to win over or capture anyone there. The Company's powers keep working: the rule is your commitment, and using one of those means to capture in the starting world ends the rule. Outside the starting world, capture follows the book."
+        "texto": "In the starting world, you capture only by a sincere confession of love (in person or by a live two-way transmission) and you use no Binding, Other Controls, Heritage capture method, Lure or third-party mind control to win over or capture anyone there. The Company's powers keep working: the rule is your commitment. Outside the starting world, capture follows the book."
       },
       "requer": [
         [
@@ -267,12 +263,12 @@
       "pt": {
         "nome": "Wild GIRLFRIEND appeared!",
         "resumo": "Captura por poder só em quem foi derrotado e está inconsciente; sem Lures.",
-        "texto": "Binding, os Other Controls que capturam e os métodos de captura de Heritage só podem ser aplicados em quem foi derrotado em combate por você ou pelo seu séquito e fica inconsciente durante toda a aplicação; os requisitos normais de cada um continuam valendo, e o ramp-up segue o livro. A confissão de amor sincera captura como o livro diz. Usar um meio de captura em quem não está derrotado e inconsciente encerra a regra."
+        "texto": "Binding, os Other Controls que capturam e os métodos de captura de Heritage só podem ser aplicados em quem foi derrotado em combate por você ou pelo seu séquito e fica inconsciente durante toda a aplicação; os requisitos normais de cada um continuam valendo, e o ramp-up segue o livro. A confissão de amor sincera captura como o livro diz."
       },
       "en": {
         "nome": "Wild GIRLFRIEND appeared!",
         "resumo": "Capture by power only on someone defeated and unconscious; no Lures.",
-        "texto": "Bindings, the capturing Other Controls and Heritage capture methods can only be applied to someone defeated in combat by you or your retinue who stays unconscious for the whole application; each one's normal requirements still apply, and ramp-up follows the book. A sincere confession of love captures as the book says. Using a capture method on someone who is not defeated and unconscious ends the rule."
+        "texto": "Bindings, the capturing Other Controls and Heritage capture methods can only be applied to someone defeated in combat by you or your retinue who stays unconscious for the whole application; each one's normal requirements still apply, and ramp-up follows the book. A sincere confession of love captures as the book says."
       },
       "naoCombina": [
         "casa/freedom-anomaly"
